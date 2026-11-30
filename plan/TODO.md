@@ -11,7 +11,7 @@ parsed). Finish with `agent-runner done <ID> "msg"`.
 
 ### Web: browse and upgrade (in order)
 
-- [~] **F476** Build the option a person approves on concept K14's page: tvOS badge look: the current blue pill (web/app/ios6.css .tv-badge, F473) looks bad to the user. Show 3-4 iOS 6 options on the real web/app (list row, search result, app page header): e.g. a grey kit pill like the Cydia section counts, small 'Apple TV' text under the name, a glyph, plain grey 'tvOS' after the version. Concept skill. | files: web/app/ios6.css, web/app/screens/browse.js, web/app/screens/altstore.js BLOCKED: waiting for your OK on https://claude.ai/artifact/MY2Fkt5jCaCR1F3Si4zT4J (asked 2026-11-30 08:17)
+- [~] **F476** Build the option a person approves on concept K14's page: tvOS badge look: the current blue pill (web/app/ios6.css .tv-badge, F473) looks bad to the user. Show 3-4 iOS 6 options on the real web/app (list row, search result, app page header): e.g. a grey kit pill like the Cydia section counts, small 'Apple TV' text under the name, a glyph, plain grey 'tvOS' after the version. Concept skill. | files: web/app/ios6.css, web/app/screens/browse.js, web/app/screens/altstore.js BLOCKED: waiting for your OK on https://claude.ai/artifact/MY2Fkt5jCaCR1F3Si4zT4J (asked 2026-11-30 08:17) — Correction from the person: keep the white ring and shadow. Only fix the text: give .tv-badge its own text-shadow (none, or the red .badge look) so the letters are crisp white; check row, search result and app page header in a 3x Chromium render zoomed in. Ignore any remove-outline wording.
 ### Research (any time, parallel)
 
 ### Native jailbreak app (shape decided: docs/native.md)
