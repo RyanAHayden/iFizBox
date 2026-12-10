@@ -4,7 +4,7 @@ Research only. 2026-12-10. Phone: iPhone 15 Pro, iOS 27.0.1, a-Shell 2.4.0.
 
 ## Desk findings (before any phone time)
 
-- App Store lookup by bundle ID `com.jkcoxson.LocalDevVPN`, country us: 0 results (also by name). Gone.
+- App Store lookup by bundle ID `com.jkcoxson.LocalDevVPN`, country us: 0 results. Gone.
 - (c) `IPA Installer: Dev Utility` (id 6765753853, bundle `yaraven.IPA-installer`, Yaroslav Vorona, v1.3, free with a
   subscription): its own description says it installs through `itms-services` only, for developer, enterprise and ad
   hoc signed IPAs that already carry a valid profile and trusted certificate, "no scripting engines". It gives no
@@ -17,6 +17,10 @@ Research only. 2026-12-10. Phone: iPhone 15 Pro, iOS 27.0.1, a-Shell 2.4.0.
   (id 6472431552) and **Clash Mi** (id 6744321968), both free, have `loopback-address` (TCP only).
   So route (b) already exists as shipped apps; no reflector in a-Shell is needed, a proxy app's own rule is the
   reflector. Installed proxy apps ship their own Network Extension, so they work with a free profile on our side.
+
+AltLoad: the App Store has no app of that name (search, country us) and github.com/AltLoad/AltLoad has no README, so
+what it tells users could not be read; BariStore's own docs (above) are the only source found. Route (b) as the task
+words it (WireGuard or OpenVPN Connect pointed at an a-Shell reflector) was replaced by Clash's own rule and is untried.
 
 ## What I did on the phone
 

@@ -502,10 +502,9 @@ Open Minis is not on the App Store for now, so the website hides Install Without
 back, and does not fetch the setup script for it. Someone who already has Open Minis installed can still run that line
 by hand.
 
-1. Install a loopback VPN: Clash - Rule Based Proxy from the App Store with BariStore's loopback module added, or
-   LocalDevVPN if the iPhone already has it. Use Open Minis if the iPhone already has it, and allow it Local Network and
+1. Install LocalDevVPN from the App Store. Use Open Minis if the iPhone already has it, and allow it Local Network and
    Notifications.
-2. Connect the loopback VPN (Clash: START; LocalDevVPN: Connect), and keep Wi-Fi on.
+2. Connect LocalDevVPN, and keep Wi-Fi on.
 3. In Open Minis, run that line with the code from the website.
 4. Developer Mode lists a "Pair with iFizBox" row while Open Minis runs in the background. The pairing code arrives as
    a notification; the command asks for it.
@@ -517,11 +516,13 @@ own and deletes the file, so no second pairing is needed. Until the app is next 
 can show Pairing Lost (Fix).
 
 **Free Apple ID without a computer**: a free profile has no packet tunnel, so the built-in VPN can't start on it.
-This iPhone connects through a loopback VPN instead: any VPN that hands packets for 10.7.0.1 back to the phone works,
-LocalDevVPN if it is already installed, or the free App Store app Clash - Rule Based Proxy with BariStore's loopback
-module (measured on an iPhone 15 Pro, iOS 27.0.1: the RemotePairing service answers through it; the phone's own Wi-Fi
-address and 127.0.0.1 do not work, the service resets those). The person turns it on by hand before each install, so
-the free profile needs no Network Extensions. Measured on an iPhone 15 Pro
+This iPhone connects through LocalDevVPN instead (a free app, not ours, no longer on the App Store: only an iPhone
+that already has it), which the person turns on by hand before each install, so the free profile needs no Network
+Extensions. The same job works with the free App Store app Clash - Rule Based Proxy plus BariStore's loopback module
+(a rule that hands packets for 10.7.0.1 back to the phone): on the iPhone 15 Pro, iOS 27.0.1, with LocalDevVPN off,
+the RemotePairing service answers the handshake through it and a session lists the installed apps. The app and the
+setup command do not offer it yet. The phone's own Wi-Fi address and 127.0.0.1 do not work: the service resets
+connections that start on the phone. Measured on an iPhone 15 Pro
 (iOS 27.0.1): LocalDevVPN's Device IP is 10.7.0.1/32, the address the app already uses, its Tunnel IP 10.7.1.1/32,
 and iOS asks once to add its VPN configuration. Through it, Test Connection, an install and a re-sign each connect
 over RemotePairing in under a second, with nothing of iFizBox's VPN on. Pairing after a Computer Install: on iOS 27,
