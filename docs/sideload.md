@@ -543,7 +543,7 @@ removed. Trust the developer once in Settings > General > VPN & Device Managemen
 gives it the certificate.
 
 The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer Mode then lists "Pair with iFizBox"),
-verify, sign and install all work from inside the guest. Re-signing LiveContainer from the guest installs the new copy and
+verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried). Re-signing LiveContainer from the guest installs the new copy and
 the guest's files stay, but installd ends LiveContainer during that install. The re-sign also drops LiveContainer's shared
 keychain groups, so the guest loses its Keychain items, the certificate and the pairing, until those groups are kept.
 

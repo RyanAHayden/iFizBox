@@ -30,8 +30,10 @@ repo (AGPL); the IPA stayed in the scratchpad.
    file sharing on), then Apps > + > Install IPA File, picked in Files.
 6. Bridge and signing in the guest over Web Inspector (`pymobiledevice3 webinspector cdp`): `signing.inspect` answered,
    `signing.import` of a free p12 and a free profile worked under LiveContainer's keychain groups.
-7. Pairing from inside the guest: This iPhone > Pair This iPhone, 6-digit code, Developer Mode, then the test's
-   LocalDevVPN route for the verify.
+7. Pairing from inside the guest: This iPhone > Pair This iPhone, 6-digit code, Developer Mode, then the verify, the
+   tiny app's install and the LiveContainer reinstall, all through LocalDevVPN. LocalDevVPN is the 15's existing test
+   route only: it is off the App Store since 2026-12-10, so it is not a route to ship. Whether any of this works
+   without it (the pairing, install and verify over another route) was not tried.
 8. Signing and installing from inside: a tiny test app (clang, `com.r120probe.tiny.<TEAM>`, its own free profile) was
    put in the guest's Documents (afcclient into LiveContainer's `Documents/Data/Application/<guest uuid>/Documents`) and
    `library.install` with route idevice signed it with the imported free certificate and installed it.
@@ -88,7 +90,8 @@ app from itms-services, so this route helps the weekly renewal and the 3-app lim
 - Scratch keys deleted; phone lock released.
 - Settings > Developer Mode > Paired Devices still lists "iFizBox" (paired during the test). The 15 has no iFizBox
   installed.
-- Slots: LiveContainer 1 and the guest-installed test app 1, so 2 of 3. The guest uses none.
+- Slots (while the test ran, before the cleanup above): LiveContainer 1 and the guest-installed test app 1, so 2 of 3.
+  The guest uses none.
 
 ## Method notes
 
