@@ -534,6 +534,23 @@ installApplication:withOptions:error:`, as AppSync's `appinst` does (`native/hel
 Unified; when the binary has no `application-identifier`, the helper fakesigns the app with `ldid` first. No
 TrollStore hand-off.
 
+## LiveContainer as a host (free Apple ID)
+
+Measured on an iPhone 15 Pro (iOS 27.0.1) with LiveContainer 3.8.0's release IPA, signed with a free profile: bundle ID
+`com.kdt.livecontainer.<TEAM>`; entitlements application-identifier, team-identifier, get-task-allow, and keychain groups
+`<TEAM>.com.kdt.livecontainer.shared` plus `<TEAM>.com.kdt.livecontainer.shared.1` to `.shared.127`; its three extensions
+removed. Trust the developer once in Settings > General > VPN & Device Management. `livecontainer://certificate?cert=&password=`
+gives it the certificate.
+
+The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer Mode then lists "Pair with iFizBox"),
+verify, sign and install all work from inside the guest. Re-signing LiveContainer from the guest installs the new copy and
+the guest's files stay, but installd ends LiveContainer during that install. The re-sign also drops LiveContainer's shared
+keychain groups, so the guest loses its Keychain items, the certificate and the pairing, until those groups are kept.
+
+A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
+not. A guest gets no share sheet entry. LiveContainer itself still has to reach the phone by another route first: iOS 27
+refuses a free-profile app from itms-services.
+
 ## Not verified
 
 From reading code, not from a phone:
@@ -563,3 +580,11 @@ From reading code, not from a phone:
   (Settings > Installation & Signing > This iPhone) was checked against the app's source, not on a screen, and no
   setup run of the current command on a pre-27 phone has been made, so the printed words are untested there: the iFizBox words were checked only by the command's unit tests. Whether the computer's record connects
   over loopback on iOS 17.4 to 26 is not known.
+- `livecontainer://install?url=` for a guest install by URL: a guest was installed through the file picker.
+- LiveContainer signed by the website's own signer: it was signed with zsign on a desktop, with the same entitlements.
+- The unmodified LiveContainer IPA signed by the app's signer (healthkit and other entitlements the free profile lacks;
+  extensions via removeExtensions).
+- A renewal with a fresh profile: the re-sign reused the same profile and expiry.
+- Share sheet and Home Screen Quick Actions for a guest, and notifications.
+- Behaviour on iOS before 27.
+- The in-guest Free Apple ID setup: the free certificate and profile were imported by hand.
