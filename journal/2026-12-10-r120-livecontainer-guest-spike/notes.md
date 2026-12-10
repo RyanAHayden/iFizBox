@@ -27,3 +27,13 @@ The 15 Pro's lock was held by R119 at first; this session waited with `wait-for 
 - The native bridge works in the guest: a Web Inspector page for the guest is listed (process LiveContainer),
   `ifizboxNative.call("signing.inspect")` answers, and `signing.import` of a free p12 and a free profile worked
   (Keychain use fine under LiveContainer's keychain groups): status mode "sideload", profile kind Development, free true.
+- Pairing from inside the guest: This iPhone > Pair This iPhone shows a 6-digit code. LiveContainer asked once for
+  Local Network ("The guest app is requesting for this permission": it is LiveContainer's prompt, Allow). Settings >
+  Privacy & Security > Developer Mode listed **"Pair with iFizBox"** (the guest's name, not LiveContainer's); the code was
+  accepted and the entry moved to Paired Devices. Afterwards `idevice.status` answered paired "rp" (RemotePairing) and
+  `idevice.verify` answered ok:true, with LocalDevVPN connected (10.7.1.1 / 10.7.0.1, the 15's existing test route; it
+  is off the App Store since 2026-12-10, so this route is only the test phone's).
+- Signing and installing from inside the guest: a tiny test app (clang, `com.r120probe.tiny.<TEAM>`, its free profile)
+  was put in the guest's Documents (afcclient into LiveContainer's `Documents/Data/Application/<guest uuid>/Documents`),
+  `library.install` with route idevice signed it with the imported free certificate and installed it: **the app is on the
+  phone** (`ios apps`).
