@@ -82,6 +82,25 @@ Simulator, iPhone 15 Pro and iPhone 7 cards use it. `tools/install-build.sh sim 
 simulator. `sim ensure` installs main only when the app is missing or has an older build number than origin/main, and
 `tools/ui-sim.sh serve` runs it in the background after the boot, so the view always has iFizBox.
 
+## Device sweep
+
+```sh
+tools/sim-sweep.sh                                   # iPhone 18 Pro, 18 Pro Max, iPhone Duo, iPad Pro 13 (M5)
+tools/sim-sweep.sh --presets iphone-18-pro,ipad-pro-13 --out /tmp/sweep
+tools/sim-sweep.sh --fault overflow                  # self-check: every page must come out flagged
+```
+
+For each preset it creates a device `sweep-<preset>` (deleted afterwards; `--keep` keeps it), boots it, installs the
+Lite IPA (`--ipa FILE`, else the newest one in `.runner/install/`, else the latest release's), opens Home, Sources, a
+package (`IFIZBOX_SWEEP_PACKAGE`), Changes, Search and Settings by their `ifizbox://` links and saves a shot of each.
+`index.html` in the output folder (default `ref/sim/sweep/<date-time>`) is the contact sheet: one row per device, a red
+frame and the fault under each flagged page. The checks (`tools/sim/sweep_check.py`) read pixels: content cut off at
+the right edge (sideways overflow), content in the notch or Dynamic Island zone, content in the home indicator zone.
+A preset whose runtime isn't on this desktop, or that won't boot, is listed as skipped (`simbox native runtime fetch
+<build>` gets a runtime; older iOS runtimes only when Apple's list has them). It takes the simulator lock, needs about
+3 GB of free memory per device and some minutes per device, so run it only when asked or as a release step
+(docs/release.md); it exits 1 when a page is flagged.
+
 ## Recording a video
 
 ```sh
