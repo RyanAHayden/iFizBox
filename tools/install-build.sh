@@ -112,7 +112,7 @@ case $device in
     sh "$ui" USER install "$pkg" >&2
     got="$want_v $want_b" ;;
   7)
-    scp -q -o ConnectTimeout=10 "$pkg" "$host:/tmp/iFizBox.deb"
+    scp -O -q -o ConnectTimeout=10 "$pkg" "$host:/tmp/iFizBox.deb"
     ssh -o ConnectTimeout=10 "$host" 'sudo -n apt-get install -y --allow-downgrades /tmp/iFizBox.deb' >&2
     got=$(ssh -o ConnectTimeout=10 "$host" 'dpkg-query -W -f "\${Version}" com.ryha.ifizbox') || got=
     got=${got%%-*}" ${got#*-}" ;;
