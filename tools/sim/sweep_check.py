@@ -103,6 +103,8 @@ def window(img):
     of the screen; the checks look only inside it. Returns the cropped image, and whether it was cropped."""
     w, h = img.size
     y = 80  # below the window's rounded top corners, still inside its black status bar
+    if max(img.getpixel((2, y))) < 12 or max(img.getpixel((w - 3, y))) < 12:  # the bar reaches both screen edges
+        return img, False
     runs, cur = [], []
     for x in range(w):
         if max(img.getpixel((x, y))) < 12:
