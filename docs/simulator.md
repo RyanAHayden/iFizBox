@@ -91,7 +91,7 @@ tools/sim-sweep.sh --fault overflow                  # self-check: every page mu
 ```
 
 For each preset it creates a device `sweep-<preset>` (deleted afterwards; `--keep` keeps it), boots it, installs the
-Lite IPA (`--ipa FILE`, else the newest one in `.runner/install/`, else the latest release's), opens Home, Sources, a
+Lite IPA (`--ipa FILE`, else the one in `.runner/install/` (main's build before the release's), else the latest release's), opens Home, Sources, a
 package (`IFIZBOX_SWEEP_PACKAGE`), Changes, Search and Settings by their `ifizbox://` links and saves a shot of each.
 `index.html` in the output folder (default `ref/sim/sweep/<date-time>`) is the contact sheet: one row per device, a red
 frame and the fault under each flagged page. The checks (`tools/sim/sweep_check.py`) read pixels: content cut off at

@@ -103,10 +103,17 @@ def window(img):
     of the screen; the checks look only inside it. Returns the cropped image, and whether it was cropped."""
     w, h = img.size
     y = 80  # below the window's rounded top corners, still inside its black status bar
-    xs = [x for x in range(w) if max(img.getpixel((x, y))) < 12]
-    if not xs or len(xs) > w * 0.9:
+    runs, cur = [], []
+    for x in range(w):
+        if max(img.getpixel((x, y))) < 12:
+            cur.append(x)
+        else:
+            runs.append(cur); cur = []
+    runs.append(cur)
+    xs = max(runs, key=len)
+    if len(xs) < w * 0.3 or len(xs) > w * 0.9:  # no black bar, or the bar spans the screen: not a letterboxed window
         return img, False
-    x0, x1 = min(xs), max(xs)
+    x0, x1 = xs[0], xs[-1]
     return img.crop((x0 + 3, 0, x1 - 2, h)), True
 
 
