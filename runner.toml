@@ -111,6 +111,6 @@ cmd = "tools/ui-sim.sh lock USER && tools/ui-sim.sh USER shutdown; r=$?; IFIZBOX
 [run.tools.liveapp]
 check = "true"
 label = "Live app (main)"
-description = "The current app from the main branch in a phone frame, rebuilt when main changes (tools/concept/live.py)."
-page = ":8102"
-start = "tools/concept/live.py"
+description = "The simulator showing main's build of the app (the Lite IPA), rebuilt and reinstalled when main's HEAD changes; the same browser view as iOS Simulator (tools/ui-sim.sh live, docs/simulator.md)."
+page = "https://omarchy-desktop.beetal-ling.ts.net:10000/"
+start = "tools/ui-sim.sh live"
