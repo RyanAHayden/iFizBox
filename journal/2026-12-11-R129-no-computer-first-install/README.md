@@ -12,12 +12,12 @@ already cover every other step, so this one joins them and adds one new measurem
 | Pair from a-Shell with our own advert | **Blocked.** No "Pair with" row, now 19 h 45 min after the pairing. [no-row-day2.png](shots/no-row-day2.png) | this run, R117, R119 |
 | Forget earlier pairings | **Impossible.** BariStore's pairing is not listed in Paired Devices; no phone button removes it. Only Reset Network Settings is untried, and the person said No in R117 | R117, R119 |
 | Clash with the loopback module, LocalDevVPN off | Works: pair-verify, TLS-PSK, CDTunnel, RSD, 14 apps listed | R121 |
-| Install through the loopback | Works with a valid certificate (LocalDevVPN route); Clash route listed apps only | R118, R121 |
-| LiveContainer signed with the spare free Apple ID, Lite as a guest | Not run: the sign-in needs a 2FA code from a person, and churns the spare ID's certificates | R120 |
+| Install through the loopback | Not shown under the task's conditions: the install ran through LocalDevVPN (R118); through Clash only the session and app list ran (R121) | R118, R121 |
+| LiveContainer signed with the spare free Apple ID, Lite as a guest | Not run: ACCESS.md has the spare ID, but its 2FA codes go to the person, and the sign-in churns its certificates; unattended there is no one to give a code | R120 |
 
 ## This run
 
-- BariStore opened and said "Paired with iPhone" (step 2 ticked); I did not tap Start again, as that wipes its
+- BariStore opened and said "Paired with iPhone" (its "Pair this device" step shows a green tick); I did not tap Start again, as that wipes its
   saved record and cannot be undone.
 - Started R117's `ifz_advert.py` (name `Day2b`). First try without the audio keep-alive: the log stopped at
   10:24:55 once Settings was in front, so that run is void ([advert-suspended-no-audio.png](shots/advert-suspended-no-audio.png)).
@@ -44,7 +44,7 @@ no build tasks are filed. R131 (later) asks for the first-pairing test on a clea
 ## Left on the phone
 
 a-Shell: my script and WAV removed (`r115.log` was already there). a-Shell restarted. BariStore record untouched.
-Clash and LocalDevVPN off, as at the start. Screen locked, lock released.
+Clash and LocalDevVPN off, as at the start. Screen locked and the phone lock released by `ui-15.sh unlock`.
 
 ## Not verified
 
