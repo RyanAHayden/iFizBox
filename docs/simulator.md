@@ -65,6 +65,14 @@ entry down. It shows the device's screen live (H.264 over HTTPS), takes clicks a
 `tap`, see above), and has its own screenshot and record buttons. The Tools page's Boot (`boot-bg`) and Shutdown take the lock
 as `USER` while they run. Clicks in the view take no lock: don't use it while an agent holds the simulator.
 
+**The Live app.** The Tools page's **Live app (main)** (`tools/ui-sim.sh live`) opens the same browser view and keeps
+a build of main on the device: every 60 s (`IFIZBOX_LIVE_EVERY`) it compares `main`'s HEAD with the last one installed;
+when it changed it builds the sideload IPA from a `git archive` of main in `.runner/live/` (needs `SWIFT_TOOLCHAIN` and
+`IOS_SDK`, defaulting to the ones under `~/.local/share`; log in `.runner/live/build.log`), then boots the device if
+needed, installs the IPA and launches it, under the lock as `USER`. When an agent holds the simulator it tries again
+a minute later. Until Xcode 27 parts are set up `launch` fails: the new build is installed and the view shows the Home
+Screen, where the app's icon opens it. The status bar, Home Screen and gestures are iOS's own.
+
 ## Recording a video
 
 ```sh

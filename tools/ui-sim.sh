@@ -20,6 +20,8 @@
 #   tools/ui-sim.sh serve             the browser view (x86sim's hub) in the foreground: 127.0.0.1:8103 here, and
 #                                     HTTPS on the tailnet only (tailscale serve, port 10000) for a phone; the
 #                                     runner's Tools page starts it (runner.toml [run.tools.simulator])
+#   tools/ui-sim.sh live              the Live app: the browser view, and main's sideload build rebuilt, installed and
+#                                     launched on the device whenever main's HEAD changes (runner.toml [run.tools.liveapp])
 #   tools/ui-sim.sh boot-bg           start a boot in the background and return at once (the Tools page's Boot button)
 #   tools/ui-sim.sh unlock ME         stop a recording, go Home and release it; always do this when done, even after
 #                                     a failure (IFIZBOX_UI_TIDY=0: just release it). The device stays booted.
@@ -34,13 +36,15 @@ sim=$(dirname "$0")/sim
 . "$sim/serve.sh"
 . "$sim/device.sh"
 . "$sim/record.sh"
+. "$sim/live.sh"
 case ${1:-} in
   state) sim_state ;;
   lock) sim_lock "$2" ;;
   unlock) sim_unlock "$2" ;;
   serve) sim_serve ;;
+  live) sim_live ;;
   boot-bg) sim_boot_bg; exit 0 ;;
-  ''|-h|--help) sed -n '2,28p' "$0"; exit 0 ;;
+  ''|-h|--help) sed -n '2,30p' "$0"; exit 0 ;;
 esac
 
 me=$1; cmd=$2; shift 2
