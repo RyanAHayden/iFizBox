@@ -551,7 +551,8 @@ The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer
 verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried).
 Re-signing LiveContainer from the guest installs the new copy and the guest's files stay, but installd ends
 LiveContainer during that install, so the call never returns: the caller waits, then checks the app list. The weekly
-renewal by a Shortcuts automation is untested. The re-sign also drops LiveContainer's shared
+renewal by a Shortcuts automation cannot work yet: opening the guest by its launch link only opens it, and the app has
+no link or action that re-signs its host. The re-sign also drops LiveContainer's shared
 keychain groups, so the guest loses its Keychain items, the certificate and the pairing, until those groups are kept.
 
 A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
