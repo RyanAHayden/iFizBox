@@ -35,8 +35,10 @@ export const PURPOSES = ["commercial", "console", "daemon", "extension", "librar
 const ICON_DIR = "icons/sections/";
 export const UNKNOWN_ICON = `${ICON_DIR}unknown.png`;
 // Concept (iOS 5 era): Cydia 1.1.6's section and purpose icons (git.saurik.com/cydia.git tag v1.1.6), the art Cydia
-// drew on iOS 5, in icons/sections/ios5/. Read per call, so switching Style redraws with the other set.
-const dir = () => (globalThis.document?.documentElement?.getAttribute("data-style") === "ios5" ? `${ICON_DIR}ios5/` : ICON_DIR);
+// drew on iOS 5, redrawn as SVG in icons/sections/ios5/ (sharp at 3x). Read per call, so switching Style redraws.
+const ios5 = () => globalThis.document?.documentElement?.getAttribute("data-style") === "ios5";
+const dir = () => (ios5() ? `${ICON_DIR}ios5/` : ICON_DIR);
+const ext = () => (ios5() ? "svg" : "png");
 
 // Lower-cased names a repo uses for one of the sections above (Sections.plist's own, lower-cased, and common ones).
 const ALIASES = {
@@ -76,12 +78,12 @@ export function sectionIconName(section) {
 
 export function sectionIconUrl(section) {
   const n = sectionIconName(section);
-  return n ? `${dir()}${n.replace(/ /g, "_")}.png` : null;
+  return n ? `${dir()}${n.replace(/ /g, "_")}.${ext()}` : null;
 }
 
 export function purposeBadgeUrl(purpose) {
   const p = String(purpose ?? "").trim().toLowerCase();
-  return PURPOSES.includes(p) ? `${dir()}purposes/${p}.png` : null;
+  return PURPOSES.includes(p) ? `${dir()}purposes/${p}.${ext()}` : null;
 }
 
 // Cydia's primaryPurpose: the first `purpose::` tag of a Tag field ("purpose::extension, role::enduser").

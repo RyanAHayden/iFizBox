@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="gm-marq" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#8ec5ff"/>
+      <stop offset="0.22" stop-color="#3592fc"/>
+      <stop offset="0.65" stop-color="#0b72f0"/>
+      <stop offset="1" stop-color="#0354c4"/>
+    </linearGradient>
+    <linearGradient id="gm-scr" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#3c3a3b"/>
+      <stop offset="0.16" stop-color="#7c7a7b"/>
+      <stop offset="0.40" stop-color="#4e4c4d"/>
+      <stop offset="0.68" stop-color="#605e5f"/>
+      <stop offset="1" stop-color="#969494"/>
+    </linearGradient>
+    <linearGradient id="gm-pan" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#70a8ea"/>
+      <stop offset="0.24" stop-color="#2b84ee"/>
+      <stop offset="0.72" stop-color="#046de8"/>
+      <stop offset="1" stop-color="#0050bd"/>
+    </linearGradient>
+    <linearGradient id="gm-base-r" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#ff4d4d"/>
+      <stop offset="0.45" stop-color="#e02424"/>
+      <stop offset="0.82" stop-color="#ff9898"/>
+      <stop offset="1" stop-color="#ffd0d0"/>
+    </linearGradient>
+    <radialGradient id="gm-ball" cx="0.38" cy="0.32" r="0.62">
+      <stop offset="0" stop-color="#ffc2c2"/>
+      <stop offset="0.35" stop-color="#ff3434"/>
+      <stop offset="0.78" stop-color="#cc0a0a"/>
+      <stop offset="1" stop-color="#7e0000"/>
+    </radialGradient>
+    <radialGradient id="gm-btn" cx="0.4" cy="0.35" r="0.65">
+      <stop offset="0" stop-color="#ffffa8"/>
+      <stop offset="0.5" stop-color="#ffff1e"/>
+      <stop offset="1" stop-color="#d49e00"/>
+    </radialGradient>
+    <linearGradient id="gm-trim" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#0f0f10"/>
+      <stop offset="0.42" stop-color="#58585a"/>
+      <stop offset="0.58" stop-color="#b4b4b6"/>
+      <stop offset="0.80" stop-color="#1a1a1c"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+  </defs>
+  <!-- Main black upright cabinet silhouette (full width matching PNG x=9..56) -->
+  <path d="M 10.5,0.5 L 13.0,0.5 L 14.0,2.0 L 51.0,2.0 L 52.0,0.5 L 54.5,0.5 L 54.5,39.0 L 56.2,56.0 L 54.8,63.2 L 10.2,63.2 L 8.8,56.0 L 10.5,39.0 Z" fill="#181718"/>
+  <!-- Outer cabinet side highlights -->
+  <line x1="11.2" y1="1.5" x2="11.0" y2="39" stroke="#5a5a5c" stroke-width="0.8" opacity="0.6"/>
+  <line x1="53.8" y1="1.5" x2="54.0" y2="39" stroke="#5a5a5c" stroke-width="0.8" opacity="0.6"/>
+  <!-- Top blue marquee box -->
+  <polygon points="12.6,2.0 52.4,2.0 52.8,12.5 12.2,12.5" fill="url(#gm-marq)"/>
+  <line x1="13.2" y1="3.0" x2="51.8" y2="3.0" stroke="#c2e0ff" stroke-width="1.3" opacity="0.88"/>
+  <!-- Dark horizontal divider below marquee -->
+  <rect x="12.0" y="12.5" width="41.0" height="3.2" fill="#121112"/>
+  <!-- Recessed screen bay (blue side walls + dark monitor) -->
+  <rect x="12.5" y="15.7" width="40.0" height="23.2" fill="#043f91"/>
+  <!-- CRT outer bezel -->
+  <rect x="15.0" y="16.5" width="35.0" height="21.2" rx="2.0" fill="#1c1c1e" stroke="#0848a3" stroke-width="0.8"/>
+  <!-- CRT curved glass screen -->
+  <rect x="16.8" y="17.8" width="31.4" height="18.4" rx="2.0" fill="url(#gm-scr)" stroke="#3d3b3c" stroke-width="0.7"/>
+  <!-- Glossy top highlight band on screen -->
+  <rect x="17.8" y="18.8" width="29.4" height="5.4" rx="1.2" fill="#ffffff" opacity="0.22"/>
+  <!-- Blue control panel deck -->
+  <polygon points="12.5,38.8 52.5,38.8 54.8,57.0 10.2,57.0" fill="url(#gm-pan)"/>
+  <!-- Control panel top lip highlight -->
+  <line x1="13.0" y1="39.6" x2="52.0" y2="39.6" stroke="#b0d4fc" stroke-width="1.3" opacity="0.88"/>
+  <!-- Control panel side border bevels -->
+  <line x1="12.5" y1="38.8" x2="10.2" y2="57.0" stroke="#05459c" stroke-width="1.2"/>
+  <line x1="52.5" y1="38.8" x2="54.8" y2="57.0" stroke="#05459c" stroke-width="1.2"/>
+  <!-- Bottom black trim strip with metallic horizontal reflection -->
+  <polygon points="10.2,57.0 54.8,57.0 53.8,63.2 11.2,63.2" fill="url(#gm-trim)"/>
+  <!-- Arcade Joystick (left) -->
+  <g>
+    <!-- Red/pink glossy circular mounting base -->
+    <ellipse cx="21.0" cy="49.8" rx="4.9" ry="4.6" fill="url(#gm-base-r)" stroke="#a31010" stroke-width="0.5"/>
+    <!-- Inner grey/white collar -->
+    <ellipse cx="21.0" cy="49.2" rx="2.7" ry="2.2" fill="#e6e6e8" stroke="#707275" stroke-width="0.6"/>
+    <ellipse cx="21.0" cy="49.0" rx="1.5" ry="1.2" fill="#46484a"/>
+    <!-- Vertical metallic shaft -->
+    <rect x="19.8" y="42.2" width="2.4" height="7.0" fill="#323438"/>
+    <rect x="20.4" y="42.2" width="0.8" height="7.0" fill="#a2a4a8"/>
+    <!-- Red joystick capsule top -->
+    <ellipse cx="21.0" cy="40.6" rx="3.3" ry="4.4" fill="url(#gm-ball)"/>
+    <ellipse cx="20.0" cy="38.6" rx="1.2" ry="1.7" fill="#ffd8d8" opacity="0.72"/>
+  </g>
+  <!-- Two bright yellow arcade buttons (right) -->
+  <g>
+    <ellipse cx="37.2" cy="52.2" rx="3.4" ry="2.7" fill="#c48a00"/>
+    <ellipse cx="37.2" cy="51.2" rx="3.2" ry="2.4" fill="url(#gm-btn)"/>
+    <ellipse cx="46.2" cy="48.0" rx="3.4" ry="2.7" fill="#c48a00"/>
+    <ellipse cx="46.2" cy="47.0" rx="3.2" ry="2.4" fill="url(#gm-btn)"/>
+  </g>
+</svg>

@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <!-- Green avatar gradients: richer deeper saturated green sides & shoulders matching ref (62,187,44) -->
+    <linearGradient id="ssoc-g-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#177810"/>
+      <stop offset="30%" stop-color="#10680b"/>
+      <stop offset="56%" stop-color="#229614"/>
+      <stop offset="78%" stop-color="#58dc2e"/>
+      <stop offset="100%" stop-color="#48c422"/>
+    </linearGradient>
+    <radialGradient id="ssoc-g-head" cx="44%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#38a626"/>
+      <stop offset="38%" stop-color="#0d630a"/>
+      <stop offset="82%" stop-color="#198810"/>
+      <stop offset="100%" stop-color="#48c234"/>
+    </radialGradient>
+    <radialGradient id="ssoc-g-chest" cx="48%" cy="66%" r="52%">
+      <stop offset="0%" stop-color="#7ef252" stop-opacity="0.94"/>
+      <stop offset="54%" stop-color="#46c81e" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#147a0b" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Red avatar gradients: richer deeper crimson sides & shoulders -->
+    <linearGradient id="ssoc-r-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#781b12"/>
+      <stop offset="30%" stop-color="#841710"/>
+      <stop offset="56%" stop-color="#bc1d1d"/>
+      <stop offset="78%" stop-color="#e63846"/>
+      <stop offset="100%" stop-color="#d22836"/>
+    </linearGradient>
+    <radialGradient id="ssoc-r-head" cx="44%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#b44035"/>
+      <stop offset="38%" stop-color="#66160a"/>
+      <stop offset="82%" stop-color="#9e1c16"/>
+      <stop offset="100%" stop-color="#d23634"/>
+    </radialGradient>
+    <radialGradient id="ssoc-r-chest" cx="48%" cy="66%" r="52%">
+      <stop offset="0%" stop-color="#fc5e6b" stop-opacity="0.9"/>
+      <stop offset="54%" stop-color="#dc2e3e" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#8e1412" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Blue avatar gradients: deeper rich royal-navy shoulders matching ref (60,57,151) on sides! -->
+    <linearGradient id="ssoc-b-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#131f76"/>
+      <stop offset="30%" stop-color="#0e166a"/>
+      <stop offset="58%" stop-color="#1c3ca8"/>
+      <stop offset="80%" stop-color="#4482e8"/>
+      <stop offset="100%" stop-color="#366fd8"/>
+    </linearGradient>
+    <radialGradient id="ssoc-b-head" cx="44%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#32489e"/>
+      <stop offset="38%" stop-color="#0c1262"/>
+      <stop offset="82%" stop-color="#173196"/>
+      <stop offset="100%" stop-color="#3e64c4"/>
+    </radialGradient>
+    <radialGradient id="ssoc-b-chest" cx="48%" cy="66%" r="50%">
+      <stop offset="0%" stop-color="#609ef8" stop-opacity="0.92"/>
+      <stop offset="52%" stop-color="#306ad8" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#142d8e" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Shared glossy highlights (more subtle on shoulders so they don't wash out saturated colors!) -->
+    <radialGradient id="ssoc-spec" cx="50%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ssoc-rim-sh" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52"/>
+      <stop offset="52%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Exact avatar silhouette from pixel scan:
+         Blue top y=13.5, Head widest y=19..25 (y_loc=5.5..11.5, rx=7.8),
+         Neck y=33..37 (y_loc=19.5..23.5, rx=4.9),
+         Shoulders flare at y=39..43 (y_loc=25.5..29.5) to rx=16.5,
+         Straight sides down to y=53 (y_loc=39.5), bottom curve y=56.5 (y_loc=43.0) -->
+    <path id="ssoc-bust" d="M 0,0 C 5.5,0 7.8,3.4 7.8,8.8 C 7.8,13.6 6.4,17.0 5.0,19.4 C 4.7,20.8 4.7,22.4 5.2,24.0 C 8.0,26.0 14.0,27.2 15.6,30.0 C 16.5,31.8 16.8,35.2 16.5,38.8 C 16.2,40.8 10.2,42.8 0,42.8 C -10.2,42.8 -16.2,40.8 -16.5,38.8 C -16.8,35.2 -16.5,31.8 -15.6,30.0 C -14.0,27.2 -8.0,26.0 -5.2,24.0 C -4.7,22.4 -4.7,20.8 -5.0,19.4 C -6.4,17.0 -7.8,13.6 -7.8,8.8 C -7.8,3.4 -5.5,0 0,0 Z"/>
+  </defs>
+
+  <!-- BACK-LEFT: GREEN AVATAR (cx=16.0, y=8.4..46.4) -->
+  <g transform="translate(16.0, 8.4) scale(0.90, 0.89)">
+    <use href="#ssoc-bust" fill="url(#ssoc-g-body)"/>
+    <ellipse cx="0" cy="9.8" rx="7.5" ry="9.4" fill="url(#ssoc-g-head)"/>
+    <ellipse cx="0" cy="35.4" rx="14.2" ry="6.8" fill="url(#ssoc-g-chest)"/>
+    <ellipse cx="-2.4" cy="4.0" rx="3.2" ry="3.5" fill="url(#ssoc-spec)" transform="rotate(-18 -2.4 4.0)"/>
+    <path d="M-14.2,31.4 C-12.8,28.4 -8.2,27.0 -5.4,25.6 C-7.0,28.2 -10.8,30.0 -13.6,33.2 Z" fill="url(#ssoc-rim-sh)"/>
+    <path d="M14.2,31.4 C12.8,28.4 8.2,27.0 5.4,25.6 C7.0,28.2 10.8,30.0 13.6,33.2 Z" fill="url(#ssoc-rim-sh)" opacity="0.45"/>
+    <path d="M-6.2,7.4 C-6.4,11.8 -5.2,15.8 -3.4,18.0 C-4.6,15.4 -5.2,11.6 -5.0,7.4 Z" fill="#98f484" opacity="0.38"/>
+  </g>
+
+  <!-- BACK-RIGHT: RED AVATAR (cx=48.0, y=8.5..46.5) -->
+  <g transform="translate(48.0, 8.5) scale(0.90, 0.89)">
+    <use href="#ssoc-bust" fill="url(#ssoc-r-body)"/>
+    <ellipse cx="0" cy="9.8" rx="7.5" ry="9.4" fill="url(#ssoc-r-head)"/>
+    <ellipse cx="0" cy="35.4" rx="14.2" ry="6.8" fill="url(#ssoc-r-chest)"/>
+    <ellipse cx="-2.4" cy="4.0" rx="3.2" ry="3.5" fill="url(#ssoc-spec)" transform="rotate(-18 -2.4 4.0)"/>
+    <path d="M-14.2,31.4 C-12.8,28.4 -8.2,27.0 -5.4,25.6 C-7.0,28.2 -10.8,30.0 -13.6,33.2 Z" fill="url(#ssoc-rim-sh)"/>
+    <path d="M14.2,31.4 C12.8,28.4 8.2,27.0 5.4,25.6 C7.0,28.2 10.8,30.0 13.6,33.2 Z" fill="url(#ssoc-rim-sh)" opacity="0.45"/>
+    <path d="M-6.2,7.4 C-6.4,11.8 -5.2,15.8 -3.4,18.0 C-4.6,15.4 -5.2,11.6 -5.0,7.4 Z" fill="#ff9898" opacity="0.38"/>
+  </g>
+
+  <!-- FRONT-CENTER: BLUE AVATAR (cx=30.8, y=13.5..56.5) -->
+  <g transform="translate(30.8, 13.5) scale(1.01, 1.005)">
+    <use href="#ssoc-bust" fill="url(#ssoc-b-body)"/>
+    <ellipse cx="0" cy="9.8" rx="7.5" ry="9.4" fill="url(#ssoc-b-head)"/>
+    <ellipse cx="0" cy="35.4" rx="14.2" ry="6.8" fill="url(#ssoc-b-chest)"/>
+    <ellipse cx="-2.4" cy="4.0" rx="3.2" ry="3.5" fill="url(#ssoc-spec)" transform="rotate(-18 -2.4 4.0)"/>
+    <path d="M-14.2,31.4 C-12.8,28.4 -8.2,27.0 -5.4,25.6 C-7.0,28.2 -10.8,30.0 -13.6,33.2 Z" fill="url(#ssoc-rim-sh)"/>
+    <path d="M14.2,31.4 C12.8,28.4 8.2,27.0 5.4,25.6 C7.0,28.2 10.8,30.0 13.6,33.2 Z" fill="url(#ssoc-rim-sh)" opacity="0.45"/>
+    <path d="M-6.2,7.4 C-6.4,11.8 -5.2,15.8 -3.4,18.0 C-4.6,15.4 -5.2,11.6 -5.0,7.4 Z" fill="#82aeff" opacity="0.4"/>
+    <path d="M6.2,7.4 C6.4,11.8 5.2,15.8 3.4,18.0 C4.6,15.4 5.2,11.6 5.0,7.4 Z" fill="#648ee8" opacity="0.26"/>
+  </g>
+</svg>

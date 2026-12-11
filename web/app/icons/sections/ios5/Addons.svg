@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ad-sh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#000" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ad-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#dde3ec"/>
+      <stop offset="0.5" stop-color="#eaeef4"/>
+      <stop offset="1" stop-color="#dce2eb"/>
+    </linearGradient>
+    <linearGradient id="ad-insh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c8c9ca"/>
+      <stop offset="0.6" stop-color="#dedfe1"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="ad-g1" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#eef4f9"/>
+      <stop offset="0.4" stop-color="#dbe6f0"/>
+      <stop offset="0.75" stop-color="#b6cadc"/>
+      <stop offset="1" stop-color="#89a3ba"/>
+    </linearGradient>
+    <linearGradient id="ad-g1-rim" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#c6d6e4"/>
+      <stop offset="0.55" stop-color="#96afc4"/>
+      <stop offset="1" stop-color="#69849c"/>
+    </linearGradient>
+    <linearGradient id="ad-g1-hole" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#6b859d"/>
+      <stop offset="0.5" stop-color="#a5bcd0"/>
+      <stop offset="1" stop-color="#ebf2f8"/>
+    </linearGradient>
+    <linearGradient id="ad-g2" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#edf5fa"/>
+      <stop offset="0.45" stop-color="#cfe0ee"/>
+      <stop offset="1" stop-color="#87a2ba"/>
+    </linearGradient>
+    <clipPath id="ad-pane">
+      <rect x="6" y="11" width="53" height="40"/>
+    </clipPath>
+  </defs>
+  <!-- Drop shadow -->
+  <rect x="4" y="54" width="56" height="3.2" rx="1.2" fill="url(#ad-sh)"/>
+  <!-- Outer window frame (shifted up 2px vs Blanks) -->
+  <rect x="3" y="6" width="59" height="48" rx="1" fill="#879caa"/>
+  <rect x="4" y="7" width="57" height="46" fill="#edf0f5"/>
+  <rect x="4" y="7" width="57" height="3" fill="url(#ad-top)"/>
+  <rect x="4" y="9" width="57" height="1" fill="#f3f5f9"/>
+  <rect x="4" y="52" width="57" height="1" fill="#e5eaf0"/>
+  <!-- Inner grey border -->
+  <rect x="5" y="10" width="55" height="42" fill="#7b7c7d"/>
+  <!-- White content pane -->
+  <rect x="6" y="11" width="53" height="40" fill="#ffffff"/>
+  <rect x="6" y="11" width="53" height="2.4" fill="url(#ad-insh)"/>
+  <!-- Titlebar window buttons -->
+  <g>
+    <rect x="47" y="6.5" width="4" height="2.5" fill="#879caa"/>
+    <rect x="48" y="7" width="2.8" height="1.2" fill="#f2f4f8"/>
+    <rect x="51" y="6.5" width="4" height="2.5" fill="#879caa"/>
+    <rect x="52" y="7" width="2.8" height="1.2" fill="#f2f4f8"/>
+    <rect x="55" y="6.5" width="4.5" height="2.5" fill="#879caa"/>
+    <rect x="56" y="7" width="2.8" height="1.2" fill="#f2f4f8"/>
+  </g>
+  <!-- Gears inside window pane -->
+  <g clip-path="url(#ad-pane)">
+    <!-- Big gear shadow -->
+    <g transform="translate(0.4,1.2)" opacity="0.28">
+      <path d="M 26.23,17.33 L 26.41,13.65 L 30.59,13.65 L 30.77,17.33 L 34.79,18.99 L 37.53,16.52 L 40.48,19.47 L 38.01,22.21 L 39.67,26.23 L 43.35,26.41 L 43.35,30.59 L 39.67,30.77 L 38.01,34.79 L 40.48,37.53 L 37.53,40.48 L 34.79,38.01 L 30.77,39.67 L 30.59,43.35 L 26.41,43.35 L 26.23,39.67 L 22.21,38.01 L 19.47,40.48 L 16.52,37.53 L 18.99,34.79 L 17.33,30.77 L 13.65,30.59 L 13.65,26.41 L 17.33,26.23 L 18.99,22.21 L 16.52,19.47 L 19.47,16.52 L 22.21,18.99 Z" fill="#4a657d"/>
+      <circle cx="28.5" cy="28.5" r="6.2" fill="#ffffff"/>
+    </g>
+    <!-- Big gear body -->
+    <path d="M 26.23,17.33 L 26.41,13.65 L 30.59,13.65 L 30.77,17.33 L 34.79,18.99 L 37.53,16.52 L 40.48,19.47 L 38.01,22.21 L 39.67,26.23 L 43.35,26.41 L 43.35,30.59 L 39.67,30.77 L 38.01,34.79 L 40.48,37.53 L 37.53,40.48 L 34.79,38.01 L 30.77,39.67 L 30.59,43.35 L 26.41,43.35 L 26.23,39.67 L 22.21,38.01 L 19.47,40.48 L 16.52,37.53 L 18.99,34.79 L 17.33,30.77 L 13.65,30.59 L 13.65,26.41 L 17.33,26.23 L 18.99,22.21 L 16.52,19.47 L 19.47,16.52 L 22.21,18.99 Z" fill="url(#ad-g1)" stroke="url(#ad-g1-rim)" stroke-width="0.9" stroke-linejoin="round"/>
+    <!-- Big gear inner recessed ring -->
+    <circle cx="28.5" cy="28.5" r="9.4" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.65"/>
+    <circle cx="28.5" cy="28.5" r="7.4" fill="url(#ad-g1-hole)"/>
+    <circle cx="28.5" cy="28.5" r="6.0" fill="#ffffff"/>
+
+    <!-- Small gear shadow -->
+    <g transform="translate(0.3,1.0)" opacity="0.28">
+      <path d="M 44.54,35.40 L 45.46,33.14 L 47.67,34.06 L 46.73,36.30 L 48.20,37.77 L 50.44,36.83 L 51.36,39.04 L 49.10,39.96 L 49.10,42.04 L 51.36,42.96 L 50.44,45.17 L 48.20,44.23 L 46.73,45.70 L 47.67,47.94 L 45.46,48.86 L 44.54,46.60 L 42.46,46.60 L 41.54,48.86 L 39.33,47.94 L 40.27,45.70 L 38.80,44.23 L 36.56,45.17 L 35.64,42.96 L 37.90,42.04 L 37.90,39.96 L 35.64,39.04 L 36.56,36.83 L 38.80,37.77 L 40.27,36.30 L 39.33,34.06 L 41.54,33.14 L 42.46,35.40 Z" fill="#4a657d"/>
+      <circle cx="43.5" cy="41.0" r="2.7" fill="#ffffff"/>
+    </g>
+    <!-- Small gear body -->
+    <path d="M 44.54,35.40 L 45.46,33.14 L 47.67,34.06 L 46.73,36.30 L 48.20,37.77 L 50.44,36.83 L 51.36,39.04 L 49.10,39.96 L 49.10,42.04 L 51.36,42.96 L 50.44,45.17 L 48.20,44.23 L 46.73,45.70 L 47.67,47.94 L 45.46,48.86 L 44.54,46.60 L 42.46,46.60 L 41.54,48.86 L 39.33,47.94 L 40.27,45.70 L 38.80,44.23 L 36.56,45.17 L 35.64,42.96 L 37.90,42.04 L 37.90,39.96 L 35.64,39.04 L 36.56,36.83 L 38.80,37.77 L 40.27,36.30 L 39.33,34.06 L 41.54,33.14 L 42.46,35.40 Z" fill="url(#ad-g2)" stroke="url(#ad-g1-rim)" stroke-width="0.8" stroke-linejoin="round"/>
+    <!-- Small gear inner bevel + hole -->
+    <circle cx="43.5" cy="41.0" r="4.5" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.6"/>
+    <circle cx="43.5" cy="41.0" r="3.4" fill="url(#ad-g1-hole)"/>
+    <circle cx="43.5" cy="41.0" r="2.4" fill="#ffffff"/>
+  </g>
+</svg>

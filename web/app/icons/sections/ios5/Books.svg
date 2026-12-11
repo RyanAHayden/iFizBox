@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bk-card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8f8f8"/>
+      <stop offset="0.12" stop-color="#f2f2f2"/>
+      <stop offset="0.55" stop-color="#f7f7f7"/>
+      <stop offset="1" stop-color="#f3f3f3"/>
+    </linearGradient>
+    <linearGradient id="bk-bdr" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bcbcbc"/>
+      <stop offset="0.4" stop-color="#9e9e9e"/>
+      <stop offset="0.88" stop-color="#8c8c8c"/>
+      <stop offset="1" stop-color="#606060"/>
+    </linearGradient>
+    <linearGradient id="bk-page-l" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c4c4c4"/>
+      <stop offset="0.16" stop-color="#efefef"/>
+      <stop offset="0.74" stop-color="#e5e5e5"/>
+      <stop offset="1" stop-color="#adadad"/>
+    </linearGradient>
+    <linearGradient id="bk-page-r" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a8a8a8"/>
+      <stop offset="0.22" stop-color="#f0f0f0"/>
+      <stop offset="0.80" stop-color="#e6e6e6"/>
+      <stop offset="1" stop-color="#bababa"/>
+    </linearGradient>
+    <linearGradient id="bk-rib" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#df1e1e"/>
+      <stop offset="0.45" stop-color="#a50000"/>
+      <stop offset="1" stop-color="#6b0000"/>
+    </linearGradient>
+    <radialGradient id="bk-sh" cx="0.5" cy="0.52" r="0.48">
+      <stop offset="0" stop-color="#808080" stop-opacity="0.28"/>
+      <stop offset="0.7" stop-color="#a0a0a0" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- White document card frame (1px crisp border) -->
+  <rect x="9" y="2" width="46" height="59.5" fill="url(#bk-bdr)"/>
+  <rect x="10" y="3" width="44" height="57.5" fill="#ffffff"/>
+  <rect x="11" y="4" width="42" height="55.5" fill="url(#bk-card)"/>
+  <!-- Soft ambient shadow around book -->
+  <ellipse cx="32" cy="34" rx="22" ry="18" fill="url(#bk-sh)"/>
+  <!-- Outer dark book cover -->
+  <path d="M 11.8,16.2 C 18,15.5 25.5,14.2 31.2,12.8 L 32.8,12.8 C 38.5,14.2 46,15.5 52.2,16.2 L 51.0,47.2 C 44.5,47.5 37.5,46.0 32.6,44.4 L 31.4,44.4 C 26.5,46.0 19.5,47.5 13.0,47.2 Z" fill="#3a3a3a"/>
+  <!-- Inner grey page stack bevel -->
+  <path d="M 13.0,16.8 C 19,16.0 26,14.6 31.2,13.4 L 31.6,43.8 C 26.5,45.2 20,46.4 13.8,46.4 Z" fill="#929292"/>
+  <path d="M 51.0,16.8 C 45,16.0 38,14.6 32.8,13.4 L 32.4,43.8 C 37.5,45.2 44,46.4 50.2,46.4 Z" fill="#929292"/>
+  <!-- Left open page -->
+  <path d="M 14.5,17.2 C 20,16.5 26.5,14.8 31.3,13.6 L 31.7,43.4 C 26.8,44.6 20.5,45.8 15.2,45.8 Z" fill="url(#bk-page-l)"/>
+  <!-- Right open page -->
+  <path d="M 49.5,17.2 C 44,16.5 37.5,14.8 32.7,13.6 L 32.3,43.4 C 37.2,44.6 43.5,45.8 48.8,45.8 Z" fill="url(#bk-page-r)"/>
+  <!-- Page edge highlight lines -->
+  <line x1="13.6" y1="17.2" x2="14.3" y2="45.8" stroke="#dcdcdc" stroke-width="0.9"/>
+  <line x1="50.4" y1="17.2" x2="49.7" y2="45.8" stroke="#dcdcdc" stroke-width="0.9"/>
+  <!-- Simulated text lines on left page -->
+  <g stroke="#9a9a9a" stroke-width="1.1" stroke-linecap="round" opacity="0.65">
+    <path d="M 17.5,20.2 L 28.2,18.8 M 17.5,22.4 L 28.4,21.0 M 17.5,24.6 L 26.4,23.5 M 17.6,27.0 L 28.6,25.7 M 17.7,29.2 L 27.8,28.0 M 17.8,31.4 L 28.6,30.2 M 17.8,33.6 L 26.2,32.6 M 17.9,36.0 L 28.6,34.8 M 18.0,38.2 L 28.0,37.0 M 18.1,40.4 L 27.0,39.4 M 18.2,42.6 L 28.2,41.6"/>
+  </g>
+  <!-- Simulated text lines on right page -->
+  <g stroke="#9a9a9a" stroke-width="1.1" stroke-linecap="round" opacity="0.65">
+    <path d="M 35.8,18.8 L 46.4,20.2 M 35.6,21.0 L 46.4,22.4 M 35.6,23.3 L 44.6,24.4 M 35.4,25.7 L 46.3,27.0 M 35.5,28.0 L 45.8,29.2 M 35.4,30.2 L 46.1,31.4 M 35.6,32.5 L 44.0,33.5 M 35.4,34.8 L 46.0,36.0 M 35.5,37.0 L 45.8,38.2 M 35.6,39.3 L 44.5,40.3 M 35.5,41.6 L 45.6,42.6"/>
+  </g>
+  <!-- Spine crease shadow -->
+  <path d="M 31.2,13.4 L 32.8,13.4 L 33.4,44.0 L 31.4,44.0 Z" fill="#6b6b6b" opacity="0.45"/>
+  <!-- Red bookmark ribbon -->
+  <path d="M 31.4,13.4 L 34.0,13.4 L 35.0,43.0 L 33.5,42.0 L 32.2,43.4 Z" fill="url(#bk-rib)"/>
+  <line x1="32.0" y1="13.8" x2="32.7" y2="42.2" stroke="#f05a5a" stroke-width="0.6" opacity="0.65"/>
+</svg>

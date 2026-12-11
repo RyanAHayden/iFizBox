@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ar-blue-top" x1="0.45" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.15" stop-color="#e3ecfa"/>
+      <stop offset="0.33" stop-color="#a5b7d5"/>
+      <stop offset="0.48" stop-color="#5370a1"/>
+      <stop offset="0.60" stop-color="#203b6b"/>
+      <stop offset="0.78" stop-color="#5d78a6"/>
+      <stop offset="0.92" stop-color="#96aad0"/>
+      <stop offset="1" stop-color="#c3d3ec"/>
+    </linearGradient>
+    <linearGradient id="ar-blue-side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#192c50"/>
+      <stop offset="0.22" stop-color="#4e6a9c"/>
+      <stop offset="0.46" stop-color="#051026"/>
+      <stop offset="0.74" stop-color="#152b54"/>
+      <stop offset="1" stop-color="#040b18"/>
+    </linearGradient>
+    <linearGradient id="ar-blue-rim" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#5f7aa6"/>
+      <stop offset="0.5" stop-color="#233d6d"/>
+      <stop offset="1" stop-color="#d8e3f4"/>
+    </linearGradient>
+    <linearGradient id="ar-green-top" x1="0.05" y1="0.1" x2="0.95" y2="0.85">
+      <stop offset="0" stop-color="#a2e27e"/>
+      <stop offset="0.35" stop-color="#76c84a"/>
+      <stop offset="0.72" stop-color="#409a14"/>
+      <stop offset="1" stop-color="#297007"/>
+    </linearGradient>
+    <linearGradient id="ar-green-side" x1="0" y1="0" x2="1" y2="0.5">
+      <stop offset="0" stop-color="#84cf5c"/>
+      <stop offset="0.45" stop-color="#3c9412"/>
+      <stop offset="1" stop-color="#174c03"/>
+    </linearGradient>
+    <linearGradient id="ar-gloss" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.62" stop-color="#dce7f9" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#9cb0d2" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="ar-left-dark" cx="0.12" cy="0.58" r="0.48">
+      <stop offset="0" stop-color="#061736" stop-opacity="0.82"/>
+      <stop offset="0.65" stop-color="#1d3969" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#4b6899" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Soft drop shadow -->
+  <ellipse cx="31.5" cy="36.2" rx="28" ry="25" fill="#000" opacity="0.22"/>
+  <!-- Blue pie 3D bottom extrusion (thinner, 3.2px) -->
+  <path d="M 4.4,33.0 L 4.4,36.2 A 27.2,24.4 0 0,0 40.2,59.4 L 40.2,56.2 A 27.2,24.4 0 0,1 4.4,33.0 Z" fill="url(#ar-blue-side)"/>
+  <!-- Blue pie inner cut faces -->
+  <path d="M 31.6,31.2 L 58.6,29.5 L 58.6,33.2 L 31.6,34.8 Z" fill="#050b18"/>
+  <path d="M 31.6,31.2 L 40.2,56.2 L 40.2,59.4 L 31.6,34.8 Z" fill="#172848"/>
+  <!-- Blue pie main top face (taller ellipse ry=24.4, cy=33.0) -->
+  <path d="M 31.6,31.2 L 40.2,56.2 A 27.2,24.4 0 1,1 58.6,29.5 Z" fill="url(#ar-blue-top)" stroke="url(#ar-blue-rim)" stroke-width="0.9"/>
+  <!-- Left metallic dark reflection crescent -->
+  <path d="M 31.6,31.2 L 40.2,56.2 A 27.2,24.4 0 1,1 58.6,29.5 Z" fill="url(#ar-left-dark)"/>
+  <!-- Glossy dome highlight on upper half -->
+  <path d="M 7.2,27.5 A 24.8,19.5 0 0,1 55.6,26.5 C 47,30.5 17,31.2 7.2,27.5 Z" fill="url(#ar-gloss)"/>
+  <!-- Bright rim reflection along lower-left curve -->
+  <path d="M 6.0,37.2 A 26.2,23.2 0 0,0 39.4,55.2" fill="none" stroke="#e4eefc" stroke-width="1.5" opacity="0.9"/>
+  <!-- Dark gap between blue pie and green wedge -->
+  <path d="M 31.6,31.4 L 58.6,29.6 L 58.6,33.6 L 32.8,35.2 Z" fill="#030710"/>
+  <!-- Separated Green Wedge -->
+  <!-- Green wedge 3D left cut wall -->
+  <path d="M 33.4,35.0 L 40.6,58.6 L 40.6,62.4 L 33.4,38.8 Z" fill="#4aa41e"/>
+  <!-- Green wedge 3D curved outer wall -->
+  <path d="M 59.5,33.6 L 59.5,37.8 A 26.2,24.0 0 0,1 40.6,62.4 L 40.6,58.6 A 26.2,24.0 0 0,0 59.5,33.6 Z" fill="url(#ar-green-side)"/>
+  <!-- Green wedge top face -->
+  <path d="M 33.4,35.0 L 59.5,33.6 A 26.2,24.0 0 0,1 40.6,58.6 Z" fill="url(#ar-green-top)" stroke="#9be076" stroke-width="0.7"/>
+  <!-- Bright edge highlight on green wedge -->
+  <path d="M 34.4,35.8 L 40.8,57.8 A 25.0,22.8 0 0,0 58.6,34.6" fill="none" stroke="#c8f4ae" stroke-width="0.9" opacity="0.75"/>
+</svg>

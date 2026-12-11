@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="snav-roll" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d8ef9"/>
+      <stop offset="28%" stop-color="#5bb1fc"/>
+      <stop offset="62%" stop-color="#2c92f6"/>
+      <stop offset="90%" stop-color="#0068ec"/>
+      <stop offset="100%" stop-color="#0052c4"/>
+    </linearGradient>
+    <linearGradient id="snav-map" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#3c91de"/>
+      <stop offset="45%" stop-color="#2880d2"/>
+      <stop offset="100%" stop-color="#176cc0"/>
+    </linearGradient>
+    <linearGradient id="snav-curl-lip" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a8cde9"/>
+      <stop offset="42%" stop-color="#d4eaf9"/>
+      <stop offset="100%" stop-color="#5ca4de"/>
+    </linearGradient>
+    <linearGradient id="snav-chrome-side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#585858"/>
+      <stop offset="11%" stop-color="#e0e0e0"/>
+      <stop offset="23%" stop-color="#4c4c4c"/>
+      <stop offset="36%" stop-color="#bcbcbc"/>
+      <stop offset="50%" stop-color="#646464"/>
+      <stop offset="64%" stop-color="#f5f5f5"/>
+      <stop offset="78%" stop-color="#565656"/>
+      <stop offset="90%" stop-color="#e8e8e8"/>
+      <stop offset="100%" stop-color="#444444"/>
+    </linearGradient>
+    <linearGradient id="snav-bezel-top" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#b5afa9"/>
+      <stop offset="28%" stop-color="#f2f2f2"/>
+      <stop offset="55%" stop-color="#7a7b7d"/>
+      <stop offset="82%" stop-color="#e6e6e6"/>
+      <stop offset="100%" stop-color="#606163"/>
+    </linearGradient>
+    <radialGradient id="snav-dial" cx="0.38" cy="0.30" r="0.68">
+      <stop offset="0%" stop-color="#666769"/>
+      <stop offset="48%" stop-color="#3c3d3f"/>
+      <stop offset="85%" stop-color="#222325"/>
+      <stop offset="100%" stop-color="#17181a"/>
+    </radialGradient>
+    <linearGradient id="snav-glass" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="snav-shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="70%" stop-color="#000000" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="snav-map-clip">
+      <polygon points="11.2,16.0 54.0,16.0 56.6,46.6 8.2,46.6"/>
+    </clipPath>
+    <clipPath id="snav-dial-clip">
+      <ellipse cx="43.8" cy="38.2" rx="15.6" ry="9.8"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft shadow beneath map -->
+  <polygon points="4.0,46.4 57.0,46.4 56.0,48.6 5.0,48.6" fill="#082442" opacity="0.3"/>
+
+  <!-- Flat Blueprint Map Sheet (Perspective) -->
+  <polygon points="11.2,16.0 54.0,16.0 56.6,46.6 8.2,46.6" fill="url(#snav-map)"/>
+
+  <!-- Map Contents clipped to sheet -->
+  <g clip-path="url(#snav-map-clip)">
+    <polygon points="11.0,16.0 15.6,16.0 13.4,46.6 8.2,46.6" fill="url(#snav-curl-lip)" opacity="0.88"/>
+    <!-- Blueprint Latitude / Longitude Grid -->
+    <g stroke="#7bc0f7" stroke-width="0.65" stroke-opacity="0.48">
+      <line x1="9" y1="20.4" x2="55" y2="20.4"/>
+      <line x1="9" y1="25.8" x2="56" y2="25.8"/>
+      <line x1="9" y1="31.2" x2="56" y2="31.2"/>
+      <line x1="8" y1="36.6" x2="56" y2="36.6"/>
+      <line x1="8" y1="42.0" x2="57" y2="42.0"/>
+      <line x1="18.0" y1="16" x2="16.2" y2="47"/>
+      <line x1="24.5" y1="16" x2="23.4" y2="47"/>
+      <line x1="31.0" y1="16" x2="30.8" y2="47"/>
+      <line x1="37.5" y1="16" x2="38.2" y2="47"/>
+      <line x1="44.0" y1="16" x2="45.6" y2="47"/>
+      <line x1="50.2" y1="16" x2="52.4" y2="47"/>
+    </g>
+    <!-- Stylized Light Blue-White World Continents -->
+    <g fill="#cde7fa" fill-opacity="0.88">
+      <path d="M12.2 21.0 L21.4 21.0 L20.6 23.8 L17.8 25.0 L17.4 27.6 L14.8 29.2 L12.0 28.8 L11.8 26.0 L14.4 24.8 L12.0 23.0 Z"/>
+      <path d="M15.4 33.0 L19.4 33.6 L21.4 35.8 L19.8 38.6 L17.2 41.2 L15.4 40.4 L15.2 36.8 L14.2 34.4 Z"/>
+      <path d="M24.2 20.6 L28.0 20.8 L27.4 22.8 L24.4 22.2 Z"/>
+      <path d="M27.4 23.6 L33.4 23.2 L38.2 22.8 L45.2 23.2 L52.4 24.2 L51.8 26.8 L47.8 28.2 L42.5 28.4 L36.8 27.4 L31.2 28.4 L26.8 27.6 L26.4 25.4 Z"/>
+      <path d="M25.4 28.6 L31.6 28.6 L32.8 31.6 L29.8 34.6 L26.0 33.2 L24.4 30.8 Z"/>
+    </g>
+    <line x1="11.2" y1="16.5" x2="54.0" y2="16.5" stroke="#80c2f7" stroke-width="0.8" opacity="0.65"/>
+    <line x1="8.2" y1="46.0" x2="56.5" y2="46.0" stroke="#0d4e96" stroke-width="0.9" opacity="0.5"/>
+  </g>
+
+  <!-- Left Rolled Cylinder of Map -->
+  <path d="M8.0 8.0 C9.2 7.2 11.4 7.0 12.6 7.8 L12.4 16.0 L10.2 46.4 C7.8 47.0 4.0 46.6 2.6 45.2 C2.0 44.5 2.0 42.8 2.2 40.4 L5.2 14.0 C5.8 10.6 6.8 8.8 8.0 8.0 Z" fill="url(#snav-roll)"/>
+  <ellipse cx="10.4" cy="8.4" rx="2.0" ry="0.9" fill="#1860b8" opacity="0.55"/>
+  <path d="M2.6 45.2 C3.8 43.4 7.8 43.4 10.0 45.2 C8.6 46.6 4.0 46.6 2.6 45.2 Z" fill="#00449e" opacity="0.65"/>
+
+  <!-- Compass Drop Shadow -->
+  <ellipse cx="43.8" cy="51.6" rx="18.2" ry="4.6" fill="url(#snav-shadow)"/>
+
+  <!-- Compass Metallic Cylindrical Side Wall -->
+  <path d="M25.8 38.2 L25.8 42.4 A18.0 11.6 0 0 0 61.8 42.4 L61.8 38.2 A18.0 11.6 0 0 1 25.8 38.2 Z" fill="url(#snav-chrome-side)"/>
+  <path d="M25.8 42.2 A18.0 11.6 0 0 0 61.8 42.2" fill="none" stroke="#363636" stroke-width="0.9"/>
+
+  <!-- Compass Top Chrome Bezel -->
+  <ellipse cx="43.8" cy="38.2" rx="18.0" ry="11.6" fill="url(#snav-bezel-top)" stroke="#545454" stroke-width="0.6"/>
+  <ellipse cx="43.8" cy="38.2" rx="16.2" ry="10.2" fill="#2c2d2f"/>
+
+  <!-- Compass Dial Face -->
+  <g clip-path="url(#snav-dial-clip)">
+    <ellipse cx="43.8" cy="38.2" rx="15.6" ry="9.8" fill="url(#snav-dial)"/>
+    <!-- Dial Rim Ticks -->
+    <g stroke="#cccecf" stroke-width="0.7" opacity="0.8">
+      <line x1="43.8" y1="28.8" x2="43.8" y2="31.0"/>
+      <line x1="43.8" y1="45.4" x2="43.8" y2="47.6"/>
+      <line x1="29.0" y1="38.2" x2="31.8" y2="38.2"/>
+      <line x1="55.8" y1="38.2" x2="58.6" y2="38.2"/>
+      <line x1="33.6" y1="32.0" x2="35.2" y2="33.2"/>
+      <line x1="54.0" y1="32.0" x2="52.4" y2="33.2"/>
+      <line x1="33.6" y1="44.4" x2="35.2" y2="43.2"/>
+      <line x1="54.0" y1="44.4" x2="52.4" y2="43.2"/>
+    </g>
+    <!-- Crisp 8-Point Compass Rose Star -->
+    <polygon points="43.8,31.0 45.2,37.0 52.8,38.2 45.2,39.4 43.8,45.4 42.4,39.4 34.8,38.2 42.4,37.0" fill="#b4b6b8" opacity="0.68"/>
+    <polygon points="38.4,34.6 43.8,37.4 49.2,34.6 45.0,38.2 49.2,41.8 43.8,39.0 38.4,41.8 42.6,38.2" fill="#9a9c9e" opacity="0.5"/>
+    <polygon points="43.8,31.0 45.2,37.0 43.8,38.2" fill="#f0f0f0" opacity="0.82"/>
+    <polygon points="52.8,38.2 45.2,39.4 43.8,38.2" fill="#dedfe0" opacity="0.72"/>
+    <!-- Compass Needle -->
+    <polygon points="38.2,33.4 44.8,37.4 42.8,39.0" fill="#f23c26"/>
+    <polygon points="38.2,33.4 43.8,38.2 42.8,39.0" fill="#c72212"/>
+    <polygon points="49.4,43.0 44.8,37.4 42.8,39.0" fill="#f6f7f8"/>
+    <polygon points="49.4,43.0 43.8,38.2 44.8,37.4" fill="#b8babc"/>
+    <circle cx="43.8" cy="38.2" r="1.35" fill="#ebebeb" stroke="#424242" stroke-width="0.5"/>
+    <ellipse cx="42.2" cy="33.6" rx="12.8" ry="5.5" fill="url(#snav-glass)"/>
+  </g>
+</svg>

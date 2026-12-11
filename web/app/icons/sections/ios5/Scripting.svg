@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <clipPath id="sscr-card-clip">
+      <rect x="10.0" y="3.0" width="43.5" height="57.5"/>
+    </clipPath>
+
+    <!-- Page background -->
+    <linearGradient id="sscr-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fcfcfc"/>
+      <stop offset="35%" stop-color="#f6f6f6"/>
+      <stop offset="76%" stop-color="#f1f1f1"/>
+      <stop offset="100%" stop-color="#eee8e8"/>
+    </linearGradient>
+
+    <!-- Ghost cube top-right -->
+    <linearGradient id="sscr-ghost-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#e7f3fd" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="sscr-ghost-side" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e8f4fc" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#dcebf8" stop-opacity="0.5"/>
+    </linearGradient>
+
+    <!-- Soft floor reflections -->
+    <radialGradient id="sscr-refl-r" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#e26e6e" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#eda8a8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f4d4d4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sscr-refl-g" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#64ba50" stop-opacity="0.3"/>
+      <stop offset="55%" stop-color="#98d88a" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#d0ecd0" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Red cube -->
+    <linearGradient id="sscr-r-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f9a49c"/>
+      <stop offset="52%" stop-color="#ee6862"/>
+      <stop offset="100%" stop-color="#d83838"/>
+    </linearGradient>
+    <linearGradient id="sscr-r-left" x1="0%" y1="10%" x2="100%" y2="90%">
+      <stop offset="0%" stop-color="#db6868"/>
+      <stop offset="42%" stop-color="#d41e1e"/>
+      <stop offset="100%" stop-color="#eb1818"/>
+    </linearGradient>
+    <linearGradient id="sscr-r-right" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d6181c"/>
+      <stop offset="52%" stop-color="#ba1c24"/>
+      <stop offset="100%" stop-color="#960e18"/>
+    </linearGradient>
+
+    <!-- Green cube -->
+    <linearGradient id="sscr-g-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9ce084"/>
+      <stop offset="52%" stop-color="#64c848"/>
+      <stop offset="100%" stop-color="#42ad2a"/>
+    </linearGradient>
+    <linearGradient id="sscr-g-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#58b44c"/>
+      <stop offset="52%" stop-color="#34981c"/>
+      <stop offset="100%" stop-color="#20740e"/>
+    </linearGradient>
+    <linearGradient id="sscr-g-right" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5cd03c"/>
+      <stop offset="48%" stop-color="#3eb21e"/>
+      <stop offset="100%" stop-color="#248a10"/>
+    </linearGradient>
+
+    <!-- Blue cube -->
+    <linearGradient id="sscr-b-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#bce4ff"/>
+      <stop offset="52%" stop-color="#84cdfe"/>
+      <stop offset="100%" stop-color="#56b4f6"/>
+    </linearGradient>
+    <linearGradient id="sscr-b-left" x1="0%" y1="10%" x2="100%" y2="90%">
+      <stop offset="0%" stop-color="#8ec6f0"/>
+      <stop offset="52%" stop-color="#60b6f4"/>
+      <stop offset="100%" stop-color="#52bafe"/>
+    </linearGradient>
+    <linearGradient id="sscr-b-right" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60bafa"/>
+      <stop offset="55%" stop-color="#4ea4e4"/>
+      <stop offset="100%" stop-color="#347ac0"/>
+    </linearGradient>
+
+    <linearGradient id="sscr-gloss" x1="0%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.46"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="sscr-blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.3"/>
+    </filter>
+  </defs>
+
+  <!-- Exact pass-2 border/drop-shadow matching ref alpha at x=9,54 y=2,61 -->
+  <rect x="9.1" y="2.1" width="45.3" height="59.3" fill="#4f4f4f" opacity="0.48"/>
+  <rect x="9.6" y="2.6" width="44.3" height="58.3" fill="#ffffff"/>
+
+  <g clip-path="url(#sscr-card-clip)">
+    <rect x="10.0" y="3.0" width="43.5" height="57.5" fill="url(#sscr-bg)"/>
+
+    <!-- Ghost cube top-right -->
+    <g opacity="0.9">
+      <polygon points="44.5,12.5 34.5,15.0 44.5,17.5 54.5,15.0" fill="url(#sscr-ghost-top)"/>
+      <polygon points="34.5,15.0 44.5,17.5 44.5,31.2 34.5,28.8" fill="url(#sscr-ghost-side)"/>
+      <polygon points="44.5,17.5 54.5,15.0 54.5,28.8 44.5,31.2" fill="url(#sscr-ghost-side)" opacity="0.88"/>
+    </g>
+
+    <!-- Softer floor reflections -->
+    <ellipse cx="22.0" cy="52.5" rx="13.8" ry="8.0" fill="url(#sscr-refl-r)"/>
+    <ellipse cx="42.5" cy="54.2" rx="13.6" ry="7.8" fill="url(#sscr-refl-g)"/>
+    <polygon points="13.8,45.5 22.8,47.8 31.2,45.5 31.2,55.5 22.8,57.8 13.8,55.5" fill="#e27a7a" opacity="0.16" filter="url(#sscr-blur)"/>
+    <polygon points="32.0,47.4 41.2,49.6 50.6,47.4 50.6,57.5 41.2,59.8 32.0,57.5" fill="#52b43a" opacity="0.13" filter="url(#sscr-blur)"/>
+
+    <!-- Ground contact shadows -->
+    <polygon points="13.2,44.8 22.8,47.8 31.4,45.2 22.8,42.5" fill="#700b0b" opacity="0.34" filter="url(#sscr-blur)"/>
+    <polygon points="31.6,46.8 41.2,49.8 50.8,47.2 41.2,44.5" fill="#0d4a05" opacity="0.34" filter="url(#sscr-blur)"/>
+
+    <!-- RED CUBE -->
+    <g>
+      <polygon points="22.8,29.3 13.8,31.4 22.8,33.6 31.2,31.4" fill="url(#sscr-r-top)"/>
+      <polygon points="13.8,31.4 22.8,33.6 22.8,47.0 13.8,44.6" fill="url(#sscr-r-left)"/>
+      <polygon points="22.8,33.6 31.2,31.4 31.2,44.6 22.8,47.0" fill="url(#sscr-r-right)"/>
+      <polygon points="14.2,31.7 22.4,33.8 22.4,39.4 14.2,37.4" fill="url(#sscr-gloss)"/>
+      <polyline points="13.8,31.4 22.8,33.6 31.2,31.4" fill="none" stroke="#ffbfb8" stroke-width="0.65" opacity="0.8"/>
+      <line x1="22.8" y1="33.6" x2="22.8" y2="46.8" stroke="#ff6c6a" stroke-width="0.8" opacity="0.8"/>
+      <line x1="14.0" y1="44.5" x2="22.8" y2="46.9" stroke="#78070a" stroke-width="0.7" opacity="0.6"/>
+      <line x1="22.8" y1="46.9" x2="31.0" y2="44.5" stroke="#660508" stroke-width="0.7" opacity="0.6"/>
+    </g>
+
+    <!-- GREEN CUBE -->
+    <g>
+      <polygon points="41.2,31.3 32.0,33.4 41.2,35.6 50.6,33.4" fill="url(#sscr-g-top)"/>
+      <polygon points="32.0,33.4 41.2,35.6 41.2,49.0 32.0,46.6" fill="url(#sscr-g-left)"/>
+      <polygon points="41.2,35.6 50.6,33.4 50.6,46.6 41.2,49.0" fill="url(#sscr-g-right)"/>
+      <polygon points="32.4,33.7 40.8,35.8 40.8,41.6 32.4,39.5" fill="url(#sscr-gloss)"/>
+      <polygon points="41.6,35.8 50.2,33.7 50.2,39.8 41.6,41.8" fill="#92f078" opacity="0.28"/>
+      <polyline points="32.0,33.4 41.2,35.6 50.6,33.4" fill="none" stroke="#c4f4b2" stroke-width="0.7" opacity="0.82"/>
+      <line x1="41.2" y1="35.6" x2="41.2" y2="48.8" stroke="#76e85e" stroke-width="0.8" opacity="0.8"/>
+      <line x1="32.2" y1="46.5" x2="41.2" y2="48.9" stroke="#104f05" stroke-width="0.7" opacity="0.62"/>
+      <line x1="41.2" y1="48.9" x2="50.4" y2="46.5" stroke="#0c4304" stroke-width="0.7" opacity="0.62"/>
+    </g>
+
+    <!-- Soft shadow cast by Blue cube onto Red & Green -->
+    <polygon points="23.2,31.2 32.5,34.0 42.0,31.4 32.5,29.2" fill="#184a78" opacity="0.26" filter="url(#sscr-blur)"/>
+
+    <!-- BLUE CUBE -->
+    <g>
+      <polygon points="32.5,16.8 23.0,18.9 32.5,21.0 42.2,18.9" fill="url(#sscr-b-top)"/>
+      <polygon points="23.0,18.9 32.5,21.0 32.5,33.2 23.0,31.1" fill="url(#sscr-b-left)"/>
+      <polygon points="32.5,21.0 42.2,18.9 42.2,31.1 32.5,33.2" fill="url(#sscr-b-right)"/>
+      <polygon points="23.4,19.2 32.1,21.2 32.1,26.8 23.4,24.8" fill="url(#sscr-gloss)"/>
+      <polygon points="32.9,21.2 41.8,19.2 41.8,24.8 32.9,26.8" fill="#b4e4ff" opacity="0.28"/>
+      <polyline points="23.0,18.9 32.5,21.0 42.2,18.9" fill="none" stroke="#e4f6ff" stroke-width="0.75" opacity="0.9"/>
+      <line x1="32.5" y1="21.0" x2="32.5" y2="33.0" stroke="#92d8ff" stroke-width="0.9" opacity="0.85"/>
+      <line x1="23.2" y1="31.0" x2="32.5" y2="33.1" stroke="#1860b0" stroke-width="0.65" opacity="0.54"/>
+      <line x1="32.5" y1="33.1" x2="42.0" y2="31.0" stroke="#14529e" stroke-width="0.65" opacity="0.54"/>
+    </g>
+  </g>
+
+  <rect x="9.9" y="2.9" width="43.7" height="57.7" fill="none" stroke="#ffffff" stroke-width="0.7"/>
+</svg>

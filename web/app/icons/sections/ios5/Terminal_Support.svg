@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="strm-bezel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c9caca"/>
+      <stop offset="18%" stop-color="#e6e7e8"/>
+      <stop offset="50%" stop-color="#f0f1f1"/>
+      <stop offset="82%" stop-color="#d2d3d4"/>
+      <stop offset="100%" stop-color="#b1b2b3"/>
+    </linearGradient>
+    <linearGradient id="strm-chin" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cfd0d1"/>
+      <stop offset="22%" stop-color="#ececed"/>
+      <stop offset="68%" stop-color="#dcdedd"/>
+      <stop offset="100%" stop-color="#aeb0b1"/>
+    </linearGradient>
+    <linearGradient id="strm-scr-bot" x1="0.42" y1="0" x2="0.58" y2="1">
+      <stop offset="0%" stop-color="#010101"/>
+      <stop offset="44%" stop-color="#050505"/>
+      <stop offset="62%" stop-color="#1e1e1e"/>
+      <stop offset="84%" stop-color="#444444"/>
+      <stop offset="100%" stop-color="#5d5d5d"/>
+    </linearGradient>
+    <linearGradient id="strm-scr-gloss" x1="0.1" y1="0" x2="0.55" y2="1">
+      <stop offset="0%" stop-color="#5d5d5d"/>
+      <stop offset="50%" stop-color="#454545"/>
+      <stop offset="100%" stop-color="#2c2c2c"/>
+    </linearGradient>
+    <linearGradient id="strm-neck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020202"/>
+      <stop offset="30%" stop-color="#1d1d1d"/>
+      <stop offset="65%" stop-color="#424242"/>
+      <stop offset="88%" stop-color="#2d2d2d"/>
+      <stop offset="100%" stop-color="#555555"/>
+    </linearGradient>
+    <linearGradient id="strm-base" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#868788"/>
+      <stop offset="20%" stop-color="#bfc0c1"/>
+      <stop offset="50%" stop-color="#f7f7f8"/>
+      <stop offset="80%" stop-color="#babbbc"/>
+      <stop offset="100%" stop-color="#848586"/>
+    </linearGradient>
+    <linearGradient id="strm-rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8e8f90"/>
+      <stop offset="22%" stop-color="#d2d3d4"/>
+      <stop offset="50%" stop-color="#f8f8f9"/>
+      <stop offset="78%" stop-color="#cecfd0"/>
+      <stop offset="100%" stop-color="#8c8d8e"/>
+    </linearGradient>
+    <radialGradient id="strm-glow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="55%" stop-color="#e4e4e4" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#d4d4d4" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="strm-scr-clip">
+      <rect x="7.4" y="6.3" width="48.6" height="33.4"/>
+    </clipPath>
+  </defs>
+
+  <!-- Soft outer reflection/glow around base -->
+  <ellipse cx="31.5" cy="57.2" rx="18.6" ry="4.4" fill="url(#strm-glow)"/>
+
+  <!-- Stand base outer metallic oval -->
+  <ellipse cx="31.5" cy="54.0" rx="16.5" ry="3.9" fill="#929394"/>
+  <ellipse cx="31.5" cy="53.4" rx="16.0" ry="3.5" fill="url(#strm-base)"/>
+  <!-- Inner dark shadow dish on stand -->
+  <ellipse cx="31.5" cy="52.6" rx="11.2" ry="2.3" fill="#464646"/>
+  <ellipse cx="31.5" cy="52.4" rx="8.4" ry="1.8" fill="#2a2a2a"/>
+  <!-- Front rim on stand (bright in center, darker grey at left/right edges) -->
+  <path d="M 16.4 54.6 A 15.8 3.5 0 0 0 46.6 54.6" fill="none" stroke="url(#strm-rim)" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Darker lower rim shadow at y=57 -->
+  <path d="M 18.4 56.5 A 15.2 3.2 0 0 0 44.6 56.5" fill="none" stroke="#98999a" stroke-width="1.2" stroke-linecap="round" opacity="0.92"/>
+
+  <!-- Monitor neck -->
+  <path d="M 26.2 44.3 L 36.7 44.3 L 37.2 51.4 Q 38.4 53.0 39.2 53.6 Q 31.5 54.8 23.8 53.6 Q 24.6 53.0 25.8 51.4 Z" fill="url(#strm-neck)"/>
+  <line x1="26.5" y1="45.5" x2="26.2" y2="51.2" stroke="#4f4f4f" stroke-width="0.7" opacity="0.7"/>
+
+  <!-- Monitor outer body -->
+  <rect x="4.0" y="2.2" width="55.9" height="42.6" rx="0.8" ry="0.8" fill="url(#strm-bezel)"/>
+  <rect x="4.4" y="40.3" width="55.1" height="4.3" fill="url(#strm-chin)"/>
+  <rect x="4.5" y="2.8" width="54.9" height="1.7" fill="#ffffff" opacity="0.45"/>
+
+  <!-- Screen dark recessed frame -->
+  <rect x="6.7" y="5.6" width="50.1" height="34.8" fill="#3a3a3a"/>
+
+  <!-- Screen contents -->
+  <g clip-path="url(#strm-scr-clip)">
+    <rect x="7.4" y="6.3" width="48.6" height="33.4" fill="url(#strm-scr-bot)"/>
+    <rect x="44" y="22" width="13" height="18" fill="#000000" opacity="0.22"/>
+    <polygon points="7.4,6.3 55.3,6.3 7.4,38.4" fill="url(#strm-scr-gloss)"/>
+    <polygon points="7.4,24 27,24 7.4,39.7" fill="#464646" opacity="0.35"/>
+
+    <!-- Terminal prompt > and cursor dot -->
+    <path d="M 11.8 13.0 L 18.8 16.6 L 11.8 20.3" fill="none" stroke="#f5f5f5" stroke-width="1.85" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <rect x="22.1" y="21.9" width="1.9" height="1.8" fill="#ebebeb"/>
+  </g>
+
+  <rect x="6.8" y="5.7" width="49.9" height="34.6" fill="none" stroke="#c8c8c8" stroke-width="0.6" opacity="0.65"/>
+</svg>

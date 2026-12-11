@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <radialGradient id="puik-sphere" cx="50%" cy="62%" r="58%" fx="50%" fy="88%">
+      <stop offset="0%" stop-color="#7685ae"/>
+      <stop offset="30%" stop-color="#3a4870"/>
+      <stop offset="68%" stop-color="#19254b"/>
+      <stop offset="100%" stop-color="#0b1538"/>
+    </radialGradient>
+    <linearGradient id="puik-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c3d0f5" stop-opacity="0.94"/>
+      <stop offset="28%" stop-color="#96a3c9" stop-opacity="0.82"/>
+      <stop offset="72%" stop-color="#5a6991" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#36446b" stop-opacity="0.24"/>
+    </linearGradient>
+    <radialGradient id="puik-bottom-glow" cx="50%" cy="92%" r="48%">
+      <stop offset="0%" stop-color="#8594bd" stop-opacity="0.86"/>
+      <stop offset="52%" stop-color="#505f88" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#1a264d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="puik-apple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="40%" stop-color="#f1f4f6"/>
+      <stop offset="100%" stop-color="#e7ebee"/>
+    </linearGradient>
+    <linearGradient id="puik-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7680a2" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#2a375d" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#5c759d" stop-opacity="0.8"/>
+    </linearGradient>
+    <clipPath id="puik-clip">
+      <circle cx="16.0" cy="16.0" r="14.88"/>
+    </clipPath>
+  </defs>
+  <!-- Main sphere -->
+  <g clip-path="url(#puik-clip)">
+    <circle cx="16.0" cy="16.0" r="14.95" fill="url(#puik-sphere)"/>
+    <!-- Subtle dark equatorial band on left/right sides -->
+    <ellipse cx="16.0" cy="17.8" rx="15.5" ry="3.8" fill="#0b163b" opacity="0.30"/>
+    <!-- Bottom bounce light reflection -->
+    <ellipse cx="16.0" cy="27.2" rx="10.8" ry="5.5" fill="url(#puik-bottom-glow)"/>
+    <!-- Upper curved glass dome gloss -->
+    <path d="M 0,0 L 32,0 L 32,14.6 C 24,18.2 8,18.2 0,14.6 Z" fill="url(#puik-gloss)"/>
+    <!-- Top rim inner bright highlight -->
+    <path d="M 7.5,3.2 A 14.0,14.0 0 0,1 24.5,3.2" fill="none" stroke="#cbd8f9" stroke-width="1.0" opacity="0.52"/>
+    <!-- White whole apple silhouette -->
+    <!-- Stem curving up-left -->
+    <path d="M 15.6,12.1 C 15.1,10.4 14.0,9.1 12.1,8.1 L 12.6,7.6 C 14.7,8.7 15.8,10.2 16.2,12.0 Z" fill="#cfd6e3"/>
+    <!-- Leaf pointing up-right -->
+    <path d="M 15.7,10.2 C 15.7,8.0 17.5,6.0 20.1,5.7 C 20.2,8.4 18.6,10.2 15.7,10.2 Z" fill="#ffffff"/>
+    <!-- Apple fruit body -->
+    <path d="
+      M 15.8,12.2
+      C 14.5,11.5 11.5,11.5 10.0,13.0
+      C 8.5,14.5 8.4,17.6 9.5,20.0
+      C 10.4,21.9 12.2,23.5 14.2,23.4
+      C 15.0,23.3 15.4,22.9 15.8,22.9
+      C 16.2,22.9 16.6,23.3 17.4,23.4
+      C 19.4,23.5 21.2,21.9 22.1,20.0
+      C 23.2,17.6 23.1,14.5 21.6,13.0
+      C 20.1,11.5 17.1,11.5 15.8,12.2 Z" fill="url(#puik-apple)"/>
+  </g>
+  <!-- Crisp subtle outer rim -->
+  <circle cx="16.0" cy="16.0" r="14.85" fill="none" stroke="url(#puik-rim)" stroke-width="0.45"/>
+</svg>

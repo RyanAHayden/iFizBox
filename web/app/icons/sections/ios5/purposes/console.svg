@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="pcon-bezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6f7f7"/>
+      <stop offset="9%" stop-color="#e3e5e6"/>
+      <stop offset="88%" stop-color="#e4e6e7"/>
+      <stop offset="100%" stop-color="#d8dada"/>
+    </linearGradient>
+    <linearGradient id="pcon-bezel-x" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#bababa" stop-opacity="0.45"/>
+      <stop offset="5%" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="90%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="96%" stop-color="#7c7c7c" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#aaaaaa" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="pcon-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050505"/>
+      <stop offset="48%" stop-color="#090909"/>
+      <stop offset="68%" stop-color="#282828"/>
+      <stop offset="89%" stop-color="#535353"/>
+      <stop offset="96%" stop-color="#848484"/>
+      <stop offset="100%" stop-color="#969696"/>
+    </linearGradient>
+    <linearGradient id="pcon-gloss" x1="0.15" y1="0" x2="0.55" y2="1">
+      <stop offset="0%" stop-color="#5a5a5a" stop-opacity="0.92"/>
+      <stop offset="45%" stop-color="#404040" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#373737" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="pcon-shadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#969898" stop-opacity="0.82"/>
+      <stop offset="48%" stop-color="#b8baba" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="pcon-screen-clip">
+      <rect x="3" y="6" width="26" height="18"/>
+    </clipPath>
+  </defs>
+  <!-- Soft drop shadow below bezel -->
+  <rect x="1.1" y="25.9" width="29.8" height="1.2" rx="0.4" fill="url(#pcon-shadow)"/>
+  <ellipse cx="16" cy="27.2" rx="11.5" ry="0.9" fill="#d0d0d0" opacity="0.28"/>
+  <!-- Outer silver/white bezel -->
+  <rect x="1.05" y="4" width="29.9" height="22" rx="0.3" ry="0.3" fill="url(#pcon-bezel)"/>
+  <rect x="1.05" y="4" width="29.9" height="22" rx="0.3" ry="0.3" fill="url(#pcon-bezel-x)"/>
+  <!-- Right inner bevel stripe -->
+  <rect x="29" y="6" width="1" height="18" fill="#8c8c8c" opacity="0.85"/>
+  <!-- Screen content -->
+  <g clip-path="url(#pcon-screen-clip)">
+    <rect x="3" y="6" width="26" height="18" fill="url(#pcon-screen)"/>
+    <!-- Diagonal glossy glass reflection across upper-left -->
+    <path d="M 3,6 L 26.8,6 L 6.0,23.8 L 3,23.8 Z" fill="url(#pcon-gloss)"/>
+    <!-- Dark crisp top/left/right inner screen frame -->
+    <path d="M 3.5,24 L 3.5,6.5 L 28.5,6.5 L 28.5,24" fill="none" stroke="#040404" stroke-width="1.1"/>
+    <!-- Subtle inner bottom bright bounce -->
+    <rect x="3" y="22.9" width="26" height="1.1" fill="#8c8c8c" opacity="0.72"/>
+    <!-- Prompt '>' chevron -->
+    <path d="M 4.4,8.0 L 8.9,10.0 L 8.9,10.9 L 4.4,12.8 L 4.4,11.6 L 7.4,10.4 L 4.4,9.1 Z" fill="#dfdfdf"/>
+    <!-- Underscore / block cursor -->
+    <rect x="10.0" y="12.0" width="2.0" height="2.0" fill="#7d7d7d" opacity="0.9"/>
+  </g>
+</svg>

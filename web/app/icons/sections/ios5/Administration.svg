@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="am-plate" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#f6f6f6"/>
+      <stop offset="0.82" stop-color="#dfdfdf"/>
+      <stop offset="1" stop-color="#cecece"/>
+    </linearGradient>
+    <linearGradient id="am-gloss" x1="0.1" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="am-bdr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c7c7c"/>
+      <stop offset="0.5" stop-color="#969696"/>
+      <stop offset="1" stop-color="#6e6e6e"/>
+    </linearGradient>
+    <linearGradient id="am-top-well" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121111"/>
+      <stop offset="0.6" stop-color="#282526"/>
+      <stop offset="1" stop-color="#555353"/>
+    </linearGradient>
+    <linearGradient id="am-rock-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bababa"/>
+      <stop offset="0.18" stop-color="#dcdcdc"/>
+      <stop offset="0.62" stop-color="#ebebeb"/>
+      <stop offset="0.86" stop-color="#bcbdc0"/>
+      <stop offset="1" stop-color="#a2a4a6"/>
+    </linearGradient>
+    <linearGradient id="am-rock-bot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.66" stop-color="#fdfdfd"/>
+      <stop offset="0.84" stop-color="#d2d2d2"/>
+      <stop offset="1" stop-color="#8f8f90"/>
+    </linearGradient>
+    <radialGradient id="am-screw" cx="0.45" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#454545"/>
+      <stop offset="0.52" stop-color="#8a8a8a"/>
+      <stop offset="0.82" stop-color="#cccccc"/>
+      <stop offset="1" stop-color="#eeeeee" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="am-blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.1"/>
+    </filter>
+    <clipPath id="am-clip">
+      <rect x="3" y="3.5" width="57.5" height="56" rx="1"/>
+    </clipPath>
+  </defs>
+  <!-- Soft outer drop shadow -->
+  <rect x="2.5" y="3.5" width="59" height="57.5" rx="1.5" fill="#000" opacity="0.22"/>
+  <!-- Wall plate outer border -->
+  <rect x="2" y="3" width="58.8" height="56.8" rx="1.2" fill="url(#am-bdr)"/>
+  <!-- Wall plate inner bevel highlight -->
+  <rect x="3" y="4" width="56.8" height="54.8" rx="0.8" fill="#ffffff"/>
+  <!-- Wall plate main face -->
+  <rect x="4" y="5" width="54.8" height="52.8" rx="0.6" fill="url(#am-plate)"/>
+  <!-- Curved glossy top-left reflection across plate -->
+  <path d="M 3,3.5 L 60.5,3.5 L 60.5,20 C 44,20.5 22,31 3,42 Z" fill="url(#am-gloss)" clip-path="url(#am-clip)"/>
+  <!-- Cast shadow from protruding rocker switch onto wall plate -->
+  <path d="M 38.5,22 L 50,33 L 49,54.5 L 25,54.5 L 24.5,51 L 38,50 Z" fill="#3a3a3a" opacity="0.34" filter="url(#am-blur)" clip-path="url(#am-clip)"/>
+  <!-- 4 corner screws -->
+  <g>
+    <circle cx="9.8" cy="10.2" r="2.6" fill="url(#am-screw)"/>
+    <line x1="8.4" y1="10.2" x2="11.2" y2="10.2" stroke="#333" stroke-width="0.8"/>
+    <circle cx="54.2" cy="10.2" r="2.6" fill="url(#am-screw)"/>
+    <line x1="52.8" y1="10.2" x2="55.6" y2="10.2" stroke="#333" stroke-width="0.8"/>
+    <circle cx="9.6" cy="54.5" r="2.6" fill="url(#am-screw)"/>
+    <line x1="8.2" y1="54.5" x2="11.0" y2="54.5" stroke="#333" stroke-width="0.8"/>
+    <circle cx="54.4" cy="54.5" r="2.6" fill="url(#am-screw)"/>
+    <line x1="53.0" y1="54.5" x2="55.8" y2="54.5" stroke="#333" stroke-width="0.8"/>
+  </g>
+  <!-- Outer recessed switch housing rim -->
+  <rect x="22.8" y="13.2" width="17.8" height="37.8" rx="0.6" fill="#c0c0c0"/>
+  <rect x="23.5" y="14" width="16.4" height="36.2" rx="0.4" fill="#242223"/>
+  <!-- Top dark cavity above rocker -->
+  <rect x="24.5" y="14.8" width="14.4" height="6.2" fill="url(#am-top-well)"/>
+  <!-- Side shadows of rocker -->
+  <rect x="24.2" y="20.5" width="1.6" height="31.5" fill="#636364"/>
+  <rect x="37.8" y="20.5" width="2.2" height="32.5" fill="#4f4f50"/>
+  <!-- Rocker switch upper plane -->
+  <rect x="25.8" y="20.8" width="12" height="15.2" fill="url(#am-rock-top)"/>
+  <!-- Rocker switch hinge crease -->
+  <line x1="25.5" y1="36" x2="38.2" y2="36" stroke="#909193" stroke-width="0.9"/>
+  <!-- Rocker switch lower protruding plane -->
+  <rect x="25.8" y="36.2" width="12.2" height="17.3" fill="url(#am-rock-bot)"/>
+  <!-- Soft shadow under bottom edge of rocker -->
+  <rect x="25.5" y="53.2" width="13.2" height="1.4" fill="#b4b4b4" opacity="0.7"/>
+  <!-- Subtle left highlight on rocker -->
+  <rect x="26" y="21.5" width="1" height="29.5" fill="#ffffff" opacity="0.55"/>
+</svg>

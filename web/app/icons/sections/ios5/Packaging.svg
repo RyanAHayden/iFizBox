@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="spkg-shadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="spkg-top-frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e5c898"/>
+      <stop offset="48%" stop-color="#e2c28f"/>
+      <stop offset="90%" stop-color="#e8cc9f"/>
+      <stop offset="100%" stop-color="#f7edd0"/>
+    </linearGradient>
+    <linearGradient id="spkg-top-in" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d7ab73"/>
+      <stop offset="14%" stop-color="#e7cd9d"/>
+      <stop offset="52%" stop-color="#f3e2b8"/>
+      <stop offset="100%" stop-color="#f7edd0"/>
+    </linearGradient>
+    <linearGradient id="spkg-top-rail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d2a064"/>
+      <stop offset="42%" stop-color="#cb9659"/>
+      <stop offset="84%" stop-color="#ca9558"/>
+      <stop offset="100%" stop-color="#b4834c"/>
+    </linearGradient>
+    <linearGradient id="spkg-bot-rail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3e1b6"/>
+      <stop offset="18%" stop-color="#e3c492"/>
+      <stop offset="72%" stop-color="#dbb57f"/>
+      <stop offset="100%" stop-color="#c18442"/>
+    </linearGradient>
+    <linearGradient id="spkg-left-stile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d8b079"/>
+      <stop offset="25%" stop-color="#d0a166"/>
+      <stop offset="76%" stop-color="#cfa066"/>
+      <stop offset="100%" stop-color="#e5c796"/>
+    </linearGradient>
+    <linearGradient id="spkg-right-stile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#dbb683"/>
+      <stop offset="22%" stop-color="#d3a56b"/>
+      <stop offset="82%" stop-color="#d3a56b"/>
+      <stop offset="100%" stop-color="#cfaa75"/>
+    </linearGradient>
+    <linearGradient id="spkg-slat1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#966836"/>
+      <stop offset="24%" stop-color="#af7d44"/>
+      <stop offset="78%" stop-color="#b68248"/>
+      <stop offset="100%" stop-color="#aa7a45"/>
+    </linearGradient>
+    <linearGradient id="spkg-slat2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c18d4f"/>
+      <stop offset="65%" stop-color="#ce9957"/>
+      <stop offset="100%" stop-color="#c48e4f"/>
+    </linearGradient>
+    <linearGradient id="spkg-slat3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d09b59"/>
+      <stop offset="60%" stop-color="#d7a969"/>
+      <stop offset="100%" stop-color="#c89151"/>
+    </linearGradient>
+    <linearGradient id="spkg-slat4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d4a25d"/>
+      <stop offset="75%" stop-color="#d09c59"/>
+      <stop offset="100%" stop-color="#c59354"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ground drop shadow -->
+  <rect x="7.5" y="59.4" width="49.8" height="3.1" rx="1.4" fill="url(#spkg-shadow)"/>
+  <polygon points="58.2,22.2 59.4,23.2 58.2,59.4 56.8,59.4" fill="#000000" opacity="0.16"/>
+
+  <!-- Top Face (exact x=11.4..53.5 at y=4.0 to x=6.2..58.4 at y=22.0) -->
+  <polygon points="11.4,4.0 53.5,4.0 58.4,22.0 6.2,22.0" fill="url(#spkg-top-frame)"/>
+  <!-- Recessed inner top panel -->
+  <polygon points="15.8,6.8 49.2,6.8 52.0,19.8 12.8,19.8" fill="url(#spkg-top-in)"/>
+  <!-- Top face horizontal plank joints -->
+  <line x1="15.5" y1="7.0" x2="49.5" y2="7.0" stroke="#c89a62" stroke-width="0.9"/>
+  <line x1="14.5" y1="12.0" x2="50.4" y2="12.0" stroke="#d9bc8e" stroke-width="0.9"/>
+  <line x1="13.6" y1="16.8" x2="51.3" y2="16.8" stroke="#dfd2aa" stroke-width="0.8"/>
+  <!-- Top side bevels -->
+  <line x1="15.8" y1="6.8" x2="12.8" y2="19.8" stroke="#cfb082" stroke-width="0.8"/>
+  <line x1="49.2" y1="6.8" x2="52.0" y2="19.8" stroke="#d5b687" stroke-width="0.8"/>
+  <!-- Bright sunlit top-front edge -->
+  <polygon points="6.6,20.4 58.0,20.4 58.4,22.0 6.2,22.0" fill="#f8f0d1"/>
+  <line x1="11.4" y1="4.2" x2="53.5" y2="4.2" stroke="#d4ae79" stroke-width="0.6"/>
+
+  <!-- Recessed Front Inner Planks (x=13.0..50.8, y=27.3..54.0) -->
+  <rect x="13.0" y="27.3" width="37.8" height="6.9" fill="url(#spkg-slat1)"/>
+  <rect x="13.0" y="34.2" width="37.8" height="7.0" fill="url(#spkg-slat2)"/>
+  <rect x="13.0" y="41.2" width="37.8" height="7.0" fill="url(#spkg-slat3)"/>
+  <rect x="13.0" y="48.2" width="37.8" height="5.8" fill="url(#spkg-slat4)"/>
+
+  <!-- Plank grooves & bevel highlights -->
+  <line x1="13.0" y1="34.2" x2="50.8" y2="34.2" stroke="#997249" stroke-width="0.9"/>
+  <line x1="13.0" y1="35.1" x2="50.8" y2="35.1" stroke="#d5a66c" stroke-width="0.6" opacity="0.5"/>
+  <line x1="13.0" y1="41.2" x2="50.8" y2="41.2" stroke="#a67e54" stroke-width="0.9"/>
+  <line x1="13.0" y1="42.1" x2="50.8" y2="42.1" stroke="#e2b97e" stroke-width="0.6" opacity="0.5"/>
+  <line x1="13.0" y1="48.2" x2="50.8" y2="48.2" stroke="#b38c5f" stroke-width="0.9"/>
+  <line x1="13.0" y1="49.1" x2="50.8" y2="49.1" stroke="#e6be83" stroke-width="0.6" opacity="0.5"/>
+
+  <!-- Subtle inner side recess shadows -->
+  <rect x="13.0" y="27.3" width="1.4" height="26.7" fill="#7c5227" opacity="0.3"/>
+  <rect x="49.4" y="27.3" width="1.4" height="26.7" fill="#8c5f30" opacity="0.22"/>
+
+  <!-- Front Outer Frame (tapers from x=6.8..58.2 at y=22 to x=7.8..56.7 at y=59.4) -->
+  <polygon points="6.8,22.0 13.0,22.0 13.0,59.4 7.8,59.4" fill="url(#spkg-left-stile)"/>
+  <polygon points="50.8,22.0 58.2,22.0 56.7,59.4 50.8,59.4" fill="url(#spkg-right-stile)"/>
+  <polygon points="6.6,22.0 58.3,22.0 58.1,27.4 6.9,27.4" fill="url(#spkg-top-rail)"/>
+  <polygon points="7.7,53.9 56.8,53.9 56.6,59.5 7.9,59.5" fill="url(#spkg-bot-rail)"/>
+
+  <!-- Inner sunlit ledge on bottom rail & crisp frame joints -->
+  <line x1="13.0" y1="54.2" x2="50.8" y2="54.2" stroke="#f6e7c0" stroke-width="1.15"/>
+  <line x1="6.8" y1="22.1" x2="58.2" y2="22.1" stroke="#b5834b" stroke-width="0.6" opacity="0.55"/>
+  <line x1="13.0" y1="27.4" x2="50.8" y2="27.4" stroke="#9a6c3a" stroke-width="0.85"/>
+  <line x1="12.7" y1="27.4" x2="12.7" y2="54.0" stroke="#e8cc9c" stroke-width="0.75" opacity="0.85"/>
+  <line x1="51.1" y1="27.4" x2="51.1" y2="54.0" stroke="#e0bc88" stroke-width="0.75" opacity="0.75"/>
+  <!-- Butt joint lines at corners -->
+  <line x1="13.0" y1="22.0" x2="13.0" y2="27.4" stroke="#b58149" stroke-width="0.7" opacity="0.4"/>
+  <line x1="50.8" y1="22.0" x2="50.8" y2="27.4" stroke="#b58149" stroke-width="0.7" opacity="0.4"/>
+  <line x1="13.0" y1="54.0" x2="13.0" y2="59.4" stroke="#b8844c" stroke-width="0.7" opacity="0.38"/>
+  <line x1="50.8" y1="54.0" x2="50.8" y2="59.4" stroke="#b8844c" stroke-width="0.7" opacity="0.38"/>
+
+  <!-- Subtle wood grain texture lines -->
+  <g stroke="#b8854c" stroke-width="0.5" opacity="0.2" fill="none">
+    <line x1="14" y1="24.5" x2="49" y2="24.5"/>
+    <line x1="14" y1="56.8" x2="49" y2="56.8"/>
+    <line x1="9.8" y1="28" x2="9.8" y2="53"/>
+    <line x1="54.2" y1="28" x2="54.2" y2="53"/>
+  </g>
+
+  <!-- Corner Nail Heads -->
+  <circle cx="14.2" cy="24.4" r="1.0" fill="#82613a"/>
+  <circle cx="49.5" cy="24.4" r="1.0" fill="#926b40"/>
+  <circle cx="14.2" cy="57.0" r="1.0" fill="#816a4a"/>
+  <circle cx="50.0" cy="57.0" r="1.0" fill="#816b4b"/>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="plib-face" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ecf0ff"/>
+      <stop offset="32%" stop-color="#d7dff6"/>
+      <stop offset="68%" stop-color="#bdc8e8"/>
+      <stop offset="100%" stop-color="#b5c1e4"/>
+    </linearGradient>
+    <linearGradient id="plib-stroke" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#748ac2"/>
+      <stop offset="55%" stop-color="#5d76b0"/>
+      <stop offset="100%" stop-color="#3a5893"/>
+    </linearGradient>
+    <linearGradient id="plib-ring" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#9aaad6"/>
+      <stop offset="50%" stop-color="#dfe5f9"/>
+      <stop offset="100%" stop-color="#92a3d2"/>
+    </linearGradient>
+    <linearGradient id="plib-hole-stroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2c446c"/>
+      <stop offset="50%" stop-color="#6981b6"/>
+      <stop offset="100%" stop-color="#92a5d3"/>
+    </linearGradient>
+    <mask id="plib-mask">
+      <rect width="32" height="32" fill="#ffffff"/>
+      <circle cx="16.0" cy="15.15" r="3.22" fill="#000000"/>
+    </mask>
+  </defs>
+  <!-- Subtle drop shadow -->
+  <g transform="translate(0, 0.85)" opacity="0.28" mask="url(#plib-mask)">
+    <path d="M 13.60,3.44 L 13.84,0.51 L 18.16,0.51 L 18.40,3.44 A 11.95,11.95 0 0,1 22.58,5.17 L 24.82,3.27 L 27.88,6.33 L 25.98,8.57 A 11.95,11.95 0 0,1 27.71,12.75 L 30.64,12.99 L 30.64,17.31 L 27.71,17.55 A 11.95,11.95 0 0,1 25.98,21.73 L 27.88,23.97 L 24.82,27.03 L 22.58,25.13 A 11.95,11.95 0 0,1 18.40,26.86 L 18.16,29.79 L 13.84,29.79 L 13.60,26.86 A 11.95,11.95 0 0,1 9.42,25.13 L 7.18,27.03 L 4.12,23.97 L 6.02,21.73 A 11.95,11.95 0 0,1 4.29,17.55 L 1.36,17.31 L 1.36,12.99 L 4.29,12.75 A 11.95,11.95 0 0,1 6.02,8.57 L 4.12,6.33 L 7.18,3.27 L 9.42,5.17 A 11.95,11.95 0 0,1 13.60,3.44 Z" fill="#000000"/>
+  </g>
+  <!-- 8-tooth gear body with center hole punched out -->
+  <g mask="url(#plib-mask)">
+    <path d="M 13.60,3.44 L 13.84,0.51 L 18.16,0.51 L 18.40,3.44 A 11.95,11.95 0 0,1 22.58,5.17 L 24.82,3.27 L 27.88,6.33 L 25.98,8.57 A 11.95,11.95 0 0,1 27.71,12.75 L 30.64,12.99 L 30.64,17.31 L 27.71,17.55 A 11.95,11.95 0 0,1 25.98,21.73 L 27.88,23.97 L 24.82,27.03 L 22.58,25.13 A 11.95,11.95 0 0,1 18.40,26.86 L 18.16,29.79 L 13.84,29.79 L 13.60,26.86 A 11.95,11.95 0 0,1 9.42,25.13 L 7.18,27.03 L 4.12,23.97 L 6.02,21.73 A 11.95,11.95 0 0,1 4.29,17.55 L 1.36,17.31 L 1.36,12.99 L 4.29,12.75 A 11.95,11.95 0 0,1 6.02,8.57 L 4.12,6.33 L 7.18,3.27 L 9.42,5.17 A 11.95,11.95 0 0,1 13.60,3.44 Z"
+      fill="url(#plib-face)" stroke="url(#plib-stroke)" stroke-width="0.82" stroke-linejoin="round"/>
+    <!-- Inner subtle top bevel sheen -->
+    <path d="M 6.4,15.15 A 9.6,9.6 0 0,1 25.6,15.15" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.34"/>
+    <!-- Recessed inner ring groove around axle hole -->
+    <circle cx="16.0" cy="15.15" r="5.6" fill="none" stroke="url(#plib-ring)" stroke-width="1.4"/>
+    <circle cx="16.0" cy="15.15" r="4.5" fill="none" stroke="#eaeeff" stroke-width="0.7" opacity="0.72"/>
+  </g>
+  <!-- Crisp axle hole border -->
+  <circle cx="16.0" cy="15.15" r="3.28" fill="none" stroke="url(#plib-hole-stroke)" stroke-width="0.8"/>
+</svg>

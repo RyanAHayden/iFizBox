@@ -206,7 +206,7 @@ def palettes(app_modules):
 
 
 def styles(js, lists):
-    """Theme > Style's eras, read from core/settings.js: the style setting's options (its `default` first in the
+    """Theme > Style's eras, read from core/settings.js: the style setting's options (in its order in the
     Theme menu, with the lightTheme/darkTheme lists as its themes) and STYLE_PALETTES (an era's own theme per tone).
     Each: {value, label, default, own, themes: {light: [{value, label}], dark: [...]}} (own: the era has its own
     themes, not the lists, so the frame stores no lightTheme/darkTheme pick for it). An era's theme is labelled as the
@@ -231,8 +231,7 @@ def styles(js, lists):
         out.append({"value": value, "label": label, "default": value == default, "own": value in own, "themes": themes})
     if not any(s["default"] for s in out):
         raise SystemExit("concept: Theme > Style's default isn't one of its options in core/settings.js")
-    out.sort(key=lambda s: not s["default"])  # stable: the default era first, the rest in the app's order
-    return out
+    return out  # in the app's order (Theme > Style's: iOS 5 first, iOS 6 the default)
 
 
 def build(app=None, before="main", start="", title="Concept", note="", mode="jailbreak", device="iphone-16",

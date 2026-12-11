@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <clipPath id="ssys-box">
+      <rect x="2.6" y="8.8" width="58.8" height="45.3" rx="5.0" ry="5.0"/>
+    </clipPath>
+    <linearGradient id="ssys-left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b9ce8"/>
+      <stop offset="45%" stop-color="#3667e4"/>
+      <stop offset="68%" stop-color="#487feb"/>
+      <stop offset="92%" stop-color="#7faaf8"/>
+      <stop offset="100%" stop-color="#98c4ff"/>
+    </linearGradient>
+    <linearGradient id="ssys-left-edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1741d2" stop-opacity="0.72"/>
+      <stop offset="15%" stop-color="#2250dc" stop-opacity="0.45"/>
+      <stop offset="35%" stop-color="#4675e7" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#76a2f6" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="ssys-right" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2ebff"/>
+      <stop offset="38%" stop-color="#9cbbff"/>
+      <stop offset="72%" stop-color="#b6cdff"/>
+      <stop offset="100%" stop-color="#d2e1ff"/>
+    </linearGradient>
+    <linearGradient id="ssys-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.86"/>
+      <stop offset="14%" stop-color="#eef3ff" stop-opacity="0.56"/>
+      <stop offset="66%" stop-color="#d8e5ff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#c4d9ff" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="ssys-border" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b2ca2"/>
+      <stop offset="48%" stop-color="#2a54cb"/>
+      <stop offset="100%" stop-color="#3571cf"/>
+    </linearGradient>
+    <linearGradient id="ssys-smile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#223585"/>
+      <stop offset="56%" stop-color="#1e307d"/>
+      <stop offset="61%" stop-color="#050814"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </linearGradient>
+    <filter id="ssys-sh" x="-15%" y="-15%" width="130%" height="135%">
+      <feGaussianBlur stdDeviation="1.0"/>
+    </filter>
+  </defs>
+
+  <!-- Soft drop shadow -->
+  <rect x="2.6" y="10.2" width="58.8" height="45.3" rx="5.0" ry="5.0" fill="#000000" opacity="0.32" filter="url(#ssys-sh)"/>
+
+  <!-- Main Finder face clipped to rounded rect -->
+  <g clip-path="url(#ssys-box)">
+    <rect x="2" y="8" width="60" height="47" fill="url(#ssys-left)"/>
+    <rect x="2" y="8" width="36" height="47" fill="url(#ssys-left-edge)"/>
+
+    <!-- Right pale ice-blue half -->
+    <path d="M 35.5 7 C 31.8 14 27.6 23 25.8 34.4 L 34.6 34.4 C 34.2 43 35.0 50 37.5 56 L 64 56 L 64 7 Z" fill="url(#ssys-right)"/>
+    <rect x="57" y="8" width="5" height="47" fill="#7aa0f5" opacity="0.22"/>
+
+    <!-- Upper glossy curve -->
+    <path d="M 1 8 L 63 8 L 63 24.4 C 48 25.0 34 28.0 21 31.4 C 12 33.6 6 34.2 1 34.4 Z" fill="url(#ssys-gloss)"/>
+
+    <!-- Inner bright rim highlight -->
+    <rect x="3.7" y="10.0" width="56.6" height="42.9" rx="4.0" ry="4.0" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.76"/>
+
+    <!-- Left eye (dark navy) -->
+    <rect x="17.3" y="18.6" width="3.1" height="5.6" rx="0.3" fill="#293083"/>
+    <!-- Right eye (black, covers x=43.3..46.4) -->
+    <rect x="43.3" y="18.6" width="3.1" height="5.6" rx="0.3" fill="#000000"/>
+
+    <!-- Smile (covers y=42.5..43 at x=32..42) -->
+    <path d="M 12.2 39.4 C 19.8 44.1 42.2 44.5 49.8 39.5" fill="none" stroke="url(#ssys-smile)" stroke-width="2.6" stroke-linecap="butt"/>
+  </g>
+
+  <!-- Crisp blue outer border -->
+  <rect x="2.6" y="8.8" width="58.8" height="45.3" rx="5.0" ry="5.0" fill="none" stroke="url(#ssys-border)" stroke-width="1.7"/>
+
+  <!-- Iconic Finder nose/profile dividing line -->
+  <path d="M 40.2 1.2 C 34.8 8.6 28.6 19.8 25.7 34.5 L 34.6 34.5 C 34.0 44.2 35.1 53.0 39.8 62.4" fill="none" stroke="#000000" stroke-width="2.8" stroke-linecap="butt" stroke-linejoin="miter"/>
+</svg>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="en-bez" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.22" stop-color="#f7f7f7"/>
+      <stop offset="0.65" stop-color="#e2e2e2"/>
+      <stop offset="0.90" stop-color="#d2d2d2"/>
+      <stop offset="1" stop-color="#bebebe"/>
+    </linearGradient>
+    <linearGradient id="en-bdr" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#b6b6b6"/>
+      <stop offset="0.5" stop-color="#9e9e9e"/>
+      <stop offset="1" stop-color="#7c7c7c"/>
+    </linearGradient>
+    <linearGradient id="en-scr" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#141414"/>
+      <stop offset="0.45" stop-color="#040404"/>
+      <stop offset="1" stop-color="#181818"/>
+    </linearGradient>
+    <linearGradient id="en-gloss" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.52"/>
+      <stop offset="0.65" stop-color="#cccccc" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#999999" stop-opacity="0.06"/>
+    </linearGradient>
+    <filter id="en-sh" x="-10%" y="-10%" width="120%" height="130%">
+      <feGaussianBlur stdDeviation="1.4"/>
+    </filter>
+    <clipPath id="en-sc">
+      <rect x="7.5" y="14.5" width="47" height="33" rx="1.2"/>
+    </clipPath>
+  </defs>
+  <!-- Drop shadow -->
+  <rect x="1.5" y="10.2" width="60" height="44.8" rx="6.2" fill="#000" opacity="0.26" filter="url(#en-sh)"/>
+  <!-- Outer metallic bezel frame -->
+  <rect x="1.0" y="8.8" width="60.5" height="44.8" rx="5.8" fill="url(#en-bez)" stroke="url(#en-bdr)" stroke-width="0.9"/>
+  <!-- Inner white top highlight rim -->
+  <rect x="2.2" y="10.0" width="58.1" height="42.4" rx="4.8" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.9"/>
+  <!-- Inner recessed bezel bevel -->
+  <rect x="6.5" y="13.5" width="49" height="35" rx="1.8" fill="#a8a8a8"/>
+  <rect x="7.0" y="14.0" width="48" height="34" rx="1.5" fill="#464646"/>
+  <!-- Dark screen -->
+  <rect x="7.5" y="14.5" width="47" height="33" rx="1.2" fill="url(#en-scr)"/>
+  <!-- Curved glossy top-half reflection on screen -->
+  <path d="M 7.5,14.5 L 54.5,14.5 L 54.5,24.0 C 44,32.5 20,32.5 7.5,24.0 Z" fill="url(#en-gloss)" clip-path="url(#en-sc)"/>
+  <!-- Iconic white geometric two-diamond crystal emblem -->
+  <g fill="none" stroke="#ffffff" stroke-width="1.95" stroke-linejoin="bevel" stroke-linecap="round">
+    <!-- Upper diamond -->
+    <polygon points="31.0,18.0 41.8,26.8 31.0,34.5 20.2,26.8"/>
+    <!-- Lower diamond -->
+    <polygon points="31.0,27.0 41.8,34.8 31.0,43.8 20.2,34.8"/>
+    <!-- Left & right vertical connecting edges -->
+    <line x1="20.2" y1="26.8" x2="20.2" y2="34.8"/>
+    <line x1="41.8" y1="26.8" x2="41.8" y2="34.8"/>
+  </g>
+</svg>

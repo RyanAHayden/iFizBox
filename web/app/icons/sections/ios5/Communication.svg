@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="cm-ball" cx="0.38" cy="0.32" r="0.62">
+      <stop offset="0" stop-color="#ffd2be"/>
+      <stop offset="0.22" stop-color="#f57845"/>
+      <stop offset="0.52" stop-color="#e83f04"/>
+      <stop offset="0.82" stop-color="#a21600"/>
+      <stop offset="1" stop-color="#6b0c00"/>
+    </radialGradient>
+    <linearGradient id="cm-post" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c1800"/>
+      <stop offset="0.26" stop-color="#d23d00"/>
+      <stop offset="0.48" stop-color="#f25905"/>
+      <stop offset="0.66" stop-color="#b82c00"/>
+      <stop offset="1" stop-color="#611000"/>
+    </linearGradient>
+    <linearGradient id="cm-neck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f0c00" stop-opacity="0.9"/>
+      <stop offset="0.35" stop-color="#6d2100" stop-opacity="0.6"/>
+      <stop offset="0.72" stop-color="#b53300" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#f05000" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="cm-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.35"/>
+    </filter>
+  </defs>
+  <!-- Outer blue halo glow for the 2 pairs of waves -->
+  <g fill="none" stroke="#2876cc" stroke-linecap="butt" filter="url(#cm-glow)" opacity="0.82">
+    <path d="M 19.6,15.2 A 16.5,16.5 0 0,0 19.6,39.2" stroke-width="6.4"/>
+    <path d="M 12.6,7.8 A 26.8,26.8 0 0,0 12.6,46.6" stroke-width="6.4"/>
+    <path d="M 43.4,15.2 A 16.5,16.5 0 0,1 43.4,39.2" stroke-width="6.4"/>
+    <path d="M 50.4,7.8 A 26.8,26.8 0 0,1 50.4,46.6" stroke-width="6.4"/>
+  </g>
+  <!-- Main vibrant blue tube arcs -->
+  <g fill="none" stroke="#1496ff" stroke-linecap="butt">
+    <path d="M 19.6,15.2 A 16.5,16.5 0 0,0 19.6,39.2" stroke-width="4.4"/>
+    <path d="M 12.6,7.8 A 26.8,26.8 0 0,0 12.6,46.6" stroke-width="4.5"/>
+    <path d="M 43.4,15.2 A 16.5,16.5 0 0,1 43.4,39.2" stroke-width="4.4"/>
+    <path d="M 50.4,7.8 A 26.8,26.8 0 0,1 50.4,46.6" stroke-width="4.5"/>
+  </g>
+  <!-- Bright ice-white specular ridge along each glossy tube arc -->
+  <g fill="none" stroke="#d0e4ff" stroke-linecap="butt" opacity="0.92">
+    <path d="M 19.2,15.6 A 16.9,16.9 0 0,0 19.2,38.8" stroke-width="1.45"/>
+    <path d="M 12.0,8.2 A 27.3,27.3 0 0,0 12.0,46.2" stroke-width="1.5"/>
+    <path d="M 43.8,15.6 A 16.9,16.9 0 0,1 43.8,38.8" stroke-width="1.45"/>
+    <path d="M 51.0,8.2 A 27.3,27.3 0 0,1 51.0,46.2" stroke-width="1.5"/>
+  </g>
+  <!-- Antenna tower body -->
+  <path d="M 28.4,30.5 L 34.6,30.5 L 39.2,64 L 23.8,64 Z" fill="url(#cm-post)"/>
+  <!-- Neck shadow under the top sphere -->
+  <path d="M 28.4,30.5 L 34.6,30.5 L 39.2,64 L 23.8,64 Z" fill="url(#cm-neck)"/>
+  <!-- Glossy vertical sheen on tower -->
+  <path d="M 30.2,34 L 31.8,34 L 33.0,63.5 L 28.0,63.5 Z" fill="#ff8438" opacity="0.32"/>
+  <!-- Top antenna sphere -->
+  <circle cx="31.5" cy="25.8" r="6.3" fill="url(#cm-ball)"/>
+  <!-- Crisp top-left specular highlight on sphere -->
+  <ellipse cx="29.7" cy="23.4" rx="2.4" ry="1.7" transform="rotate(-25 29.7 23.4)" fill="#fff2eb" opacity="0.68"/>
+</svg>

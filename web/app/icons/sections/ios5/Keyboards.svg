@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="kb-body" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.14" stop-color="#f0f1f1"/>
+      <stop offset="0.82" stop-color="#f8f9f9"/>
+      <stop offset="0.93" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#babcbc"/>
+    </linearGradient>
+    <linearGradient id="kb-key" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.72" stop-color="#f3f4f4"/>
+      <stop offset="1" stop-color="#dadcdb"/>
+    </linearGradient>
+    <linearGradient id="kb-sh" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#222524" stop-opacity="0.72"/>
+      <stop offset="0.5" stop-color="#404241" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Bottom cast shadow -->
+  <rect x="1.5" y="45.2" width="58.5" height="3.2" rx="1.2" fill="url(#kb-sh)"/>
+  <!-- Keyboard outer silver-white chassis -->
+  <path d="M 3.0,13.5 L 58.2,13.5 C 59.6,13.5 60.4,14.4 60.5,15.8 L 61.0,43.2 C 61.0,44.6 59.8,45.5 58.4,45.5 L 2.8,45.5 C 1.4,45.5 0.4,44.6 0.4,43.2 L 0.8,15.8 C 0.9,14.4 1.6,13.5 3.0,13.5 Z" fill="url(#kb-body)" stroke="#b8b9b8" stroke-width="0.8"/>
+  <!-- Top crisp bevel highlight -->
+  <line x1="3.2" y1="14.2" x2="58.0" y2="14.2" stroke="#ffffff" stroke-width="1.0" opacity="0.92"/>
+  <!-- Bottom front lip dark line -->
+  <line x1="1.8" y1="45.1" x2="59.4" y2="45.1" stroke="#484b4a" stroke-width="1.0"/>
+  <!-- Top media/indicator buttons -->
+  <path d="M7.2,15.0h2.6v1.4h-2.6ZM12.0,15.0h2.6v1.4h-2.6ZM16.8,15.0h2.6v1.4h-2.6ZM21.6,15.0h2.6v1.4h-2.6ZM26.4,15.0h2.6v1.4h-2.6ZM31.2,15.0h2.6v1.4h-2.6ZM36.0,15.0h2.6v1.4h-2.6ZM40.8,15.0h2.6v1.4h-2.6ZM45.6,15.0h2.6v1.4h-2.6ZM51.0,15.0h2.6v1.4h-2.6Z" fill="#b6b8b7" stroke="#ffffff" stroke-width="0.35"/>
+  <!-- Recessed dark-grey key well -->
+  <rect x="2.8" y="17.5" width="55.4" height="24.6" rx="0.9" fill="#636564" stroke="#d0d2d1" stroke-width="0.6"/>
+  <!-- 6 rows of keyboard keycap bases & tops -->
+  <path d="M3.6,18.2h3.0v3.0h-3.0ZM7.5,18.2h3.0v3.0h-3.0ZM11.3,18.2h3.0v3.0h-3.0ZM15.2,18.2h3.0v3.0h-3.0ZM19.0,18.2h3.0v3.0h-3.0ZM22.9,18.2h3.0v3.0h-3.0ZM26.7,18.2h3.0v3.0h-3.0ZM30.6,18.2h3.0v3.0h-3.0ZM34.4,18.2h3.0v3.0h-3.0ZM38.2,18.2h3.0v3.0h-3.0ZM42.1,18.2h3.0v3.0h-3.0ZM46.0,18.2h3.0v3.0h-3.0ZM49.8,18.2h3.0v3.0h-3.0ZM53.7,18.2h3.0v3.0h-3.0ZM3.6,22.1h3.0v3.1h-3.0ZM7.3,22.1h3.0v3.1h-3.0ZM11.0,22.1h3.0v3.1h-3.0ZM14.8,22.1h3.0v3.1h-3.0ZM18.5,22.1h3.0v3.1h-3.0ZM22.2,22.1h3.0v3.1h-3.0ZM25.9,22.1h3.0v3.1h-3.0ZM29.6,22.1h3.0v3.1h-3.0ZM33.4,22.1h3.0v3.1h-3.0ZM37.1,22.1h3.0v3.1h-3.0ZM40.8,22.1h3.0v3.1h-3.0ZM44.5,22.1h3.0v3.1h-3.0ZM48.2,22.1h3.0v3.1h-3.0ZM52.0,22.1h5.2v3.1h-5.2ZM3.6,26.1h4.4v3.1h-4.4ZM8.8,26.1h3.0v3.1h-3.0ZM12.5,26.1h3.0v3.1h-3.0ZM16.2,26.1h3.0v3.1h-3.0ZM20.0,26.1h3.0v3.1h-3.0ZM23.7,26.1h3.0v3.1h-3.0ZM27.4,26.1h3.0v3.1h-3.0ZM31.1,26.1h3.0v3.1h-3.0ZM34.8,26.1h3.0v3.1h-3.0ZM38.6,26.1h3.0v3.1h-3.0ZM42.3,26.1h3.0v3.1h-3.0ZM46.0,26.1h3.0v3.1h-3.0ZM49.7,26.1h3.0v3.1h-3.0ZM53.5,26.1h3.7v3.1h-3.7ZM3.6,30.1h5.2v3.1h-5.2ZM9.6,30.1h3.0v3.1h-3.0ZM13.3,30.1h3.0v3.1h-3.0ZM17.0,30.1h3.0v3.1h-3.0ZM20.8,30.1h3.0v3.1h-3.0ZM24.5,30.1h3.0v3.1h-3.0ZM28.2,30.1h3.0v3.1h-3.0ZM31.9,30.1h3.0v3.1h-3.0ZM35.6,30.1h3.0v3.1h-3.0ZM39.4,30.1h3.0v3.1h-3.0ZM43.1,30.1h3.0v3.1h-3.0ZM46.8,30.1h3.0v3.1h-3.0ZM50.6,30.1h6.6v3.1h-6.6ZM3.6,34.1h6.5v3.1h-6.5ZM10.9,34.1h3.0v3.1h-3.0ZM14.6,34.1h3.0v3.1h-3.0ZM18.3,34.1h3.0v3.1h-3.0ZM22.1,34.1h3.0v3.1h-3.0ZM25.8,34.1h3.0v3.1h-3.0ZM29.5,34.1h3.0v3.1h-3.0ZM33.2,34.1h3.0v3.1h-3.0ZM36.9,34.1h3.0v3.1h-3.0ZM40.7,34.1h3.0v3.1h-3.0ZM44.4,34.1h3.0v3.1h-3.0ZM48.2,34.1h9.0v3.1h-9.0ZM3.6,38.1h4.2v3.3h-4.2ZM8.6,38.1h3.6v3.3h-3.6ZM13.0,38.1h4.4v3.3h-4.4ZM18.2,38.1h21.8v3.3h-21.8ZM40.8,38.1h4.4v3.3h-4.4ZM46.0,38.1h3.4v3.3h-3.4ZM50.2,38.1h3.2v3.3h-3.2ZM54.2,38.1h3.0v3.3h-3.0Z" fill="#4e504f"/>
+  <path d="M3.6,18.2h3.0v2.1h-3.0ZM7.5,18.2h3.0v2.1h-3.0ZM11.3,18.2h3.0v2.1h-3.0ZM15.2,18.2h3.0v2.1h-3.0ZM19.0,18.2h3.0v2.1h-3.0ZM22.9,18.2h3.0v2.1h-3.0ZM26.7,18.2h3.0v2.1h-3.0ZM30.6,18.2h3.0v2.1h-3.0ZM34.4,18.2h3.0v2.1h-3.0ZM38.2,18.2h3.0v2.1h-3.0ZM42.1,18.2h3.0v2.1h-3.0ZM46.0,18.2h3.0v2.1h-3.0ZM49.8,18.2h3.0v2.1h-3.0ZM53.7,18.2h3.0v2.1h-3.0ZM3.6,22.1h3.0v2.2h-3.0ZM7.3,22.1h3.0v2.2h-3.0ZM11.0,22.1h3.0v2.2h-3.0ZM14.8,22.1h3.0v2.2h-3.0ZM18.5,22.1h3.0v2.2h-3.0ZM22.2,22.1h3.0v2.2h-3.0ZM25.9,22.1h3.0v2.2h-3.0ZM29.6,22.1h3.0v2.2h-3.0ZM33.4,22.1h3.0v2.2h-3.0ZM37.1,22.1h3.0v2.2h-3.0ZM40.8,22.1h3.0v2.2h-3.0ZM44.5,22.1h3.0v2.2h-3.0ZM48.2,22.1h3.0v2.2h-3.0ZM52.0,22.1h5.2v2.2h-5.2ZM3.6,26.1h4.4v2.2h-4.4ZM8.8,26.1h3.0v2.2h-3.0ZM12.5,26.1h3.0v2.2h-3.0ZM16.2,26.1h3.0v2.2h-3.0ZM20.0,26.1h3.0v2.2h-3.0ZM23.7,26.1h3.0v2.2h-3.0ZM27.4,26.1h3.0v2.2h-3.0ZM31.1,26.1h3.0v2.2h-3.0ZM34.8,26.1h3.0v2.2h-3.0ZM38.6,26.1h3.0v2.2h-3.0ZM42.3,26.1h3.0v2.2h-3.0ZM46.0,26.1h3.0v2.2h-3.0ZM49.7,26.1h3.0v2.2h-3.0ZM53.5,26.1h3.7v2.2h-3.7ZM3.6,30.1h5.2v2.2h-5.2ZM9.6,30.1h3.0v2.2h-3.0ZM13.3,30.1h3.0v2.2h-3.0ZM17.0,30.1h3.0v2.2h-3.0ZM20.8,30.1h3.0v2.2h-3.0ZM24.5,30.1h3.0v2.2h-3.0ZM28.2,30.1h3.0v2.2h-3.0ZM31.9,30.1h3.0v2.2h-3.0ZM35.6,30.1h3.0v2.2h-3.0ZM39.4,30.1h3.0v2.2h-3.0ZM43.1,30.1h3.0v2.2h-3.0ZM46.8,30.1h3.0v2.2h-3.0ZM50.6,30.1h6.6v2.2h-6.6ZM3.6,34.1h6.5v2.2h-6.5ZM10.9,34.1h3.0v2.2h-3.0ZM14.6,34.1h3.0v2.2h-3.0ZM18.3,34.1h3.0v2.2h-3.0ZM22.1,34.1h3.0v2.2h-3.0ZM25.8,34.1h3.0v2.2h-3.0ZM29.5,34.1h3.0v2.2h-3.0ZM33.2,34.1h3.0v2.2h-3.0ZM36.9,34.1h3.0v2.2h-3.0ZM40.7,34.1h3.0v2.2h-3.0ZM44.4,34.1h3.0v2.2h-3.0ZM48.2,34.1h9.0v2.2h-9.0ZM3.6,38.1h4.2v2.4h-4.2ZM8.6,38.1h3.6v2.4h-3.6ZM13.0,38.1h4.4v2.4h-4.4ZM18.2,38.1h21.8v2.4h-21.8ZM40.8,38.1h4.4v2.4h-4.4ZM46.0,38.1h3.4v2.4h-3.4ZM50.2,38.1h3.2v2.4h-3.2ZM54.2,38.1h3.0v2.4h-3.0Z" fill="url(#kb-key)"/>
+  <!-- Front wrist-rest subtle highlight band -->
+  <rect x="2.8" y="42.8" width="55.4" height="1.6" rx="0.5" fill="#ffffff" opacity="0.78"/>
+</svg>

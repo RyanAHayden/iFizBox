@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="pdae-dish" x1="0.1" y1="0.9" x2="0.9" y2="0.1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="30%" stop-color="#e3e3e3"/>
+      <stop offset="68%" stop-color="#e6e6e6"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="pdae-dish-back" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#dcdcdc"/>
+      <stop offset="55%" stop-color="#b8b8b8"/>
+      <stop offset="100%" stop-color="#7c7c7c"/>
+    </linearGradient>
+    <linearGradient id="pdae-base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#e6e6e6"/>
+      <stop offset="85%" stop-color="#cccccc"/>
+      <stop offset="100%" stop-color="#888888"/>
+    </linearGradient>
+    <linearGradient id="pdae-bezel" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#ecebe9"/>
+      <stop offset="100%" stop-color="#cfcecc"/>
+    </linearGradient>
+    <linearGradient id="pdae-screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#528bd8"/>
+      <stop offset="45%" stop-color="#2a6ac6"/>
+      <stop offset="100%" stop-color="#1750b0"/>
+    </linearGradient>
+    <radialGradient id="pdae-screen-glow" cx="44%" cy="32%" r="58%">
+      <stop offset="0%" stop-color="#d2e6fc" stop-opacity="0.94"/>
+      <stop offset="52%" stop-color="#8dbdf2" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#3574cc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pdae-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.48"/>
+      <stop offset="70%" stop-color="#000000" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Dish pedestal base (lower-left behind monitor) -->
+  <ellipse cx="12.5" cy="26.8" rx="6.0" ry="1.4" fill="url(#pdae-shadow)"/>
+  <path d="M 7.5,24.4 C 7.8,22.8 10.6,20.8 13.5,20.2 L 16.5,22.4 L 16.5,26.6 L 8.0,26.6 C 7.2,26.0 7.2,25.0 7.5,24.4 Z"
+    fill="url(#pdae-base)"/>
+  <path d="M 7.8,26.6 L 16.0,26.6" stroke="#7c7c7c" stroke-width="0.9" opacity="0.72"/>
+  <!-- Satellite dish (upper-left, parabolic bowl matching exact bounds x=0..17, y=2..19) -->
+  <g>
+    <!-- Soft outer back dish dome -->
+    <path d="
+      M 0.8,17.8
+      C 2.4,19.6 7.4,18.8 11.4,15.2
+      C 15.6,11.4 18.2,6.4 17.2,3.4
+      C 16.4,2.0 14.4,2.2 12.0,4.0
+      C 9.2,6.2 5.4,9.8 2.2,13.8
+      C 0.6,15.8 0.2,17.0 0.8,17.8 Z" fill="url(#pdae-dish-back)"/>
+    <!-- Front bright concave parabolic face -->
+    <path d="
+      M 0.8,17.0
+      C 2.2,18.2 6.2,17.2 10.2,13.6
+      C 14.4,9.8 17.2,5.4 16.6,3.2
+      C 15.8,2.2 13.6,3.0 10.8,5.4
+      C 7.4,8.4 3.8,12.0 1.2,15.0
+      C 0.5,16.0 0.4,16.6 0.8,17.0 Z" fill="url(#pdae-dish)"/>
+    <!-- Inner subtle dish shading contour -->
+    <path d="
+      M 4.2,14.5 C 6.4,14.6 9.6,12.2 12.2,9.2 C 14.0,7.2 15.0,5.4 14.8,4.6
+      C 13.6,4.6 11.0,6.6 8.2,9.4 C 5.8,11.8 4.0,13.8 4.2,14.5 Z" fill="#cbcbcb" opacity="0.5"/>
+    <!-- Tripod feed-horn struts converging to top-left receiver -->
+    <path d="M 10.4,5.8 L 3.0,4.4 M 4.4,10.6 L 3.0,4.4 M 6.4,8.0 L 3.0,4.4"
+      stroke="#727272" stroke-width="1.2" stroke-linecap="round"/>
+    <!-- Receiver / LNB bulb at top-left -->
+    <circle cx="2.0" cy="4.0" r="1.75" fill="#d8d8d8"/>
+    <circle cx="1.8" cy="3.6" r="1.05" fill="#f5f5f5"/>
+    <circle cx="2.0" cy="4.0" r="1.75" fill="none" stroke="#969696" stroke-width="0.55"/>
+  </g>
+  <!-- Monitor stand shadow -->
+  <ellipse cx="22.0" cy="28.6" rx="6.2" ry="1.5" fill="url(#pdae-shadow)"/>
+  <!-- Monitor stand neck & oval base -->
+  <path d="M 18.2,23.2 L 25.4,23.2 L 26.0,25.6 L 17.6,25.6 Z" fill="#d6d6d6"/>
+  <ellipse cx="21.8" cy="26.8" rx="6.0" ry="2.2" fill="url(#pdae-base)"/>
+  <ellipse cx="21.6" cy="26.2" rx="4.8" ry="1.4" fill="#f8f8f8" opacity="0.92"/>
+  <!-- Soft outer frame/shadow of monitor (x=12.8..31.0, y=9.4..23.6 matching ref) -->
+  <rect x="12.8" y="9.4" width="18.3" height="14.2" rx="0.8" ry="0.8" fill="#888888" opacity="0.52"/>
+  <!-- Monitor outer white bezel (x=13.0..30.9, y=10.0..23.1) -->
+  <rect x="13.0" y="10.0" width="17.9" height="13.1" rx="0.4" ry="0.4" fill="url(#pdae-bezel)"/>
+  <!-- Bright top highlight on bezel -->
+  <line x1="13.4" y1="10.4" x2="30.5" y2="10.4" stroke="#ffffff" stroke-width="0.9"/>
+  <!-- Monitor blue LCD screen (x=14.0..29.1, y=11.0..21.8) -->
+  <rect x="14.0" y="11.0" width="15.1" height="10.8" rx="0.2" fill="url(#pdae-screen)"/>
+  <!-- Soft bright sky-blue radial glow in upper-middle of screen -->
+  <rect x="14.0" y="11.0" width="15.1" height="10.8" rx="0.2" fill="url(#pdae-screen-glow)"/>
+  <!-- Subtle darker blue bottom-left band inside screen -->
+  <path d="M 14.5,17.8 L 21.8,17.8 L 21.8,21.0 L 14.5,21.0 Z" fill="#1854b5" opacity="0.48"/>
+  <!-- Light ice-blue inner frame border around LCD -->
+  <rect x="14.2" y="11.2" width="14.7" height="10.4" fill="none" stroke="#b3cce8" stroke-width="0.85"/>
+</svg>
