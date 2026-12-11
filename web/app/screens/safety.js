@@ -142,10 +142,10 @@ export const PUBLIC_CODE_FOOTER = "Apps with public source code can be checked b
 // github: { owner, repo } (core/previews.js appGithub) when the app's source code is public there.
 export function whereFromGroup({ source = null, sourceName = "", sourceUrl = "", github = null, onSource = null } = {}, { trusted = trustedNow() } = {}) {
   const kind = trustOf(source ?? (sourceUrl ? { uri: sourceUrl } : null), { trusted });
-  const owner = github?.owner ?? github?.user;
-  const code = owner && github?.repo ? `https://github.com/${owner}/${github.repo}` : null;
+  const codeOf = (gh) => { const o = gh?.owner ?? gh?.user; return o && gh?.repo ? `https://github.com/${o}/${gh.repo}` : null; };
+  let code = codeOf(github);
   const sourceRow = { label: "Source", detail: `${sourceName || "Unknown"}`, ...(onSource ? { onClick: onSource, chevron: true } : {}) };
-  const rest = [
+  const restRows = () => [
     code ? { label: "Source Code", detail: "Public on GitHub", onClick: () => window.open(code, "_blank", "noopener"), chevron: true, cls: "where-code-public" }
       : { label: "Source Code", detail: "Not Public", cls: "where-code-hidden" },
     { label: "Reports", detail: "None", cls: "where-reports" },
@@ -157,16 +157,24 @@ export function whereFromGroup({ source = null, sourceName = "", sourceUrl = "",
   // under Source Code and Reports; one box (.where-from) holds both groups.
   const box = document.createElement("div");
   box.className = "where-from";
-  box.append(grouped([{ header: "Where It Comes From", rows: [sourceRow], footer },
-    { rows: rest, footer: code ? PUBLIC_CODE_FOOTER : null }]));
-  const detail = box?.querySelector("li .cell-detail");
-  if (detail) { detail.append(kind === "unknown" ? " · " : " "); detail.append(trustPill(kind)); }
-  return { node: box, setReports(summary) {
-    const cell = box?.querySelector(".where-reports .cell-detail");
+  let lastReports = null;
+  const draw = () => {
+    box.replaceChildren(grouped([{ header: "Where It Comes From", rows: [sourceRow], footer },
+      { rows: restRows(), footer: code ? PUBLIC_CODE_FOOTER : null }]));
+    const detail = box.querySelector("li .cell-detail");
+    if (detail) { detail.append(kind === "unknown" ? " · " : " "); detail.append(trustPill(kind)); }
+    if (lastReports) setReports(lastReports);
+  };
+  const setReports = (summary) => {
+    lastReports = summary;
+    const cell = box.querySelector(".where-reports .cell-detail");
     if (!cell || !summary?.enabled) return;
     cell.textContent = summary.count ? summary.count.toLocaleString() : "None";
     cell.classList.toggle("where-reports-bad", summary.count > 0);
-  } };
+  };
+  draw();
+  // B603: the repo is named for the app but only checked later (core/appcode.js): Source Code starts at Not Public.
+  return { node: box, setReports, setCode(gh) { code = codeOf(gh); draw(); } };
 }
 
 // The red card for a version reported by enough devices (core/malicious.js bannerOf), or null.

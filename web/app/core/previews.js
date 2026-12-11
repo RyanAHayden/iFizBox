@@ -121,6 +121,12 @@ const homeIsApps = (home, app) =>
 // The repo an app's own fields name: a code link first, then its website, then the IPA's release. A release in the
 // repo the source's JSON lives in counts only when that repo is the app's (homeIsApps); so does the source's repo
 // itself.
+// B603: does one of the app's own code/website fields name a GitHub repo? Then the repo is no guess.
+export function appNamesGithub(app) {
+  const x = app?.extra ?? {};
+  return Boolean(githubOf([...CODE_KEYS, ...SITE_KEYS].map((k) => x[k] ?? app?.[k]).filter(isHttp)));
+}
+
 export function appGithub(app) {
   const x = app?.extra ?? {};
   const urls = [...CODE_KEYS, ...SITE_KEYS].map((k) => x[k] ?? app?.[k]).filter(isHttp);
