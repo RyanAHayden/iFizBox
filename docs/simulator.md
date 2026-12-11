@@ -12,7 +12,7 @@ check:
 
 - the web view: Safari or the app's WKWebView showing `web/app/`, iOS WebKit's own rendering and bugs;
 - layout on a Dynamic Island phone: safe areas, the status bar, rotation, Dynamic Type, dark mode;
-- the launch screen, with a build of the app installed on it (once touch and launch work: Setup, below);
+- the launch screen, with a build of the app installed on it;
 - live sources, deep links (`ifizbox://…`) and real examples, for screenshots and screen recordings (marketing,
   README).
 
@@ -20,7 +20,7 @@ It can't check anything that needs a real device: signing and provisioning profi
 apps, VPN and pairing, the jailbreak (root helper, apt), push notifications from Apple, Home Screen icon caching. The
 iPhone 15 Pro (`docs/iphone15.md`) stays the test phone for the Lite build and the iPhone 7 (`docs/iphone7.md`) for
 the jailbreak build; web changes are still checked in Chromium first (AGENTS.md). The simulator replaces the Mac
-Simulator route (ssh to the MBA) for layout checks; launch-screen checks too once touch and launch work.
+Simulator route (ssh to the MBA) for layout and launch-screen checks.
 
 ## Using it
 
@@ -40,11 +40,10 @@ tools/ui-sim.sh unlock T99               # stops a recording, goes Home; the dev
 ```
 
 `boot`, `shutdown`, `shot` and `record` need only simbox, the runtime and the device. The rest also need Apple's
-simulator parts (Setup, below), and they must match the runtime. With the parts from Xcode 26.3 (the ones on this
-desktop) on the iOS 27.2 runtime, `home`, `open` and `install` work, but touches do nothing (`tap` and `swipe` return
-0 and the screen doesn't change, a tap by accessibility label too) and `launch` fails with `CoreSimulatorBridge: MIG
-error -304`. An app opens through its URL (`open ifizbox://`), but iOS's "Open in …?" alert then needs a tap. Parts
-from Xcode 27.x should fix both; until then the simulator is for screenshots and recordings of what a URL opens.
+simulator parts (Setup, below), and they must match the runtime. The parts on this desktop come from Xcode 27.2, so
+`tap`, `swipe`, `launch`, `home`, `open` and `install` all work on the iOS 27.2 device (checked: a tap opens Settings,
+a swipe scrolls it, `launch` opens the Lite build, the Allow and Sources taps work). iOS's "Open in …?" alert after
+`open ifizbox://` needs a tap.
 
 x86sim refuses to boot while the load average is over twice the CPU count. The runner keeps the load far above
 that, so `tools/ui-sim.sh` (every command, `serve` and the hub's own Boot button included) sets `X86SIM_MAX_LOAD=8x`
@@ -70,8 +69,7 @@ a build of main on the device: every 60 s (`IFIZBOX_LIVE_EVERY`) it compares `ma
 when it changed it builds the sideload IPA from a `git archive` of main in `.runner/live/` (needs `SWIFT_TOOLCHAIN` and
 `IOS_SDK`, defaulting to the ones under `~/.local/share`; log in `.runner/live/build.log`), then boots the device if
 needed, installs the IPA and launches it, under the lock as `USER`. When an agent holds the simulator it tries again
-a minute later. Until Xcode 27 parts are set up `launch` fails: the new build is installed and the view shows the Home
-Screen, where the app's icon opens it. The status bar, Home Screen and gestures are iOS's own.
+a minute later. The status bar, Home Screen and gestures are iOS's own.
 
 ## Recording a video
 
@@ -85,7 +83,8 @@ The MP4 is H.264 at the screen's size (1206x2622, 60 fps). x86sim takes NVIDIA's
 which Arch's ffmpeg does with no NVIDIA card; `record start` then puts an ffmpeg shim first on the PATH that hides
 it, so libx264 encodes (only for `record`: the hub's own record button may still pick NVENC). The network is real, so a recording can show
 live sources and real apps; set the status bar first if it should read 9:41 with full bars (the hub's device page,
-Simulate). Videos stay in `ref/` (gitignored); trim or scale them with ffmpeg before they go anywhere.
+Simulate). Under heavy load a recording drops frames (about 38 s of video for 100 s of wall time), so it plays fast; record
+when the desktop is quiet if timing matters. Videos stay in `ref/` (gitignored); trim or scale them with ffmpeg before they go anywhere.
 
 ## Setup (once per machine)
 
@@ -112,8 +111,8 @@ simbox native status                                    # every line OK
 `setup-xcode` takes Apple's SimulatorHID and CoreSimulatorBridge (touch input and the simulator bridge) out of
 Xcode; there is no Xcode on Linux, so take `Xcode.app/Contents/Resources/Packages/XcodeSystemResources.pkg` off a
 Mac (`scp mba:/Applications/Xcode.app/Contents/Resources/Packages/XcodeSystemResources.pkg …` then `--pkg`), or an
-`Xcode.xip` downloaded with an Apple ID. Use an Xcode 27.x one: 26.3's parts install but leave touch and launch
-broken (above). Delete the copied file afterwards. The device is `ifizbox` (`IFIZBOX_SIM_DEVICE` picks another), the port
+`Xcode.xip` downloaded with an Apple ID (the spare Apple ID can download it from developer.apple.com; its agreement
+is accepted). The parts must come from an Xcode 27.x one, to match the iOS 27.2 runtime. Delete the copied file afterwards. The device is `ifizbox` (`IFIZBOX_SIM_DEVICE` picks another), the port
 8103 (`IFIZBOX_SIM_PORT`).
 
 The AMD GPU shares buffers through `/dev/udmabuf` (your user needs read-write access); `simbox native status` checks

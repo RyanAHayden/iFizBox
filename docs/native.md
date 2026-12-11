@@ -401,8 +401,8 @@ compiled `LaunchScreen.storyboardc` or any image it names at @2x or @3x; an IPA 
 the empty `UILaunchScreen`; and either one missing a theme's set under `LaunchThemes/`.
 
 **Checking it without a phone.** The iOS 27.2 Simulator on the Linux desktop (`docs/simulator.md`,
-`tools/ui-sim.sh`) will show the launch screen of a build installed on it, on a Dynamic Island phone, once it has
-Apple's parts from Xcode 27 (touch and launch fail with Xcode 26.3's). Until then, and for the other shapes,
+`tools/ui-sim.sh`) shows the launch screen of a build installed on it, on a Dynamic Island phone (tap, swipe and launch work, with
+Apple's parts from Xcode 27.2). For the other shapes,
 `journal/2026-11-20-b180-launch-strips/sim/` (in the plan repo) has a Simulator harness for the Mac. It holds
 iOS's splash up, then shows `#boot` in a WKWebView set up like the app's, and screenshots both, plus the
 cover, on a Dynamic Island phone, a notched one and an SE (20 pt strip, like the iPhone 7).
