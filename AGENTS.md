@@ -84,6 +84,10 @@ UI concepts (a screen proposed before it's built) go through the concept skill, 
   lock (go-ios + WebDriverAgent from Linux; read `docs/iphone15.md` first). If it isn't listed (`ios list`), it's
   unplugged or untrusted: ask the user. If its lock is held (`tools/ui-15.sh state` exits 75), run
   `/home/ryha/repos/agent-runner/run wait-for iphone15` and don't poll.
+  The user's go-ahead (2026-12-11): the 15 Pro is a test phone only and the user doesn't use it, so agents may do
+  anything on it without asking (remove or reinstall apps including iFizBox, reset settings, set a passcode, sign
+  in test accounts), still only through `tools/ui-15.sh` under its lock. Leave it working for the next task (rig
+  trusted, iFizBox installed and paired), or say in the journal what is left.
 - The iOS 27.2 Simulator (an iPhone 18 Pro on this desktop, simbox over x86sim; `docs/simulator.md`) checks the web
   view, layout and safe areas, the launch screen, and records videos with a real network, without the MBA. Tap, swipe and launch work.
   Drive it
