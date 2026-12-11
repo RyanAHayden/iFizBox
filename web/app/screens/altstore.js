@@ -63,6 +63,7 @@ import { slideChange, isWatched } from "../nav/slide.js"; // B191
 import { handleOf } from "../nav/go.js";
 import { APP_MODE_LABEL } from "../core/appqueue.js"; // F242a
 import { installedOnPhone } from "../core/appqueue.js"; // B136
+import { appGithubIsGuess, appCodeIsPublic } from "../core/appcode.js"; // B603
 import { whereFromGroup, reportBanner, reports, reportMalicious } from "./safety.js"; // F291
 import { addTweaksGroup } from "./tweaks.js"; // F302a
 import { EASE, DURATION } from "../nav/motion.js";
@@ -473,9 +474,12 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   };
   // F291: Where It Comes From (the source's trust label, public source code, reports), right above Install; a version
   // enough devices reported as malicious gets the red card at the top of Details.
+  const guessed = appGithubIsGuess(app);
   const where = whereFromGroup({ source, sourceName: app.sourceName || (source ? displayName(source) : ""), sourceUrl: app.sourceUrl,
-    github: appGithub(app) });
+    github: guessed ? null : appGithub(app) });
   details.append(where.node);
+  // B603: a repo only guessed from the source's repo or a release counts as code once GitHub says it has some.
+  if (guessed) appCodeIsPublic(getBackend(), appGithub(app)).then((yes) => { if (yes && body.isConnected) where.setCode(appGithub(app)); }, () => {});
   reports().summary(reviewId, v.version ?? "").then((s) => {
     if (!body.isConnected) return;
     where.setReports(s);
