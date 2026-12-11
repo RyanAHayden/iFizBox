@@ -46,8 +46,11 @@ desktop) on the iOS 27.2 runtime, `home`, `open` and `install` work, but touches
 error -304`. An app opens through its URL (`open ifizbox://`), but iOS's "Open in …?" alert then needs a tap. Parts
 from Xcode 27.x should fix both; until then the simulator is for screenshots and recordings of what a URL opens.
 
-x86sim refuses to boot while the load average is over twice the CPU count; `boot` waits up to 5 minutes for that.
-When the runner keeps the load higher, `X86SIM_MAX_LOAD=8x tools/ui-sim.sh ME boot` raises the limit for that boot.
+x86sim refuses to boot while the load average is over twice the CPU count. The runner keeps the load far above
+that, so `tools/ui-sim.sh` (every command, `serve` and the hub's own Boot button included) sets `X86SIM_MAX_LOAD=8x`
+unless you set it yourself; a boot then works beside a busy run (1 to 2 minutes). `tools/ui-sim.sh boot-bg` starts a
+boot in the background under the lock as `USER` and returns at once; `serve` does that when the device is shut down,
+so opening the view shows a running iPhone.
 
 When `lock` fails because someone holds it, run `agent-runner run wait-for simulator` instead of polling. The runner
 frees a dropped task's lock (`tools/ui-release.sh`).
@@ -59,7 +62,7 @@ tailnet only: `https://<this desktop's Tailscale name>:10000/` (`IFIZBOX_SIM_TS_
 the tailnet you are the owner by your Tailscale login and need no token, and a browser on this desktop needs none
 at `http://127.0.0.1:8103`. It is never on the public internet (no Funnel). Stopping it takes the tailscale serve
 entry down. It shows the device's screen live (H.264 over HTTPS), takes clicks and typing (the same touch input as
-`tap`, see above), and has its own screenshot and record buttons. The Tools page's Boot and Shutdown take the lock
+`tap`, see above), and has its own screenshot and record buttons. The Tools page's Boot (`boot-bg`) and Shutdown take the lock
 as `USER` while they run. Clicks in the view take no lock: don't use it while an agent holds the simulator.
 
 ## Recording a video

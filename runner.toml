@@ -102,7 +102,7 @@ start = "tools/ui-sim.sh serve"
 
 [[run.tools.simulator.buttons]]
 label = "Boot"
-cmd = "tools/ui-sim.sh lock USER && tools/ui-sim.sh USER boot; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-sim.sh unlock USER; exit $r"
+cmd = "tools/ui-sim.sh boot-bg"
 
 [[run.tools.simulator.buttons]]
 label = "Shutdown"
