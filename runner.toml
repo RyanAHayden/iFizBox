@@ -61,6 +61,14 @@ label = "Reboot"
 cmd = "tools/ui-15.sh lock USER && tools/ui-15.sh USER reboot; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-15.sh unlock USER; exit $r"
 confirm = "Reboot the iPhone 15 Pro? It is back in about 3 minutes."
 
+[[run.tools.iphone15.buttons]]
+label = "Install latest release"
+cmd = "tools/install-build.sh --bg 15 release"
+
+[[run.tools.iphone15.buttons]]
+label = "Install main"
+cmd = "tools/install-build.sh --bg 15 main"
+
 [run.tools.iphone7]
 check = "tools/ui-7.sh state"
 label = "iPhone 7"
@@ -75,6 +83,14 @@ cmd = "tools/ui-7.sh lock USER && tools/ui-7.sh USER home; r=$?; IFIZBOX_UI_TIDY
 [[run.tools.iphone7.buttons]]
 label = "Lock"
 cmd = "tools/ui-7.sh lock USER && tools/ui-7.sh USER lock-button; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-7.sh unlock USER; exit $r"
+
+[[run.tools.iphone7.buttons]]
+label = "Install latest release"
+cmd = "tools/install-build.sh --bg 7 release"
+
+[[run.tools.iphone7.buttons]]
+label = "Install main"
+cmd = "tools/install-build.sh --bg 7 main"
 
 [run.tools.iphone4s]
 check = "tools/ui-4s.sh state"
@@ -107,6 +123,14 @@ cmd = "tools/ui-sim.sh boot-bg"
 [[run.tools.simulator.buttons]]
 label = "Shutdown"
 cmd = "tools/ui-sim.sh lock USER && tools/ui-sim.sh USER shutdown; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-sim.sh unlock USER; exit $r"
+
+[[run.tools.simulator.buttons]]
+label = "Install latest release"
+cmd = "tools/install-build.sh --bg sim release"
+
+[[run.tools.simulator.buttons]]
+label = "Install main"
+cmd = "tools/install-build.sh --bg sim main"
 
 [run.tools.liveapp]
 check = "true"
