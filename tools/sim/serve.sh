@@ -20,6 +20,12 @@ sim_boot_bg() {
 sim_serve() {
   # Start boots the device too, so the view always shows a running iPhone.
   sim_boot_bg >/dev/null 2>&1 || true
+  # ...and with iFizBox on it: once the boot has let go of the lock, install main when the app is missing or older
+  # than main (tools/install-build.sh sim ensure), so the view always has iFizBox. In the background; log in
+  # .runner/install/sim.log.
+  ( i=0
+    until [ "$(sh "$here/tools/ui-sim.sh" state 2>/dev/null | head -n1)" = free ] || [ $i -ge 60 ]; do i=$((i + 1)); sleep 10; done
+    sh "$here/tools/install-build.sh" --bg sim ensure >/dev/null 2>&1 ) >/dev/null 2>&1 &
   # x86sim directly: simbox's serve can't pick the Tailscale port. On the tailnet the owner is known by their
   # Tailscale login (no token); a browser on this desktop needs none at 127.0.0.1. Stopping it (SIGTERM) takes the
   # tailscale serve entry down again. Without Tailscale: this desktop only.

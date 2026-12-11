@@ -34,6 +34,7 @@ tools/ui-sim.sh T99 shot home            # ref/sim/screens/home.png, 1206x2622
 tools/ui-sim.sh T99 tap 603 1311         # screenshot pixels
 tools/ui-sim.sh T99 swipe 603 2000 603 800 0.3
 tools/ui-sim.sh T99 install path/to/App.app   # a simulator build, or a device .ipa (the Lite IPA installs)
+tools/install-build.sh sim release       # or main: the latest release, or a build of origin/main
 tools/ui-sim.sh T99 launch               # the brand's bundle ID
 tools/ui-sim.sh T99 shutdown             # frees about 2.5 GB
 tools/ui-sim.sh unlock T99               # stops a recording, goes Home; the device stays booted
@@ -70,6 +71,16 @@ when it changed it builds the sideload IPA from a `git archive` of main in `.run
 `IOS_SDK`, defaulting to the ones under `~/.local/share`; log in `.runner/live/build.log`), then boots the device if
 needed, installs the IPA and launches it, under the lock as `USER`. When an agent holds the simulator it tries again
 a minute later. The status bar, Home Screen and gestures are iOS's own.
+
+**Installing a chosen build.** `tools/install-build.sh DEVICE release|main` (DEVICE `sim`, `15` or `7`) installs either
+the latest GitHub release's asset (the Lite IPA for `sim` and `15`, the `.deb` for the iPhone 7 through ssh and apt) or
+a build of origin/main made in a scratch worktree (`native/build.sh`, scratch files in `.runner/install/`). It goes
+through that device's own script under its lock as `USER`, and prints the installed version; exit 75 means the device
+is busy. `--bg` runs it in the background and sends the result to `agent-runner notify`; the log is
+`.runner/install/DEVICE.log`. The Tools page's **Install latest release** and **Install main** buttons on the iOS
+Simulator, iPhone 15 Pro and iPhone 7 cards use it. `tools/install-build.sh sim installed` prints the version on the
+simulator. `sim ensure` installs main only when the app is missing or has an older build number than origin/main, and
+`tools/ui-sim.sh serve` runs it in the background after the boot, so the view always has iFizBox.
 
 ## Recording a video
 
