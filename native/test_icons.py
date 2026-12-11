@@ -225,7 +225,9 @@ class Alternates(unittest.TestCase):
 
     def test_lite_files_only_in_the_lite_car(self):
         plain = {r["file"] for rs in carfile.icon_sets(read("Assets.car")).values() for r in rs}
-        lite = {r["file"] for rs in carfile.icon_sets(read("AssetsLite.car")).values() for r in rs}
+        # F528: the Lite build's no-sash (LITE Sash off) sets, Icon-*-plain, hold the plain pictures on purpose
+        lite = {r["file"] for name, rs in carfile.icon_sets(read("AssetsLite.car")).items() for r in rs
+                if not name.endswith("-plain")}
         self.assertFalse([f for f in plain if "-lite-" in f or f.startswith("AppIconLite")])
         self.assertTrue(any(f.startswith("clear-") for f in lite), "Clear has no sash in the Lite build")
         # F324: the Glass icon's .icon renders are one picture for both builds (no sash)
