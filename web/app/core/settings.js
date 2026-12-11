@@ -102,7 +102,7 @@ export const SETTINGS = [
     key: "style", section: "style", kind: "choice", feature: "appearance", modes: BOTH, default: "ios6",
     label: "Style",
     // F202: iOS 13 (ios13.css), inset grouped with large titles and card sheets (STYLE_HOOKS)
-    options: [{ value: "ios6", label: "iOS 6" }, { value: "ios7", label: "iOS 7" }, { value: "ios13", label: "iOS 13" },
+    options: [{ value: "ios6", label: "iOS 6" }, { value: "ios5", label: "iOS 5" }, { value: "ios7", label: "iOS 7" }, { value: "ios13", label: "iOS 13" },
       { value: "ios26", label: "iOS 26" }], // F203: Liquid Glass (ios26.css), large titles, card sheets, floating tab bar
     footer: "iOS 7 and iOS 13 (and iOS 26, on iOS 26 or later) have two themes of their own: White, and OLED Black in Dark mode.",
   },
@@ -919,7 +919,7 @@ export function createSettings({ storage = globalThis.localStorage, mode = "site
     for (const s of SECTIONS) {
       const groups = [];
       // F201: a row with `style` shows only in that style (the Themes rows: iOS 6's themes only)
-      for (const d of SETTINGS.filter((x) => x.section === s.id && shown(x) && (!x.style || get("style") === x.style))) {
+      for (const d of SETTINGS.filter((x) => x.section === s.id && shown(x) && (!x.style || get("style") === x.style || (x.style === "ios6" && get("style") === "ios5")))) {
         const hint = hintOf(d);
         const host = d.with ? groups.find((g) => g.settings.some((x) => x.key === d.with)) : null;
         const last = groups[groups.length - 1];

@@ -28,8 +28,8 @@
     var ua = (window.navigator || {}).userAgent || "";
     f26 = /\b(iPhone|iPad|iPod)\b/.test(ua) && !!(window.CSS && CSS.supports && CSS.supports("anchor-name: --a"));
   } catch (e) { /* no CSS.supports */ }
-  var era = window.ifizboxNative && (s === "ios7" || s === "ios13" || (s === "ios26" && f26)) ? s : "ios6";
-  var own = era !== "ios6"; // an era with its own White / OLED Black pair
+  var era = window.ifizboxNative && (s === "ios5" || s === "ios7" || s === "ios13" || (s === "ios26" && f26)) ? s : "ios6";
+  var own = era !== "ios6" && era !== "ios5"; // an era with its own White / OLED Black pair (iOS 5 keeps iOS 6's themes)
   if (m && !own) dark = m[1] === "darkTheme";
   var root = document.documentElement;
   root.setAttribute("data-style", era);

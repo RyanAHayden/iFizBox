@@ -1,0 +1,59 @@
+/* Concept: the iOS 5 era (Theme > Style > iOS 5), over ios6.css with iOS 6's own themes.
+   What iOS 5 drew differently from iOS 6, sampled off the iPhone 4 (iOS 5.1.1, Cydia 1.1.6; ref/iphone4-ios5/screens)
+   and the Teehan+Lax iOS 5 kit (ref/teehanlax/ios5/sheet.svg, "top bar (application)"):
+   - the status bar is its own silver bar (#eff7fa to #bfc6ca, a #8d9499 / #5d6369 edge under it) with dark text,
+     blue signal bars and Wi-Fi, and a green battery while charging; iOS 6 tints it to the nav bar. The app hides
+     iOS's own and draws this one (statusbar5.js), so the time, battery and Wi-Fi are the phone's.
+   - the nav bar and its buttons have a hard gloss line halfway down, where iOS 6's run in one smooth gradient;
+   - Cydia 1.1.6's tab glyphs and section icons (icons/sections/ios5/, Cydia's own art, git tag v1.1.6). */
+
+html[data-style="ios5"] {
+  --site-strip:
+    linear-gradient(#5d6369, #5d6369) 0 100% / 100% 1px no-repeat,
+    linear-gradient(#8d9499, #8d9499) 0 calc(100% - 1px) / 100% 1px no-repeat,
+    linear-gradient(#eff7fa, #bfc6ca);
+}
+/* Classic's blue bars are iOS 5's; the other themes keep their own bars under the iOS 5 status bar. */
+html[data-style="ios5"][data-palette="classic"] {
+  /* Nav bar: #e6e6e6 highlight, #b5c0ce to #899cb3, a line, #7f94b0 to #6d83a1, #2d3033 edge (iPhone 4) */
+  --nav-bar:
+    linear-gradient(#2d3033, #2d3033) bottom / 100% 1px no-repeat,
+    linear-gradient(#e6e6e6, #e6e6e6) 0 var(--top-inset, env(safe-area-inset-top)) / 100% 1px no-repeat,
+    linear-gradient(#b5c0ce, #899cb3 50%, #7f94b0 50%, #6d83a1) bottom / 100% 44px no-repeat,
+    #bfc6ca;
+  /* Bar buttons: #89a0be to #5978a3, then flat #476999 to #4a6c9b; #2f3740 top edge, #485a70 sides */
+  --bar-btn-edge: #485a70; --bar-btn-edge-top: #2f3740;
+  --bar-btn: linear-gradient(#89a0be, #5978a3 50%, #476999 50%, #4a6c9b);
+  --bar-btn-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 0 rgba(255,255,255,.3);
+  --bar-btn-pressed: linear-gradient(#6f84a6, #3f5a85 50%, #2c4a7a 50%, #2f4d7c);
+}
+html[data-style="ios5"] .navbar::before { background: var(--site-strip); }
+
+/* Cydia 1.1.6's tab glyphs: Sections' filing box, Changes' clock, Manage's book, Search */
+html[data-style="ios5"] .tab[data-tab="sources"]   { --glyph: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAAuCAYAAABnNToWAAABi0lEQVR42u2YQUrDQBSGvzRQEeLGqxRcCVkJXbnqAXqAbj1Atq5cuXLlNgcQ3HqAQkEQBEEoCAYLISulMm5eIIQmNmUySYb5oRBmmnnv73zvJVNophmgDH9mtKRT4LMDQx8SW7tiIGtr8ZofMQPudS+coxZhXpHEvtSN2hcQFMbbRi1XILHXuuiIJcBVadyUISS2Au50obYGjulOgeSggAsdXW1B91pILu8l9Buj9gaMDaJWhd5YclHA7aGoKWBuuHbqamleGA8PQe0Z8HtkyJecFPC6L3qxidcODY1KATdNvrykv1pKjlvgfN93tWnHqNWhNy2Mv5Sa1k7UnnbM98kQkmM+d/3fsSAcgKGwMLcFzqpQe6xAsm+GAB4K86scvbh044ThaFLKPfJku3zs0O8I2GCPNs7QEAylFhlKRkBikaHU1ZAz1IGhxLam4JBzhgwa8uSPhswSQyeeXHxXHWMHpB/gaJRvlQ24AVhryIZnUWL1DjlDfTw6FA2lrim4puBqyBlyNTSEHfoDz9PILRzj8VUAAAAASUVORK5CYII="); }
+html[data-style="ios5"] .tab[data-tab="changes"]   { --glyph: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAA0CAYAAADIZmusAAAFRUlEQVR42s2aXWwVRRTHf3dLWrRVTFuqUqwf1MiH2gpGosbQqDUoIZpIQjTGRE0ImvpkSHjxWX0wxqDGlJAYpPiAQYgJGKUNBoUUbGypRL78AKQNlbZWqbW1Hz7sf+t0mL13b+9uuf/kJHdn9pw5587MmXPObIr4cBVwh6gMuBqYD6TUPwH8BvwN9AInRENxDJ7Kkf864G5giQzIVt6EjDkGHAX+mGlD5gGPAsuMtkKgSnQtMBsoBzz1jwMXgX+AP4GzohFDRhuwD+hK2pAS4EngPj0XAwuAW2SAl6W8cRnzK/ATMKj274DPgEtJGFILPKN/ugy4V8spTpyQEb2auU+A9rgMmQU8BTykDf0gsJhk8SPwjRzBAWAXMJqLIUXAS/rnq4FH1ObCGPC1FOjUkqmSM0CbOWhbDKwQFYTIGwaagdOaqS1qy9qQIuAV4DbNRk3Ie53Ae8CnQJ/RvloOwcQ+4HPjuRRYA7yspetCh2blZ+CDdMaELacGMZ6Rm7TpGLAyjYw3gVbgL1Gr2sKwUrPmGuuMdGmQbpGxVoxdDqHDwIY0SyLAEQfvkQw8BZI97ODtkk5roxqxFNik9WwL69G6joJBB/9gRN4V8lw2/1nptjSTgGLgDa17W8hRbdRsTm0XRUVVyFLrlI4l6ZifB/Y4mFszMSZgSHAAtzpk7JGuoWHHh/LdJtMpYO40zoI4DEFjn7JkDAGNCkovw4vAccfGrp3moRaXIUFUYTuA49J5CsqAjx2DbsjhdI7TEKSLLWubdJ/EY8BJ66XvI7jYmTSkQDqZsk7aZ9lbCjHMl1blGC/FbQjSyZQ1Jt0nw4SD1gsdMQR+SRgShCymvENAqad84nbr5ffJX9i6VcsG1lsWjmiW8nVGSpWrmDLXe8ByRzTbl8cz0qeA1cTyWcBCq7E5YUXeTdM3ABwGvsiQSDVb8dZCD6hwRK1XCnOAeuDxCJG1iesB+q31dldMSk1Mg6LkLUhHk68fx8aZewUNCehghPhrSijlOXLwf/NgQ2cqbtg6FrrqUNfEpMzvOfCOZOi3dRz1HLXXqpgM2ZID70cRki674sIFa72ti8mQQuBtoDuLvdEtnsIMstdZfBeCeqvZuJn8x2ZL5zbPUZJcpNw9X1EsHU20e8B+q/HWNMW4fECNdDRxwFOZ00SFTtd8Rb0jGmkJfti5erNj+vIBS6SbnSVO3mdsd4QAq8n+viNJeMoQ7RBqm70vRi1LdwF1eWRIHbDb0nHUsV/YweXl0XfCakczjPk6X3osHXdEiSgn5NFeJ/sqY5wokQ77HfqF1tyaHFPXBLwW4bRNAoUau0mBoqlbU6Z8uNcR6zcCG2PK5bPJzTdqbDtn6rXTDbsAN4R/qbLGaJsNVALngXvU35+wEQvwb8sq8O8vy63+F5QShxqCEvt5TL1DL8G/guvCvxMc4f/7k7hdbB3wnJR/2nH4NboyyFSatbkXeNhqH8Qv6XeLduPfwMaBRfh3+DeKnnDEfC3K50eiGhLMwpfA/Vb7mFLRds3IOT13EP1GygwAa4AHgJukT62e7dVyCL9G7fyIIBXB9e0Mib0uAt9qzwQ5+mlRt+pP5xznQZn+8WpRoMPN+Hf45Y6xWjRboV9CpCK6wE1pEq4e4Af8y5jhLGekCL9ce6djL5h74tVM6W82n3A8i3+rOiekf1ye7bxm65KMNFGO/8FNuTxhZZp4bkCea3sSbvEGYGuOpZ4otFVjJY5l2jtxG7DTcvszhkr8rxH2OqLnKDQq3gbJmjZSMRoV1G3rFVqXOv7dNnmzX4CvRANxDP4fbyBEFE9Bmm4AAAAASUVORK5CYII="); }
+html[data-style="ios5"] .tab[data-tab="installed"] { --glyph: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAAqCAYAAADmmJiOAAACaklEQVR42u3ZSWsUQRjG8d8YFUMCERdc4gIuuCAKisvBBQNeBQ/iZ/DizZNfwgX8AIIgCp5EcUERVFT0pHE3uIuKa9S4x0O9E9TM6MxkMg2xHyiKqp7pfz9vd9cM9RRUppGY+UsbgclownN8xkPcxh28U5vqzin84/hErMbSgFeqmziHq/hWwecHjVPO4CKswuwYN2EKJkU/HGNj/jW+RoUf4jE+xvfe4gTO40sWnD8NzsMGTIjxGCzE3Cor+yCq2oUfcXGHcKnBnD6Do7ERC2I8I6o71cD0PmCd+I676GkQZy9eFrAYmzAK07EyHot6qhtncSvGjeB8wf4CdqAFa6Oi5XQRx3EynvlrcTfmoxlr0BGtucw5HgW4EZwTxVX2MD6ht0R7g+2YVUUV27A1IL0VtsHgfMZRZQ5+w+54+WtVM7bFStebIaffxA0sq+N7MQsXMuT0m2hWf43MilMouqzi302tyoQzzBBXbjA3mBvMDeYGc4O5wdxgbjA3mBvMDeYGc4NDUsMr/Nx4KT+YjvYoTHscey3tLL/CfdyTdpZrUd05f9uTGS2lPUukMKQadUs7XJfxJOYy4ZQyuALLpXyuqDYpP5gQVS5EX4T0SLvQz/A0WlFPpYjrdBacUgZ3Rt8ipT1zMK7Kyn7AdSm/exlzWzLi9NuvPCblb711ai9wKitOqTv4X66iPfFsn4m+B1ekpGgOWmOR6JDSn4k1Xs+gcP522zuxOU5cjdbhgJTwVPJ4DSan5OTBqNJA1Y5dyic/jeD8NjgiBY311jQpUm40p8/gI6xvwDu/poGcrqLBffEDO9TUij0/AY6iatwW97TzAAAAAElFTkSuQmCC"); }
+html[data-style="ios5"] .tab[data-tab="search"]    { --glyph: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAC00lEQVR42uWaz2dcURTHP8llGIYhDCFkFWY1hCGEqVJKVyWkSv6A0tUQsgqprvoflNBt6aLUVOiqtBqziKmJjNDRVaOkpkIWESY60kVO9fU689689+57b55+uYu5M/ec870/zjn33JkhGuaB+0AdqAEFYFm+OwSugB7wGXgL/GAKUAI2gTZwHbK1ZWwpC8MN0ATOIhhutzORZdIyfhHojjHmCNgB7shWKkirS9+O/EYb2xXZiaIBnCrKXwJLIeQsyRhbzqnoSAQPgaEyaysxZK4oqzkUXU6xqhi/BxQdyC6KLJtEw+WeH1gKdh0fOgO8sHQMXJwJA3QswR8S8hhGZHt1deLqaiqHrJKgk6goTqIZJ0jZfn49BTe9rsSJkovZP0op2BglVkRahWNLyFqKkX7N0n0cVkBNWUaTIgGjeL7apINnJex78QYYpUhgJBmrF3fDEFi1+vYzSBg/KlF7YgJVq+8wAwI963M1zGDbfc5lQGBOOYcTw857ChkQKCj50cRbKNeYBS6UqJzFddWLizAETpSMNG3YOk/CEOgrgS1t2Dr7YQgcWH23MyBg6zyIk0oM8pRKTGMy9yWKkC0lnU4Ldjq99V9eaLRV+AaUEzS+LDpiz77fpb6V4KW+Zen66kJXWmWVXfSS4yMXChpKgtfCXWGrxfji7y8cVerSKi1qbQjccxUdkyzuXvqQuFRuipHPxLhZ6wLbsuXqnjF16dsOGLvocxaugXP+vvrEPnSbIjDuA8e5uErjkf3K5/eDkKsdGOySeGIqAO98xn4HFsYZNRORzLzkMMuyZQz/PvKNuHng6wGvCX7kKwLvffZ9H7gF/Jzm22E5wEt1Es4MnKAiEXkciU+O4lGiWJB9P47EXkaVk1CoKimNHYvMtJOoB7ju53ko+zQCIvazaS9s7QMPuPnvhYarvBTgNiRT9c7+U3KGx5rxJkcEOpJqt4Enfzp/AwEdrZAb7K2uAAAAAElFTkSuQmCC"); }
+
+/* The status bar (statusbar5.js): in the strip above the nav bar, which is the status bar's height on a Home-button
+   phone (carrier and Wi-Fi left, the time centred, battery right, as iOS 5) and taller on a notch or Dynamic Island
+   phone (the time moves into the left ear beside the Wi-Fi; carrier and signal go, there is no room). */
+#sb5 { display: none; }
+html[data-style="ios5"] #sb5 {
+  display: flex; position: fixed; z-index: 1000; left: 0; right: 0; top: 0; height: var(--top-inset, env(safe-area-inset-top));
+  align-items: center; justify-content: space-between; box-sizing: border-box; padding: 0 6px 2px;
+  font: 700 14px/1 "Helvetica Neue", Helvetica, sans-serif; color: #000; pointer-events: none;
+  text-shadow: 0 1px 0 rgba(255,255,255,.55);
+}
+#sb5 .sb5-side { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#sb5 .sb5-carrier { color: #414141; font-size: 13px; }
+#sb5 .sb5-time { position: absolute; left: 50%; transform: translateX(-50%); }
+#sb5 .sb5-pct { font-size: 13px; margin-right: 2px; }
+#sb5 svg { display: block; filter: drop-shadow(0 1px 0 rgba(255,255,255,.6)); }
+html[data-style="ios5"] #sb5.sb5-ears { padding: 0 26px; align-items: flex-start; padding-top: calc(var(--top-inset) / 2 - 9px);
+  justify-content: flex-start; }
+#sb5.sb5-ears .sb5-side:last-child { margin-left: auto; }
+#sb5.sb5-ears .sb5-time { position: static; transform: none; order: -1; margin-right: 4px; }
+#sb5.sb5-ears .sb5-carrier, #sb5.sb5-ears .sb5-bars { display: none; }
+#sb5.sb5-ears { font-size: 16px; }
+#sb5.sb5-ears .sb5-pct { font-size: 14px; }
