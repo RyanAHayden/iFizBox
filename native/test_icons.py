@@ -229,14 +229,39 @@ class Alternates(unittest.TestCase):
         self.assertFalse([f for f in plain if "-lite-" in f or f.startswith("AppIconLite")])
         self.assertTrue(any(f.startswith("clear-") for f in lite), "Clear has no sash in the Lite build")
         # F324: the Glass icon's .icon renders are one picture for both builds (no sash)
-        self.assertFalse([f for f in lite if "-" in f and not f.startswith(("clear-", "AppIcon", alternates.GLASS_SET))
+        plains = set(alternates.plain_sets())  # F528: the Lite car's no-sash sets hold the plain pictures
+        lite_sets = carfile.icon_sets(read("AssetsLite.car"))
+        lite_files = {r["file"] for n, rs in lite_sets.items() if n not in plains for r in rs}
+        self.assertFalse([f for f in lite_files if "-" in f and not f.startswith(("clear-", "AppIcon", alternates.GLASS_SET))
                           and "-lite-" not in f])
+
+    def test_plain_sets_only_in_the_lite_car(self):
+        """F528: LITE Sash off switches to <set>-plain, the same icons without the sash, in the Lite car only."""
+        plain = carfile.icon_sets(read("Assets.car"))
+        lite = carfile.icon_sets(read("AssetsLite.car"))
+        for name, (light, dark) in alternates.plain_sets().items():
+            with self.subTest(set=name):
+                self.assertNotIn(name, plain)
+                have = {(r["file"], r["width"], r["appearance"]) for r in lite[name]}
+                for pt, s in alternates.ALT_SIZES:
+                    self.assertIn((alternates.alt_name(light, pt, s, False), pt * s, "UIAppearanceAny"), have)
+                    if dark:
+                        self.assertIn((alternates.alt_name(dark, pt, s, False), pt * s, "UIAppearanceDark"), have)
+                self.assertFalse([r for r in lite[name] if "-lite-" in r["file"]])
+
+    def test_plain_sets_cover_one_icon_sets_and_the_primary_pair(self):
+        plain = alternates.plain_sets()
+        for name, (light, dark) in alternates.sets().items():
+            if dark is None and light not in (alternates.CLEAR,):
+                self.assertIn(name + alternates.PLAIN, plain, name)
+        self.assertEqual(plain["Icon-classic-gunmetal-plain"], alternates.PRIMARY)
+        self.assertNotIn("Icon-clear-plain", plain)
 
     def test_info_plist_lists_every_set(self):
         info = plistlib.loads(plist())
         alts = info["CFBundleIcons"]["CFBundleAlternateIcons"]
         own = [alternates.own_set(s) for s in alternates.OWN_SLOTS]  # F329: your own icon's loose sets
-        self.assertEqual(list(alts), list(alternates.sets()) + [alternates.GLASS_SET] + own)  # F324: the Glass icon
+        self.assertEqual(list(alts), list(alternates.sets()) + [alternates.GLASS_SET] + list(alternates.plain_sets()) + own)  # F324: the Glass icon; F528: the no-sash sets
         for name, d in alts.items():
             if name in own:
                 self.assertEqual(d, {"CFBundleIconFiles": [alternates.own_stem(name[-1], pt) for pt in alternates.OWN_SIZES]})

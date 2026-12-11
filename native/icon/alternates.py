@@ -149,6 +149,43 @@ def set_files(name, lite):
     return out
 
 
+# F528: the sideload build's no-sash sets (LITE Sash off). Built-in icons have the sash baked into the Lite car, so
+# the Lite car also holds <set>-plain with the plain pictures (src(..., lite=False)): every one-icon set, the eras'
+# pairs and light-only sets, and the primary pair (Icon-classic-gunmetal, the primary itself being sashed). The 58
+# theme pairs have no plain form: with the sash off a pair falls back to the plain one-icon set of the icon on
+# screen (Sources/AppIcon.swift setName). Clear and Glass have no sash, so no plain set. Info.plist lists them
+# for both builds; only the Lite car holds them (carfile.icon_problems).
+PLAIN = "-plain"
+
+
+def plain_sets():
+    """Set name (ends in PLAIN) -> (light icon, dark icon or None)."""
+    out = {}
+    for name, (light, dark) in sets().items():
+        if name.startswith("Icon-%s-" % light) and dark is not None and "-" in name[5:] and name not in (
+                set_name(l) for l, _ in ERAS):
+            continue  # a theme pair
+        if light == CLEAR:
+            continue
+        out[name + PLAIN] = (light, dark)
+    out[set_name(*PRIMARY) + PLAIN] = PRIMARY
+    return out
+
+
+def plain_files(name):
+    """set_files for a plain set: the non-Lite pictures (file names as the plain build's)."""
+    light, dark = plain_sets()[name]
+    out = []
+    for icon, look in ((light, None), (dark, "dark")):
+        if icon is None:
+            continue
+        for pt, s in ALT_SIZES:
+            out.append((alt_name(icon, pt, s, False), src(icon, pt, s, False), look, "%dx%d" % (pt, pt), s))
+    for pt, s in ALT_SIZES:
+        out.append((alt_name(TINTED_ICON, pt, s, False), tinted_src(pt, s), "tinted", "%dx%d" % (pt, pt), s))
+    return out
+
+
 def entry(f):
     fname, _, look, size, scale = f
     e = {"idiom": "universal", "platform": "ios", "size": size, "filename": fname}
@@ -179,6 +216,9 @@ def catalog(dest, lite):
     write_set(os.path.join(cat, "AppIcon.appiconset"), primary_files(lite))
     for name in sets():
         write_set(os.path.join(cat, name + ".appiconset"), set_files(name, lite))
+    if lite:  # F528
+        for name in plain_sets():
+            write_set(os.path.join(cat, name + ".appiconset"), plain_files(name))
     return cat
 
 
@@ -206,7 +246,7 @@ def own_stem(slot, pt=60):
 
 def plist_block(indent="\t\t"):
     lines = [indent + BEGIN, indent + "<key>CFBundleAlternateIcons</key><dict>"]
-    for name in list(sets()) + [GLASS_SET]:
+    for name in list(sets()) + [GLASS_SET] + list(plain_sets()):
         lines.append(indent + "\t<key>%s</key><dict><key>CFBundleIconName</key><string>%s</string></dict>" % (name, name))
     for slot in OWN_SLOTS:
         stems = "".join("<string>%s</string>" % own_stem(slot, pt) for pt in OWN_SIZES)
@@ -246,6 +286,8 @@ def sources():
         paths.update(f[1] for f in primary_files(lite))
         for name in sets():
             paths.update(f[1] for f in set_files(name, lite))
+    for name in plain_sets():  # F528
+        paths.update(f[1] for f in plain_files(name))
     out = {}
     for p in sorted(paths):
         with open(p, "rb") as f:

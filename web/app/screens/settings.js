@@ -658,6 +658,7 @@ function appIconGroups() {
       live: () => iconLabel(iconOf(defOf(r.key).iconTone)) })), footer: picks.footer },
   ]);
   const [group, pickGroup] = frag.querySelectorAll(".group");
+  if (settings.mode === "sideload") frag.prepend(liteSashGroup(group)); // F528
   // F329: a pick of your own icon is named from the shell's list, which may not be read yet
   if (ownOffered()) {
     loadOwnIcons().then((m) => m.loadIcons().then((list) => m.dropMissing(settings, list))).then(() => picks.rows.forEach((r, i) => {
@@ -684,6 +685,27 @@ function appIconGroups() {
     if (!pickGroup.isConnected) { off(); return; }
     redrawPicks(pickGroup, picks.rows);
     follow();
+  });
+  return frag;
+}
+
+// F528: the sideload build's LITE Sash switch, the first group of Theme > App Icon (it takes Match Theme's header),
+// its footer says what the switch does now.
+function liteSashGroup(next) {
+  const d = defOf("liteSash");
+  const say = () => (settings.get("liteSash") === false ? "Your icons have no sash." : d.footer);
+  const frag = grouped([{ header: next.querySelector(".group-header")?.textContent || "App Icon", rows: [{ label: d.label }], footer: say() }]);
+  next.querySelector(".group-header")?.remove();
+  const group = frag.querySelector(".group");
+  group.dataset.key = "liteSash";
+  const cell = group.querySelector(".cell-inner");
+  cell.append(makeSwitch(d));
+  cell.classList.add("has-switch");
+  const foot = group.querySelector(".group-footer");
+  const off = settings.onChange((key) => {
+    if (key !== "liteSash") return;
+    if (!group.isConnected) { off(); return; }
+    if (foot) foot.textContent = say();
   });
   return frag;
 }
@@ -978,7 +1000,7 @@ export function init() {
   window.addEventListener?.("hashchange", () => applyTheme()); // F199: a theme list's preview starts and ends
   settings.onChange((key) => {
     if (key === "style" || key === "appearance" || key === "lightTheme" || key === "darkTheme") applyTheme(); // F201: style
-    if (key === "iconMatch" || key === "lightIcon" || key === "darkIcon") applyTheme(); // F323
+    if (key === "iconMatch" || key === "lightIcon" || key === "darkIcon" || key === "liteSash") applyTheme(); // F323, F528
     if (key === "resignReminder") remindNow();
   });
   // F260: the signer confirmed the website's password in the background: repaint the Password rows (no redraw: one

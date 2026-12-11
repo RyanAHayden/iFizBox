@@ -155,6 +155,14 @@ export const SETTINGS = [
     footer: (mode) => "The icon changes with your theme." + (mode === "sideload" ? " iOS shows an alert each time." : ""),
   },
   {
+    // F528: the sideload build's LITE sash on the app icon, on by default; off, the icon on screen switches to its
+    // no-sash set, every icon picked after has none and new pictures are saved without it (Move and Scale has no
+    // switch of its own). Drawn first on Theme > App Icon (screens/settings.js appIconGroups); the jailbreak build has none.
+    key: "liteSash", section: "appicon", kind: "toggle", feature: "app-icon", modes: ["sideload"], default: true,
+    label: "LITE Sash", options: onOff,
+    footer: "The icon wears the LITE sash.",
+  },
+  {
     // F323: Light's and Dark's icon while Match Theme is off: "theme" (the theme's own, where they start) or an icon
     // of APP_ICONS. Each pushes theme/<key>, a grid of icons (screens/settings.js iconPage).
     key: "lightIcon", section: "appicon", kind: "icon", feature: "app-icon", modes: BOTH, default: "theme",

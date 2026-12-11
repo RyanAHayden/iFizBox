@@ -238,3 +238,11 @@ test("onThemePages: Theme and its sub pages only", () => {
   assert.equal(onThemePages(r("settings", "general")), false);
   assert.equal(onThemePages({ tab: "search", path: ["settings", "theme"] }), false);
 });
+
+// F528: Lite's LITE Sash switch off asks the shell for the no-sash form
+test("app.icon carries sash: false only while the LITE Sash switch is off", () => {
+  const base = (k) => ({ iconMatch: true, appearance: "automatic", lightTheme: "classic", darkTheme: "gunmetal", style: "ios6" })[k];
+  assert.equal("sash" in iconMessage((k) => base(k), "light").params, false);
+  assert.equal("sash" in iconMessage((k) => (k === "liteSash" ? true : base(k)), "light").params, false);
+  assert.equal(iconMessage((k) => (k === "liteSash" ? false : base(k)), "light").params.sash, false);
+});

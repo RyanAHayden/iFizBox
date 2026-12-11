@@ -27,6 +27,23 @@ enum AppIcon {
     }()
 
     // The set for these icons; nil is the primary. `variants`: iOS draws appearance variants (18+).
+    // F528: `plain` (the Lite build's LITE Sash off) takes the "-plain" set of the same name where the Lite car has one
+    // (icon/alternates.py plain_sets): every one-icon set, the eras' pairs and the primary pair; a theme pair falls back
+    // to the plain one-icon set of the icon on screen. Clear and the Glass icon have no sash and no plain set.
+    static func setName(light: String, dark: String, onScreen: String, variants: Bool, sets: Set<String>,
+                        plain: Bool) -> String? {
+        guard plain else { return setName(light: light, dark: dark, onScreen: onScreen, variants: variants, sets: sets) }
+        let has = { (n: String) in sets.contains(n + "-plain") ? n + "-plain" : nil as String? }
+        if variants {
+            if light == primary.light && dark == primary.dark { return has("Icon-\(light)-\(dark)") }
+            if let p = has(light == dark ? "Icon-\(light)" : "Icon-\(light)-\(dark)") { return p }
+        } else if onScreen == primary.light {
+            return has("Icon-\(onScreen)")
+        }
+        if let p = has("Icon-\(onScreen)") { return p }
+        return setName(light: light, dark: dark, onScreen: onScreen, variants: variants, sets: sets)
+    }
+
     static func setName(light: String, dark: String, onScreen: String, variants: Bool, sets: Set<String>) -> String? {
         if variants {
             if light == primary.light && dark == primary.dark { return nil }
@@ -65,7 +82,9 @@ enum AppIcon {
             }
             // F329: with your own icon in either mode, the icon of the tone on screen (loose sets have no dark look)
             if [light, dark, shown].contains(where: OwnIcons.isOwn) { return OwnIcons.applyShown(shown, c) }
-            let name = setName(light: light, dark: dark, onScreen: shown, variants: variants, sets: sets)
+            // F528: the sideload build's LITE Sash off (the page sends sash: false)
+            let plain = AppMode.current == .sideload && c.params["sash"] as? Bool == false
+            let name = setName(light: light, dark: dark, onScreen: shown, variants: variants, sets: sets, plain: plain)
             DispatchQueue.main.async {
                 whenActive(dropped: { c.reply(["name": name ?? "AppIcon", "changed": false, "quiet": false], nil) }) {
                     switchTo(name) { changed, quiet, err in

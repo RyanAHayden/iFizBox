@@ -395,19 +395,15 @@ export async function openCrop(file, { key, store, added = null }) {
   prev.append(box, make("span", "crop-preview-label", NAME));
   bar.append(cancel, prev, choose);
   screen.append(stage, mask, title, bar);
-  // F329a: Lite's LITE sash, on by default; the switch leaves it off (shown over the square and the preview)
+  // F329a: Lite's LITE sash, shown over the square and the preview. F528: the global LITE Sash switch (Theme > App
+  // Icon) decides, so there is none here.
   const lite = detectMode() === "sideload";
-  let sash = lite;
-  if (lite) {
+  const sash = lite && store.get("liteSash") !== false;
+  if (sash) {
     const over = (cls) => Object.assign(make("img", cls), { src: sashSrc(sashEra()), alt: "" });
-    const big = over("crop-sash-over"), small = over("crop-sash-over");
     mask.classList.add("has-sash");
-    mask.append(big);
-    box.append(small);
-    const row = make("div", "crop-sash");
-    const sw = createSwitch({ label: "LITE Sash", checked: true, onToggle: (on) => { sash = on; big.hidden = small.hidden = !on; } });
-    row.append(make("span", "crop-sash-label", "LITE Sash"), sw);
-    screen.append(row);
+    mask.append(over("crop-sash-over"));
+    box.append(over("crop-sash-over"));
   }
   document.body.append(screen);
   const cover = coverDark(); // B401: light status-bar text on the black screen
