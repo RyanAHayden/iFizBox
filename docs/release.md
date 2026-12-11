@@ -197,6 +197,11 @@ Both `/repo/Packages` and `/repo/source.json` read the latest release's assets, 
 the 5-minute cache of the release (step 4) even before the deploy; step 5's deploy keeps the Worker's fallback copy
 (used only when GitHub fails) current.
 
+Before step 1, when the release changes how pages look, run the simulator device sweep: `tools/sim-sweep.sh`
+(docs/simulator.md, "Device sweep"). It writes a contact sheet of the main pages on every simulator device preset and
+flags layout faults; look at the sheet and fix or note what it flags. It is a release step and a run on request,
+never part of `tools/check.sh`.
+
 ## Deploying the site
 
 ifizbox.com (the Worker, `worker/wrangler.ifizbox.toml`) is deployed from release tags only: a push to main deploys
