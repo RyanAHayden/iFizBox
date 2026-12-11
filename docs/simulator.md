@@ -66,7 +66,7 @@ entry down. It shows the device's screen live (H.264 over HTTPS), takes clicks a
 as `USER` while they run. Clicks in the view take no lock: don't use it while an agent holds the simulator.
 
 **The Live app.** The Tools page's **Live app (main)** (`tools/ui-sim.sh live`) opens the same browser view and keeps
-a build of main on the device: every 60 s (`LIVE_INTERVAL`) it compares `main`'s HEAD with the last one installed;
+a build of main on the device: every 60 s (`IFIZBOX_LIVE_EVERY`) it compares `main`'s HEAD with the last one installed;
 when it changed it builds the sideload IPA from a `git archive` of main in `.runner/live/` (needs `SWIFT_TOOLCHAIN` and
 `IOS_SDK`, defaulting to the ones under `~/.local/share`; log in `.runner/live/build.log`), then boots the device if
 needed, installs the IPA and launches it, under the lock as `USER`. When an agent holds the simulator it tries again

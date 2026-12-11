@@ -1,11 +1,11 @@
 # The Live app of tools/ui-sim.sh (sourced): sim_live, sim_live_build. The simulator running a build of main's HEAD.
 # Needs the build's toolchain (docs/native.md "Building on Linux"): SWIFT_TOOLCHAIN and IOS_SDK, which default here to
 # the ones on this desktop under ~/.local/share.
-live_interval=${LIVE_INTERVAL:-60}
+live_interval=${IFIZBOX_LIVE_EVERY:-60}
 
-# sim_live_main: the main checkout (the worktrees' common git dir's parent); LIVE_MAIN overrides it
+# sim_live_main: the main checkout (the worktrees' common git dir's parent); IFIZBOX_LIVE_REPO overrides it
 sim_live_main() {
-  [ -n "${LIVE_MAIN:-}" ] && { echo "$LIVE_MAIN"; return; }
+  [ -n "${IFIZBOX_LIVE_REPO:-}" ] && { echo "$IFIZBOX_LIVE_REPO"; return; }
   dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)"
 }
 
