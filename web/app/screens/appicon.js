@@ -196,8 +196,8 @@ export async function loadIcons(native) {
   return cache;
 }
 // F527: the current theme's era (iOS 6, 7, 13 or 26), whose LITE sash goes on your own picture
-const sashEra = () => document.documentElement.getAttribute("data-style") || "ios6";
-const sashSrc = (era) => (era === "ios6" ? "icons/sash-lite.png" : `icons/sash-lite-${era}.png`);
+export const sashEra = () => document.documentElement.getAttribute("data-style") || "ios6";
+export const sashSrc = (era) => (era === "ios6" ? "icons/sash-lite.png" : `icons/sash-lite-${era}.png`);
 async function addIcon(data, crop, label, sash) {
   const r = await call("app.icon.add", { data, crop, label, ...(sash === undefined ? {} : { sash, era: sashEra() }) });
   cache = readList(r);

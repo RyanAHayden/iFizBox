@@ -658,7 +658,7 @@ function appIconGroups() {
       live: () => iconLabel(iconOf(defOf(r.key).iconTone)) })), footer: picks.footer },
   ]);
   const [group, pickGroup] = frag.querySelectorAll(".group");
-  if (settings.mode === "sideload") frag.prepend(liteSashGroup(group)); // F528
+  if (settings.mode === "sideload") { frag.prepend(liteSashGroup(group)); sashOnIcons(pickGroup, ".app-icon-thumb"); } // F528, F578
   // F329: a pick of your own icon is named from the shell's list, which may not be read yet
   if (ownOffered()) {
     loadOwnIcons().then((m) => m.loadIcons().then((list) => m.dropMissing(settings, list))).then(() => picks.rows.forEach((r, i) => {
@@ -685,6 +685,7 @@ function appIconGroups() {
     if (!pickGroup.isConnected) { off(); return; }
     redrawPicks(pickGroup, picks.rows);
     follow();
+    if (settings.mode === "sideload") syncSash(pickGroup, ".app-icon-thumb");
   });
   return frag;
 }
@@ -694,8 +695,8 @@ function appIconGroups() {
 function liteSashGroup(next) {
   const d = defOf("liteSash");
   const say = () => (settings.get("liteSash") === false ? "Your icons have no sash." : d.footer);
-  const frag = grouped([{ header: next.querySelector(".group-header")?.textContent || "App Icon", rows: [{ label: d.label }], footer: say() }]);
-  next.querySelector(".group-header")?.remove();
+  const frag = grouped([{ header: next?.querySelector(".group-header")?.textContent || "App Icon", rows: [{ label: d.label }], footer: say() }]);
+  next?.querySelector(".group-header")?.remove();
   const group = frag.querySelector(".group");
   group.dataset.key = "liteSash";
   const cell = group.querySelector(".cell-inner");
@@ -708,6 +709,34 @@ function liteSashGroup(next) {
     if (foot) foot.textContent = say();
   });
   return frag;
+}
+
+// F578: the era's LITE sash over the built-in icons shown on a page (the picks' thumbnails, the icon grid's cells) while
+// LITE Sash is on; your own icons carry theirs already. The switch adds or removes the overlays, no redraw.
+function syncSash(rootOf, hostSel) {
+  const root = typeof rootOf === "function" ? rootOf() : rootOf;
+  const on = settings.get("liteSash") !== false;
+  const hosts = [...root.querySelectorAll(hostSel)].filter((h) => !h.classList.contains("own-icon-cell"));
+  const draw = (m) => {
+    for (const h of hosts) {
+      const img = h.querySelector("img:not(.sash-over)");
+      const own = isOwnIcon(img?.closest("[data-icon]")?.dataset.icon ?? "") || /appicon\/own/.test(img?.getAttribute("src") || "");
+      let over = h.querySelector(".sash-over");
+      if (!on || own || !img) { over?.remove(); continue; }
+      if (!over) h.append(over = Object.assign(document.createElement("img"), { className: "sash-over", alt: "" }));
+      over.src = m.sashSrc(m.sashEra());
+    }
+  };
+  if (ownIcons) draw(ownIcons); else loadOwnIcons().then(draw).catch(() => {});
+}
+function sashOnIcons(root, hostSel, alive = root) {
+  const scope = typeof root === "function" ? root : () => root;
+  syncSash(scope, hostSel);
+  const off = settings.onChange((key) => {
+    if (key !== "liteSash") return;
+    if (!alive.isConnected) { off(); return; }
+    syncSash(scope, hostSel);
+  });
 }
 
 // B226: the picks group is drawn while Match Theme may be on (iconOf then gives the themes' icons); when the
@@ -768,6 +797,12 @@ function iconPage(key) {
     table.append(grid);
     group.append(head, table);
     frag.append(group);
+  }
+  if (settings.mode === "sideload") { // F578
+    const sw = liteSashGroup(null);
+    const anchor = sw.querySelector(".group");
+    frag.prepend(sw);
+    sashOnIcons(() => anchor.parentNode, ".icon-cell", anchor);
   }
   // F329: Your Icons (loaded by Theme > App Icon; a page opened straight from a link waits for the module)
   if (ownOffered()) {
