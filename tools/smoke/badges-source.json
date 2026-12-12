@@ -1,0 +1,8 @@
+{
+  "name": "Badge Source",
+  "identifier": "test.badge.source",
+  "apps": [
+    { "name": "Chatty", "bundleIdentifier": "com.example.chatty", "developerName": "Chat Co", "category": "social", "versions": [
+      { "version": "2.0", "date": "{{days:1}}", "downloadURL": "https://example.test/chatty.ipa", "size": 1000000, "minOSVersion": "13.0" } ] }
+  ]
+}
