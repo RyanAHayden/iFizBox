@@ -27,3 +27,8 @@
 .theme-preview-icon { flex: none; width: 40px; height: 40px; border-radius: 7px; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
 .theme-preview-home-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px;
   color: var(--text); text-shadow: var(--emboss); }
+
+/* F578: the LITE sash over a built-in icon while LITE Sash is on (screens/settings.js syncSash) */
+.icon-cell .sash-over { position: absolute; top: 0; left: 50%; width: 57px; height: 57px; margin-left: -28.5px; border-radius: 10px; pointer-events: none; }
+.cell-icon.app-icon-thumb { position: relative; }
+.cell-icon.app-icon-thumb .sash-over { position: absolute; top: 0; left: 0; width: 29px; height: 29px; border-radius: 6px; pointer-events: none; }
