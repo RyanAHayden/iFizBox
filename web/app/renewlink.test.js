@@ -78,3 +78,9 @@ test("B607: the built-in VPN present but not tested is still no-route", async ()
   const n = phone({ status: { paired: true, vpn: { available: true, tested: false } }, apps: [lc("x")] });
   assert.equal(await renewHost({ native: n, hud: hud(), wait: noWait, later }), "no-route");
 });
+
+test("B612: a guest on the Clash route (via app, available false, not tested) is not no-route", async () => {
+  const n = phone({ status: { paired: true, vpn: { available: false, tested: false, via: "app" } }, apps: [lc("2026-12-01T00:00:00Z")] });
+  const r = await renewHost({ native: n, hud: hud(), wait: noWait, handProfiles: async () => {}, limits: fast, later });
+  assert.notEqual(r, "no-route");
+});
