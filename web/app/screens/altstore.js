@@ -85,6 +85,7 @@ export * from "./altstore-marks.js";
 import { setAppIconBackground } from "../core/sectionicons.js"; // B595
 import { showAppBadge, badgeCells } from "./appbadge.js"; // F556, B643
 import { revealIcon } from "../icon-fade.js"; // F566
+import { iconUrls, iconFailed } from "./appindex-feed.js"; // F584
 
 function img(url, cls) {
   const src = mediaUrl(url);
@@ -94,7 +95,7 @@ function img(url, cls) {
   i.decoding = "async";
   i.loading = "lazy";
   i.referrerPolicy = "no-referrer";
-  i.onerror = () => i.remove();
+  i.onerror = () => { iconFailed(url); i.remove(); };
   i.src = src;
   return i;
 }
@@ -102,7 +103,7 @@ function img(url, cls) {
 // F501: img() over several places, the next one tried when one fails to load.
 function firstImg([url, ...rest], cls) {
   const i = img(url, cls);
-  if (i && rest.length) i.onerror = () => { const next = firstImg(rest, cls); if (next) i.replaceWith(next); else i.remove(); };
+  if (i && rest.length) i.onerror = () => { iconFailed(url); const next = firstImg(rest, cls); if (next) i.replaceWith(next); else i.remove(); };
   return i;
 }
 
@@ -339,7 +340,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   // Header: the large glossy icon, name, developer, the App Store's stars once known, "Version · size · Free".
   const icon = el("span", "pkg-icon large alt-app-icon");
   setAppIconBackground(icon, app.category); // B595: the section icon under the picture, no letter
-  const i = img(app.iconURL);
+  const i = firstImg(iconUrls(appBundleId(app, pkg.row?.id), app.iconURL)); // F584: the index's icons after the source's own
   if (i) { revealIcon(i); icon.append(i); }
   // F160: no iOS range from the source: what the IPA itself said, kept on this device, else asked below (once).
   const ipaStore = localStore();
