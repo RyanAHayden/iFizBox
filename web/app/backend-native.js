@@ -176,6 +176,14 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
       }
       return { type: r?.type, bytes: fromBase64(r?.body) };
     },
+    // F567: an icon that is a file on the device (a package's file:///Applications/X.app/icon.png, as Cydia reads them):
+    // the jailbreak shell's icon.file. -> { type, bytes }; throws in the sideload build and for a path it won't read.
+    async localIconBytes(raw) {
+      const url = String(raw ?? "");
+      if (!/^file:\/\/\//i.test(url)) throw new BackendError("bad_url", `not a file:/// URL: ${raw}`);
+      const r = await native.call("icon.file", { url });
+      return { type: r?.type, bytes: fromBase64(r?.body) };
+    },
     async text(url) {
       if (/\/(In)?Release$/.test(url)) {
         const hit = await localList(url);

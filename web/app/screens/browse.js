@@ -29,6 +29,7 @@ import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { showIcon } from "../icon-fade.js"; // F566
+import { localIconSrc, localIconFor } from "./localicon.js"; // F567
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { description, parseRelations, compareVersions, sameId } from "../core/apt.js";
 import { displayName, releaseDepiction } from "../core/sources.js";
@@ -519,9 +520,21 @@ appQueue.subscribe(() => { // B71a
 
 function loadIcon(row, item) {
   const src = iconSrc(item);
-  if (!src || row._.img.dataset.url === item.icon) return;
+  if (!src) return loadLocalIcon(row, item);
+  if (row._.img.dataset.url === item.icon) return;
   row._.img.dataset.url = item.icon;
   showRowIcon(row._, src);
+}
+
+// F567: a file:/// Icon (an installed app's own): the jailbreak shell reads it; elsewhere the section icon stays.
+function loadLocalIcon(row, item) {
+  const { local } = packageIcon(item);
+  if (!local || iconBad.has(item.icon) || row._.img.dataset.url === item.icon) return;
+  localIconSrc(local).then((src) => {
+    if (!src || row._item !== item || row._.img.dataset.url === item.icon) return; // gone, recycled, or already shown
+    row._.img.dataset.url = item.icon;
+    showRowIcon(row._, src);
+  });
 }
 
 // F566: the row's own picture, hidden until decoded, then faded in (icon-fade.js); one shown before appears at once.
@@ -1445,7 +1458,16 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     art.img.onload = () => { art.img.classList.add("loaded"); art.art.classList.add("own"); };
     art.img.onerror = () => { art.img.remove(); if (art.badge.classList.contains("section")) art.badge.hidden = true; };
     art.img.src = src;
-  } else art.img.remove();
+  } else {
+    art.img.remove();
+    const { local } = packageIcon({ icon: st.iconUrl ?? pkg.row.icon });
+    if (local) localIconSrc(local).then((u) => { // F567
+      if (!u) return;
+      art.icon.append(art.img);
+      art.img.onload = () => { art.img.classList.add("loaded"); art.art.classList.add("own"); };
+      art.img.src = u;
+    });
+  }
   // Works on my phone (F17): judged here from the stanza, so an installed-only page gets one too.
   const fit = compat(st, currentDevice());
   const fitCode = fit.status === "no" ? fit.reason : fit.status;
@@ -2933,7 +2955,7 @@ export function iconBox(row, cls) {
     img.decoding = "async";
     showIcon(img, src);
     box.append(img);
-  }
+  } else localIconFor(box, look); // F567
   return box;
 }
 

@@ -57,18 +57,31 @@ test("purpose badges: Cydia's first purpose:: tag, its seven only", () => {
 
 test("the badge rule: no own icon -> the section icon, no badge; own icon -> the section icon as badge", () => {
   assert.deepEqual(packageIcon({ section: "Tweaks", icon: null }),
-    { src: null, fallback: "icons/sections/Tweaks.png", badge: null, badgeKind: null });
+    { src: null, local: null, fallback: "icons/sections/Tweaks.png", badge: null, badgeKind: null });
   assert.deepEqual(packageIcon({ section: "Tweaks", icon: "https://r.test/i.png" }),
-    { src: "https://r.test/i.png", fallback: "icons/sections/Tweaks.png", badge: "icons/sections/Tweaks.png", badgeKind: "section" });
+    { src: "https://r.test/i.png", local: null, fallback: "icons/sections/Tweaks.png", badge: "icons/sections/Tweaks.png", badgeKind: "section" });
   // A section with no icon: unknown.png, and nothing to badge an own icon with.
   assert.deepEqual(packageIcon({ section: "Libraries", icon: "https://r.test/i.png" }),
-    { src: "https://r.test/i.png", fallback: UNKNOWN_ICON, badge: null, badgeKind: null });
-  assert.deepEqual(packageIcon({ section: "Libraries" }), { src: null, fallback: UNKNOWN_ICON, badge: null, badgeKind: null });
+    { src: "https://r.test/i.png", local: null, fallback: UNKNOWN_ICON, badge: null, badgeKind: null });
+  assert.deepEqual(packageIcon({ section: "Libraries" }), { src: null, local: null, fallback: UNKNOWN_ICON, badge: null, badgeKind: null });
   // Cydia's purpose badge wins, own icon or not (PackageCell draws it over whatever icon it has).
   assert.equal(packageIcon({ section: "Tweaks", purpose: "extension" }).badge, "icons/sections/purposes/extension.png");
   assert.equal(packageIcon({ section: "Tweaks", purpose: "extension", icon: "https://r.test/i.png" }).badgeKind, "purpose");
-  // file:/// and relative icons aren't loadable on the web: treated as none.
-  assert.equal(packageIcon({ section: "Tweaks", icon: "file:///Applications/X.app/icon.png" }).src, null);
+  // F567: file: links are the device's own (local, no web picture); relative ones resolve against the repo's base URL.
+  const f = packageIcon({ section: "Tweaks", icon: "file:///Applications/X.app/icon.png" });
+  assert.equal(f.src, null);
+  assert.equal(f.local, "file:///Applications/X.app/icon.png");
+  assert.equal(f.badge, null, "no picture, so no section badge: the section icon is the fallback");
+  assert.equal(packageIcon({ icon: "files:///Applications/X Y.app/i.png" }).local, "file:///Applications/X%20Y.app/i.png");
+  assert.equal(packageIcon({ icon: "/Applications/X.app/i.png" }).local, "file:///Applications/X.app/i.png");
+  const base = "https://r.test/repo/";
+  assert.equal(packageIcon({ icon: "icons/a.png" }, { base }).src, "https://r.test/repo/icons/a.png");
+  assert.equal(packageIcon({ icon: "../a.png" }, { base }).src, "https://r.test/a.png");
+  assert.equal(packageIcon({ icon: "a:b.png" }, { base }).src, "https://r.test/repo/a:b.png");
+  assert.equal(packageIcon({ icon: "icons/a.png" }).src, null, "no base: nothing to resolve against");
+  assert.equal(packageIcon({ icon: "https://o.test/a.png" }, { base }).src, "https://o.test/a.png");
+  assert.equal(packageIcon({ icon: "javascript:alert(1)" }).src, null);
+  assert.match(packageIcon({ icon: "javascript:alert(1)" }, { base }).src, /^https:\/\/r\.test\/repo\//, "a scheme is read as a file name");
   assert.equal(packageIcon({ section: "Tweaks", iconUrl: "https://r.test/s.png" }).src, "https://r.test/s.png"); // a stanza
 });
 

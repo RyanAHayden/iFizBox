@@ -7,6 +7,7 @@
 //   purposeBadgeUrl(purpose)   -> "icons/sections/purposes/extension.png" | null (Cydia's 7 purposes only)
 //   packageIcon(row)           -> { src, fallback, badge, badgeKind }  what a list row or package page draws:
 //     src       the package's own icon URL (http(s)/data), or null
+//     local     F567: a file:/// icon on the device (the shell reads it), or null
 //     fallback  what shows without it, or when it fails: the section's icon, else UNKNOWN_ICON (Cydia's order;
 //               Cydia's file:/// Icon and the source's Default-Icon don't exist on the web)
 //     badge     the small icon in the bottom-right corner, or null:
@@ -96,13 +97,24 @@ export function primaryPurpose(tag) {
   return null;
 }
 
-export function packageIcon(row) {
-  const own = String(row?.icon ?? row?.iconUrl ?? "").trim();
+// F567: a package's Icon as Cydia takes it. http(s) and data: links are the picture; a link relative to its repo
+// resolves against `base` (the repo's base URL, when the row doesn't carry it resolved already); a file: link is an
+// icon on the device (an installed app's own): `local` is its file:/// URL, for the native shell to read (the jailbreak
+// build, backend.localIconBytes); the picture is null, so the section icon shows where it can't be read.
+export function packageIcon(row, { base = null } = {}) {
+  let own = String(row?.icon ?? row?.iconUrl ?? "").trim();
+  let local = null;
+  const file = own.match(/^files?:+\/*(.*)$/i);
+  if (file) { local = `file:///${file[1].replace(/ /g, "%20")}`; own = ""; }
+  else if (own.startsWith("/")) { local = `file:///${own.replace(/^\/+/, "").replace(/ /g, "%20")}`; own = ""; }
+  else if (own && !/^(https?:|data:)/i.test(own) && base && /^https?:\/\//i.test(base)) {
+    try { own = new URL(/^[a-z][a-z0-9+.-]*:/i.test(own) ? `./${own}` : own, base).href; } catch { own = ""; }
+  }
   const src = /^(https?:\/\/|data:image\/)/i.test(own) ? own : null;
   const section = sectionIconUrl(row?.section);
   const purpose = purposeBadgeUrl(row?.purpose);
   const badge = purpose ?? (src && section) ?? null;
-  return { src, fallback: section ?? UNKNOWN_ICON, badge, badgeKind: purpose ? "purpose" : badge ? "section" : null };
+  return { src, local, fallback: section ?? UNKNOWN_ICON, badge, badgeKind: purpose ? "purpose" : badge ? "section" : null };
 }
 
 // B595: what an app's icon tile shows without its picture (none, not loaded yet, or failed): the section icon of its
