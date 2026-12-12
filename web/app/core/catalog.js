@@ -1260,7 +1260,7 @@ export function createCatalog() {
     const st = statusById.get(id);
     if (!st) return null;
     const p = installedPkgs.find((r) => r.id === st.package);
-    const row = { id: p.id, name: p.name, short: p.short, version: p.version, section: p.section, icon: null, key: null, author: p.author,
+    const row = { id: p.id, name: p.name, short: p.short, version: p.version, section: p.section, icon: p.icon ?? null, key: null, author: p.author,
       compat: device ? compatCode(st, device) : null };
     return { stanza: st, key: null, row, others: [], installedOnly: true };
   }
@@ -1274,7 +1274,7 @@ export function createCatalog() {
     return installedPkgs.map((p) => {
       const e = all.get(p.id);
       return { id: e?.row.id ?? p.id, name: p.name, short: p.short, version: p.version, section: p.section,
-        icon: e?.row.icon ?? null, key: e?.row.key ?? null, author: p.author, installed: p.version, held: p.held, tier: p.tier, // F127
+        icon: e?.row.icon ?? p.icon ?? null, key: e?.row.key ?? null, author: p.author, installed: p.version, // F569: dpkg's own Icon when no source has it held: p.held, tier: p.tier, // F127
         purpose: e?.row.purpose ?? (statusById.has(p.id) ? purposeOf(statusById.get(p.id)) : null),
         size: installedBytes(statusById.get(p.id)),
         compat: e ? e.row.compat : (device && statusById.has(p.id) ? compatCode(statusById.get(p.id), device) : null) };
