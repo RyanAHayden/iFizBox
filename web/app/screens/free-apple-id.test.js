@@ -554,3 +554,10 @@ test("F516: pageHost reads ?host=livecontainer on the website, never in the app"
   assert.equal(pageHost({}, ""), "own");
   assert.equal(pageHost({ native: {} }, "?host=livecontainer"), "own");
 });
+
+test("B608: setup that stopped with no failed row (a throw before any step) still offers Try Again", async () => {
+  const { setupStopped } = await import("./free-apple-id.js");
+  assert.equal(setupStopped({}, false), true, "stopped, nothing marked failed");
+  assert.equal(setupStopped({}, true), false, "still running");
+  assert.equal(setupStopped({ device: { state: "failed" } }, true), true, "a failed row");
+});
