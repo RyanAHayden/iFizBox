@@ -107,6 +107,7 @@ import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, foote
   detailsFooter, MORE_INFO_LABEL, installsLine } from "./details.js"; // F350
 import { rowIcon } from "../icons/rowicons.js";
 import { appInfoNodes } from "./altstore.js"; // F350: an app's More Information
+import { createIconFailures } from "./icon-failures.js"; // B648
 import { loadStyle } from "../nav/motion.js"; // F352: Add Tweaks' price button (myipas.css)
 
 
@@ -383,7 +384,8 @@ function sectionRow(name, count, href) {
 // ---- package lists ---------------------------------------------------------------------------------------
 
 const iconOk = new Set();  // icon URLs that loaded once: shown at once when their row comes back
-const iconBad = new Set(); // and those that failed: never asked again
+const iconBad = createIconFailures(); // and those that failed: forgotten after a minute (B648), then asked again
+globalThis.addEventListener?.("online", () => iconBad.clear()); // B648: the network is back: retry at once
 
 // F126, Cydia's PackageCell: the section's icon (else unknown.png) until the package's own icon loads, and a small
 // badge in the bottom-right corner (core/sectionicons.js packageIcon: the purpose:: tag's, else the section's on
@@ -562,7 +564,7 @@ function showRowIcon(r, src) {
   const url = r.img.dataset.url;
   showIcon(r.img, src, {
     onShow: () => { iconOk.add(url); r.art.classList.add("own"); },
-    onFail: () => { iconBad.add(url); r.img.removeAttribute("src"); r.badge.classList.contains("section") && (r.badge.hidden = true); },
+    onFail: () => { iconBad.add(url); r.img.removeAttribute("src"); delete r.img.dataset.url; r.badge.classList.contains("section") && (r.badge.hidden = true); },
   });
 }
 

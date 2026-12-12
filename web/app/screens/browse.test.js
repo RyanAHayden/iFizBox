@@ -420,3 +420,20 @@ test("B592: an ipa row or an AltStore source's row shares like the app's page", 
   assert.equal(packageShareApp({ id: "com.ryuk", kind: "ipa" }, null), null); // no source: the tweak sheet
   assert.equal(packageShareApp({}, alt), null);
 });
+
+test("B648: a failed icon is asked again after a while, not for good", async () => {
+  const { createIconFailures } = await import("./icon-failures.js");
+  let t = 1000;
+  const bad = createIconFailures({ ttl: 60000, now: () => t });
+  assert.equal(bad.has("u"), false);
+  bad.add("u");
+  assert.equal(bad.has("u"), true);
+  t += 59999;
+  assert.equal(bad.has("u"), true);
+  t += 1;
+  assert.equal(bad.has("u"), false); // forgotten: the next draw retries
+  bad.add("u");
+  assert.equal(bad.has("u"), true); // a second failure counts again
+  bad.clear();
+  assert.equal(bad.has("u"), false);
+});
