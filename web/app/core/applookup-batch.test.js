@@ -28,9 +28,9 @@ test("F457 isStoreName: the App Store's whole name or its first words, else no",
     ["YouTube Plus", "YouTube"], ["Instagram", ""], ["", "Instagram"], ["Instagram", undefined]]) {
     assert.equal(isStoreName(app, track), false, `${app} / ${track}`);
   }
-  assert.deepEqual(parseBatch({ results: [{ bundleId: "A.B", trackName: "Ab", averageUserRating: 4, userRatingCount: 2 }] }), { "a.b": [4, 2, "Ab", "", ""] });
+  assert.deepEqual(parseBatch({ results: [{ bundleId: "A.B", trackName: "Ab", averageUserRating: 4, userRatingCount: 2 }] }), { "a.b": [4, 2, "Ab", "", "", ""] });
   // F514: an app with no stars but a version is kept, with average 0
-  assert.deepEqual(parseBatch({ results: [{ bundleId: "A.B", trackName: "Ab", averageUserRating: 0, version: "3.2" }] }), { "a.b": [0, 0, "Ab", "3.2", ""] });
+  assert.deepEqual(parseBatch({ results: [{ bundleId: "A.B", trackName: "Ab", averageUserRating: 0, version: "3.2" }] }), { "a.b": [0, 0, "Ab", "3.2", "", ""] });
 });
 
 test("loader: batches, keeps answers a day across launches, asks a failed batch again", async () => {
@@ -43,7 +43,7 @@ test("loader: batches, keeps answers a day across launches, asks a failed batch 
   assert.equal(asked.length, 2);
   fail = false;
   const got = await load(ids);
-  assert.deepEqual(got["app.n0"], [4, 7, "", "", ""]);
+  assert.deepEqual(got["app.n0"], [4, 7, "", "", "", ""]);
   assert.equal(Object.keys(got).length, BATCH);
   assert.equal(asked.length, 4);
   const next = storeRatingsLoader({ get, store, now: () => at }); // the next launch
@@ -61,5 +61,5 @@ test("loader: a slow answer doesn't hold the list; it is there next time", async
   assert.deepEqual(await load(["a.a"], 5), {});
   assert.equal(calls, 1);
   release();
-  assert.deepEqual(await load(["a.a"], 1000), { "a.a": [4, 7, "", "", ""] });
+  assert.deepEqual(await load(["a.a"], 1000), { "a.a": [4, 7, "", "", "", ""] });
 });

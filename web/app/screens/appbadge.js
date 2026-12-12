@@ -5,6 +5,7 @@
 import { catalog, ALL, storeInfo } from "../catalog.js";
 import { badgeCategory, badgeUrl, listedSections } from "../core/appbadge.js";
 import { sectionIconName } from "../core/sectionicons.js";
+import { appIndex } from "./appindex-feed.js"; // F582: the one app index keeps what the lists learn
 
 let listed = null; // the added sources' apps by bundle ID, read once per page load
 const sourcesListing = () => (listed ??= Promise.resolve()
@@ -36,11 +37,12 @@ export async function badgeCategories(items, { sources = sourcesListing, store =
   const pending = [];
   for (const i of want) {
     const id = i.bundleId.toLowerCase();
-    const hit = badgeCategory({ source: i.source, listed: other.get(id) });
+    const hit = badgeCategory({ source: i.source, listed: other.get(id) }) ?? appIndex().category(id);
     if (hit) out.set(id, hit); else pending.push(id);
   }
   if (pending.length) {
     const got = await Promise.resolve(store(pending)).catch(() => ({}));
+    appIndex().addStore(got); // F582: the same answer serves the icon's last resort and every other list's badge
     for (const id of pending) { const n = badgeCategory({ genre: got?.[id]?.[4] }); if (n) out.set(id, n); }
   }
   return out;

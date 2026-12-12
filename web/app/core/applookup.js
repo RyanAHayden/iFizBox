@@ -59,7 +59,7 @@ export function batchLookupUrl(ids, c = "us", { base = "", direct = false } = {}
   return direct ? `https://itunes.apple.com/lookup?${new URLSearchParams({ bundleId: list.join(","), country: country(c) })}`
     : `${base}/api/applookup-batch?${new URLSearchParams({ bundleIds: list.join(","), country: country(c) })}`;
 }
-// A batch answer (JSON or text) -> { <bundle id, lower case>: [average, count, App Store name, App Store version, genre] }, the rated apps and those with a version;
+// A batch answer (JSON or text) -> { <bundle id, lower case>: [average, count, App Store name, App Store version, genre, artworkUrl512] }, the rated apps and those with a version;
 // null when it isn't a lookup answer.
 export function parseBatch(input) {
   let json = input;
@@ -70,7 +70,7 @@ export function parseBatch(input) {
     const avg = Number(r?.averageUserRating), version = str(r?.version);
     // F514: an app with no stars is kept too when the App Store gives its version (average 0: ratingOf reads it as none)
     if (typeof r?.bundleId === "string" && ((Number.isFinite(avg) && avg > 0) || version || str(r?.primaryGenreName))) {
-      out[r.bundleId.toLowerCase()] = [Number.isFinite(avg) && avg > 0 ? Math.min(5, avg) : 0, Number(r.userRatingCount) || 0, str(r.trackName), version, str(r.primaryGenreName)];
+      out[r.bundleId.toLowerCase()] = [Number.isFinite(avg) && avg > 0 ? Math.min(5, avg) : 0, Number(r.userRatingCount) || 0, str(r.trackName), version, str(r.primaryGenreName), str(r.artworkUrl512)];
     }
   }
   return out;
@@ -81,7 +81,7 @@ export const STORE_RATINGS_TTL = 24 * 3600 * 1000;
 // An answer (an app with no stars too) is kept a day, in `store` (localStorage-like) across launches; a failed request
 // isn't kept. After `wait` it answers with what it has; the requests go on and are there next time.
 export function storeRatingsLoader({ get, country: c = "us", direct = false, store = null, now = () => Date.now() }) {
-  const key = `${KEY_PREFIXES.storeRatings}4.${country(c)}`; // 2: with the App Store name (F457); 3: and its version (F514); 4: and its genre (F556)
+  const key = `${KEY_PREFIXES.storeRatings}5.${country(c)}`; // 2: with the App Store name (F457); 3: and its version (F514); 4: and its genre (F556); 5: and its artworkUrl512 (F582)
   const kept = new Map(); // id -> [asked at, [average, count, name] | null]
   const busy = new Map(); // id -> the request asking for it
   const fresh = (id) => kept.has(id) && now() - kept.get(id)[0] < STORE_RATINGS_TTL;
