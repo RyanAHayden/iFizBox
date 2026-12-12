@@ -652,3 +652,11 @@ test("B621: iOS 5 shows iOS's own status bar, silver with dark text; the dark co
   const css = fs.readFileSync(new URL("../ios5.css", import.meta.url), "utf8");
   assert.match(css, /html\[data-style="ios5"\] \.console \.navbar::before \{ background: #000; \}/);
 });
+
+test("B632: iOS 5 + dark has a black strip, so light status text; iOS 5 light keeps dark text", async () => {
+  const { darkTextBar } = await import("./settings.js");
+  assert.equal(darkTextBar("ios5", "classic", "light"), true);
+  for (const p of ["gunmetal", "oled", "classic"]) assert.equal(darkTextBar("ios5", p, "dark"), false, p);
+  assert.equal(darkTextBar("ios7", "white", "light"), true);
+  assert.equal(darkTextBar("ios6", "gunmetal", "dark"), false);
+});

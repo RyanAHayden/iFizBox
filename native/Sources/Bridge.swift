@@ -241,7 +241,7 @@ enum Theme {
     static var darkText: Bool = {
         let s = saved
         let dark = s.style == "dark" || (s.style == "auto" && UIScreen.main.traitCollection.userInterfaceStyle == .dark)
-        return ios5 || darkTextPalettes.contains(dark ? s.darkPalette : s.lightPalette) // B621: iOS 5's strip is silver
+        return (ios5 && !dark) || darkTextPalettes.contains(dark ? s.darkPalette : s.lightPalette) // B621: iOS 5's strip is silver
     }()
 
     // B621: the iOS 5 era's strip is silver, so iOS's own status bar shows dark text (Theme.darkText). Saved, so the
