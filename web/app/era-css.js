@@ -4,7 +4,7 @@
 // (Theme > Style can switch era while the app runs, so the apps get all three up front.)
 (function () {
   if (!window.ifizboxNative) return;
-  ["ios5.css", "ios5-buttons.css", "ios5-bars.css", "ios5-segmented.css", "ios7.css", "ios13.css", "ios26.css"].forEach(function (f) {
+  ["ios5.css", "ios5-buttons.css", "ios5-bars.css", "ios5-segmented.css", "ios5-lists.css", "ios7.css", "ios13.css", "ios26.css"].forEach(function (f) {
     document.write('<link rel="stylesheet" href="' + f + '">');
   });
 })();

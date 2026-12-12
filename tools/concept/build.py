@@ -138,7 +138,7 @@ def frame_html(html):
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', r'<style data-concept-for="\1"></style>', html)
     html = html.replace('<script src="theme-boot.js"></script>', "<!--concept-boot-->")
     # C69: era-css.js writes the era stylesheets in the apps (a fake bridge here too); the frame has the slots always
-    html = html.replace('<script src="era-css.js"></script>', "".join(f'<style data-concept-for="{f}"></style>' for f in ("ios5.css", "ios5-segmented.css", "ios7.css", "ios13.css", "ios26.css")))
+    html = html.replace('<script src="era-css.js"></script>', "".join(f'<style data-concept-for="{f}"></style>' for f in ("ios5.css", "ios5-segmented.css", "ios5-lists.css", "ios7.css", "ios13.css", "ios26.css")))
     html = re.sub(r'\s*<script type="module" src="app.js"></script>', "", html)
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <!--concept-head-->', 1)
     html = html.replace("</body>", "<!--concept-body-->\n</body>", 1)
