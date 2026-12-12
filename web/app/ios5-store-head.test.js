@@ -7,6 +7,7 @@ const css = fs.readFileSync(new URL("./ios5.css", import.meta.url), "utf8");
 
 test("iOS 5 store header: dark grey, light text, scoped to ios5", () => {
   assert.match(css, /html\[data-style="ios5"\] \.store-head \{[^}]*linear-gradient\(#454b53, #2b313b\)/);
-  assert.match(css, /html\[data-style="ios5"\]\[data-theme="dark"\] \.store-head \{ background: linear-gradient\(#2b313b, #000\)/);
+  assert.match(css, /--i5-dk-store-head: linear-gradient\(#2b313b, #000\)/);
+  assert.match(css, /html\[data-style="ios5"\]\[data-theme="dark"\] \.store-head \{ background: var\(--i5-dk-store-head\)/);
   assert.match(css, /\.store-head \{[^}]*--text: #fff/);
 });

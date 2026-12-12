@@ -43,6 +43,7 @@ html[data-style="ios5"] .console .navbar::before { background: #000; }
    no silver), and the nav bar gets iOS 5's hard gloss line halfway down, drawn as a translucent light-over-dark
    split over the palette's own colours so every dark palette keeps its tint. The tab bar is iOS 6's. Large buttons are ios5-buttons.css's. */
 html[data-style="ios5"][data-theme="dark"] {
+  --i5-dk-store-head: linear-gradient(#2b313b, #000); /* B627: the kit's dark grey sinking to black */
   --i5-dk-nav-gloss: linear-gradient(rgba(255,255,255,.15), rgba(255,255,255,.05) 50%, rgba(0,0,0,.18) 50%, rgba(0,0,0,.05)) bottom / 100% 44px no-repeat;
 }
 html[data-style="ios5"][data-theme="dark"] .navbar { background: var(--i5-dk-nav-gloss), var(--dk-nav-bar); }
@@ -55,5 +56,5 @@ html[data-style="ios5"] .store-head {
   background: linear-gradient(#454b53, #2b313b);
   border-bottom-color: #000; text-shadow: 0 -1px 0 rgba(0,0,0,.6);
 }
-html[data-style="ios5"][data-theme="dark"] .store-head { background: linear-gradient(#2b313b, #000); }
+html[data-style="ios5"][data-theme="dark"] .store-head { background: var(--i5-dk-store-head); }
 html[data-style="ios5"] .store-head .store-stars { --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23697079' d='M10 1l2.6 6.2 6.9.4-5.3 4.4 1.7 6.6L10 15l-5.9 3.6 1.7-6.6L.5 7.6l6.9-.4z'/%3E%3C/svg%3E"); }
