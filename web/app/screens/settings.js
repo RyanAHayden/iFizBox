@@ -914,6 +914,16 @@ export function onThemePages(route) {
   if (route?.tab !== "home" || route.path[0] !== "settings") return false;
   return pathOf({ path: route.path.slice(1) })[0] === "theme";
 }
+// F579: Theme > App Icon > Light/Dark (the icon choice pages): leaving one sends the final pick at once.
+export function onIconChoicePage(route) {
+  if (!onThemePages(route)) return false;
+  const second = pathOf({ path: route.path.slice(1) })[1];
+  return second === "lightIcon" || second === "darkIcon";
+}
+let wasOnIconPage = false;
+function onIconPage(win) {
+  try { return onIconChoicePage(parse(win.location?.hash)); } catch { return false; }
+}
 let iconTold = false; // the first applyTheme (launch) tells the shell whatever page is open
 function inThemePages(win) {
   try { return onThemePages(parse(win.location?.hash)); } catch { return false; }
@@ -977,7 +987,10 @@ export function applyTheme(doc = document, win = window, force = false) {
   // with iOS's alert in the sideload build); the icons the page shows follow at once.
   // F533: and not while the Theme pages are open (one iOS alert per pick in Lite): leaving them, the next applyTheme
   // (hashchange) sends the final state once; launch and return from the background send it whatever page is open.
-  if (!preview && (force || !iconTold || !inThemePages(win))) { iconTold = true; tellIcon(theme); }
+  // F579: except leaving an icon choice page (back or edge swipe): that sends the pick (tellIcon skips an unchanged one).
+  const onIcon = onIconPage(win), leftIcon = wasOnIconPage && !onIcon;
+  wasOnIconPage = onIcon;
+  if (!preview && (force || !iconTold || leftIcon || !inThemePages(win))) { iconTold = true; tellIcon(theme); }
   refreshIcons(doc);
 }
 
