@@ -1554,7 +1554,18 @@ enum Sideload {
         log?("iOS doesn't have \(bid): it is no longer listed as signed")
     }
 
+    // F575: in a guest, the host with no record is listed (and kept) as soon as the list is read, so the page's Renew host
+    // finds it before it asks signing.resign for it (F552 adopted it only at resign, after the page had said no-host).
+    static func adoptHostIfGuest() {
+        guard let exe = HostBundle.executablePath(), let app = HostBundle.appFolder(of: exe),
+              let info = NSDictionary(contentsOf: app.appendingPathComponent("Info.plist")),
+              let bid = info["CFBundleIdentifier"] as? String, SignedRecords.only(records(), bundleID: bid).isEmpty,
+              HostBundle.bundle(for: bid) != nil, let r = HostBundle.record(bundleID: bid, app: app) else { return }
+        saveRecords(SignedRecords.adding(r, to: records()))
+    }
+
     static func installedJSON() -> [String: Any] {
+        adoptHostIfGuest()
         let list = records()
         var out: [String: Any] = ["apps": list.map(\.json)]
         if let (x, names) = SignedRecords.nextExpiry(list) {
