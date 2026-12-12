@@ -1,23 +1,24 @@
-/* F536: iOS 5's large buttons (Theme > Style > iOS 5): the hard-split gloss, a flat top half over a darker bottom half
-   with a visible line between, where iOS 6 runs one smooth gradient (docs/research/ios5-vs-ios6.md G1, G2).
-   Stops from the Teehan+Lax iOS 5 kit's action sheet: red #ed1313 #e10111 / #e7333f #ef838b, light grey #bfc1c3 /
-   #d1d3d5 #f5f5f5, dark grey #454b53 #2b313b / #353d45 #6d7177, small blue #2363dd #215fdd / #396fdf #7397e9.
+/* F536: iOS 5's large buttons (Theme > Style > iOS 5): the hard-split gloss, a light-to-dark top half over a flat
+   darker bottom half with a visible line between, where iOS 6 runs one smooth gradient (docs/research/ios5-vs-ios6.md G1, G2).
+   Stops sampled from the Teehan+Lax iOS 5 kit's buttons (original-2x.png), top to bottom: the top half runs light to dark,
+   the bottom half is flat or a little lighter at the foot. Red #f07f88 > #e83946 / #e10111 > #ec1213, light grey #f5f5f5 > #d1d3d5 /
+   #bfc1c3, dark grey #6a7076 > #2b323b / #2c333c > #434952, small blue #7397e9 > #396fdf / #215fdd > #2363dd.
    Look only; sizes, places and the iOS 6 themes are the base files'. background-origin: border-box after every one. */
 
 html[data-style="ios5"] {
-  --i5-light: linear-gradient(#bfc1c3, #bfc1c3 50%, #d1d3d5 50%, #f5f5f5);
-  --i5-dark: linear-gradient(#454b53, #2b313b 50%, #353d45 50%, #6d7177);
-  --i5-red: linear-gradient(#ed1313, #e10111 50%, #e7333f 50%, #ef838b);
-  --i5-blue: linear-gradient(#2363dd, #215fdd 50%, #396fdf 50%, #7397e9);
+  --i5-light: linear-gradient(#f5f5f5, #d1d3d5 50%, #bfc1c3 50%, #bfc1c3);
+  --i5-dark: linear-gradient(#6a7076, #2b323b 50%, #2c333c 50%, #434952);
+  --i5-red: linear-gradient(#f07f88, #e83946 50%, #e10111 50%, #ec1213);
+  --i5-blue: linear-gradient(#7397e9, #396fdf 50%, #215fdd 50%, #2363dd);
   --i5-pressed: linear-gradient(#5d7fd0, #2f56b4 50%, #1f45a8 50%, #2a52b5);
   --action-btn: var(--i5-light);
   --action-btn-edge: #000;
   --action-btn-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 0 rgba(255,255,255,.18);
   --action-btn-pressed: var(--i5-pressed);
   --action-destructive: var(--i5-red);
-  --action-destructive-pressed: linear-gradient(#a30c0c, #8f0008 50%, #a01a22 50%, #b86168);
+  --action-destructive-pressed: linear-gradient(#b86168, #a01a22 50%, #8f0008 50%, #a30c0c);
   --action-cancel: var(--i5-dark);
-  --action-cancel-pressed: linear-gradient(#2b3036, #151a21 50%, #1d2329 50%, #484c51);
+  --action-cancel-pressed: linear-gradient(#484c51, #1d2329 50%, #151a21 50%, #2b3036);
 }
 html[data-style="ios5"] .action-button { border-radius: 8px; border-color: #000; }
 html[data-style="ios5"] .action-button.cancel,
@@ -32,7 +33,7 @@ html[data-style="ios5"] .alert-button {
   background: var(--i5-dark); background-origin: border-box;
 }
 html[data-style="ios5"] .alert-button.cancel {
-  background: linear-gradient(#32373e, #1c2129 50%, #262c33 50%, #52575d); background-origin: border-box;
+  background: linear-gradient(#52575d, #262c33 50%, #1c2129 50%, #32373e); background-origin: border-box;
 }
 html[data-style="ios5"] .alert-button:active, html[data-style="ios5"] .alert-button.is-pressed {
   background: var(--i5-pressed); background-origin: border-box;
@@ -40,7 +41,7 @@ html[data-style="ios5"] .alert-button:active, html[data-style="ios5"] .alert-but
 html[data-style="ios5"] .alert-button:disabled { background: var(--i5-dark); background-origin: border-box; }
 html[data-style="ios5"] .alert-button.red { background: var(--i5-red); background-origin: border-box; border-color: #000; }
 html[data-style="ios5"] .alert-button.red:active, html[data-style="ios5"] .alert-button.red.is-pressed {
-  background: linear-gradient(#a30c0c, #8f0008 50%, #a01a22 50%, #b86168); background-origin: border-box;
+  background: linear-gradient(#b86168, #a01a22 50%, #8f0008 50%, #a30c0c); background-origin: border-box;
 }
 
 /* Row buttons (GET, UPGRADE): the small blue, edge #81858b */
