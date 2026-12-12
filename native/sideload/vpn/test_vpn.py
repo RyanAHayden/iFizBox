@@ -174,8 +174,8 @@ class App(unittest.TestCase):
         self.assertLess(wait.index("if now.wifi && !asked {"), wait.index("waiting()\n"))
         self.assertIn("if now.cellular && !asked && Date().timeIntervalSince(t0) >= airplaneReread {", wait)
         self.assertEqual(wait.count(" waiting()\n"), 1)
-        # the path's interfaces are in the log where the wait begins
-        self.assertLess(wait.index("waiting for Wi-Fi or Airplane Mode; path:"), wait.index("waiting()\n"))
+        # the log says when the wait begins
+        self.assertLess(wait.index("Waiting for Wi-Fi or Airplane Mode\")"), wait.index("waiting()\n"))
 
     def test_background(self):
         """B423: no VPN start in the background but to finish a connected install; the wait pauses; the stop runs."""
