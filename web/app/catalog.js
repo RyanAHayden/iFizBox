@@ -808,7 +808,7 @@ export const catalog = {
   setDevice,
   setFilters, // F382
   setIpaInfo, // F160
-  roulette: (opts) => ask("roulette", opts ? [opts] : []), // F154: Tweak Roulette's pool (core/catalog.js roulettePool)
+  roulette: async (opts) => ask("roulette", [{ ...opts, genres: await noSectionGenres(ask) }]), // F580: genres as Browse's // F154: Tweak Roulette's pool (core/catalog.js roulettePool)
   // B417: package() from what the worker has now, without waiting for a load (a refresh, the launch's) to end; null
   // where it has none yet. Installed's rows open with it and ask package() for the answer that stands.
   peekPackage: (id, key) => Promise.resolve().then(() => getParser().catalog("package", [id, key])).catch(() => null),

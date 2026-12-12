@@ -246,6 +246,7 @@ export function browseSection(row, genres = null, known = null) {
 
 // Rows -> [{ name, count }]: the icon sections in SECTION_ICONS order, then the others by name, No Section last.
 // Themes and Tweaks are left out unless `jailbroken`.
+const sectionRank = (n) => (n === NO_SECTION ? 2 : SECTION_ICONS.includes(n) ? 0 : 1);
 export function mergeSections(rows, { jailbroken = true, genres = null } = {}) {
   const counts = new Map();
   const known = knownSections(rows);
@@ -253,7 +254,7 @@ export function mergeSections(rows, { jailbroken = true, genres = null } = {}) {
     const c = browseSection(r, genres, known);
     counts.set(c, (counts.get(c) ?? 0) + 1);
   }
-  const rank = (n) => (n === NO_SECTION ? 2 : SECTION_ICONS.includes(n) ? 0 : 1);
+  const rank = sectionRank;
   return [...counts.keys()].filter((c) => jailbroken || !JAILBREAK_CATEGORIES.has(c))
     .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? SECTION_ICONS.indexOf(a) - SECTION_ICONS.indexOf(b) : a.localeCompare(b)))
     .map((name) => ({ name, count: counts.get(name) }));
@@ -420,40 +421,40 @@ export const CATEGORY_SUBTITLES = {
 
 // Tweak Roulette's wheels: type (what kind of package, with its section icon), vibe (for fun: no data says what's
 // "silly"), price (Spin always rests on Free; turned by hand, Paid picks a paid one). The apps builds spin app categories.
+// F580: the type wheel is built from the sources (roulettePool); this is what it shows until they are read.
 export const ROULETTE_TYPES = {
-  jailbreak: [
-    { label: "Tweak", icon: "Tweaks", test: (r) => browseCategory(r) === "Tweaks" },
-    { label: "Theme", icon: "Themes", test: (r) => browseCategory(r) === "Themes" },
-    { label: "Toy", icon: "Toys", test: (r) => ["toys", "fun"].includes(lowSimple(r)) },
-    { label: "Utility", icon: "Utilities", test: (r) => browseCategory(r) === "Utilities" || lowSimple(r) === "system" },
-  ],
-  apps: [
-    { label: "Game", icon: "Games", test: (r) => browseCategory(r) === "Games" },
-    { label: "Emulator", icon: "Entertainment", test: (r) => browseCategory(r) === "Emulators" },
-    { label: "Utility", icon: "Utilities", test: (r) => ["Utilities", "Developer"].includes(browseCategory(r)) },
-    { label: "Photo", icon: "Multimedia", test: (r) => browseCategory(r) === "Photo & Video" },
-    { label: "Social", icon: "Social", test: (r) => browseCategory(r) === "Social" },
-    { label: "Fun", icon: "Entertainment", test: (r) => ["Entertainment", "Lifestyle"].includes(browseCategory(r)) },
-    // Browse's Other and the no-category row (F486), e.g. every fastsign.dev app: no other slice spins them.
-    { label: "Other", icon: "Packaging", test: (r) => ["Other", "(No Section)"].includes(browseCategory(r)) },
-  ],
+  jailbreak: [{ label: "Tweaks", icon: "Tweaks" }, { label: "Themes", icon: "Themes" }, { label: "Utilities", icon: "Utilities" }],
+  apps: [{ label: "Games", icon: "Games" }, { label: "Utilities", icon: "Utilities" }, { label: "Social", icon: "Social" }],
 };
 export const ROULETTE_VIBES = ["Useful", "Pretty", "Silly", "Tiny", "Clever", "Hidden Gem"];
 export const ROULETTE_PRICES = ["Free", "Paid", "Free", "Free", "Paid", "Free"];
 const ROULETTE_PER = 150;
 
 // Rows -> the wheels' pool: [{ label, icon, rows, paid }] per type, rows the free ones and paid the paid ones, at most
-// `per` each (spread evenly over the type's rows, by name, so the pool is the same between spins). An empty type
-// stays on the wheel; a spin never rests on it (spinPick).
-export function roulettePool(rows, { jailbroken = true, per = ROULETTE_PER } = {}) {
+// `per` each (spread evenly over the type's rows, by name, so the pool is the same between spins). F580: one type per
+// Browse section (browseSection, the same names, icons and order as Browse's list) that has a free package or app, so a
+// spin always lands on something. `icon`: the section's icon name (core/sectionicons.js), null for none (unknown icon).
+// `genres`: as mergeSections.
+export function roulettePool(rows, { jailbroken = true, per = ROULETTE_PER, genres = null } = {}) {
   const spread = (all) => {
     const step = all.length > per ? all.length / per : 1;
     return step === 1 ? all : Array.from({ length: per }, (_, i) => all[Math.floor(i * step)]);
   };
-  return ROULETTE_TYPES[jailbroken ? "jailbreak" : "apps"].map(({ label, icon, test }) => {
-    const all = rows.filter((r) => test(r));
-    return { label, icon, rows: spread(all.filter((r) => !r.paid)), paid: spread(all.filter((r) => r.paid)) };
-  });
+  const known = knownSections(rows);
+  const by = new Map();
+  for (const r of rows) {
+    const name = browseSection(r, genres, known);
+    if (!jailbroken && JAILBREAK_CATEGORIES.has(name)) continue;
+    if (!by.has(name)) by.set(name, []);
+    by.get(name).push(r);
+  }
+  return [...by.keys()]
+    .filter((name) => by.get(name).some((r) => !r.paid))
+    .sort((a, b) => sectionRank(a) - sectionRank(b) || (sectionRank(a) === 0 ? SECTION_ICONS.indexOf(a) - SECTION_ICONS.indexOf(b) : a.localeCompare(b)))
+    .map((name) => {
+      const all = by.get(name);
+      return { label: name, icon: sectionIconName(name), rows: spread(all.filter((r) => !r.paid)), paid: spread(all.filter((r) => r.paid)) };
+    });
 }
 
 // The wheels turned by hand: a package of type `label`, paid or free as the price wheel says, by `rand`; not `last`

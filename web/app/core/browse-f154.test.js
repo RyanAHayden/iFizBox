@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCatalog, runCatalog, dayKey, dayBefore, dailyPick, browseKind, COLLECTIONS, collection, collectionsFor,
-  ROULETTE_TYPES, ROULETTE_PRICES, roulettePool, spinPick, choosePick } from "./catalog.js";
+  ROULETTE_PRICES, roulettePool, spinPick, choosePick } from "./catalog.js";
 
 const stanza = (f) => Object.entries(f).map(([k, v]) => `${k}: ${v}`).join("\n");
 const packages = (...list) => list.map(stanza).join("\n\n") + "\n";
@@ -99,43 +99,37 @@ test("Collections: Themes, Lock Screen, Home Screen, Keyboard, Make It Yours for
   assert.deepEqual(ids(n.collection("connect")), ["com.example.chat"]);
 });
 
-test("roulettePool: the wheel's types with their free packages, the paid ones apart", () => {
+test("roulettePool (F580): one type per Browse section with a free package, in Browse's order, each with its icon", () => {
   const c = loaded();
   const pool = c.roulette();
-  assert.deepEqual(pool.map((t) => t.label), ROULETTE_TYPES.jailbreak.map((t) => t.label));
   const of = (label) => ids(pool.find((t) => t.label === label).rows);
-  assert.ok(of("Tweak").includes("com.x.dock"));
+  assert.deepEqual(pool.map((t) => t.label), c.categories().map((x) => x.name).filter((n) => pool.some((t) => t.label === n)),
+    "Browse's order");
+  assert.ok(of("Tweaks").includes("com.x.dock"));
   assert.ok(!pool.some((t) => t.rows.some((r) => r.id === "com.x.paid")), "Spin's rows are free");
   assert.ok(pool.some((t) => t.paid.some((r) => r.id === "com.x.paid")), "paid ones kept for the price wheel");
-  assert.deepEqual(of("Theme"), ["com.x.theme", "com.x.walls"]);
-  assert.deepEqual(of("Toy"), ["com.x.cat"]);
-  assert.deepEqual(of("Utility"), ["com.x.util"]);
+  assert.deepEqual(of("Themes"), ["com.x.theme"]);
+  assert.deepEqual(of("Wallpaper"), ["com.x.walls"]);
+  assert.deepEqual(of("Toys"), ["com.x.cat"]);
+  assert.deepEqual(of("Utilities"), ["com.x.util"]);
+  assert.equal(pool.find((t) => t.label === "Toys").icon, "Toys");
+  assert.ok(pool.every((t) => t.rows.length > 0), "a spin always lands on something");
   // capped per type, evenly over the rows, the same each time
   const many = Array.from({ length: 500 }, (_, i) => ({ id: `t${i}`, name: `T${i}`, section: "Tweaks" }));
   const capped = roulettePool(many, { per: 50 });
   assert.equal(capped[0].rows.length, 50);
   assert.deepEqual(roulettePool(many, { per: 50 })[0].rows, capped[0].rows);
-  // Not Jailbroken: app categories
+  // a section with only paid packages is left out; an SVG-only App Store genre stays, with no Cydia icon name
+  const odd = roulettePool([{ id: "p", name: "P", section: "Games", paid: true }, { id: "n", name: "N", section: "Apps (News)" },
+    { id: "z", name: "Z", section: "Apps (No Section)" }], { jailbroken: false });
+  assert.deepEqual(odd.map((t) => t.label), ["News", "(No Section)"]);
+  // Not Jailbroken: app categories, no tweak sections
   const n = loaded();
   n.setDevice({ ios: "16.5", jailbreak: "none" });
   const apps = runCatalog(n, "roulette", []);
-  assert.deepEqual(apps.map((t) => t.label), ROULETTE_TYPES.apps.map((t) => t.label));
-  assert.ok(apps.find((t) => t.label === "Emulator").rows.some((r) => r.id === "com.example.delta"));
+  assert.deepEqual(apps.map((t) => t.label), ["Games", "Social"]);
+  assert.ok(apps.find((t) => t.label === "Games").rows.some((r) => r.id === "com.example.delta"));
   assert.ok(apps.every((t) => t.rows.every((r) => r.kind === "ipa")), "apps only");
-});
-
-test("roulette apps: Other slice takes Other and no-category apps; Fun is Entertainment + Lifestyle", () => {
-  const rows = [
-    { id: "o1", name: "Misc", section: "Apps (Other)" },
-    { id: "o2", name: "Nocat", section: "Apps (No Section)" },
-    { id: "e1", name: "Show", section: "Apps (Entertainment)" },
-    { id: "l1", name: "Life", section: "Apps (Lifestyle)" },
-  ];
-  const pool = roulettePool(rows, { jailbroken: false });
-  const of = (label) => pool.find((t) => t.label === label).rows.map((r) => r.id).sort();
-  assert.deepEqual(of("Other"), ["o1", "o2"]);
-  assert.deepEqual(of("Fun"), ["e1", "l1"]);
-  assert.equal(pool.find((t) => t.label === "Other").icon, "Packaging");
 });
 
 test("spinPick: every spin lands on a package the catalog has, on a type that has packages", () => {
