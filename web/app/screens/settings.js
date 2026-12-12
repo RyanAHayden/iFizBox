@@ -722,6 +722,9 @@ function syncSash(rootOf, hostSel) {
       const img = h.querySelector("img:not(.sash-over)");
       const own = isOwnIcon(img?.closest("[data-icon]")?.dataset.icon ?? "") || /appicon\/own/.test(img?.getAttribute("src") || "");
       let over = h.querySelector(".sash-over");
+      // B649: the Lite build's thumbnails have the sash baked in; show the plain ones, the overlay is the sash
+      const at = img?.getAttribute("src") || "";
+      if (img && !own && /^appicon\/[^/]+\.png$/.test(at) && !at.endsWith("-plain.png")) img.setAttribute("src", at.replace(/\.png$/, "-plain.png"));
       if (!on || own || !img) { over?.remove(); continue; }
       if (!over) h.append(over = Object.assign(document.createElement("img"), { className: "sash-over", alt: "" }));
       over.src = m.sashSrc(m.sashEra());

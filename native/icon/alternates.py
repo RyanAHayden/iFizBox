@@ -156,6 +156,7 @@ def set_files(name, lite):
 # screen (Sources/AppIcon.swift setName). Clear and Glass have no sash, so no plain set. Info.plist lists them
 # for both builds; only the Lite car holds them (carfile.icon_problems).
 PLAIN = "-plain"
+PLAIN_THUMB = "-plain"  # B649: appicon/<icon>-plain.png, the Lite build's thumbnail without its sash
 
 
 def plain_sets():
@@ -273,10 +274,15 @@ def thumbs(dest, lite):
     os.makedirs(dest, exist_ok=True)
     for i in icons():
         shutil.copyfile(src(i, 60, 3, lite), os.path.join(dest, i + ".png"))
+        if lite:  # B649: and without the baked-in sash, for the pages that draw the era's sash over it (LITE Sash)
+            shutil.copyfile(src(i, 60, 3, False), os.path.join(dest, i + PLAIN_THUMB + ".png"))
     # F324: the Glass icon's flat picture (icon/glass.py thumb), no sash in either build
     shutil.copyfile(os.path.join(ICON, "glass", "AppIcon60x60@3x.png"), os.path.join(dest, GLASS + ".png"))
     # F371: and its dark one (the globe on iOS's dark tile), for Dark's grid and Home's header in dark mode
     shutil.copyfile(GLASS_DARK_THUMB, os.path.join(dest, GLASS_DARK + ".png"))
+    if lite:
+        for n, f in ((GLASS, os.path.join(ICON, "glass", "AppIcon60x60@3x.png")), (GLASS_DARK, GLASS_DARK_THUMB)):
+            shutil.copyfile(f, os.path.join(dest, n + PLAIN_THUMB + ".png"))
 
 
 def sources():
