@@ -152,4 +152,4 @@ html[data-theme="dark"] .perm-more .cell-label { color: var(--dk-link); }
 
 /* F556: the corner category badge on an app's icon (screens/appbadge.js): half the icon, over its bottom-right corner. */
 .app-corner-badge { position: absolute; right: -5px; bottom: -5px; width: 50%; height: 50%; pointer-events: none; z-index: 2; }
-.store-icon > .app-corner-badge { right: -9px; bottom: -9px; width: 36px; height: 36px; }
+.store-icon > .app-corner-badge { right: -2px; bottom: -9px; width: 36px; height: 36px; }
