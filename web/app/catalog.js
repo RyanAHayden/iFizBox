@@ -690,6 +690,18 @@ export async function storeInfo(bundleIds, wait = RATINGS_WAIT) {
   const ids = [...new Set((bundleIds ?? []).filter(Boolean))];
   return ids.length ? (await storeLoaderOf())(ids, wait) : {};
 }
+// B629: the App Store's genre (kept a day with the ratings) for the apps whose source gives no category: { bundle ID,
+// lower case: genre }, what has answered by the wait; null when there is none to ask or no answer.
+async function noSectionGenres(q) {
+  try {
+    const ids = await q("noSectionBundles");
+    if (!ids?.length) return null;
+    const got = await storeInfo(ids.slice(0, 500));
+    const out = {};
+    for (const id of Object.keys(got)) if (got[id]?.[4]) out[id] = got[id][4];
+    return Object.keys(out).length ? out : null;
+  } catch { return null; }
+}
 async function popularByRating(opts, q) {
   const [ours, installs] = await Promise.all([reviewRatings(), installCounts()]);
   const mod = await import("./core/ratingsort.js");
@@ -705,8 +717,8 @@ function pageReads(q) {
     list: (key = ALL, section = ALL) => q("list", [key, section]),
     search: (text, filters) => q("search", filters ? [text, filters] : [text]), // F35: core/catalog.js search filters
     author: (name) => q("author", [name]),
-    categories: () => q("categories"), // F46: Home's Browse (core/catalog.js)
-    browse: (category) => q("browse", [category]),
+    categories: async () => q("categories", [await noSectionGenres(q)]), // F46: Home's Browse (core/catalog.js)
+    browse: async (category) => q("browse", [category, await noSectionGenres(q)]),
     popular: (opts) => popularByRating(opts, q), // F450: best rated first
     // F124, Browse's lists (core/catalog.js): Free Apps / Tweaks / Themes, Featured (refs [{ key, id }]), and New or
     // Recently Updated (`kind` "new" | "updated") from the Changes tab's records; with no IndexedDB, from the

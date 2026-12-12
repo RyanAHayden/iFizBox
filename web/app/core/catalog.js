@@ -96,6 +96,7 @@ import { ratingOf, compareRatings, isStoreName } from "./sections.js"; // F450, 
 import { packageKind } from "./progress.js";
 import { injectableFromFields, hintMatcher } from "./tweakfields.js"; // F302; C32: not tweaks.js, which pulls unpack.js in
 import { NO_SECTION, sectionName, simpleSection, parseAuthor, compareNames, SECTION_GROUPS, sectionGroup, APP_TWEAKS } from "./sections.js";
+import { SECTION_ICONS, sectionIconName } from "./sectionicons.js"; // B629
 import { normalizeFilters, resolveFilters, filterOn, ALL_SOURCES, isOldPackage, isUnknownIos, isAppTweak } from "./sourcefilters.js"; // F382
 
 export const ALL = "*";
@@ -204,6 +205,43 @@ export function mergeCategories(rows, { jailbroken = true } = {}) {
     if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
   }
   return BROWSE_CATEGORIES.filter((c) => counts.has(c) && (jailbroken || !JAILBREAK_CATEGORIES.has(c)))
+    .map((name) => ({ name, count: counts.get(name) }));
+}
+
+// B629: Browse's sections are the section icons' (core/sectionicons.js, both eras), in their order. A row's section is
+// the icon it maps to ("Apps (Social Networking)" -> Social, "Emulators" -> Games); a section with no icon keeps its own
+// name (it shows with the unknown icon), so no package or app drops out. `genres`: { bundle ID, lower case: App Store
+// genre } for apps whose source gives no category; the source's own category wins.
+const EMULATED_SECTIONS = new Set(["Games", "Utilities", "Entertainment"]);
+export function browseSection(row, genres = null) {
+  const raw = sectionName(row?.section);
+  let section = raw;
+  if (/^apps \(no section\)$/i.test(raw)) {
+    const g = genres?.[String(row?.bundle ?? "").toLowerCase()];
+    if (!g) return NO_SECTION;
+    section = `Apps (${g})`;
+  } else if (raw === NO_SECTION) return NO_SECTION;
+  let name = sectionIconName(section);
+  if (!name) {
+    const inner = section.match(/^Apps \((.*)\)$/i);
+    name = inner ? inner[1].trim() : simpleSection(section);
+    name = name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  if (EMULATED_SECTIONS.has(name) && (EMULATOR_WORD.test(row?.name ?? "") || EMULATOR_WORD.test(row?.short ?? ""))) return "Games";
+  return name;
+}
+
+// Rows -> [{ name, count }]: the icon sections in SECTION_ICONS order, then the others by name, No Section last.
+// Themes and Tweaks are left out unless `jailbroken`.
+export function mergeSections(rows, { jailbroken = true, genres = null } = {}) {
+  const counts = new Map();
+  for (const r of rows) {
+    const c = browseSection(r, genres);
+    counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  const rank = (n) => (n === NO_SECTION ? 2 : SECTION_ICONS.includes(n) ? 0 : 1);
+  return [...counts.keys()].filter((c) => jailbroken || !JAILBREAK_CATEGORIES.has(c))
+    .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? SECTION_ICONS.indexOf(a) - SECTION_ICONS.indexOf(b) : a.localeCompare(b)))
     .map((name) => ({ name, count: counts.get(name) }));
 }
 
@@ -1031,13 +1069,19 @@ export function createCatalog() {
   }
 
   // ---- Browse (F46): over what every list shows (hidden sections and, with the filter on, misfits left out) ----
-  function categories() {
-    return mergeCategories(visibleOf(ALL), { jailbroken: !appsOnly });
+  // B629: by section icon (browseSection); `genres` the App Store's for apps whose source gives no category.
+  function categories(genres = null) {
+    return mergeSections(visibleOf(ALL), { jailbroken: !appsOnly, genres });
   }
 
-  function browse(category) {
+  function browse(category, genres = null) {
     if (appsOnly && JAILBREAK_CATEGORIES.has(category)) return [];
-    return visibleOf(ALL).filter((r) => browseCategory(r) === category).map(slim);
+    return visibleOf(ALL).filter((r) => browseSection(r, genres) === category).map(slim);
+  }
+
+  // B629: the bundle IDs of the apps whose source gives no category, for the App Store's genre.
+  function noSectionBundles() {
+    return [...new Set(visibleOf(ALL).filter((r) => r.bundle && browseSection(r) === NO_SECTION).map((r) => r.bundle.toLowerCase()))];
   }
 
   // The date popular() and refine()'s newest rank by: the candidate's AltStore version date; APT has none.
@@ -1289,7 +1333,7 @@ export function createCatalog() {
   }
 
   return { load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
-    categories, browse, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
+    categories, browse, noSectionBundles, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
     setInstalled, installed, upgrades, setDevice, setIpaInfo, setFilters, setTweakVerdicts, setTweakKnown, shows,
     deps, aptProblems, queueInfo, runInfo };
 }
@@ -1307,7 +1351,7 @@ export function runCatalog(catalog, op, args = []) {
     versions: catalog.versions, setHidden: catalog.setHidden, setHiddenAuthors: catalog.setHiddenAuthors, setBlocked: catalog.setBlocked, setInstalled: catalog.setInstalled,
     installed: catalog.installed, upgrades: catalog.upgrades, setDevice: catalog.setDevice, setIpaInfo: catalog.setIpaInfo, setFilters: catalog.setFilters,
     setTweakVerdicts: catalog.setTweakVerdicts, setTweakKnown: catalog.setTweakKnown, shows: catalog.shows,
-    categories: catalog.categories, browse: catalog.browse, popular: catalog.popular, free: catalog.free, featured: catalog.featured,
+    categories: catalog.categories, browse: catalog.browse, noSectionBundles: catalog.noSectionBundles, popular: catalog.popular, free: catalog.free, featured: catalog.featured,
     collection: catalog.collection, refine: catalog.refine, roulette: catalog.roulette, depictionUrls: catalog.depictionUrls, storeCandidates: catalog.storeCandidates,
     deps: catalog.deps, aptProblems: catalog.aptProblems, queueInfo: catalog.queueInfo, runInfo: catalog.runInfo }[op];
   if (!f) throw new Error(`unknown catalog op ${op}`);
