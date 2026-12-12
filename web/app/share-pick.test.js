@@ -39,11 +39,11 @@ test("Choose opens the picker in the file's folder, one file, and goes to its pa
   assert.equal(`#${globalThis.location.hash.replace(/^#/, "")}`, format({ tab: "installed", path: ["myipas", "ipa:My App 2.ipa"] }));
 });
 
-test("the alert says how to avoid the second pick; the signing sheet warns when iFizBox signs itself with an explicit profile", async () => {
+test("the alert is one short sentence pair; the signing sheet warns when iFizBox signs itself with an explicit profile", async () => {
   const a = alerts(0);
   await handleShared(LINK, { native: fake(), alert: a.alert });
-  assert.match(a.seen[0].message, /App ID matches its bundle ID/);
-  assert.match(a.seen[0].message, /AltStore or SideStore, or Keep Bundle IDs off/);
+  assert.equal(a.seen[0].message, `iOS didn't let ${NAME} read My App.ipa. Choose it again to open it.`);
+  assert.doesNotMatch(a.seen[0].message, /App ID|Keep Bundle IDs/);
   const { selfOpenNote, sheetNotes } = await import("./core/keepid.js");
   const own = { app: { bundleId: "com.ryha.ifizbox" }, profileAppId: "ABCDE12345.com.me.explicit", profileKind: "Ad Hoc", push: "production" };
   assert.equal(selfOpenNote(own).id, "self-open");
