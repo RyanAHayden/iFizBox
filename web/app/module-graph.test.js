@@ -21,7 +21,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 // F478: nav/cancelbutton.js, Home's Reload turning into Cancel (about 60 lines, no imports): 122.
 // B560: update-alert.js, the tapped update alert's refresh mark (20 lines, no imports; it must be set the moment the
 // alert fires, so it can't load lazily): 123.
-const MAX_MODULES = 125; // F583: core/appindex.js, the kept-icon key; B629: core/catalog.js reads core/sectionicons.js for Browse's sections
+const MAX_MODULES = 125; // F583: core/iconkey.js, the kept-icon key; B629: core/catalog.js reads core/sectionicons.js for Browse's sections
 
 // Static imports only: `import x from "…"`, `import "…"`, `export … from "…"` at the start of a line (multi-line
 // lists included). import() calls are not matched.

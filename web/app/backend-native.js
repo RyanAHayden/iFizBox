@@ -59,7 +59,7 @@ import { queueWords, parseSimulation, mergePlans, jobIssues, lowerId, planForJob
 import { installQueue } from "./queue.js";
 import { NAME } from "./brand.js";
 import { encodeUrl } from "./core/urlencode.js";
-import { keptIconUrl } from "./core/appindex.js"; // F583
+import { keptIconUrl } from "./core/iconkey.js"; // F583
 import { installsApi, reviewsApi, reviewsBase } from "./core/reviews.js";
 import { updateFailures, failureFor, liveUpdate } from "./core/aptupdate.js";
 import { createKeepAwake } from "./core/keepawake.js";
