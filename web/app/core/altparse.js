@@ -315,6 +315,16 @@ export function appSection(category, genre = null) {
   return `Apps (${c})`;
 }
 
+// B647: a section as the user sees it: "Apps (Games)" -> "Games", an APT section as it is. "Apps (No Section)" and
+// "(No Section)" give `genre` (the App Store's, plain), else "(No Section)".
+export function shownSection(section, genre = null) {
+  const s = String(section ?? "").trim();
+  const inner = s.match(/^Apps \((.*)\)$/i);
+  const name = (inner ? inner[1] : s).trim();
+  if (!name || /^\(?no section\)?$/i.test(name)) return (typeof genre === "string" && genre.trim()) || "(No Section)";
+  return name;
+}
+
 // The catalog's record for an app: shaped like a control stanza where the catalog reads one (package, name,
 // version, section, description, author, size, iconUrl) plus `ipa`, the whole app with only the versions this
 // phone runs. The newest of those is the candidate. Null when no version runs on `ios` (hidden everywhere, and

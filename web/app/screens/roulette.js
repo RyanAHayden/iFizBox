@@ -10,6 +10,7 @@
 // Route: home browse/roulette (screens/home.js); the package below it is browse.js's (browse/roulette/package:<id>).
 // Wheels move by transform only (docs/native.md: 120 Hz).
 import { grouped, el } from "../nav/ui.js";
+import { shownSection } from "../core/altparse.js";
 import { format } from "../router.js";
 import { catalog } from "../catalog.js";
 import { haptic } from "../nav/haptic.js";
@@ -261,7 +262,7 @@ function resultCard(row, route) {
   const inner = el("a", "cell-inner store-cell");
   inner.href = href;
   const words = el("span", "cell-text");
-  words.append(el("span", "cell-label", row.name), el("span", "store-meta", [row.author, row.section].filter(Boolean).join(" · ")));
+  words.append(el("span", "cell-label", row.name), el("span", "store-meta", [row.author, row.section && shownSection(row.section)].filter(Boolean).join(" · ")));
   inner.append(iconBox(row, "roulette-icon"), words, el("span", "store-btn", storeLabel(row)));
   top.append(inner);
   ul.append(top);
