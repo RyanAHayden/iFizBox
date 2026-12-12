@@ -432,6 +432,7 @@ test("incoming ifizbox:// links") {
     check(IncomingLink.accepts(URL(string: "ifizbox://sources")!), "a tab (B14)")
     check(IncomingLink.accepts(URL(string: "ifizbox://free-id#0123456789abcdefghijklmnopqrstuvwxyzABCDE_-")!), "free-id (F460b)")
     check(IncomingLink.accepts(URL(string: "ifizbox://Changes")!), "a tab, any case (B14)")
+    check(IncomingLink.accepts(URL(string: "ifizbox://renew-host")!) && IncomingLink.accepts(URL(string: "ifizbox://renew")!), "renew and renew-host (F517, F520)")
     check(!IncomingLink.accepts(URL(string: "https://import/x")!), "other scheme")
     check(!IncomingLink.accepts(URL(string: "ifizbox://import?d=" + String(repeating: "A", count: 600_000))!), "too long")
 }

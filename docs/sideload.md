@@ -551,7 +551,7 @@ The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer
 verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried).
 Re-signing LiveContainer from the guest installs the new copy and the guest's files stay, but installd ends
 LiveContainer during that install, so the call never returns: the caller waits, then checks the app list. The weekly
-renewal by a Shortcuts automation is driven by `ifizbox://renew` (`web/app/renewlink.js`), not yet tried on the phone. The re-sign keeps LiveContainer's own shared
+renewal by a Shortcuts automation is driven by `ifizbox://renew-host` (base64 in `open-url=`, sent through LiveContainer's `livecontainer-launch` link; `web/app/renewlink.js`). On an iPhone 15 Pro (iOS 27.0.1, unlocked) the guest's page takes the link; the renewal then stops at "LiveContainer isn't one of the apps signed here" when Signed Apps holds LiveContainer under a different bundle ID than the one installed (a guest that signed LiveContainer.ipa on a free Apple ID named it after iFizBox's own bundle ID plus the team, `<iFizBox ID>.<TEAM>`), so the re-sign itself has not been seen end to end. The Personal Automation trigger, the locked case and the no-route case are untried. The re-sign keeps LiveContainer's own shared
 keychain groups (the app's own groups are carried into the new signature), so the guest keeps its Keychain identity:
 its Keychain items, the certificate and the pairing.
 
@@ -600,3 +600,4 @@ From reading code, not from a phone:
 - The share sheet for a guest: none appears, and no other route was tried.
 - Behaviour on iOS before 27.
 - The in-guest Free Apple ID setup: the free certificate and profile were imported by hand.
+- The weekly renewal of LiveContainer end to end (re-sign, keychain and pairing kept, next-launch message), and its Shortcuts automation unattended or locked: not run on a phone; see the host section.
