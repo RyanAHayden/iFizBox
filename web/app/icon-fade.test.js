@@ -1,7 +1,7 @@
 // F566: icon-fade.js's cached / not-cached paths, with a stand-in <img>.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { showIcon, revealIcon, iconSeen, forgetIcons } from "./icon-fade.js";
+import { showIcon, revealIcon, iconSeen, forgetIcons, startMode, showBigIcon } from "./icon-fade.js";
 
 function fakeImg({ complete = false, decode = true } = {}) {
   const set = new Set();
@@ -82,4 +82,20 @@ test("a recycled img (src changed during decode) is not shown for the old pictur
   img.ok();
   await new Promise((r) => setImmediate(r));
   assert.equal(img.classList.has("loaded"), false);
+});
+
+test("B628: a page's big icon starts from the row's picture: instant when seen, fade otherwise", () => {
+  forgetIcons();
+  assert.equal(startMode("https://x/p.png"), "fade");
+  const row = fakeImg({ complete: true });
+  showIcon(row, "https://x/p.png");
+  assert.equal(startMode("https://x/p.png"), "instant");
+  const big = fakeImg();
+  showBigIcon(big, "https://x/p.png");
+  assert.ok(big.classList.has("loaded"));
+  assert.equal(big.classList.has("icon-fade"), false);
+  assert.equal(big.decoding, "sync");
+  const other = fakeImg();
+  showBigIcon(other, "https://x/q.png");
+  assert.equal(other.classList.has("loaded"), false);
 });

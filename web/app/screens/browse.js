@@ -28,7 +28,7 @@ import { olderWatcher, olderLine } from "./storeage.js"; // F514
 import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
-import { showIcon } from "../icon-fade.js"; // F566
+import { showIcon, showBigIcon } from "../icon-fade.js"; // F566, B628
 import { localIconSrc, localIconFor } from "./localicon.js"; // F567
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { description, parseRelations, compareVersions, sameId } from "../core/apt.js";
@@ -1455,9 +1455,11 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   paintArt(art, { ...pkg.row, icon: st.iconUrl ?? pkg.row.icon });
   const src = st.iconUrl && mediaUrl(st.iconUrl);
   if (src) {
-    art.img.onload = () => { art.img.classList.add("loaded"); art.art.classList.add("own"); };
-    art.img.onerror = () => { art.img.remove(); if (art.badge.classList.contains("section")) art.badge.hidden = true; };
-    art.img.src = src;
+    // B628: the row's picture (same URL) at once, no fade; a new one fades in once decoded
+    showBigIcon(art.img, src, {
+      onShow: () => art.art.classList.add("own"),
+      onFail: () => { art.img.remove(); if (art.badge.classList.contains("section")) art.badge.hidden = true; },
+    });
   } else {
     art.img.remove();
     const { local } = packageIcon({ icon: st.iconUrl ?? pkg.row.icon });

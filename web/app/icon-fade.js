@@ -47,3 +47,12 @@ export function showIcon(img, src, o = {}) {
   if (img.getAttribute?.("src") !== src) img.src = src;
   revealIcon(img, o);
 }
+
+// B628: how a page's big icon starts. A picture a row already showed (same URL) is put on at once: decoded
+// synchronously, no fade, so no frame shows the placeholder; any other one fades in once decoded.
+export function startMode(src) { return seen.has(src) ? "instant" : "fade"; }
+
+export function showBigIcon(img, src, o = {}) {
+  if (startMode(src) === "instant") img.decoding = "sync";
+  showIcon(img, src, o);
+}
