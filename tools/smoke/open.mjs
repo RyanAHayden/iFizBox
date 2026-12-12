@@ -29,7 +29,7 @@ import { join, normalize, extname, resolve, dirname, basename } from "node:path"
 const argv = process.argv.slice(2);
 const steps = [];
 const answers = {};
-let slowOn = false;
+let slowOn = false, iconsOff = false;
 const serve = []; // --serve FILE: the file at /fx/<its name>, "{{days:N}}" in it = N days ago (an ISO date)
 let route = null, out = "smoke-open.png", mode = "jailbreak", dir = "web/app";
 for (let i = 0; i < argv.length; i++) {
@@ -58,10 +58,18 @@ const server = createServer(async (req, res) => {
   if (url.pathname === "/apple/status") { res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ on: true })); return; }
   // /slow/<name>: the same file as /fx/<name>, after 8 s once /slowon was asked (to hold a refresh open for a shot)
   if (url.pathname === "/slowon") { slowOn = true; res.writeHead(200).end("on"); return; }
+  // /fxicon/<name>.png: 404 while /iconsoff was asked (an icon host that is down), else web/app's icon-192.png (T160)
+  if (url.pathname === "/iconsoff") { iconsOff = true; res.writeHead(200).end("off"); return; }
+  if (url.pathname === "/iconson") { iconsOff = false; res.writeHead(200).end("on"); return; }
+  if (url.pathname.startsWith("/fxicon/")) {
+    if (iconsOff) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { "Content-Type": "image/png" }).end(await readFile(join(ROOT, "icons/icon-192.png")));
+    return;
+  }
   if (url.pathname.startsWith("/slow/")) { if (slowOn) await new Promise((r) => setTimeout(r, 8000)); url.pathname = "/fx/" + url.pathname.slice(6); }
   const fx = url.pathname.startsWith("/fx/") && serve.find((f) => basename(f) === url.pathname.slice(4));
   if (fx) {
-    const text = (await readFile(fx, "utf8")).replace(/\{\{days:(\d+)\}\}/g, (_, n) => new Date(Date.now() - Number(n) * 864e5).toISOString());
+    const text = (await readFile(fx, "utf8")).replace(/\{\{days:(\d+)\}\}/g, (_, n) => new Date(Date.now() - Number(n) * 864e5).toISOString()).replaceAll("ORIGIN", "http://" + req.headers.host);
     res.writeHead(200, { "Content-Type": "application/json" }).end(text);
     return;
   }
