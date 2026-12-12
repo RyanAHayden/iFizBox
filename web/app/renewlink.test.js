@@ -84,3 +84,11 @@ test("B612: a guest on the Clash route (via app, available false, not tested) is
   const r = await renewHost({ native: n, hud: hud(), wait: noWait, handProfiles: async () => {}, limits: fast, later });
   assert.notEqual(r, "no-route");
 });
+
+test("B614: no built-in VPN but a tested flag kept from an earlier try is still not no-route", async () => {
+  for (const vpn of [{ available: false, tested: true }, { available: false, tested: true, via: "builtin" }, { available: false }, undefined]) {
+    const n = phone({ status: { paired: "wifi", vpn }, apps: [lc("2026-12-01T00:00:00Z")] });
+    const r = await renewHost({ native: n, hud: hud(), wait: noWait, handProfiles: async () => {}, limits: fast, later });
+    assert.notEqual(r, "no-route", JSON.stringify(vpn));
+  }
+});
