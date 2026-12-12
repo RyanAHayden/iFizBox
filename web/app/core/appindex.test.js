@@ -2,7 +2,7 @@
 // F582: the app identity index: one answer for an app's icons (in order), category and badge.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAppIndex } from "./appindex.js";
+import { createAppIndex, iconKey, keptIconUrl } from "./appindex.js";
 
 const entry = (key, id, name, iconURL, section) => ({ key, id, bundle: id, section, stanza: { name, ipa: { iconURL } } });
 
@@ -58,4 +58,18 @@ test("category: the source's, then other sources' sections, then the App Store's
 test("package IDs find their entry", () => {
   const ix = createAppIndex().addEntries([{ key: "s", id: "ws.hbang.x", stanza: { name: "X" } }]);
   assert.equal(ix.package("ws.hbang.x").key, "s");
+});
+
+test("icon key: 16 hex digits, stable, per URL", () => {
+  const k = iconKey("https://example.com/icon.png");
+  assert.match(k, /^[0-9a-f]{16}$/);
+  assert.equal(k, iconKey("https://example.com/icon.png"));
+  assert.notEqual(k, iconKey("https://example.com/icon2.png"));
+  // the same vectors as IconCache.key in Swift
+  assert.equal(iconKey(""), "811c9dc59f37782a");
+  assert.equal(iconKey("http://a/b.png"), "6d80acb2f6051019");
+});
+
+test("kept icon URL goes through the app scheme", () => {
+  assert.equal(keptIconUrl("http://a/b.png"), `ifizbox://app/icon/${iconKey("http://a/b.png")}`);
 });

@@ -93,8 +93,23 @@ export function sourceIconImage(key, urls, backend, opts = {}) {
   }
   const mem = shown.get(key);
   if (mem) img.src = mem.src;
+  // F583: the shell's disk copy (ifizbox://app/icon/<key>) draws at once, even with no network; the cache below
+  // then refreshes it (and fetching stores it in the shell). A 404 means not kept yet: nothing is drawn from here.
+  if (!mem && typeof backend.keptIconUrl === "function" && list.length) {
+    const kept = list.map((u) => backend.keptIconUrl(u));
+    img.keptProbe = (async () => {
+      for (const k of kept) {
+        try { const r = await fetch(k); if (r.ok) { if (!img.getAttribute("src")) img.src = k; return true; } } catch { /* next */ }
+      }
+      return false;
+    })();
+  }
   const show = (rec) => { const src = blobSrc(key, rec); if (img.src !== src) img.src = src; };
-  img.done = cache.load(key, list, show).then((rec) => {
+  img.done = cache.load(key, list, show).then(async (rec) => {
+    // F583: an icon the page's store has but the shell doesn't keep yet (seen before the shell kept any): hand it over
+    if (rec?.bytes && img.keptProbe && typeof backend.keepIcon === "function" && !(await img.keptProbe)) {
+      backend.keepIcon(rec.url, rec.bytes).catch(() => {});
+    }
     // Nothing known and nothing learned (the shell couldn't ask, or no answer yet): the old way, https only, as the
     // web view can't load http. A source known to have no icon stays a letter.
     if (!rec && !img.getAttribute("src")) walk(img, list.filter((u) => /^https:/i.test(u)), backend);

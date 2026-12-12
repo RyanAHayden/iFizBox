@@ -30,16 +30,30 @@ enum SourceIcon {
             DispatchQueue.global(qos: .utility).async {
                 switch readFile(c.params["url"]) {
                 case .failure(let e): Apt.reply(c, nil, e.text)
-                case .success(let (type, data)): Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
+                case .success(let (type, data)):
+                    if let u = c.params["url"] as? String { IconCache.store(url: u, data: data) } // F583
+                    Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
                 }
             }
+        }
+        // F583: icon.keep {url, body}: bytes the page already holds (its own icon store) written to the shell's disk
+        // copy, so icons seen before this build are kept too. Checked as PNG or JPEG, at most maxBytes.
+        b.on("icon.keep") { c in
+            guard let u = c.params["url"] as? String, let b64 = c.params["body"] as? String,
+                  let data = Data(base64Encoded: b64), data.count <= maxBytes, imageType(data) != nil else {
+                return Apt.reply(c, nil, "bad_type: not a PNG or JPEG")
+            }
+            IconCache.store(url: u, data: data)
+            Apt.reply(c, ["ok": true], nil)
         }
         b.on("net.icon") { c in
             guard let url = Apt.httpURL(c.params["url"]) else { return Apt.reply(c, nil, "bad_url: not an http(s) URL") }
             fetch(url, redirects: maxRedirects) { res in
                 switch res {
                 case .failure(let e): Apt.reply(c, nil, e.text)
-                case .success(let (type, data)): Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
+                case .success(let (type, data)):
+                    if let u = c.params["url"] as? String { IconCache.store(url: u, data: data) } // F583
+                    Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
                 }
             }
         }
