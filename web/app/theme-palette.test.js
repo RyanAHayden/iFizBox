@@ -340,8 +340,7 @@ test("F568: iOS 5 dark styles every surface iOS 6 dark does: light-only tokens a
   }
   const css = strip("ios5.css");
   const navRule = rules(css).find(([s]) => s.trim() === 'html[data-style="ios5"][data-theme="dark"] .navbar');
-  const tabRule = rules(css).find(([s]) => s.trim() === 'html[data-style="ios5"][data-theme="dark"] .tabbar');
   assert.match(navRule?.[1] ?? "", /var\(--dk-nav-bar\)/, "iOS 5 dark nav bar keeps the palette's bar under its gloss");
-  assert.match(tabRule?.[1] ?? "", /var\(--dk-tabbar\)/, "iOS 5 dark tab bar keeps the palette's bar under its gloss");
+  for (const f of ["ios5.css", "ios5-lists.css"]) assert.doesNotMatch(strip(f), /\.tabbar|--tabbar|--dk-tabbar|data-tab=/, `${f}: the tab bar is iOS 6's in every style`);
   assert.doesNotMatch(css.split("}").find((r) => /--site-strip/.test(r)) ?? "", /data-style="ios5"\]\s*\{/, "the silver strip is light-only");
 });

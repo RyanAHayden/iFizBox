@@ -1,15 +1,6 @@
 /* The iOS 5 era's section bars and tab bar gloss (Theme > Style > iOS 5), sampled off the iPhone 4 (iOS 5.1.1):
    - the section bar (Cydia's category bar) is a thin bar #9aa7b0 to #a9b3ba to #b3bbc2 with white letters;
-   - the tab bar's gloss is a hard split at half height, #838383 over #2e2e2e, where iOS 6's runs smooth
-     (#2f2f2f to #151515, then black). Linked after ios5.css (era-css.js). */
+   - the tab bar is iOS 6's own (the release's), in every style. Linked after ios5.css (era-css.js). */
 
 html[data-style="ios5"][data-theme="light"] { --category: linear-gradient(#9aa7b0, #a9b3ba 50%, #b3bbc2); }
-html[data-style="ios5"] {
-  --tabbar:
-    linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,.7)) top / 100% 1px no-repeat,
-    linear-gradient(#838383, #5a5a5a 49.5%, #2e2e2e 49.5%, #000) 0 1px / 100% 48px no-repeat,
-    #000;
-  --dk-tabbar: var(--tabbar);
-}
 html[data-style="ios5"][data-theme="light"] .section-header { text-shadow: 0 1px 0 rgba(0,0,0,.35); }
-html[data-style="ios5"] .tabbar { background: var(--tabbar); }
