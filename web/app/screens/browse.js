@@ -31,6 +31,8 @@ import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { showIcon, showBigIcon } from "../icon-fade.js"; // F566, B628
 import { localIconSrc, localIconFor } from "./localicon.js"; // F567
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
+import { appBadgeItem, badgeCategories } from "./appbadge.js"; // B643
+import { badgeUrl } from "../core/appbadge.js";
 import { description, parseRelations, compareVersions, sameId } from "../core/apt.js";
 import { displayName, releaseDepiction } from "../core/sources.js";
 import { insecureNote } from "../core/sources.js"; // F220
@@ -412,6 +414,22 @@ function paintArt(r, item) {
   if (badge && r.badge.dataset.url !== badge) { r.badge.dataset.url = badge; r.badge.src = badge; }
 }
 
+// B643: an app row with no section of its own (an installed app, a re-sign row) gets its category's badge once known:
+// its source's, other sources', else the App Store's genre. Drawn like a section badge: over the app's own picture only.
+function paintAppBadge(row, item) {
+  const ask = appBadgeItem(item);
+  if (!ask || item.icon && iconBad.has(item.icon)) return;
+  badgeCategories([ask]).then((got) => {
+    const name = got.get(ask.bundleId.toLowerCase());
+    const url = name && badgeUrl(name);
+    if (!url || row._item !== item) return; // none, or the row was recycled
+    const b = row._.badge;
+    b.classList.add("section");
+    b.hidden = false;
+    if (b.dataset.url !== url) { b.dataset.url = url; b.src = url; }
+  }).catch(() => {});
+}
+
 // F348: the wide row is the same row with the 'from' line between the name and the description (packages.css .wide).
 function createWideRow() {
   const row = createRow();
@@ -465,6 +483,7 @@ function bindRow(row, item, route) {
   r.desc.textContent = flagged && item.why ? item.why : item.short;
   markQueued(row);
   paintArt(r, item);
+  paintAppBadge(row, item); // B643
   const src = iconSrc(item);
   // Icons only load once scrolling stops (idle), unless this one already loaded: a fling starts no fetches.
   if (src && iconOk.has(item.icon)) {

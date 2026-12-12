@@ -82,7 +82,7 @@ export * from "./altstore-install.js";
 export * from "./altstore-marks.js";
 
 import { setAppIconBackground } from "../core/sectionicons.js"; // B595
-import { showAppBadge } from "./appbadge.js"; // F556
+import { showAppBadge, badgeCells } from "./appbadge.js"; // F556, B643
 import { revealIcon } from "../icon-fade.js"; // F566
 
 function img(url, cls) {
@@ -185,8 +185,11 @@ function drawAltSource(body, route, key, ctx, { meta, source, all }, failedGroup
   const shown = listed.slice(0, 5).map(appRow);
   const total = all ? all.length : meta.count;
   if (total > shown.length) shown.push({ label: "All Apps", detail: String(total), href: deeper(route, `section:${ALL}`) });
-  body.append(grouped([{ header: total === 1 ? "App" : "Apps", rows: shown,
-    footer: total ? null : "No app on this source runs on this iPhone's iOS version." }]));
+  const appsGroup = grouped([{ header: total === 1 ? "App" : "Apps", rows: shown,
+    footer: total ? null : "No app on this source runs on this iPhone's iOS version." }]);
+  const rowCells = appsGroup.querySelectorAll(".cell"); // B643: the rows' corner badges, as Browse's rows have them
+  body.append(appsGroup);
+  badgeCells(listed.slice(0, 5).map((r, i) => ({ host: rowCells[i]?.querySelector(".cell-icon"), bundleId: r.bundle ?? r.id, source: r.category ?? null }))).catch(() => {});
 
   if (meta.description) body.append(descriptionGroup(meta.description)); // F165: own group, long ones fold behind More
 
