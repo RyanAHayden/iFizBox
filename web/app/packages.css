@@ -943,6 +943,9 @@ html[data-theme="dark"] .desc-link { color: var(--dk-link); }
 .store-icon {
   position: relative; flex: none; width: 72px; height: 72px; align-self: flex-start;
 }
+/* B626: the reflection is cut at the box's edge, and the corner badge overhangs it by 7px (9px for an app's): the box is that much wider
+   (its margin takes the width back, so the text stays put) so the badge's reflection is whole like the icon's. */
+.store-icon { width: 81px; margin-right: -9px; }
 .store-icon .pkg-art.large, .store-icon .pkg-icon.large { width: 72px; height: 72px; }
 .store-icon .pkg-art.large .pkg-badge { left: 43px; top: 43px; width: 36px; height: 36px; z-index: 2; }
 /* iOS 6's icon gloss: the white ellipse over the top half, clipped to the icon's corners, under the badge. */
