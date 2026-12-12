@@ -6,6 +6,7 @@
 // carrier is the app's name. The battery follows device.battery (F564); with no bridge it stays a fixed 100 % charging.
 
 import { NAME } from "../brand.js";
+import { nativeBridge } from "../native.js";
 
 // one gradient per glyph: a url(#id) shared with a hidden glyph (the bars, beside an island) paints nothing
 const blue = (id) => `<linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0775f1"/><stop offset="1" stop-color="#1dadfb"/></linearGradient>`;
@@ -59,7 +60,7 @@ export function mountStatusBar5(doc = document, onTap) {
   // F564: the shell pushes the level on start (the reply) and on every change (ifizboxBattery); no bridge: 100 % charging
   globalThis.ifizboxBattery = (level, state) => showBattery(bar, level, state);
   try {
-    globalThis.ifizboxNative?.call?.("device.battery", {})?.then((r) => r && showBattery(bar, r.level, r.state), () => {});
+    nativeBridge()?.call?.("device.battery", {})?.then((r) => r && showBattery(bar, r.level, r.state), () => {});
   } catch { /* keep the fixed look */ }
   const time = bar.querySelector(".sb5-time");
   // a notch or an island: the strip is taller than iOS 5's 20 pt, and its middle is taken
