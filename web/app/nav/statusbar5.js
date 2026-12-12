@@ -26,7 +26,12 @@ const BATTERY = `<svg class="sb5-batt" width="25" height="11" viewBox="0 0 25 11
 const two = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${d.getHours() % 12 || 12}:${two(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`;
 
-export function mountStatusBar5(doc = document) {
+// B619: iOS's own bar is hidden, and UIKit sends no status bar tap then: a tap on this bar scrolls the page to the top.
+export function barTap(bar, onTap) {
+  if (typeof onTap === "function") bar.addEventListener("click", () => onTap());
+}
+
+export function mountStatusBar5(doc = document, onTap) {
   if (doc.getElementById("sb5")) return;
   const bar = doc.createElement("div");
   bar.id = "sb5";
@@ -34,6 +39,7 @@ export function mountStatusBar5(doc = document) {
   bar.innerHTML = `<span class="sb5-side">${BARS}<span class="sb5-carrier">${NAME}</span>${WIFI}</span>
     <span class="sb5-time"></span><span class="sb5-side"><span class="sb5-pct">100%</span>${BATTERY}</span>`;
   doc.body.append(bar);
+  barTap(bar, onTap);
   const time = bar.querySelector(".sb5-time");
   // a notch or an island: the strip is taller than iOS 5's 20 pt, and its middle is taken
   const layout = () => bar.classList.toggle("sb5-ears", bar.getBoundingClientRect().height > 30);
