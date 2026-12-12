@@ -75,3 +75,14 @@ test("the chosen tab's spotlight is UIButtonBarSelectedIndicator's grey at 20%, 
   assert.match(tab, /border-radius:\s*3px/);
   assert.match(ios6, /\.tab\.active, \.tab\.is-pressed \{[^}]*background:\s*var\(--tab-active\)/);
 });
+
+// B641: no icon wears a soft or dark smear on its top edge (no emboss shadow, none inside the Home art), and Home's
+// picture is sized 40x39 pt in iOS 6 as in iOS 5, not squeezed into the 28 pt glyph box (it read smaller than the rest).
+test("tab icons have crisp top edges: no emboss drop-shadow, no blur filter in the Home art", () => {
+  assert.match(ios6, /--tab-icon-emboss:\s*none\s*;/);
+  assert.doesNotMatch(ios6, /--tab-icon-emboss:[^;]*drop-shadow/);
+  for (const f of ["./ios6.css", "./ios5-tabs.css"]) assert.doesNotMatch(read(f), /filter='url\(%23h[ms]-sh\)'/, f);
+});
+test("iOS 6's Home picture is as large as iOS 5's, wider than the glyph box", () => {
+  assert.match(ios6, /html\[data-style="ios6"\] \.tab\[data-tab="home"\] \.tab-icon::before\s*\{[^}]*width:\s*40px;\s*height:\s*39px/);
+});
