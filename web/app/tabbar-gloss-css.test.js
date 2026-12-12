@@ -25,6 +25,9 @@ const lastStop = (grad) => {
   return layers(inner).at(-1).split(/\s+/)[0];
 };
 
+// Classic's gloss is the 4S's body gradient, 22.5 px from 5.5 px down (after its black edge and highlight rows);
+// every other theme's is 48 px from 1 px down. The thin top layers are not gloss.
+const isGloss = (l) => !/\/ 100% (1|2\.5|2)px no-repeat$/.test(l);
 const backgrounds = [];
 // C44: .tabbar paints var(--tabbar); Classic's layers are that token's value.
 assert.match(ios6, /(^|\n)\.tabbar\s*\{\s*background\s*:\s*var\(--tabbar\)\s*;\s*\}/);
@@ -39,12 +42,12 @@ test("every tab bar background is found (Classic, OLED Black, Gunmetal, Midnight
   assert.equal(backgrounds.length, 10);
 });
 
-test("the gloss is 48 px tall from 1 px down, not sized by the bar's height", () => {
+test("the gloss is a fixed height from a fixed offset, not sized by the bar's height", () => {
   for (const [name, bg] of backgrounds) {
     const ls = layers(bg.replace(/\s+/g, " "));
-    const glosses = ls.filter((l) => l.startsWith("linear-gradient(") && !/\/ 100% 1px/.test(l));
+    const glosses = ls.filter((l) => l.startsWith("linear-gradient(") && isGloss(l));
     for (const g of glosses) {
-      assert.match(g, /\) 0 1px \/ 100% 48px no-repeat$/, `${name}: ${g}`);
+      assert.match(g, /\) 0 (1px \/ 100% 48px|5\.5px \/ 100% 22\.5px) no-repeat$/, `${name}: ${g}`);
       assert.doesNotMatch(g, /\/ 100% (calc|\d+%)/, `${name}: the gloss must not stretch over the home-indicator strip`);
     }
   }
@@ -55,7 +58,7 @@ test("the base colour under the gloss is the gloss's last colour, so the strip c
     const ls = layers(bg.replace(/\s+/g, " "));
     const fill = ls.at(-1);
     assert.match(fill, /^#[0-9a-f]{3,6}$/i, `${name}: ends in a flat colour`);
-    for (const g of ls.filter((l) => l.startsWith("linear-gradient(") && !/\/ 100% 1px/.test(l))) {
+    for (const g of ls.filter((l) => l.startsWith("linear-gradient(") && isGloss(l))) {
       assert.equal(lastStop(g), fill, `${name}: gloss ends ${lastStop(g)}, strip is ${fill}`);
     }
   }
