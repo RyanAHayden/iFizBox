@@ -327,7 +327,7 @@ test("B41/B326: a Related row's icon: the picture over its section list's fallba
 test("B41: the header's sides are inset like the grouped rows' contents (10px margin + 1px border + 10px padding)", () => {
   const css = readFileSync(new URL("../packages.css", import.meta.url), "utf8");
   const head = css.match(/\n\.store-head \{[^}]*\}/s)[0];
-  assert.match(head, /padding: 14px 21px 30px/);
+  assert.match(head, /padding: 14px 21px 40px/);
   const layout = readFileSync(new URL("../style.css", import.meta.url), "utf8"); // C44: style.css's Era hooks
   assert.match(layout, /--group-margin: 10px 10px 0;/, "the group margin the 21px is built from");
   assert.match(layout, /\.group \{ margin: var\(--group-margin\); \}/);
