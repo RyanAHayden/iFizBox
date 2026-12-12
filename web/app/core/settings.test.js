@@ -30,7 +30,7 @@ test("defaults with nothing stored", () => {
 
 // F128: the settings audit. What's left, and the ones that went (docs/settings.md).
 test("F128: exactly these settings remain, and the retired ones are gone", () => {
-  assert.deepEqual(SETTINGS.map((d) => d.key), ["style", "appearance", "lightTheme", "darkTheme", "iconMatch", "lightIcon", "darkIcon", "device", "arch", "worksOnMyPhone", "compatMarks",
+  assert.deepEqual(SETTINGS.map((d) => d.key), ["style", "appearance", "lightTheme", "darkTheme", "iconMatch", "liteSash", "lightIcon", "darkIcon", "device", "arch", "worksOnMyPhone", "compatMarks",
     "iosVersion", "refreshOnLaunch", "tweakIndexRefresh", "returnHome", "holds", "selfUpdateAlerts", "upgradeNotifications", "autoInstall", "autoInstallIdle", "respring",
     "keepVersions", "showExpiry", "resignReminder", "keepBundleId", "showExpiryWarning", "expiryWarning", "installRoute"]);
   assert.deepEqual(RETIRED, ["sideloader", "checkUpdates", "cellular", "notifications", "badge", "allowZoom"]);
@@ -261,7 +261,7 @@ test("rows each mode shows once every feature exists", () => {
     ["style", "appearance", "lightTheme", "darkTheme", "iconMatch", "lightIcon", "darkIcon", "worksOnMyPhone", "compatMarks", "refreshOnLaunch", "returnHome", "holds",
       "upgradeNotifications", "autoInstall", "autoInstallIdle", "respring", "keepVersions"]);
   assert.deepEqual(show("sideload"),
-    ["style", "appearance", "lightTheme", "darkTheme", "iconMatch", "lightIcon", "darkIcon", "worksOnMyPhone", "compatMarks", "refreshOnLaunch", "tweakIndexRefresh", "returnHome", "holds", "selfUpdateAlerts", "showExpiry", "resignReminder", "keepBundleId",
+    ["style", "appearance", "lightTheme", "darkTheme", "iconMatch", "liteSash", "lightIcon", "darkIcon", "worksOnMyPhone", "compatMarks", "refreshOnLaunch", "tweakIndexRefresh", "returnHome", "holds", "selfUpdateAlerts", "showExpiry", "resignReminder", "keepBundleId",
       "showExpiryWarning", "expiryWarning", "installRoute"]);
 });
 

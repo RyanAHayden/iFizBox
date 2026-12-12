@@ -146,7 +146,8 @@ def icon_problems(info, files, app, lite):
     # F323: setAlternateIconName finds nothing for a name Info.plist lists and the catalog lacks
     alternates = info.get("CFBundleIcons", {}).get("CFBundleAlternateIcons", {})
     missing = sorted(n for n, d in alternates.items()
-                     if "CFBundleIconFiles" not in d and d.get("CFBundleIconName", n) not in names)
+                     if "CFBundleIconFiles" not in d and d.get("CFBundleIconName", n) not in names
+                     and (lite or not n.endswith("-plain")))  # F528: the no-sash sets are the Lite car's only
     if missing:
         problems.append("Assets.car lacks alternate icons Info.plist lists: %s" % ", ".join(missing[:5]))
     # F329: the own-icon sets are loose PNGs (icon/alternates.py OWN_SLOTS), each stem <name><pt>x<pt> at @2x and @3x
