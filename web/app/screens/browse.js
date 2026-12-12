@@ -1466,8 +1466,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     if (local) localIconSrc(local).then((u) => { // F567
       if (!u) return;
       art.icon.append(art.img);
-      art.img.onload = () => { art.img.classList.add("loaded"); art.art.classList.add("own"); };
-      art.img.src = u;
+      showBigIcon(art.img, u, { onShow: () => art.art.classList.add("own") }); // B635: the row's blob URL is a seen one
     });
   }
   // Works on my phone (F17): judged here from the stanza, so an installed-only page gets one too.

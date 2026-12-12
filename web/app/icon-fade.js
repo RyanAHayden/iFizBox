@@ -11,14 +11,17 @@
 //     opts.onShow(img)         the picture is on show      opts.onFail(img)   it failed (default: img removed)
 
 const seen = new Set();
-export const iconSeen = (src) => seen.has(src);
+// B635: one spelling per picture. A row records img.currentSrc (the browser's: host lowercased, spaces and non-ASCII
+// percent-encoded) while the page asks with the raw URL; both are put through URL first so they meet.
+const norm = (src) => { try { return new URL(src, globalThis.location?.href).href; } catch { return src; } };
+export const iconSeen = (src) => seen.has(norm(src));
 export const forgetIcons = () => seen.clear();
 
 export const FADE_CLASS = "icon-fade";
 
 function show(img, src, o, instant) {
   if (o.accept && o.accept(img) === false) { img.remove?.(); return; }
-  seen.add(src);
+  seen.add(norm(src));
   if (instant) img.classList.remove(FADE_CLASS); else img.classList.add(FADE_CLASS);
   img.classList.add("loaded");
   o.onShow?.(img);
@@ -32,7 +35,7 @@ export function revealIcon(img, o = {}) {
   const src = img.currentSrc || img.getAttribute?.("src") || img.src;
   if (!src) return;
   const live = () => (img.currentSrc || img.getAttribute?.("src") || img.src) === src; // the row was recycled meanwhile
-  if (seen.has(src) || (img.complete && img.naturalWidth > 0)) { show(img, src, o, true); return; }
+  if (iconSeen(src) || (img.complete && img.naturalWidth > 0)) { show(img, src, o, true); return; }
   const done = () => { if (live()) show(img, src, o, false); };
   const broken = () => { if (live()) fail(img, o); };
   if (typeof img.decode === "function") {
@@ -50,7 +53,7 @@ export function showIcon(img, src, o = {}) {
 
 // B628: how a page's big icon starts. A picture a row already showed (same URL) is put on at once: decoded
 // synchronously, no fade, so no frame shows the placeholder; any other one fades in once decoded.
-export function startMode(src) { return seen.has(src) ? "instant" : "fade"; }
+export function startMode(src) { return iconSeen(src) ? "instant" : "fade"; }
 
 export function showBigIcon(img, src, o = {}) {
   if (startMode(src) === "instant") img.decoding = "sync";

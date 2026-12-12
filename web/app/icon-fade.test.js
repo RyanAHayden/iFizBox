@@ -99,3 +99,15 @@ test("B628: a page's big icon starts from the row's picture: instant when seen, 
   showBigIcon(other, "https://x/q.png");
   assert.equal(other.classList.has("loaded"), false);
 });
+
+// B635: the row's picture is recorded under the browser's own spelling (currentSrc: host lowercased, spaces and
+// non-ASCII percent-encoded), the page asks with the raw URL: the two must still match.
+test("a row's picture seen under currentSrc's spelling starts the page's big icon instantly", () => {
+  forgetIcons();
+  const row = fakeImg({ complete: true });
+  row._src = "http://Example.com/my icons/é.png";
+  Object.defineProperty(row, "currentSrc", { value: "http://example.com/my%20icons/%C3%A9.png" });
+  revealIcon(row);
+  assert.equal(startMode("http://Example.com/my icons/é.png"), "instant");
+  assert.ok(iconSeen("http://Example.com/my icons/é.png"));
+});
