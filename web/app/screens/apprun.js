@@ -239,6 +239,9 @@ export function followHandoff(run, rows, { isInstalled, doc = globalThis.documen
   } };
 }
 
+// B630: a row shows its own Retry once the run has ended and the row failed or was cancelled
+export const showsRetry = (r, idle) => Boolean(idle) && (r.state === "failed" || r.state === "cancelled");
+
 // jobs: the app queue's (core/appqueue.js). deps: { queue, lanes ({ sign, install, discard }, phoneLanes's),
 //   record(job) (Installed's record of an install), reopenConfirm(footer), onClose(result), open (openProgress, tests),
 //   stallMs, later, clear (tests), finish(result) (B71a: { label, action } for the bottom button, or null),
@@ -278,16 +281,24 @@ export async function runAppRun(jobs, deps) {
     const act = el("button", "qr-stop");
     act.type = "button";
     act.setAttribute("aria-label", `Stop ${r.name}`);
-    li.append(main, act);
+    const again = el("button", "qr-retry", "Retry"); // B630: a failed or cancelled row's own Retry, beside the row's link
+    again.type = "button";
+    again.hidden = true;
+    again.setAttribute("aria-label", `Retry ${r.name}`);
+    li.append(main, act, again);
     list.append(li);
-    main.addEventListener("click", () => {
+    const tryRow = () => {
       if (idle() && r.state === "failed" && r.busy) ownId(r.id); // B151: the App Store holds its bundle ID
       else if (idle() && (r.state === "failed" || r.state === "cancelled")) retry(r.id);
+    };
+    again.addEventListener("click", tryRow);
+    main.addEventListener("click", () => {
+      if (idle() && (r.state === "failed" || r.state === "cancelled")) tryRow();
       else if (r.state === "asking" && lanes.reprompt) run.reprompt(r.id); // B85: the prompt again
       else showLog();
     });
     act.addEventListener("click", () => run.stop(r.id));
-    views.set(r.id, { li, status, bar, setBar, act });
+    views.set(r.id, { li, status, bar, setBar, act, again });
   }
   list.append(summary);
   fitFileNames(list); // B92: an app still known by its file name is cut in the middle, keeping the end and .ipa
@@ -313,6 +324,7 @@ export async function runAppRun(jobs, deps) {
     const fill = barOf(r);
     v.setBar(fill, !(fill > 0), waiting);
     v.act.hidden = !WORKING.includes(r.state) || run.stopping;
+    v.again.hidden = !showsRetry(r, idle());
   };
 
   // ---- the run ----
