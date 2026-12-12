@@ -30,6 +30,7 @@ import { dayTitle, filterGroups, filterRows, defaultScope } from "../core/change
 import { apps, installedIds, isInstalledRow, onAppsChange } from "../core/installed.js";
 import { withEntries } from "../core/altstore.js";
 import { signedAppsNamed } from "../core/installed.js"; // B150
+import { withSignedIcons } from "./signedicons.js"; // B625
 import { siteSignedApps, siteSignerNow } from "../core/installed.js"; // F342
 import { settings } from "../settings-store.js";
 import { sourceFilter } from "../core/sources.js";
@@ -502,7 +503,7 @@ async function readList(onHead) {
   const whole = from.changes();
   let listed = false;
   whole.then(() => { listed = true; }, () => { listed = true; });
-  const resign = await resignNow(upgrades); // F91
+  const resign = await withSignedIcons(await resignNow(upgrades)); // F91; B625: each with its source's icon
   const autoHttp = await autoHttpNow(upgrades).catch(() => new Set()); // B192
   // Until its vendor was asked (below), a paid upgrade is left out of Upgrade (N).
   if (!listed) onHead?.({ upgrades, installed, resign, autoHttp, vendorSold: paidIds(upgrades) });
