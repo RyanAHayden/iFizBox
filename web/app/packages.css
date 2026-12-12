@@ -858,7 +858,7 @@ a:active .store-btn { background: linear-gradient(#d6dbe3, #eceff3); background-
 .browse-icon-row .cell-icon { background: transparent center / cover no-repeat; }
 .browse-see-all {
   border: 0; background: none; font: 14px "Helvetica Neue", Helvetica, sans-serif; color: #385487;
-  text-shadow: var(--emboss);
+  text-shadow: var(--emboss); text-decoration: none;
 }
 .browse-ranked .pkg-rank { font-size: 15px; font-weight: bold; color: var(--subtitle); text-align: right; }
 .browse-list-footer { font-size: 14px; text-align: center; color: var(--subtitle); }
