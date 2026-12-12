@@ -324,3 +324,24 @@ test("every dark rule paints with tokens: no fixed colours but black and the kit
     }
   }
 });
+
+// F568: iOS 5 in a dark theme is iOS 6's dark (the palette's --dk-* tokens) with iOS 5's shapes: no iOS 5 rule may leave a
+// light-only bar, button, segmented, pinstripe or section-bar token loose over a dark page, and its gloss goes over the palette's bars.
+test("F568: iOS 5 dark styles every surface iOS 6 dark does: light-only tokens are scoped, nav and tab bars keep the palette", () => {
+  const strip = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = (css) => css.split("}").map((r) => r.trim()).filter(Boolean).map((r) => r.split("{"));
+  const lightOnly = /--(nav-bar|bar-btn|bar-btn-pressed|seg|seg-pressed|seg-selected|pin-dark|pin-light|grouped-ground|category|search-bar|search-bar-scoped|ios5-toolbar|site-strip|tabbar|dk-tabbar)\s*:/;
+  for (const f of ["ios5.css", "ios5-bars.css", "ios5-segmented.css", "ios5-lists.css", "ios5-buttons.css"]) {
+    for (const [sel, body = ""] of rules(strip(f))) {
+      if (!lightOnly.test(body) || !/data-style="ios5"/.test(sel)) continue;
+      if (/--(tabbar|dk-tabbar)\s*:/.test(body)) continue; // the tab bar's gloss is painted over the palette's below
+      assert.match(sel, /data-palette="classic"|data-theme="light"|data-theme="dark"/, `${f}: ${sel.trim()} would paint a light iOS 5 surface in dark`);
+    }
+  }
+  const css = strip("ios5.css");
+  const navRule = rules(css).find(([s]) => s.trim() === 'html[data-style="ios5"][data-theme="dark"] .navbar');
+  const tabRule = rules(css).find(([s]) => s.trim() === 'html[data-style="ios5"][data-theme="dark"] .tabbar');
+  assert.match(navRule?.[1] ?? "", /var\(--dk-nav-bar\)/, "iOS 5 dark nav bar keeps the palette's bar under its gloss");
+  assert.match(tabRule?.[1] ?? "", /var\(--dk-tabbar\)/, "iOS 5 dark tab bar keeps the palette's bar under its gloss");
+  assert.doesNotMatch(css.split("}").find((r) => /--site-strip/.test(r)) ?? "", /data-style="ios5"\]\s*\{/, "the silver strip is light-only");
+});

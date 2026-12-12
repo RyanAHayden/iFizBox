@@ -6,7 +6,7 @@
    - the nav bar and its buttons have a hard gloss line halfway down, where iOS 6's run in one smooth gradient;
    - Cydia 1.1.6's tab glyphs and section icons (icons/sections/ios5/, Cydia's own art, git tag v1.1.6). */
 
-html[data-style="ios5"] {
+html[data-style="ios5"][data-theme="light"] {
   --site-strip:
     linear-gradient(#5d6369, #5d6369) 0 100% / 100% 1px no-repeat,
     linear-gradient(#8d9499, #8d9499) 0 calc(100% - 1px) / 100% 1px no-repeat,
@@ -54,3 +54,15 @@ html[data-style="ios5"] .tab[data-tab="home"].is-pressed .tab-icon::before {
 /* B621: iOS's own status bar shows over the strip (silver here, dark text); the black console keeps iOS 5's opaque
    black status bar style under light text (nav/statusbar.js coverDark): a solid black strip, no gradient. */
 html[data-style="ios5"] .console .navbar::before { background: #000; }
+
+/* F568: iOS 5 in a dark theme. iOS 5 had no dark mode, so this is iOS 6's own (ios6.css's dark block, palettes.css: the
+   palette's bars, tables, pinstripes, section bars, search bar, segmented controls, switches, alerts and sheets, every
+   one of them painted from the --dk-* tokens) with iOS 5's shapes kept: the status bar strip stays the palette's (black,
+   no silver), and the nav bar and tab bar get iOS 5's hard gloss line halfway down, drawn as a translucent light-over-dark
+   split over the palette's own colours so every dark palette keeps its tint. Large buttons are ios5-buttons.css's. */
+html[data-style="ios5"][data-theme="dark"] {
+  --i5-dk-nav-gloss: linear-gradient(rgba(255,255,255,.15), rgba(255,255,255,.05) 50%, rgba(0,0,0,.18) 50%, rgba(0,0,0,.05)) bottom / 100% 44px no-repeat;
+  --i5-dk-tab-gloss: linear-gradient(rgba(255,255,255,.15), rgba(255,255,255,.05) 49.5%, rgba(0,0,0,.18) 49.5%, rgba(0,0,0,.05)) 0 1px / 100% 48px no-repeat;
+}
+html[data-style="ios5"][data-theme="dark"] .navbar { background: var(--i5-dk-nav-gloss), var(--dk-nav-bar); }
+html[data-style="ios5"][data-theme="dark"] .tabbar { background: var(--i5-dk-tab-gloss), var(--dk-tabbar); }
