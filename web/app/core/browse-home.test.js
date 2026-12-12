@@ -108,13 +108,13 @@ function loaded() {
 test("catalog.categories and browse: the merged list over every source, with lists per category", () => {
   const c = loaded();
   assert.deepEqual(c.categories(), [
-    { name: "Games", count: 1 }, { name: "Emulators", count: 1 }, { name: "Social", count: 1 },
-    { name: "Utilities", count: 1 }, { name: "Themes", count: 1 }, { name: "Tweaks", count: 1 },
+    // B629: the section icons' order; emulators are Games; a section with no icon (Libraries) shows too
+    { name: "Games", count: 2 }, { name: "Social", count: 1 }, { name: "Themes", count: 1 }, { name: "Tweaks", count: 1 },
+    { name: "Utilities", count: 1 }, { name: "Libraries", count: 1 },
   ]);
   assert.deepEqual(ids(c.browse("Tweaks")), ["com.x.shared"]);
   assert.equal(c.browse("Tweaks")[0].version, "2", "the newest version across sources, like All Packages");
-  assert.deepEqual(ids(c.browse("Games")), ["com.example.cards"]);
-  assert.deepEqual(ids(c.browse("Emulators")), ["com.example.delta"]);
+  assert.deepEqual(ids(c.browse("Games")).sort(), ["com.example.cards", "com.example.delta"]);
   assert.deepEqual(ids(c.browse("Nonsense")), []);
   // hidden sections drop out of Browse too (Section Visibility)
   c.setHidden(["Tweaks"]);
@@ -128,7 +128,7 @@ test("catalog.categories and browse: the merged list over every source, with lis
 test("Not Jailbroken: Browse hides tweak categories and lists apps only", () => {
   const c = loaded();
   c.setDevice({ ios: "16.5", jailbreak: "none" });
-  assert.deepEqual(c.categories().map((x) => x.name), ["Games", "Emulators", "Social"]);
+  assert.deepEqual(c.categories().map((x) => x.name), ["Games", "Social"]);
   assert.deepEqual(ids(c.browse("Tweaks")), []);
   assert.deepEqual(ids(c.browse("Themes")), []);
   assert.deepEqual(ids(c.popular()), ["com.example.chat", "com.example.delta", "com.example.cards"], "apps, newest update first");

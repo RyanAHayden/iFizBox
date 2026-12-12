@@ -306,8 +306,11 @@ export function parseAltSource(input) {
 // package with no section; Browse lists these in their own row).
 const CATEGORY = { developer: "Developer", entertainment: "Entertainment", games: "Games", lifestyle: "Lifestyle",
   other: "Other", "photo-video": "Photo & Video", social: "Social", utilities: "Utilities" };
-export function appSection(category) {
-  if (!category) return "Apps (No Section)";
+// B629: the source's own category wins; with none, the App Store's genre for the app's bundle ID (primaryGenreName,
+// core/applookup.js) names the section; with neither, No Section.
+export function appSection(category, genre = null) {
+  const g = typeof genre === "string" ? genre.trim() : "";
+  if (!category) return g ? `Apps (${g})` : "Apps (No Section)";
   const c = CATEGORY[category] ?? category.charAt(0).toUpperCase() + category.slice(1);
   return `Apps (${c})`;
 }
