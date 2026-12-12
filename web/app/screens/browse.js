@@ -2829,9 +2829,8 @@ async function drawFeatured(page, turn) {
   heroSlot.append(heroCard(null, { jailbroken }));
   const freshGroup = el("div", "group browse-fresh");
   const head = el("h2", "group-header browse-head");
-  const seeAll = el("button", "browse-see-all", "See All");
-  seeAll.type = "button";
-  seeAll.addEventListener("click", () => setBrowseFilter("new"));
+  const seeAll = el("a", "browse-see-all", "See All");
+  seeAll.href = format({ tab: route.tab, path: [...route.path, "new-week"] }); // F554: a page of its own, so the edge swipe goes back
   head.append(el("span", null, "New This Week"), seeAll);
   const freshList = el("ul", "table grouped");
   freshList.append(...phCells(3));

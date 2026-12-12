@@ -266,6 +266,7 @@ export const showsThemes = (type) => type !== "none";
 export function browsePage(path) {
   if (path.length === 1) return { page: "root" };
   if (path.length === 2 && path[1] === "roulette") return { page: "roulette" };
+  if (path.length === 2 && path[1] === "new-week") return { page: "newweek" }; // F554: Featured's See All
   if (path.length === 2 && path[1].startsWith("collection:") && collection(path[1].slice(11))) return { page: "collection", value: path[1].slice(11) };
   if (path.length === 2 && browseList(path[1])) return { page: "list", value: path[1] };
   if (path.length === 2 && path[1].startsWith("category:")) return { page: "category", value: path[1].slice(9) };
@@ -301,6 +302,9 @@ const BROWSE_ROUTES = [
       return browse.renderSearchableList(body, route, () => catalog.partial.collection(c.id), { letters: true, label: `Search ${c.title}`, oneKind: ONE_KIND.has(c.id),
         empty: `None of your sources' packages fit ${c.title} yet.` });
     } },
+  { match: "newweek", nav: () => ({ title: "New This Week", style: "plain" }),
+    render: (body, route) => browse.renderSearchableList(body, route, LIST_VIEW.new.rows, { headers: LIST_VIEW.new.headers, order: LIST_VIEW.new.order,
+      empty: LIST_VIEW.new.empty, label: "Search New This Week" }) },
   { match: "list", nav: (route, b) => ({ title: browseList(b.value).title, style: "plain" }),
     render: (body, route, ctx, b) => {
       const v = LIST_VIEW[b.value];
