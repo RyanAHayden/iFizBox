@@ -26,6 +26,10 @@ html[data-style="ios5"] .action-button.destructive { border-color: #000; box-sha
 html[data-style="ios5"][data-theme="dark"] .action-button:not(.cancel):not(.destructive):not(:active):not(.is-pressed) {
   background: var(--i5-light); background-origin: border-box;
 }
+/* Dark theme: packages.css draws the sheet's Cancel with the iOS 6 smooth gradient there; keep the hard split */
+html[data-style="ios5"][data-theme="dark"] .action-button.cancel:not(:active):not(.is-pressed) {
+  background: var(--i5-dark); background-origin: border-box;
+}
 
 /* The alert: Cydia 1.1.6's dark grey buttons, Cancel the darker, red and green kept as the alert's own kinds */
 html[data-style="ios5"] .alert-button {
