@@ -1,15 +1,54 @@
 ---
 name: concept
-description: Make a UI concept for this repo — a proposed screen or change shown to the user before it's built — as a live Artifact of the real web/app (taps, pages and sheets work) in a phone frame, with theme, device, mode and before/after controls. Use whenever you're asked for a concept, mockup, prototype, "show me what X would look like", or a UI proposal for approval.
+description: Make a UI concept for this repo — a proposed screen or change shown to the user before it's built — as a real build of the app running on the iOS Simulator (iOS's own status bar and home bar), published as recordings and shots; the live phone-frame page (tools/concept/build.py) only for what the simulator can't show. Use whenever you're asked for a concept, mockup, prototype, "show me what X would look like", or a UI proposal for approval.
 ---
 
 # UI concepts
 
 A concept is the real app with the change made, not a picture of it. You change the actual screen code in a scratch
-worktree, `tools/concept/build.py` packs that `web/app` into one self-contained page (the app running live in a
-phone frame, beside controls for theme, device, mode and before/after against main), and you publish the page with
-the Artifact tool and send the link. Never hand-copy the app's CSS or HTML into a mockup: it drifts from the app
-on the first glance and teaches the user nothing about how the change will really behave.
+worktree, build it as a Lite IPA, install it in the simbox simulator (docs/simulator.md) and publish recordings and
+shots of it. The simulator is a real iOS 27.2: its own status bar, Dynamic Island, home bar, safe areas and WebKit,
+not a drawn frame with a fake bridge. Never hand-copy the app's CSS or HTML into a mockup.
+
+## Making one on the simulator (the default)
+
+1. A scratch worktree on a throwaway branch, never the main checkout and never your task branch
+   (`$SCRATCH`: your session's scratchpad). Concept code is not task code: don't commit it to a `task/*` branch.
+
+       git worktree add -b concept/<short-name> "$SCRATCH/concept-<short-name>" main
+       ln -s "$(git rev-parse --path-format=absolute --git-common-dir)/../ref" "$SCRATCH/concept-<short-name>/ref"
+
+2. Change the real screen code there (`web/app/screens/*.js`, `*.css`, `icons/rowicons.js`, `core/*`), as much as the
+   concept needs to show: the new page, rows and buttons, with sample data where real data would need a server.
+   Tests aren't needed. Native changes (Swift) are fine too: the build is the real one.
+3. Build the Lite IPA from that worktree (about a minute; `native/build.sh ipa` with the toolchain defaults):
+
+       tools/concept/sim-build.sh "$SCRATCH/concept-<short-name>" "$SCRATCH/<short-name>.ipa"
+
+4. Install and look, under the simulator lock (wait with `agent-runner wait-for simulator` when busy; always unlock):
+
+       tools/ui-sim.sh lock T99
+       tools/ui-sim.sh T99 boot                      # a boot that returns early: wait ~20 s before install
+       tools/ui-sim.sh T99 install "$SCRATCH/<short-name>.ipa"
+       tools/ui-sim.sh T99 launch
+       tools/ui-sim.sh T99 open ifizbox://sources    # the screen the concept is about (any ifizbox:// link)
+       tools/ui-sim.sh T99 shot more-sources         # ref/sim/screens/more-sources.png
+       tools/ui-sim.sh T99 record start more-sources 60   # taps/swipes, then: record stop
+       tools/ui-sim.sh unlock T99
+
+   Look at the shots yourself (Read the PNG). Set the era and theme in the app's own Settings > Theme, by taps.
+   Dark mode, rotation and Dynamic Type are simulator settings (docs/simulator.md). The network is real, so live
+   sources work. Sample data in the build is the concept's own code, not a bridge.
+5. Other devices (when asked, or the change is about layout): the same IPA on every device of the sweep:
+   `tools/sim-sweep.sh --ipa "$SCRATCH/<short-name>.ipa"` (iPhone 18 Pro, Pro Max, Duo, iPad Pro 13: contact sheet
+   with layout checks, docs/simulator.md).
+6. Publish: shrink the shots (and cut a short MP4 with `ffmpeg`, trimmed and scaled to about 390 px wide) and publish
+   them in an Artifact page (`icon: "phone"`, a short title like "More Sources Live", a one-line description) with
+   a line under each of what changed; send the user the link. Before/after: shoot main's build too
+   (`tools/install-build.sh sim main`). To revise, rebuild, re-shoot and publish to the same path.
+7. Delete the scratch worktree and branch when the concept is approved or dropped.
+
+The look rules below apply to the code of the change either way.
 
 ## The look rules (read AGENTS.md's look-and-feel section first)
 
@@ -29,7 +68,12 @@ A concept is held to the same rules as shipped code, because approved concepts g
 
 The controls outside the phone are plain page UI; leave them as the tool draws them.
 
-## Making one (cheaply)
+## The live phone-frame page (only for what the simulator can't show)
+
+Use `tools/concept/build.py` when the concept needs something the simulator has no way to give: the Website mode (a browser, no
+shell), the jailbreak mode's look (the fake bridge's jailbreak flags), an era's iOS version the runtime isn't (iOS 5 to 14
+styles' own status bars), several themes side by side with before/after against main, or a page a person opens on a
+phone with no video. It is a drawn frame with a fake bridge: say so to the user. Steps:
 
 1. A scratch worktree on a throwaway branch, never the main checkout and never your task branch:
 
