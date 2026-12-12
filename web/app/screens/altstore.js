@@ -83,6 +83,7 @@ export * from "./altstore-marks.js";
 
 import { setAppIconBackground } from "../core/sectionicons.js"; // B595
 import { showAppBadge } from "./appbadge.js"; // F556
+import { revealIcon } from "../icon-fade.js"; // F566
 
 function img(url, cls) {
   const src = mediaUrl(url);
@@ -335,7 +336,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const icon = el("span", "pkg-icon large alt-app-icon");
   setAppIconBackground(icon, app.category); // B595: the section icon under the picture, no letter
   const i = img(app.iconURL);
-  if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
+  if (i) { revealIcon(i); icon.append(i); }
   // F160: no iOS range from the source: what the IPA itself said, kept on this device, else asked below (once).
   const ipaStore = localStore();
   // B74: the source's range is used too, unless the IPA's own MinimumOSVersion (read before) is higher.
@@ -578,7 +579,7 @@ export function renderRecordApp(body, r, { icon: src = null, sections, loading =
   const icon = el("span", "pkg-icon large alt-app-icon");
   setAppIconBackground(icon, r.category); // B595
   const i = img(src);
-  if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
+  if (i) { revealIcon(i); icon.append(i); }
   const header = storeHeader({ art: icon, name: r.name, line: headerLine({ version: r.version || null }) });
   showAppBadge(header.head.querySelector(".store-icon"), { bundleId: r.id, source: r.category }); // F556
   page.append(header.head);
