@@ -101,6 +101,14 @@ A preset whose runtime isn't on this desktop, or that won't boot, is listed as s
 3 GB of free memory per device and some minutes per device, so run it only when asked or as a release step
 (docs/release.md); it exits 1 when a page is flagged.
 
+## Concepts on a real build
+
+The concept skill (`.claude/skills/concept/SKILL.md`) shows a proposed change as a build on this simulator, with iOS's
+own status bar and home bar: `tools/concept/sim-build.sh WORKTREE OUT.ipa` builds the Lite IPA of a scratch worktree
+(about a minute), then `install`, `launch`, `open ifizbox://…`, `shot` and `record` as above; `tools/sim-sweep.sh
+--ipa OUT.ipa` runs it on every device. Right after `boot` the device may still be starting: wait about 20 s before
+`install`, or it fails with "Unable to lookup in current state: Shutdown".
+
 ## Recording a video
 
 ```sh
