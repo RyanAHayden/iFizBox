@@ -4,14 +4,13 @@
 // rows a list holds once they are drawn; the rows are drawn again when the answer is in.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { majorsBehind } from "../core/applookup.js";
-import { isStoreName } from "../core/sections.js";
 
 // The App Store's version when `row`'s copy is a whole major version behind it, else null. `info`: the batch lookup's
 // [average, count, App Store name, App Store version] for the row's bundle ID. A modded app keeps the original's bundle
-// ID, so only an app named as the App Store names it counts (F457).
+// ID, and the version check goes by bundle ID alone, like the app page's footer; only the ratings need the name (F457).
 export function olderThanStore(row, info) {
   if (!row?.bundle || !Array.isArray(info) || !info[3]) return null;
-  return isStoreName(row.name, info[2]) && majorsBehind(row.version, info[3]) ? String(info[3]) : null;
+  return majorsBehind(row.version, info[3]) ? String(info[3]) : null;
 }
 
 export const olderLine = (storeVersion) => `Older than the App Store's ${storeVersion}`;

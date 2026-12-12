@@ -35,7 +35,8 @@ test("olderThanStore: only a whole major behind, and only the App Store's own ap
   assert.equal(olderThanStore(row, info), "3.2");
   assert.equal(olderThanStore({ ...row, version: "3.0" }, info), null, "same major");
   assert.equal(olderThanStore({ ...row, version: "4.1" }, info), null, "ahead");
-  assert.equal(olderThanStore({ ...row, name: "BeReal++ Mod" }, info), null, "a mod keeps the bundle ID");
+  assert.equal(olderThanStore({ ...row, name: "BeRealBea", version: "3.5.0" }, [4, 9, "BeReal", "4.145"]), "4.145", "a renamed mod is older by bundle ID");
+  assert.equal(olderThanStore({ ...row, name: "BeReal_0.31.0", version: "0.31.0" }, info), "3.2");
   assert.equal(olderThanStore({ ...row, bundle: undefined }, info), null, "a package, not an app");
   assert.equal(olderThanStore(row, [0, 0, "BeReal", ""]), null, "no App Store version");
   assert.equal(olderThanStore(row, undefined), null);
