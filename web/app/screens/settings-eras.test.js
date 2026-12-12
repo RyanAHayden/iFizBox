@@ -55,7 +55,7 @@ test("F201: Theme > Style picks iOS 7, which hides the Themes rows and sets data
     settings.set("style", "ios7");
     const root = fakeElement("div");
     render(root, { tab: "home", path: ["theme"] });
-    assert.deepEqual(labels(root).slice(0, 2), ["iOS 6", "iOS 7"]);
+    assert.deepEqual(labels(root).slice(0, 3), ["iOS 5", "iOS 6", "iOS 7"]);
     // (the one Light and Dark left are the app icon rows': iOS 6's Themes rows are gone)
     assert.equal(labels(root).filter((l) => l === "Light").length, 1);
     assert.equal(labels(root).filter((l) => l === "Dark").length, 1);
@@ -93,7 +93,7 @@ test("F202: Theme > Style picks iOS 13: data-style, its two themes, card sheets 
     const labels = [];
     const walk = (n) => { for (const c of n.children ?? []) { if (c.className === "cell-label") labels.push(c.textContent); walk(c); } };
     walk(root);
-    assert.deepEqual(labels.slice(0, 3), ["iOS 6", "iOS 7", "iOS 13"]);
+    assert.deepEqual(labels.slice(0, 4), ["iOS 5", "iOS 6", "iOS 7", "iOS 13"]);
     assert.equal(labels.filter((l) => l === "Light").length, 1); // iOS 6's Themes rows hide (the app icon's stay), as under iOS 7
     settings.set("appearance", "light");
     applyTheme(doc, win);
@@ -135,7 +135,7 @@ test("F203: Theme > Style picks iOS 26: data-style, its two themes, card sheets,
     const labels = [];
     const walk = (n) => { for (const c of n.children ?? []) { if (c.className === "cell-label") labels.push(c.textContent); walk(c); } };
     walk(root);
-    assert.deepEqual(labels.slice(0, 4), ["iOS 6", "iOS 7", "iOS 13", "iOS 26"]);
+    assert.deepEqual(labels.slice(0, 5), ["iOS 5", "iOS 6", "iOS 7", "iOS 13", "iOS 26"]);
     assert.equal(labels.filter((l) => l === "Light").length, 1); // iOS 6's Themes rows hide, as under iOS 7 and iOS 13
     settings.set("appearance", "light");
     applyTheme(doc, win);

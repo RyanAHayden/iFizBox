@@ -189,7 +189,7 @@ test("F202: iOS 13's White and OLED Black and its card sheets, the same in theme
     assert.deepEqual(boot({ style: "ios13", appearance, lightTheme: "sepia", darkTheme: "nord", systemDark, hash, withStyle: true }),
       { theme: got.theme, palette: got.palette, color: THEME_COLORS[got.palette], style: "ios13", sheet: "card" }, what);
   }
-  assert.deepEqual(STYLES, ["ios6", "ios7", "ios13", "ios26"]); // F203: iOS 26 the fourth
+  assert.deepEqual(STYLES, ["ios5", "ios6", "ios7", "ios13", "ios26"]); // F203: iOS 26 the last; iOS 5 first
   assert.deepEqual([hooksOf("ios13"), hooksOf("ios7"), hooksOf("ios6")],
     [{ nav: "large", sheet: "card", tabbar: null }, { nav: null, sheet: null, tabbar: null }, { nav: null, sheet: null, tabbar: null }]);
 });

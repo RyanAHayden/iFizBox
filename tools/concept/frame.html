@@ -134,7 +134,7 @@ select { font: inherit; color: var(--ink); background: var(--panel); border: 1px
   try { saved = JSON.parse(localStorage.getItem("concept.controls") || "{}") || {}; } catch (e) { saved = {}; }
   var state = {
     version: "after", mode: meta.mode, device: meta.device,
-    theme: meta.theme || "light:" + meta.palettes.lightTheme[0].value, // light by default (concept: iOS 5's)
+    theme: "light:" + meta.palettes.lightTheme[0].value, // light by default
   };
   ["mode", "device", "theme"].forEach(function (k) { if (typeof saved[k] === "string") state[k] = saved[k]; });
   if (!meta.modes.some(function (m) { return m.id === state.mode; })) state.mode = meta.mode;
@@ -255,7 +255,7 @@ select { font: inherit; color: var(--ink); background: var(--panel); border: 1px
     // status bar): dark glyphs on a light one (iOS 7 White's #f7f7f7, Brushed Metal)
     var darkText = lum(stripColor) > 0.6;
     $("sb").classList.toggle("dark-text", darkText);
-    // concept: in the iOS 5 era the app hides iOS's status bar and draws its own (web/app/nav/statusbar5.js)
+    // in the iOS 5 era the app hides iOS's status bar and draws its own (web/app/nav/statusbar5.js)
     $("sb").style.visibility = themeParts(state.theme).era === "ios5" && !site ? "hidden" : "";
     $("safari").classList.toggle("dark", dark);
     // over Safari's light bar the home bar is dark; in the apps it sits on the tab bar, black in every theme but

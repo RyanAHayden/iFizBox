@@ -29,7 +29,7 @@ test("C70: Style does not offer iOS 26 below iOS 26, and a stored ios26 draws iO
   setPhoneIos("18.1");
   assert.equal(ios26Here(), false);
   assert.equal(s.get("style"), "ios6");
-  assert.deepEqual(s.optionsOf("style").map((o) => o.value), ["ios6", "ios7", "ios13"]);
+  assert.deepEqual(s.optionsOf("style").map((o) => o.value), ["ios5", "ios6", "ios7", "ios13"]);
   assert.equal(themeState({ style: "ios26" }, false).style, "ios6");
   assert.equal(mem.get("ifizbox.style"), "ios26", "still stored: it comes back on an iOS 26 phone");
   const heard = [];
@@ -37,7 +37,7 @@ test("C70: Style does not offer iOS 26 below iOS 26, and a stored ios26 draws iO
   setPhoneIos("26.0");
   assert.deepEqual(heard, ["style"], "the shell's answer re-reads the style");
   assert.equal(s.get("style"), "ios26");
-  assert.deepEqual(s.optionsOf("style").map((o) => o.value), ["ios6", "ios7", "ios13", "ios26"]);
+  assert.deepEqual(s.optionsOf("style").map((o) => o.value), ["ios5", "ios6", "ios7", "ios13", "ios26"]);
   assert.equal(themeState({ style: "ios26" }, false).style, "ios26");
   setPhoneIos("15.8.8");
 });

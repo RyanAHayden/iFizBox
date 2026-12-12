@@ -48,8 +48,6 @@ import { showNotIphone } from "./screens/notiphone.js";
 import { handoffRecent } from "./handoffclock.js";
 import { navButtons, MOVED_CLASS } from "./nav/navbuttons.js";
 import { holdButton } from "./nav/menu.js"; // F346
-import { mountStatusBar5 } from "./nav/statusbar5.js"; // concept: the iOS 5 era's status bar
-if (nativeBridge()) mountStatusBar5();
 import { setNavigator, pageHandle, backFollowsTitle } from "./nav/go.js";
 import { cancelDragTaps, reachedControl } from "./nav/tapguard.js"; // B466, B471
 import { onUpdateAlert } from "./update-alert.js"; // B560
@@ -496,6 +494,7 @@ document.addEventListener("click", clearTap, true); // the search fields' clear 
 document.addEventListener("touchstart", () => {}, { passive: true });
 
 initScroller(document.getElementById("screens"));
+if (nativeBridge()) import("./nav/statusbar5.js").then((m) => m.mountStatusBar5(), () => {}); // the iOS 5 era's status bar, off the startup closure
 import("./nav/respin.js").then((m) => m.respinOnReturn(), () => {}); // B397: loaded on its own, it only matters on a return
 // The other tabs' init runs once their screens load (initLoadedTabs: after the first page, below).
 for (const tab of TABS) if (STATIC_SCREENS[tab]?.init) STATIC_SCREENS[tab].init(ctx);

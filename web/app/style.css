@@ -563,3 +563,24 @@ html.has-reload :is(.page-body, .sheet-scroll, .search-results, .progress-scroll
 /* F504: a package with an update: the gear Modify icon button left of the blue Upgrade (white glyph, as Share) */
 .bar-button.modify-icon-button { min-width: 43px; width: 43px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .bar-button.modify-icon-button::before { content: ""; width: 20px; height: 20px; filter: var(--bar-glyph-emboss); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff'%3E%3Ccircle cx='10' cy='10' r='7.2' stroke-width='3.4' stroke-dasharray='2.83 2.83'/%3E%3Ccircle cx='10' cy='10' r='4.6' stroke-width='3.6'/%3E%3C/svg%3E") center / 20px no-repeat; }
+/* The iOS 5 era (ios5.css): Cydia 1.1.6's Home spotlights, wider than the glyph box (80x78 px at 2x: 40x39 pt) and
+   centred on it. */
+html[data-style="ios5"] .tab[data-tab="home"] .tab-icon::before { width: 40px; height: 39px; margin: -6px 0 -5px -6px; }
+/* The iOS 5 era's status bar (nav/statusbar5.js, look in ios5.css): in the strip above the nav bar, which is the status
+   bar's height on a Home-button phone (carrier and Wi-Fi left, the time centred, battery right, as iOS 5) and taller
+   on a notch or Dynamic Island phone (the time moves into the left ear beside the Wi-Fi; carrier and signal go, there
+   is no room). */
+#sb5 { display: none; }
+html[data-style="ios5"] #sb5 {
+  display: flex; position: fixed; z-index: 1000; left: 0; right: 0; top: 0; height: var(--top-inset, env(safe-area-inset-top));
+  align-items: center; justify-content: space-between; box-sizing: border-box; padding: 0 6px 2px; pointer-events: none;
+}
+#sb5 .sb5-side { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#sb5 .sb5-time { position: absolute; left: 50%; transform: translateX(-50%); }
+#sb5 .sb5-pct { margin-right: 2px; }
+#sb5 svg { display: block; }
+html[data-style="ios5"] #sb5.sb5-ears { padding: 0 26px; align-items: flex-start; padding-top: calc(var(--top-inset) / 2 - 9px);
+  justify-content: flex-start; }
+#sb5.sb5-ears .sb5-side:last-child { margin-left: auto; }
+#sb5.sb5-ears .sb5-time { position: static; transform: none; order: -1; margin-right: 4px; }
+#sb5.sb5-ears .sb5-carrier, #sb5.sb5-ears .sb5-bars { display: none; }
