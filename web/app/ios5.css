@@ -54,6 +54,9 @@ html[data-style="ios5"] .tab[data-tab="home"].is-pressed .tab-icon::before {
 /* B621: iOS's own status bar shows over the strip (silver here, dark text); the black console keeps iOS 5's opaque
    black status bar style under light text (nav/statusbar.js coverDark): a solid black strip, no gradient. */
 html[data-style="ios5"] .console .navbar::before { background: #000; }
+/* B639: a sheet is clipped below the page's own strip (packages.css), so over the black run page, a photo or any other
+   dark cover it is the page's strip that shows: black while a cover is up (nav/statusbar.js coverDark). */
+html[data-style="ios5"].dark-covered .navbar::before { background: #000; }
 
 /* F568: iOS 5 in a dark theme. iOS 5 had no dark mode, so this is iOS 6's own (ios6.css's dark block, palettes.css: the
    palette's bars, tables, pinstripes, section bars, search bar, segmented controls, switches, alerts and sheets, every

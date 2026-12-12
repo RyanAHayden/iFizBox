@@ -36,7 +36,12 @@ export function coverDark() {
   const cover = (on) => {
     const was = darkCovered();
     if (on) covers.add(mine); else covers.delete(mine);
-    if (was !== darkCovered()) for (const f of coverWatchers) f();
+    if (was !== darkCovered()) {
+      // B639: the page's own strip shows above a sheet (packages.css clips the sheet below it): styles that paint it
+      // light (iOS 5's silver) turn it black while a dark cover is up (ios5.css html.dark-covered)
+      globalThis.document?.documentElement?.classList?.toggle("dark-covered", darkCovered());
+      for (const f of coverWatchers) f();
+    }
   };
   cover(true);
   return cover;
