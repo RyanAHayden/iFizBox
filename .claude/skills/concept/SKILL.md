@@ -21,7 +21,8 @@ not a drawn frame with a fake bridge. Never hand-copy the app's CSS or HTML into
 2. Change the real screen code there (`web/app/screens/*.js`, `*.css`, `icons/rowicons.js`, `core/*`), as much as the
    concept needs to show: the new page, rows and buttons, with sample data where real data would need a server.
    Tests aren't needed. Native changes (Swift) are fine too: the build is the real one.
-3. Build the Lite IPA from that worktree (about a minute; `native/build.sh ipa` with the toolchain defaults):
+3. Build the Lite IPA from that worktree (3 to 4 minutes on this desktop, so run it in the background;
+   `native/build.sh ipa` with the toolchain defaults):
 
        tools/concept/sim-build.sh "$SCRATCH/concept-<short-name>" "$SCRATCH/<short-name>.ipa"
 
@@ -36,12 +37,19 @@ not a drawn frame with a fake bridge. Never hand-copy the app's CSS or HTML into
        tools/ui-sim.sh T99 record start more-sources 60   # taps/swipes, then: record stop
        tools/ui-sim.sh unlock T99
 
+   The first launch after an install can sit on "Loading" for about 15 s: open the link again and shoot a few
+   seconds later. Tap coordinates are screenshot pixels (1206x2622). Check the change really is in the IPA when the
+   screen looks unchanged (`unzip -p x.ipa 'Payload/*/web/screens/home.js' | grep ...`): a title or route you edited
+   may not be the one the screen you opened uses.
    Look at the shots yourself (Read the PNG). Set the era and theme in the app's own Settings > Theme, by taps.
    Dark mode, rotation and Dynamic Type are simulator settings (docs/simulator.md). The network is real, so live
    sources work. Sample data in the build is the concept's own code, not a bridge.
 5. Other devices (when asked, or the change is about layout): the same IPA on every device of the sweep:
    `tools/sim-sweep.sh --ipa "$SCRATCH/<short-name>.ipa"` (iPhone 18 Pro, Pro Max, Duo, iPad Pro 13: contact sheet
-   with layout checks, docs/simulator.md).
+   with layout checks, docs/simulator.md). The sweep takes the simulator lock itself under the name "sweep": run it
+   as `IFIZBOX_TASK=T99 tools/sim-sweep.sh --ipa ...` so it takes over your lock instead of refusing. It takes
+   10 to 18 minutes for the four devices: start it as a background command with `timeout 1800` (a shorter limit
+   kills it before it writes `index.html`) and wait for `index.html`.
 6. Publish: shrink the shots (and cut a short MP4 with `ffmpeg`, trimmed and scaled to about 390 px wide) and publish
    them in an Artifact page (`icon: "phone"`, a short title like "More Sources Live", a one-line description) with
    a line under each of what changed; send the user the link. Before/after: shoot main's build too
