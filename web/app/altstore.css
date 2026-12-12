@@ -159,3 +159,5 @@ html[data-theme="dark"] .perm-more .cell-label { color: var(--dk-link); }
 .cell-icon:has(> .app-corner-badge) { overflow: visible; }
 .cell-icon > img:not(.app-corner-badge) { border-radius: inherit; }
 .cell-icon > img.app-corner-badge { inset: auto; right: -5px; bottom: -5px; width: 15px; height: 15px; object-fit: contain; opacity: 1; z-index: 2; }
+/* B646: rows that fade their picture in (.source-row img:not(.loaded) { opacity: 0 }, sources.css) never load-mark the badge, which stays shown */
+.cell .cell-icon > img.app-corner-badge:not(.loaded) { opacity: 1; }
