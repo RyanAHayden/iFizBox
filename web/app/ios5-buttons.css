@@ -38,22 +38,10 @@ html[data-style="ios5"] {
   --share-cancel-edge: #000;
 }
 
-/* The alert: Cydia 1.1.6's dark grey buttons, Cancel the darker, red and green kept as the alert's own kinds */
-html[data-style="ios5"] .alert-button {
-  border-radius: 8px; border-color: #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
-  background: var(--i5-dark); background-origin: border-box;
-}
-html[data-style="ios5"] .alert-button.cancel {
-  background: linear-gradient(#52575d, #262c33 50%, #1c2129 50%, #32373e); background-origin: border-box;
-}
-html[data-style="ios5"] .alert-button:active, html[data-style="ios5"] .alert-button.is-pressed {
-  background: var(--i5-pressed); background-origin: border-box;
-}
-html[data-style="ios5"] .alert-button:disabled { background: var(--i5-dark); background-origin: border-box; }
-html[data-style="ios5"] .alert-button.red { background: var(--i5-red); background-origin: border-box; border-color: #000; }
-html[data-style="ios5"] .alert-button.red:active, html[data-style="ios5"] .alert-button.red.is-pressed {
-  background: linear-gradient(#b86168, #a01a22 50%, #8f0008 50%, #a30c0c); background-origin: border-box;
-}
+/* B623: the alert's buttons are iOS 5's UIAlertView glass: the kit's "Button (continue)" / "Button (Cancel)" screened over
+   the blue (light top gloss, white text, thin dark edge), the base values in sources.css, so nothing here repaints them.
+   Only the body is firmer: the kit's .8 navy lets the rows behind read through the text on a phone, so it is .94. */
+html[data-style="ios5"] .alert { background: rgba(11,27,67,.94); }
 
 /* Row buttons (GET, UPGRADE): the small blue, edge #81858b */
 html[data-style="ios5"] .price-btn:not(:disabled):not(.added) {
