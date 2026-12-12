@@ -60,7 +60,7 @@ export function connectFooter(st) {
 export const iphoneSetUp = (st) => Boolean(st?.paired) && canConnect(st) && Boolean(st.vpn.tested);
 // B607: the Clash route (the loopback module) is the user's own VPN app: the shell reports no built-in VPN and no test for it
 // (vpn.available false, tested false), so a paired iPhone with none of ours counts as set up for it.
-export const clashRoute = (st) => Boolean(st?.paired) && !st?.vpn?.available && !st?.vpn?.tested; // B612: also when its via is "app" (Clash chosen as the way in)
+export const clashRoute = (st) => Boolean(st?.paired) && !st?.vpn?.available; // B612: also via "app"; B614: whatever `tested` kept from an earlier try
 export const routeReady = (st) => iphoneSetUp(st) || clashRoute(st);
 // F368: on cellular iOS refuses the connects an install needs, so the install waits for Wi-Fi or Airplane Mode (LocalVPN.swift
 // waitOffCellular). AIRPLANE_ON: the wait; CELL_LINE: a failed check there.
