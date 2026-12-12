@@ -690,15 +690,32 @@ export async function storeInfo(bundleIds, wait = RATINGS_WAIT) {
   const ids = [...new Set((bundleIds ?? []).filter(Boolean))];
   return ids.length ? (await storeLoaderOf())(ids, wait) : {};
 }
-// B629: the App Store's genre (kept a day with the ratings) for the apps whose source gives no category: { bundle ID,
-// lower case: genre }, what has answered by the wait; null when there is none to ask or no answer.
+// B644: the App Store's category of every app with a bundle ID (core/appstore.js): asked in batches in the background,
+// kept on disk, and Browse told (onGenres) as answers come in. A read gives what is kept now, never waits for Apple.
+const genreListeners = new Set();
+let genreCacheOf = null;
+function genreCacheLoader() {
+  return genreCacheOf ??= Promise.all([import("./core/appstore.js"), import("./core/applookup.js")]).then(([a, m]) => {
+    const backend = getBackend(), direct = backend.kind !== "http";
+    const get = direct ? (url) => backend.text(url) : (url) => globalThis.fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))));
+    const cache = a.genreCache({ get, direct, country: m.regionOf(globalThis.navigator?.language), store: globalThis.localStorage ?? null });
+    let soon = null; // answers arrive in a burst: Browse is told at most twice a second
+    cache.onChange(() => { soon ??= setTimeout(() => { soon = null; for (const f of [...genreListeners]) { try { f(); } catch { /* one listener's error stops no other */ } } }, 500); });
+    return cache;
+  });
+}
+// Starts the lookups for the apps whose source gives no category (what isn't kept yet), without waiting for them.
+export async function fillGenres(ids) {
+  if (!ids?.length) return;
+  (await genreCacheLoader()).fill(ids).catch(() => {});
+}
 async function noSectionGenres(q) {
   try {
     const ids = await q("noSectionBundles");
     if (!ids?.length) return null;
-    const got = await storeInfo(ids.slice(0, 500));
-    const out = {};
-    for (const id of Object.keys(got)) if (got[id]?.[4]) out[id] = got[id][4];
+    const cache = await genreCacheLoader();
+    cache.fill(ids).catch(() => {});
+    const out = cache.genres();
     return Object.keys(out).length ? out : null;
   } catch { return null; }
 }
@@ -821,6 +838,7 @@ export const catalog = {
   // Called after a refresh filed something new, or the installed list changed; returns unsubscribe.
   onChange: (f) => { changeListeners.add(f); return () => changeListeners.delete(f); },
   // B98: called after a load put new or refreshed sources in the catalog; returns unsubscribe.
+  onGenres: (f) => { genreListeners.add(f); return () => genreListeners.delete(f); }, // B644: more apps got their App Store category
   onLoaded: (f) => { loadListeners.add(f); return () => loadListeners.delete(f); },
   onLoadFailed: (f) => { failListeners.add(f); return () => failListeners.delete(f); }, // F456
 };

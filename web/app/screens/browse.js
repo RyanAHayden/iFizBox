@@ -2930,6 +2930,11 @@ async function drawFeatured(page, turn) {
   try {
     await catalog.live(read, show, { has: (d) => d.popular.length > 0 || d.featured.length > 0 || d.fresh.length > 0,
       alive: () => turn === page.turn && body.isConnected });
+    // B644: the App Store's categories come in the background: the sections' counts follow them.
+    const off = catalog.onGenres(() => {
+      if (turn !== page.turn || !body.isConnected) { off(); return; }
+      read().then(show).catch(() => {});
+    });
   } catch (e) {
     if (turn === page.turn) heroSlot.replaceChildren(note(e.message));
   }
