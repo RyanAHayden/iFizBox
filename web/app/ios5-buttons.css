@@ -51,3 +51,34 @@ html[data-style="ios5"] .price-btn:not(:disabled):not(.added) {
 html[data-style="ios5"] .price-btn:not(:disabled):not(.added):active {
   background: var(--i5-pressed); background-origin: border-box; box-shadow: none;
 }
+
+/* B632a: iOS 5 in a dark theme keeps iOS 5's buttons. The dark palette's own button fill (--dk-btn, --dk-seg: one smooth
+   gradient, iOS 6's) is the colour; iOS 5's hard-split gloss is laid over it as a translucent light-over-dark split
+   (the nav bar's way, ios5.css), so every dark palette keeps its tint and the button gets the line halfway down.
+   Bar buttons, the search Cancel, segmented controls, filter buttons and row buttons; alert and action-sheet buttons are above. */
+html[data-style="ios5"][data-theme="dark"] {
+  --i5-dk-gloss: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,.10) 50%, rgba(0,0,0,.3) 50%, rgba(0,0,0,.1));
+  --i5-dk-gloss-pressed: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,.02) 50%, rgba(0,0,0,.28) 50%, rgba(0,0,0,.12));
+}
+html[data-style="ios5"][data-theme="dark"] .bar-button:not(.back):not(.done),
+html[data-style="ios5"][data-theme="dark"] .search-cancel,
+html[data-style="ios5"][data-theme="dark"] .scope-segment:not(.selected),
+html[data-style="ios5"][data-theme="dark"] .scope-filter:not(.selected):not(:active),
+html[data-style="ios5"][data-theme="dark"] .rec-add {
+  background: var(--i5-dk-gloss), var(--dk-btn); background-origin: border-box;
+}
+html[data-style="ios5"][data-theme="dark"] .bar-button:not(.back):not(.done):active,
+html[data-style="ios5"][data-theme="dark"] .bar-button:not(.back):not(.done).is-pressed,
+html[data-style="ios5"][data-theme="dark"] .search-cancel:active,
+html[data-style="ios5"][data-theme="dark"] .scope-segment.selected,
+html[data-style="ios5"][data-theme="dark"] .scope-filter.selected,
+html[data-style="ios5"][data-theme="dark"] .scope-filter:active,
+html[data-style="ios5"][data-theme="dark"] .rec-add:active:not(:disabled) {
+  background: var(--i5-dk-gloss-pressed), var(--dk-btn-pressed); background-origin: border-box;
+}
+html[data-style="ios5"][data-theme="dark"] .store-segment:not(.selected) {
+  background: var(--i5-dk-gloss), var(--dk-seg); background-origin: border-box;
+}
+html[data-style="ios5"][data-theme="dark"] .store-segment:active:not(.selected) {
+  background: var(--i5-dk-gloss-pressed), var(--dk-seg-pressed); background-origin: border-box;
+}
