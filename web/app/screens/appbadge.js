@@ -4,6 +4,7 @@
 // the App Store's genre (core/applookup.js batch lookup, kept a day, so a list asks once). Badges may come in late.
 import { catalog, ALL, storeInfo } from "../catalog.js";
 import { badgeCategory, badgeUrl, listedSections } from "../core/appbadge.js";
+import { sectionIconName } from "../core/sectionicons.js";
 
 let listed = null; // the added sources' apps by bundle ID, read once per page load
 const sourcesListing = () => (listed ??= Promise.resolve()
@@ -52,4 +53,22 @@ export async function showAppBadge(host, { bundleId, source = null }) {
   if (!bundleId) return;
   const got = await badgeCategories([{ bundleId, source }]);
   if (host.isConnected !== false) paintCornerBadge(host, got.get(bundleId.toLowerCase()) ?? null);
+}
+
+// B643: what a package-list row (browse.js packageList) asks the category for: an app (an IPA's catalog row, a re-sign
+// row, a record with a bundle ID) whose own section maps to no section icon. null for anything else (tweaks and the
+// apps that already show their section's badge).
+export function appBadgeItem(item) {
+  if (!item || sectionIconName(item.section)) return null;
+  const bundleId = item.bundleId ?? (item.kind === "ipa" || item.change === "resign" ? (item.bundle ?? item.id) : null);
+  return bundleId ? { bundleId: String(bundleId).replace(/~.*$/, ""), source: item.category ?? null } : null;
+}
+
+// B643: the rows of a list of cells (nav/ui.js plain or grouped) or lists drawn by hand: each item is
+// { host (the icon's positioned box), bundleId, source }; every host gets its badge once the categories are in.
+export async function badgeCells(items, { categories = badgeCategories, paint = paintCornerBadge } = {}) {
+  const want = (items ?? []).filter((i) => i?.host && i.bundleId);
+  if (!want.length) return;
+  const got = await categories(want.map((i) => ({ bundleId: i.bundleId, source: i.source ?? null })));
+  for (const i of want) paint(i.host, got.get(i.bundleId.toLowerCase()) ?? null);
 }

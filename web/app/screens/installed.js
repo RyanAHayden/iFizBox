@@ -62,6 +62,7 @@
 // record's url is library:..., native MyIPAs.fileOf) and re-sign from that file (signing.resign does).
 import * as browse from "./browse.js";
 import * as myipas from "./myipas.js";
+import { badgeCells } from "./appbadge.js"; // B643
 import { renderRecordApp, signatureRow, resignDueJob, setAppResign, navHooks } from "./altstore.js"; // B417
 import { DETAILS_TITLE } from "./details.js"; // B417
 import { isAltKey, sameEntry } from "../core/altstore.js"; // B417; B562
@@ -859,6 +860,8 @@ export function appListElement(appSecs, extra, { route, cands = new Map(), signe
   // F567: an app with no icon of its own in its record wears its source's iconURL (the AltStore entry it came from)
   const sourceIcon = (r) => r.icon || cands?.get?.(r.id)?.pkg?.stanza?.ipa?.iconURL || cands?.get?.(r.id)?.pkg?.stanza?.iconUrl || null;
   [...rows, ...extra].forEach((r, i) => decorateApp(cells[i], withSigned({ ...r, icon: sourceIcon(r) ?? r.icon }, index)));
+  // B643: the corner category badge on each app's icon, as Browse's rows have it
+  badgeCells([...rows, ...extra].map((r, i) => ({ host: cells[i]?.querySelector(".cell-icon"), bundleId: r.id, source: r.category ?? null }))).catch(() => {});
   [...rows, ...extra].forEach((r, i) => { if (r.sig && !r.upgrade) sigPill(cells[i], r.sig); });
   [...rows, ...extra].forEach((r, i) => addTweakPill(cells[i], index.get(r.id), view.tweakUps)); // F302a
   if (manage) [...rows, ...extra].forEach((r, i) => { if (manageKinds(r)) selectCircle(cells[i], selected.has(r.id) && managing); });

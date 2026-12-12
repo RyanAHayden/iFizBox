@@ -153,3 +153,9 @@ html[data-theme="dark"] .perm-more .cell-label { color: var(--dk-link); }
 /* F556: the corner category badge on an app's icon (screens/appbadge.js): half the icon, over its bottom-right corner. */
 .app-corner-badge { position: absolute; right: -5px; bottom: -5px; width: 50%; height: 50%; pointer-events: none; z-index: 2; }
 .store-icon > .app-corner-badge { right: -2px; bottom: -9px; width: 36px; height: 36px; }
+
+/* B643: every list row's icon (nav/ui.js .cell-icon) wears the corner badge the Installed IPAs list does, same size and place. */
+.cell-icon { position: relative; }
+.cell-icon:has(> .app-corner-badge) { overflow: visible; }
+.cell-icon > img:not(.app-corner-badge) { border-radius: inherit; }
+.cell-icon > img.app-corner-badge { inset: auto; right: -5px; bottom: -5px; width: 15px; height: 15px; object-fit: contain; opacity: 1; z-index: 2; }

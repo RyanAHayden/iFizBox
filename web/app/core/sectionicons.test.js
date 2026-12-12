@@ -71,7 +71,9 @@ test("the badge rule: no own icon -> the section icon, no badge; own icon -> the
   const f = packageIcon({ section: "Tweaks", icon: "file:///Applications/X.app/icon.png" });
   assert.equal(f.src, null);
   assert.equal(f.local, "file:///Applications/X.app/icon.png");
-  assert.equal(f.badge, null, "no picture, so no section badge: the section icon is the fallback");
+  // B643: still the section's badge (kind "section": packages.css shows it only once the icon is read and drawn)
+  assert.equal(f.badge, "icons/sections/Tweaks.png");
+  assert.equal(f.badgeKind, "section");
   assert.equal(packageIcon({ icon: "files:///Applications/X Y.app/i.png" }).local, "file:///Applications/X%20Y.app/i.png");
   assert.equal(packageIcon({ icon: "/Applications/X.app/i.png" }).local, "file:///Applications/X.app/i.png");
   const base = "https://r.test/repo/";

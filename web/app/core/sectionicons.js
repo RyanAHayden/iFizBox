@@ -114,7 +114,7 @@ export function packageIcon(row, { base = null } = {}) {
   const src = /^(https?:\/\/|data:image\/)/i.test(own) ? own : null;
   const section = sectionIconUrl(row?.section);
   const purpose = purposeBadgeUrl(row?.purpose);
-  const badge = purpose ?? (src && section) ?? null;
+  const badge = purpose ?? ((src || local) && section) ?? null; // B643: an installed package's own icon is a file: one
   return { src, local, fallback: section ?? UNKNOWN_ICON, badge, badgeKind: purpose ? "purpose" : badge ? "section" : null };
 }
 
