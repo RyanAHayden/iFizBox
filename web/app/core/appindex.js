@@ -64,8 +64,8 @@ export function createAppIndex({ now = () => Date.now(), ttl = ICON_RETRY_MS } =
         if (p?.id) pkgs.set(p.id, p);
         const s = slot(id);
         if (!s || !p?.stanza) continue;
-        if (!s.entries.some((e) => e.key === p.key)) s.entries.push(p);
-        if (p.section) s.sections.push(p.section);
+        const at = s.entries.findIndex((e) => e.key === p.key);
+        if (at < 0) { s.entries.push(p); if (p.section) s.sections.push(p.section); } else s.entries[at] = p;
       }
       return ix;
     },
