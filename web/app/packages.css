@@ -939,7 +939,7 @@ html[data-theme="dark"] .desc-link { color: var(--dk-link); }
    here animates but transform and opacity (120 Hz). ---- */
 /* B41: 21px each side, the grouped rows' content line (10px group margin + 1px border + 10px cell padding), so the icon
    and an app page's Share sit in from the edges as the rows below do. */
-.store-head { display: flex; gap: 12px; padding: 14px 21px 30px; }
+.store-head { display: flex; gap: 12px; padding: 14px 21px 40px; }
 .store-icon {
   position: relative; flex: none; width: 72px; height: 72px; align-self: flex-start;
 }
@@ -958,7 +958,7 @@ html[data-theme="dark"] .desc-link { color: var(--dk-link); }
 /* F206: the row is there from the first paint (grey empty stars), the same height filled, empty or "No Ratings". A
    second line goes into the header's bottom padding, so the page below stays where it was. */
 .store-head-rating { min-height: 15px; }
-.store-head-text:has(> .store-head-rating) { margin-bottom: -16px; } /* not a local IPA's header, which has no stars */
+.store-head-text:has(> .store-head-rating) { margin-bottom: -26px; } /* not a local IPA's header, which has no stars */
 .store-head-rating[hidden] { display: none; }
 /* ==== look-only { ==== the package page as the iOS 6 App Store's */
 .store-head {
