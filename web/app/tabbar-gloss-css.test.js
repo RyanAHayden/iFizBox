@@ -64,7 +64,7 @@ test("the base colour under the gloss is the gloss's last colour, so the strip c
 // The chosen tab's icon wears no soft drop-shadow (it smeared a blur round the icon's top); iOS 5 uses the same tab bar.
 test("the chosen tab icon has no blurred shadow, and the iOS 5 style paints no tab bar of its own", () => {
   assert.match(ios6, /--tab-icon-emboss-active:\s*none\s*;/);
-  for (const f of ["./ios5.css", "./ios5-lists.css"]) assert.doesNotMatch(read(f), /\.tabbar|--tabbar/, f);
+  for (const f of ["./ios5.css", "./ios5-tabs.css", "./ios5-lists.css"]) assert.doesNotMatch(read(f), /\.tabbar|--tabbar/, f);
 });
 
 // The chosen tab's spotlight is the 4S's UIButtonBarSelectedIndicator (ref/4s/artwork/Shared@2x/, sampled):

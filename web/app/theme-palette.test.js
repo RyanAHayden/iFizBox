@@ -331,7 +331,7 @@ test("F568: iOS 5 dark styles every surface iOS 6 dark does: light-only tokens a
   const strip = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
   const rules = (css) => css.split("}").map((r) => r.trim()).filter(Boolean).map((r) => r.split("{"));
   const lightOnly = /--(nav-bar|bar-btn|bar-btn-pressed|seg|seg-pressed|seg-selected|pin-dark|pin-light|grouped-ground|category|search-bar|search-bar-scoped|ios5-toolbar|site-strip|tabbar|dk-tabbar)\s*:/;
-  for (const f of ["ios5.css", "ios5-bars.css", "ios5-segmented.css", "ios5-lists.css", "ios5-buttons.css"]) {
+  for (const f of ["ios5.css", "ios5-tabs.css", "ios5-store-head.css", "ios5-bars.css", "ios5-segmented.css", "ios5-lists.css", "ios5-buttons.css"]) {
     for (const [sel, body = ""] of rules(strip(f))) {
       if (!lightOnly.test(body) || !/data-style="ios5"/.test(sel)) continue;
       if (/--(tabbar|dk-tabbar)\s*:/.test(body)) continue; // the tab bar's gloss is painted over the palette's below

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const css = fs.readFileSync(new URL("./ios5.css", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("./ios5-store-head.css", import.meta.url), "utf8");
 
 test("iOS 5 store header: dark grey, light text, scoped to ios5", () => {
   assert.match(css, /html\[data-style="ios5"\] \.store-head \{[^}]*linear-gradient\(#454b53, #2b313b\)/);
