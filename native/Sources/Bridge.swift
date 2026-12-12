@@ -42,7 +42,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
                                                        theme: c.params["theme"] as? String ?? "light",
                                                        darkPalette: c.params["darkPalette"] as? String ?? "gunmetal",
                                                        lightPalette: c.params["lightPalette"] as? String ?? "classic",
-                                                       darkText: c.params["statusBar"] as? String == "dark", to: w) }
+                                                       darkText: c.params["statusBar"] as? String == "dark",
+                                                       era: c.params["era"] as? String ?? "", to: w) }
                 c.reply(nil, nil)
             }
         }
@@ -243,9 +244,16 @@ enum Theme {
         return darkTextPalettes.contains(dark ? s.darkPalette : s.lightPalette)
     }()
 
+    // B617: the iOS 5 era draws its own silver status bar (nav/statusbar5.js), so iOS's is hidden then
+    // (WebController.prefersStatusBarHidden). Saved, so the launch before the page has run is right too.
+    static let eraKey = "ifizbox.shellEra"
+    static var ios5: Bool = UserDefaults.standard.string(forKey: eraKey) == "ios5"
+
     static func apply(style: String, theme: String, darkPalette: String, lightPalette: String = "classic",
-                      darkText: Bool = false, to window: UIWindow) {
+                      darkText: Bool = false, era: String = "", to window: UIWindow) {
         Self.darkText = darkText
+        Self.ios5 = era == "ios5"
+        UserDefaults.standard.set(era, forKey: eraKey)
         window.overrideUserInterfaceStyle = Self.style(style)
         let ground = Launch.ground(dark: theme == "dark", palette: darkPalette, lightPalette: lightPalette)
         window.backgroundColor = ground.pattern

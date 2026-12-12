@@ -633,3 +633,9 @@ test("F347: the green bar button's tokens in ios6.css, each era's own, Metal's w
   assert.ok(settingsCss.includes('html[data-shell] .theme-preview .navbar.theme-preview-bar::before'));
   assert.match(settingsCss, /\.theme-preview-grip \{ background: linear-gradient\(#5a5b5d, #333435 2px\) #333435; box-shadow: inset 0 -1px #121212; \}/);
 });
+
+test("the shell is told the iOS 5 era, so it hides iOS's own status bar (B617)", () => {
+  assert.equal(themeMessage("light", "light", "gunmetal", "classic", false, "ios5").params.era, "ios5");
+  assert.equal(themeMessage("light", "light").params.era, undefined);
+  assert.equal(themeMessage("light", "light", "gunmetal", "classic", false, "ios6").params.era, undefined);
+});
