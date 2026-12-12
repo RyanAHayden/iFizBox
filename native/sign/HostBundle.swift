@@ -22,6 +22,13 @@ enum HostBundle {
         #if os(Linux)
         return nil // the unit tests pass the path in
         #else
+        // F576: LiveContainer answers _NSGetExecutablePath with the guest's path, so ask the kernel for the process's own.
+        var pid = [CChar](repeating: 0, count: 4096)
+        typealias PidPath = @convention(c) (Int32, UnsafeMutableRawPointer?, UInt32) -> Int32
+        if let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "proc_pidpath") { // RTLD_DEFAULT
+            let f = unsafeBitCast(sym, to: PidPath.self)
+            if f(getpid(), &pid, UInt32(pid.count)) > 0 { return String(cString: pid) }
+        }
         var size: UInt32 = 0
         _ = _NSGetExecutablePath(nil, &size)
         var buf = [CChar](repeating: 0, count: Int(size))

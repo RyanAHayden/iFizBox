@@ -106,7 +106,8 @@ class Wiring(unittest.TestCase):
         side = read("Sources", "Sideload.swift")
         adds = side.count("saveRecords(SignedRecords.adding(record, to: records()))")
         self.assertEqual(side.count("BackgroundCheck.appHandedOff(ids: [record.bundleID, record.originalBundleID], version: record.version)"),
-                         adds - 1)  # iFizBox's own This iPhone install goes through selfHandedOff
+                         adds - 2)  # iFizBox's own This iPhone install goes through selfHandedOff; a guest's host
+        # (LiveContainer) has its record kept before its install too, and is handed off once it is installed
         bg = read("Sources", "BackgroundCheck.swift")
         self.assertIn('b.on("updates.resigns")', bg)
         body = bg[bg.index("static func appHandedOff"):]
