@@ -1,0 +1,53 @@
+/* F536: iOS 5's large buttons (Theme > Style > iOS 5): the hard-split gloss, a flat top half over a darker bottom half
+   with a visible line between, where iOS 6 runs one smooth gradient (docs/research/ios5-vs-ios6.md G1, G2).
+   Stops from the Teehan+Lax iOS 5 kit's action sheet: red #ed1313 #e10111 / #e7333f #ef838b, light grey #bfc1c3 /
+   #d1d3d5 #f5f5f5, dark grey #454b53 #2b313b / #353d45 #6d7177, small blue #2363dd #215fdd / #396fdf #7397e9.
+   Look only; sizes, places and the iOS 6 themes are the base files'. background-origin: border-box after every one. */
+
+html[data-style="ios5"] {
+  --i5-light: linear-gradient(#bfc1c3, #bfc1c3 50%, #d1d3d5 50%, #f5f5f5);
+  --i5-dark: linear-gradient(#454b53, #2b313b 50%, #353d45 50%, #6d7177);
+  --i5-red: linear-gradient(#ed1313, #e10111 50%, #e7333f 50%, #ef838b);
+  --i5-blue: linear-gradient(#2363dd, #215fdd 50%, #396fdf 50%, #7397e9);
+  --i5-pressed: linear-gradient(#5d7fd0, #2f56b4 50%, #1f45a8 50%, #2a52b5);
+  --action-btn: var(--i5-light);
+  --action-btn-edge: #000;
+  --action-btn-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 0 rgba(255,255,255,.18);
+  --action-btn-pressed: var(--i5-pressed);
+  --action-destructive: var(--i5-red);
+  --action-destructive-pressed: linear-gradient(#a30c0c, #8f0008 50%, #a01a22 50%, #b86168);
+  --action-cancel: var(--i5-dark);
+  --action-cancel-pressed: linear-gradient(#2b3036, #151a21 50%, #1d2329 50%, #484c51);
+}
+html[data-style="ios5"] .action-button { border-radius: 8px; border-color: #000; }
+html[data-style="ios5"] .action-button.cancel,
+html[data-style="ios5"] .action-button.destructive { border-color: #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 rgba(255,255,255,.18); }
+html[data-style="ios5"][data-theme="dark"] .action-button:not(.cancel):not(.destructive):not(:active):not(.is-pressed) {
+  background: var(--i5-light); background-origin: border-box;
+}
+
+/* The alert: Cydia 1.1.6's dark grey buttons, Cancel the darker, red and green kept as the alert's own kinds */
+html[data-style="ios5"] .alert-button {
+  border-radius: 8px; border-color: #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  background: var(--i5-dark); background-origin: border-box;
+}
+html[data-style="ios5"] .alert-button.cancel {
+  background: linear-gradient(#32373e, #1c2129 50%, #262c33 50%, #52575d); background-origin: border-box;
+}
+html[data-style="ios5"] .alert-button:active, html[data-style="ios5"] .alert-button.is-pressed {
+  background: var(--i5-pressed); background-origin: border-box;
+}
+html[data-style="ios5"] .alert-button:disabled { background: var(--i5-dark); background-origin: border-box; }
+html[data-style="ios5"] .alert-button.red { background: var(--i5-red); background-origin: border-box; border-color: #000; }
+html[data-style="ios5"] .alert-button.red:active, html[data-style="ios5"] .alert-button.red.is-pressed {
+  background: linear-gradient(#a30c0c, #8f0008 50%, #a01a22 50%, #b86168); background-origin: border-box;
+}
+
+/* Row buttons (GET, UPGRADE): the small blue, edge #81858b */
+html[data-style="ios5"] .price-btn:not(:disabled):not(.added) {
+  color: #fff; text-shadow: 0 -1px 0 rgba(0,0,0,.45); border-color: #81858b;
+  background: var(--i5-blue); background-origin: border-box;
+}
+html[data-style="ios5"] .price-btn:not(:disabled):not(.added):active {
+  background: var(--i5-pressed); background-origin: border-box;
+}
