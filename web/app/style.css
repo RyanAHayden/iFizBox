@@ -64,6 +64,12 @@ a, img { -webkit-user-drag: none; }
   /* 20px under the last thing on every page, so a closing note never sits against the tab bar */
   padding: var(--nav-h) env(safe-area-inset-right) calc(var(--tab-h) + 20px) env(safe-area-inset-left);
 }
+/* Held upright, a phone has no side insets except the Duo's side status pill (it sits by the top right): padding the
+   whole page clear of it would leave a blank strip down the right. The nav bar keeps clear of it; the page runs to
+   the edge. (Held sideways, the inset is the notch's: kept.) */
+@media (orientation: portrait) {
+  .page-body { padding-right: 0; }
+}
 /* A swipe back under way (nav/swipe.js lockScroll): nothing on its two pages scrolls up or down. */
 .page.scroll-held .page-body, .page.scroll-held [data-scroller] { overflow-y: hidden !important; }
 .page-shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
