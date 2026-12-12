@@ -336,6 +336,10 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate 
     // bars are blue or dark too; B221: dark text on a light bar (iOS 7's White), as the page's app.theme says
     // (Theme.darkText).
     override var preferredStatusBarStyle: UIStatusBarStyle { Theme.darkText ? .darkContent : .lightContent }
+
+    // B617: the iOS 5 era draws its own silver bar, so iOS's is hidden (StatusBarTap's probe takes the tap on its own:
+    // it sits in the web view and needs no visible bar).
+    override var prefersStatusBarHidden: Bool { Theme.ios5 }
 }
 
 // Where the nav bar starts, for the iOS 6 and iOS 26 eras (web/app/style.css --top-inset, from --status-bar-bottom on

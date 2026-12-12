@@ -915,7 +915,7 @@ export function applyTheme(doc = document, win = window, force = false) {
   const eraDark = themeState({ style, appearance: "dark", lightTheme, darkTheme: darkPalette }, true).palette;
   // B235: the era's own launch set where it has one (iOS 7's OLED Black: oled7, flat bars), not iOS 6's of that name.
   tellShell(preview ? theme : appearance, theme, win, launchKey(style, eraDark), launchKey(style, lightPalette),
-    DARK_TEXT_BARS.has(palette));
+    DARK_TEXT_BARS.has(palette), style);
   // F323: the Home Screen icon follows, once the theme lists are left (a tap through them would switch it each time,
   // with iOS's alert in the sideload build); the icons the page shows follow at once.
   // F533: and not while the Theme pages are open (one iOS alert per pick in Lite): leaving them, the next applyTheme
@@ -938,19 +938,20 @@ export function applyTheme(doc = document, win = window, force = false) {
 // screen): the same message goes again without it, and with it once the cover is gone. The shell saves the rest of the
 // message only, so the saved launch theme stays as it was.
 export const DARK_TEXT_BARS = new Set(["white"]);
-export function themeMessage(appearance, theme, darkPalette = "gunmetal", lightPalette = "classic", darkText = false) {
+export function themeMessage(appearance, theme, darkPalette = "gunmetal", lightPalette = "classic", darkText = false, era = "") {
   const params = { style: appearance === "auto" ? "auto" : theme, theme, darkPalette, lightPalette };
   if (darkText) params.statusBar = "dark";
+  if (era === "ios5") params.era = "ios5"; // B617: the app draws its own silver bar; the shell hides iOS's
   return { id: 0, method: "app.theme", params };
 }
 let lastSent = "";
 let lastTold = null; // tellShell's last arguments, for a cover coming or going
 onDarkCover(() => { if (lastTold) tellShell(...lastTold); });
-function tellShell(appearance, theme, win, darkPalette, lightPalette, darkText) {
-  lastTold = [appearance, theme, win, darkPalette, lightPalette, darkText];
+function tellShell(appearance, theme, win, darkPalette, lightPalette, darkText, era = "") {
+  lastTold = [appearance, theme, win, darkPalette, lightPalette, darkText, era];
   const h = win.webkit?.messageHandlers?.ifizbox;
   if (!h) return;
-  const msg = themeMessage(appearance, theme, darkPalette, lightPalette, darkText && !darkCovered());
+  const msg = themeMessage(appearance, theme, darkPalette, lightPalette, darkText && !darkCovered(), era);
   const key = JSON.stringify(msg.params);
   if (key === lastSent) return;
   lastSent = key;
