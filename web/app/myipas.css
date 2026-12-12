@@ -71,3 +71,8 @@
 html[data-theme="dark"] .price-btn { color: var(--text); text-shadow: none; border-color: var(--dk-btn-edge); background: var(--dk-btn); background-origin: border-box; }
 html[data-theme="dark"] .price-btn:active { background: var(--dk-btn-pressed); background-origin: border-box; }
 /* ==== } look-only ==== */
+
+/* F556: the Installed list's icon wears the corner category badge (screens/appbadge.js), so its box no longer clips. */
+.myipa-row .cell-icon { overflow: visible; }
+.myipa-row .cell-icon img:not(.app-corner-badge) { border-radius: inherit; }
+.myipa-row .cell-icon img.app-corner-badge { inset: auto; right: -5px; bottom: -5px; width: 15px; height: 15px; object-fit: contain; opacity: 1; z-index: 2; }

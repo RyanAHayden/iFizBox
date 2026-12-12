@@ -68,6 +68,7 @@ import { addNavIcon } from "../nav/navbar.js"; // F506
 import { queueApp } from "./queue.js";
 import { storedKeep, originalState, originalNote, OLD_WAY_ALERT, OLD_WAY_TEXT } from "../core/keepid.js";
 import { appIconBackground, setAppIconBackground } from "../core/sectionicons.js"; // B595
+import { showAppBadge, badgeCategories, paintCornerBadge } from "./appbadge.js"; // F556
 import { loadStyle } from "../nav/motion.js";
 import { go as navGo, back, handleOf } from "../nav/go.js";
 import { nativeBridge } from "../native.js";
@@ -352,6 +353,16 @@ function redraw() {
     on: { change: onListChange, delete: (es) => swipeDelete(es), hold: (e) => holdSheet(e) } });
   view.body.replaceChildren(lib.ctl.el);
   onListChange(lib.state);
+  badgeRows(lib.ctl);
+}
+
+// F556: the rows' corner badges (appbadge.js): the App Store lookups are kept, so a redraw asks for none again.
+function badgeRows(ctl) {
+  const items = ctl.rows.map((r) => ({ file: r.file, bundleId: installedIdOf(r) })).filter((i) => i.bundleId);
+  if (!items.length) return;
+  badgeCategories(items).then((got) => {
+    for (const i of items) paintCornerBadge(ctl.cellOf(i.file)?.querySelector(".cell-icon"), got.get(i.bundleId.toLowerCase()) ?? null);
+  }).catch(() => {});
 }
 
 // The Add an IPA group: the app's Files picker and a download; the website's Choose File (kept in this browser) and a link.
@@ -1112,6 +1123,7 @@ export function header(entry, { isSite = site() } = {}) {
     line: headerLine({ version: entry.version || null, size: formatBytes(entry.size) || null }) });
   h.head.querySelector(".store-head-rating")?.remove();
   if (isFileName(name)) h.head.querySelector(".store-head-name")?.classList.add("myipa-head-file"); // B92: a file name wraps
+  showAppBadge(h.head.querySelector(".store-icon"), { bundleId: installedIdOf(entry) }); // F556
   const page = el("div", "alt-app myipa-page");
   page.append(h.head);
   return page;
