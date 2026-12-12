@@ -769,6 +769,11 @@ enum Sideload {
             // B124: installd ends this process mid-install, so the icon badge stops counting this update now
             BackgroundCheck.selfHandedOff(ids: [app.bundleID, app.originalBundleID], version: app.version)
         }
+        // F576: the host of this guest (LiveContainer) goes down with its install too, so its record is kept first and the
+        // next launch's checkRenewResult finds the new profile's expiry; a failed install puts the old record back.
+        let hostBefore = SignedRecords.only(records(), bundleID: app.bundleID)
+        let hosted = !isSelf && HostBundle.isHostID(app.bundleID) && HostBundle.bundle(for: app.bundleID) != nil
+        if hosted { saveRecords(SignedRecords.adding(record, to: records())) }
         // B159/B173: iOS 17.4+ installd waits for this copy to go instead of ending it (installation_proxy's Complete
         // never comes while iFizBox runs), so iFizBox closes itself once installd accepted the install (its first
         // status, SelfCloseClock): the call answers first (the page follows signing.selfUpdate to "Closing iFizBox"),
@@ -825,6 +830,7 @@ enum Sideload {
                     }
                     IDevice.ilog("This iPhone: \(app.bundleID) failed: \(text)")
                     log?("This iPhone's install failed: \(text)")
+                    if hosted, let was = hostBefore.first { saveRecords(SignedRecords.adding(was, to: records())) } // F576
                     opened(.failure(job?.cancelled == true ? SignJob.cancelledError : Failed(text: text))); served?(false)
                 case .success:
                     IDevice.ilog("This iPhone: \(app.bundleID) installed")
