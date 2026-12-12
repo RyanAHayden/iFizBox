@@ -1,0 +1,1 @@
+{"name":"Mod Source","identifier":"test.mod.source","apps":[{"name":"BeReal Plus Mod","bundleIdentifier":"AlexisBarreyat.BeReal","developerName":"Modder","category":"social","versions":[{"version":"0.31.0","date":"{{days:2}}","downloadURL":"https://example.test/b.ipa","size":1000000,"minOSVersion":"13.0"}]}]}
