@@ -59,6 +59,7 @@ import { queueWords, parseSimulation, mergePlans, jobIssues, lowerId, planForJob
 import { installQueue } from "./queue.js";
 import { NAME } from "./brand.js";
 import { encodeUrl } from "./core/urlencode.js";
+import { keptIconUrl } from "./core/iconkey.js"; // F583
 import { installsApi, reviewsApi, reviewsBase } from "./core/reviews.js";
 import { updateFailures, failureFor, liveUpdate } from "./core/aptupdate.js";
 import { createKeepAwake } from "./core/keepawake.js";
@@ -175,6 +176,19 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
         throw Object.assign(new Error(e?.message ?? String(e)), { code: e?.code ?? m?.[1] ?? "network" });
       }
       return { type: r?.type, bytes: fromBase64(r?.body) };
+    },
+    // F583: where the shell keeps this icon on the phone (ifizbox://app/icon/<key>, native/Sources/IconCache.swift), asked
+    // first: it answers 404 until iconBytes/localIconBytes has fetched it once. The key is made from the exact URL
+    // those two send the shell.
+    keptIconUrl(raw) {
+      const s = String(raw ?? "");
+      return keptIconUrl(/^file:\/\/\//i.test(s) ? s : encodeUrl(s));
+    },
+    // F583: hand the shell an icon this page already holds (its own store), to keep on disk under `raw`'s key.
+    async keepIcon(raw, bytes) {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      await native.call("icon.keep", { url: encodeUrl(String(raw ?? "")), body: btoa(bin) });
     },
     // F567: an icon that is a file on the device (a package's file:///Applications/X.app/icon.png, as Cydia reads them):
     // the jailbreak shell's icon.file. -> { type, bytes }; throws in the sideload build and for a path it won't read.

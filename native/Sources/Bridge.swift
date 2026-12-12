@@ -151,6 +151,17 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
         let path = url.path.isEmpty || url.path == "/" ? "index.html" : String(url.path.dropFirst())
         // F323: appicon/<icon>.png is the app icon as this build's Home Screen shows it (build.sh's AppIconThumbs)
         // F329: appicon/own….png is one of your own icons, from the app's container (AppIcon.swift OwnIcons)
+        // F583: icon/<key> is an icon kept on the phone (IconCache.swift)
+        if path.hasPrefix("icon/") {
+            let data = IconCache.read(key: String(path.dropFirst(5)))
+            let type = data.flatMap { SourceIcon.imageType($0) }
+            let resp = HTTPURLResponse(url: url, statusCode: data == nil ? 404 : 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": type ?? "application/octet-stream",
+                                                      "Content-Length": "\(data?.count ?? 0)", "Cache-Control": "no-cache"])!
+            task.didReceive(resp)
+            task.didReceive(data ?? Data())
+            return task.didFinish()
+        }
         let icon = path.hasPrefix("appicon/") ? String(path.dropFirst(8)) : nil
         let own = icon.map { $0.hasSuffix(".png") && OwnIcons.isOwn(String($0.dropLast(4))) } ?? false
         let base = own ? OwnIcons.dir : icon != nil ? AppScheme.thumbs : root

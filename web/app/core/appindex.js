@@ -115,3 +115,5 @@ export function createAppIndex({ now = () => Date.now(), ttl = ICON_RETRY_MS } =
   };
   return ix;
 }
+
+export { iconKey, keptIconUrl } from "./iconkey.js"; // F583
