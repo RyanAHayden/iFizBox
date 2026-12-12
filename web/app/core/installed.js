@@ -9,7 +9,7 @@
 // Cydia's rule (docs/cydia.md "Changes and metadata.cb0"): a package is upgradable when it is installed and its
 // candidate (the newest version on any source) is newer than the installed one. Held packages (dpkg's `hold`
 // selection, or iFizBox's Ignored Upgrades list) go under Ignored Upgrades, not Available Upgrades.
-import { parseControl, description, compareVersions, parseRelations } from "./apt.js";
+import { parseControl, description, compareVersions, parseRelations, resolveIcon } from "./apt.js";
 import { sectionName, parseAuthor, compareNames, sectionGroup } from "./sections.js"; // C36: not catalog.js, which imports this file
 import { NAME } from "../brand.js";
 import { ownKey, sameEntry, entryId, installOptions } from "./altstore.js";
@@ -37,7 +37,7 @@ function installedRow(st, deps = new Set()) {
   const name = st.name || st.package;
   return {
     id: st.package, name, short: description(st).short, version: st.version ?? "", section: sectionName(st.section),
-    icon: null, key: null, author: parseAuthor(st.author)?.name || parseAuthor(st.maintainer)?.name || "",
+    icon: resolveIcon(null, st.icon), key: null, author: parseAuthor(st.author)?.name || parseAuthor(st.maintainer)?.name || "",
     held: want === "hold", state, essential: /^yes$/i.test(st.essential ?? ""), tier: packageTier(st, deps), // F127
   };
 }

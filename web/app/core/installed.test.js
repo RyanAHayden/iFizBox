@@ -73,6 +73,16 @@ test("installed rows carry the source's icon and key where a source has the pack
   assert.equal(c.installed(), null);
 });
 
+test("F569: an installed package with no source wears the Icon dpkg's status holds", () => {
+  const c = createCatalog();
+  c.setInstalled("Package: com.x.app\nStatus: install ok installed\nVersion: 1\nArchitecture: iphoneos-arm64\nDescription: d\nIcon: files:///Applications/X.app/AppIcon60x60@2x.png\n\n" +
+    "Package: com.x.plain\nStatus: install ok installed\nVersion: 1\nArchitecture: iphoneos-arm64\nDescription: d\n");
+  const rows = c.installed();
+  assert.equal(rows.find((r) => r.id === "com.x.app").icon, "file:///Applications/X.app/AppIcon60x60@2x.png");
+  assert.equal(rows.find((r) => r.id === "com.x.plain").icon, null);
+  assert.equal(c.package("com.x.app").row.icon, "file:///Applications/X.app/AppIcon60x60@2x.png");
+});
+
 test("findUpgrades: equal or older candidates aren't upgrades; holds by id", () => {
   const inst = [{ id: "a", name: "A", version: "1.0" }, { id: "b", name: "B", version: "2.0" }, { id: "c", name: "C", version: "1" }];
   const cands = { a: { id: "a", name: "A", version: "1.0" }, b: { id: "b", name: "B", version: "1.9" }, c: { id: "c", name: "C", version: "1.0.1" } };
