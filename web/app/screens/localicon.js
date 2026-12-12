@@ -16,7 +16,9 @@ export function localIconSrc(url, backend = null) {
   if (!url || typeof b?.localIconBytes !== "function") return Promise.resolve(null);
   let p = done.get(url);
   if (!p) {
-    p = b.localIconBytes(url).then(({ type, bytes }) => URL.createObjectURL(new Blob([bytes], { type })), () => null);
+    // F583: the shell's disk copy first (no read of the device file, works with the app's own copy kept)
+    const kept = typeof b.keptIconUrl === "function" ? fetch(b.keptIconUrl(url)).then((r) => (r.ok ? r.blob() : null), () => null) : Promise.resolve(null);
+    p = kept.then((blob) => blob ? URL.createObjectURL(blob) : b.localIconBytes(url).then(({ type, bytes }) => URL.createObjectURL(new Blob([bytes], { type }))).catch(() => null));
     done.set(url, p);
   }
   return p;

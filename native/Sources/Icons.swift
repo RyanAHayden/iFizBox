@@ -30,7 +30,9 @@ enum SourceIcon {
             DispatchQueue.global(qos: .utility).async {
                 switch readFile(c.params["url"]) {
                 case .failure(let e): Apt.reply(c, nil, e.text)
-                case .success(let (type, data)): Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
+                case .success(let (type, data)):
+                    if let u = c.params["url"] as? String { IconCache.store(url: u, data: data) } // F583
+                    Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
                 }
             }
         }
@@ -39,7 +41,9 @@ enum SourceIcon {
             fetch(url, redirects: maxRedirects) { res in
                 switch res {
                 case .failure(let e): Apt.reply(c, nil, e.text)
-                case .success(let (type, data)): Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
+                case .success(let (type, data)):
+                    if let u = c.params["url"] as? String { IconCache.store(url: u, data: data) } // F583
+                    Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
                 }
             }
         }

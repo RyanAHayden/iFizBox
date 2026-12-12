@@ -93,6 +93,16 @@ export function sourceIconImage(key, urls, backend, opts = {}) {
   }
   const mem = shown.get(key);
   if (mem) img.src = mem.src;
+  // F583: the shell's disk copy (ifizbox://app/icon/<key>) draws at once, even with no network; the cache below
+  // then refreshes it (and fetching stores it in the shell). A 404 means not kept yet: nothing is drawn from here.
+  if (!mem && typeof backend.keptIconUrl === "function" && list.length) {
+    const kept = list.map((u) => backend.keptIconUrl(u));
+    (async () => {
+      for (const k of kept) {
+        try { const r = await fetch(k); if (r.ok) { if (!img.getAttribute("src")) img.src = k; return; } } catch { /* next */ }
+      }
+    })();
+  }
   const show = (rec) => { const src = blobSrc(key, rec); if (img.src !== src) img.src = src; };
   img.done = cache.load(key, list, show).then((rec) => {
     // Nothing known and nothing learned (the shell couldn't ask, or no answer yet): the old way, https only, as the
