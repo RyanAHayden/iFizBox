@@ -56,6 +56,7 @@ const ALIASES = {
   "carrier bundle": "Carrier Bundles", carrier: "Carrier Bundles", "x11": "X Window", "x windows": "X Window",
   toy: "Toys", "social networking": "Social", media: "Multimedia", music: "Multimedia", video: "Multimedia",
   storage: "Data Storage", archive: "Archiving", archives: "Archiving", admin: "Administration",
+  "photo-video": "Multimedia", "photo & video": "Multimedia", "photo and video": "Multimedia", photo: "Multimedia",
   script: "Scripting", scripts: "Scripting", localisation: "Localization", "language": "Localization",
 };
 

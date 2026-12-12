@@ -82,6 +82,7 @@ export * from "./altstore-install.js";
 export * from "./altstore-marks.js";
 
 import { setAppIconBackground } from "../core/sectionicons.js"; // B595
+import { showAppBadge } from "./appbadge.js"; // F556
 
 function img(url, cls) {
   const src = mediaUrl(url);
@@ -377,6 +378,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const ownLinks = ownPageLinks(app, appLinks(app));
   const need = lookupNeed(app, ownLinks);
   // B37: asked whatever `need` is, for the App Store's rating and reviews (need only gates the other details).
+  showAppBadge(header.head.querySelector(".store-icon"), { bundleId: appBundleId(app, pkg.row?.id), source: app.category }); // F556
   const looked = storeLookup(appBundleId(app, pkg.row?.id));
   const merged = looked.then((store) => mergeDetails(app, store, need));
   merged.then((m) => {
@@ -578,6 +580,7 @@ export function renderRecordApp(body, r, { icon: src = null, sections, loading =
   const i = img(src);
   if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
   const header = storeHeader({ art: icon, name: r.name, line: headerLine({ version: r.version || null }) });
+  showAppBadge(header.head.querySelector(".store-icon"), { bundleId: r.id, source: r.category }); // F556
   page.append(header.head);
   const api = getBackend().reviews ?? reviewsApi({ base: reviewsBase(detectMode()) });
   const first = loading ? null : api.list(r.id, 0).catch(() => null);
