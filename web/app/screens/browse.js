@@ -107,7 +107,7 @@ import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, foote
   detailsFooter, MORE_INFO_LABEL, installsLine } from "./details.js"; // F350
 import { rowIcon } from "../icons/rowicons.js";
 import { appInfoNodes } from "./altstore.js"; // F350: an app's More Information
-import { appIndex } from "./appindex-feed.js"; // F582: the one app index holds the failed icons (B648)
+import { appIndex, iconUrls, startIndex } from "./appindex-feed.js"; // F582: the one app index holds the failed icons (B648)
 import { loadStyle } from "../nav/motion.js"; // F352: Add Tweaks' price button (myipas.css)
 
 
@@ -540,10 +540,16 @@ appQueue.subscribe(() => { // B71a
 });
 
 function loadIcon(row, item) {
-  const src = iconSrc(item);
+  let url = item.icon;
+  let src = iconSrc(item);
+  if (!src) { // F585: the row's own picture is missing or failed: the index's other pictures for the app, in turn
+    const bundle = item.bundle ?? (item.kind === "ipa" ? String(item.id).replace(/~.*$/, "") : null);
+    url = bundle ? iconUrls(bundle).find((u) => /^(https?:|data:)/i.test(u)) : null;
+    src = url ? mediaUrl(url) : null;
+  }
   if (!src) return loadLocalIcon(row, item);
-  if (row._.img.dataset.url === item.icon) return;
-  row._.img.dataset.url = item.icon;
+  if (row._.img.dataset.url === url) return;
+  row._.img.dataset.url = url;
   showRowIcon(row._, src);
 }
 
@@ -578,6 +584,7 @@ function showRowIcon(r, src) {
 // under its name (storeage.js), once the App Store's answer is in.
 export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false, olderCopy = false } = {}) {
   rememberNames(rows.filter((r) => r.id));
+  startIndex(); // F585: the index holds every source's apps, records and App Store answers before the icons are asked
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
   let swipe = null; // F193: a recycled row drops any swipe it was in
   const older = olderCopy ? olderWatcher((ids) => storeInfo(ids), () => list.refresh()) : null;
