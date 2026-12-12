@@ -61,5 +61,5 @@ html[data-style="ios5"] .price-btn:not(:disabled):not(.added) {
   background: var(--i5-blue); background-origin: border-box;
 }
 html[data-style="ios5"] .price-btn:not(:disabled):not(.added):active {
-  background: var(--i5-pressed); background-origin: border-box;
+  background: var(--i5-pressed); background-origin: border-box; box-shadow: none;
 }
