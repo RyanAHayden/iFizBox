@@ -14,6 +14,7 @@ import { loadStyle } from "../nav/motion.js";
 import { getBackend } from "../backend.js";
 import { packageIcon } from "../core/sectionicons.js";
 import { showIcon } from "../icon-fade.js"; // F566
+import { localIconFor } from "./localicon.js"; // F567
 import { encodeUrl } from "../core/urlencode.js";
 
 export function tweakSubtitle(r, { repo = false } = {}) {
@@ -48,7 +49,7 @@ export function tweakIcon(r) {
     // a banner (a depiction header or featured art given as the icon) isn't an icon: the section icon stays
     showIcon(img, src, { accept: () => !isBanner(img.naturalWidth, img.naturalHeight) });
     box.append(img);
-  }
+  } else localIconFor(box, look); // F567
   return box;
 }
 

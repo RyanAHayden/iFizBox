@@ -25,6 +25,15 @@ enum SourceIcon {
     typealias Answer = (Int, String?, Data)
 
     static func register(_ b: Bridge) {
+        b.on("icon.file") { c in
+            guard AppMode.current == .jailbreak else { return Apt.reply(c, nil, "sideload: icon.file is the jailbreak app's") }
+            DispatchQueue.global(qos: .utility).async {
+                switch readFile(c.params["url"]) {
+                case .failure(let e): Apt.reply(c, nil, e.text)
+                case .success(let (type, data)): Apt.reply(c, ["type": type, "body": data.base64EncodedString()], nil)
+                }
+            }
+        }
         b.on("net.icon") { c in
             guard let url = Apt.httpURL(c.params["url"]) else { return Apt.reply(c, nil, "bad_url: not an http(s) URL") }
             fetch(url, redirects: maxRedirects) { res in
@@ -34,6 +43,22 @@ enum SourceIcon {
                 }
             }
         }
+    }
+
+    // F567: icon.file {url: "file:///Applications/X.app/icon.png"} -> {type, body}: a package's Icon that is a file on
+    // the device (Cydia reads those; BigBoss and others ship them for installed apps). Only the app folders below, PNG
+    // or JPEG by magic bytes, at most maxBytes; the path is standardised first, so "..", symlinks out of them, or any
+    // other folder is not_found. Jailbreak build only: the sideload build's sandbox reads none of them anyway.
+    static let fileRoots = ["/Applications/", "/var/jb/Applications/", "/var/containers/Bundle/Application/", "/private/var/containers/Bundle/Application/"]
+
+    static func readFile(_ raw: Any?) -> Result<(String, Data), BridgeError> {
+        guard let s = raw as? String, let u = URL(string: URLText.encoded(s)), u.isFileURL else { return .failure(BridgeError("bad_url", "not a file: URL")) }
+        let path = u.standardizedFileURL.resolvingSymlinksInPath().path
+        guard fileRoots.contains(where: { path.hasPrefix($0) }), !path.contains("/../") else { return .failure(BridgeError("not_found", "not an app folder")) }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) else { return .failure(BridgeError("not_found", "no such file")) }
+        if data.count > maxBytes { return .failure(BridgeError("too_large", "more than 4 MB")) }
+        guard let type = imageType(data) else { return .failure(BridgeError("bad_type", "not a PNG or JPEG")) }
+        return .success((type, data))
     }
 
     // The picture type by its first bytes, or nil: PNG's 8-byte signature, JPEG's SOI marker.

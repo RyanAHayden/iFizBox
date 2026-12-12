@@ -856,7 +856,9 @@ export function appListElement(appSecs, extra, { route, cands = new Map(), signe
   ul.classList.toggle("managing", manage && managing);
   const cells = ul.querySelectorAll(":scope > .cell");
   const index = signedIndex(signed);
-  [...rows, ...extra].forEach((r, i) => decorateApp(cells[i], withSigned(r, index)));
+  // F567: an app with no icon of its own in its record wears its source's iconURL (the AltStore entry it came from)
+  const sourceIcon = (r) => r.icon || cands?.get?.(r.id)?.pkg?.stanza?.ipa?.iconURL || cands?.get?.(r.id)?.pkg?.stanza?.iconUrl || null;
+  [...rows, ...extra].forEach((r, i) => decorateApp(cells[i], withSigned({ ...r, icon: sourceIcon(r) ?? r.icon }, index)));
   [...rows, ...extra].forEach((r, i) => { if (r.sig && !r.upgrade) sigPill(cells[i], r.sig); });
   [...rows, ...extra].forEach((r, i) => addTweakPill(cells[i], index.get(r.id), view.tweakUps)); // F302a
   if (manage) [...rows, ...extra].forEach((r, i) => { if (manageKinds(r)) selectCircle(cells[i], selected.has(r.id) && managing); });
