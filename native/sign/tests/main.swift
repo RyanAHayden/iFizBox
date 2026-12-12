@@ -568,7 +568,7 @@ test("F509: an app decrypted but for its extension installs without the extensio
     let app = try signer.sign(fixtures.appendingPathComponent("half-decrypted.ipa"), to: out)
     check(app.removed == ["PlugIns/Share.appex"], "removed \(app.removed)")
     check(app.encryptedExtensions == ["PlugIns/Share.appex|com.apple.widgetkit-extension"], "\(app.encryptedExtensions)")
-    check(logged.contains("Left out PlugIns/Share.appex: encrypted by the App Store (the app itself is decrypted)"), "log \(logged)")
+    check(logged.contains("Left out PlugIns/Share.appex: encrypted"), "log \(logged)")
     let f = try entries(out)
     check(!f.keys.contains { $0.contains("PlugIns/") }, "no PlugIns left")
     check(f["Payload/Fixture.app/Fixture"] != nil, "the app is there")
@@ -587,7 +587,7 @@ test("B21: a nested bundle or framework without its executable is sealed as reso
     let out = work.appendingPathComponent("missing-exe-signed.ipa")
     let app = try signer.sign(fixtures.appendingPathComponent("missing-exe.ipa"), to: out)
     check(app.skipped == ["Frameworks/Kit.framework", "YTUHD.bundle"], "skipped \(app.skipped)")
-    check(logged.contains("Skipped YTUHD.bundle: its executable YTUHD is missing, sealed as resources"), "log \(logged)")
+    check(logged.contains("Skipped YTUHD.bundle: no executable"), "log \(logged)")
     check(logged.contains { $0.hasPrefix("Signed Tiny.app (") } && logged.contains { $0.hasPrefix("Read ") }, "console log \(logged)")
     let f = try entries(out)
     let a = "Payload/Tiny.app/"
@@ -618,7 +618,7 @@ test("B162: a loose 32-bit-only Mach-O is sealed as a resource, not an error") {
     let out = work.appendingPathComponent("thin32-signed.ipa")
     let app = try signer.sign(input, to: out)
     check(app.skipped == ["modules/fat32_libretro_ios.dylib", "modules/old_libretro_ios.dylib"], "skipped \(app.skipped)")
-    check(logged.contains("Skipped modules/old_libretro_ios.dylib: 32-bit only, iOS 15+ can't load it, sealed as a resource"), "log \(logged)")
+    check(logged.contains("Skipped modules/old_libretro_ios.dylib: 32-bit only"), "log \(logged)")
     let f = try entries(out), orig = try entries(input)
     let a = "Payload/Fixture.app/"
     for rel in ["modules/old_libretro_ios.dylib", "modules/fat32_libretro_ios.dylib"] {

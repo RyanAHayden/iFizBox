@@ -174,7 +174,7 @@ final class IPASigner {
             if dir != appDir, let exe = pl["CFBundleExecutable"] as? String, !names.contains(dir + exe) {
                 let rel = String(dir.dropFirst(appDir.count).dropLast())
                 skipped.append(rel)
-                log("Skipped \(rel): its executable \(exe) is missing, sealed as resources")
+                log("Skipped \(rel): no executable")
                 continue
             }
             bundles[dir] = BundleInfo(dir: dir, plist: pl, format: format)
@@ -199,17 +199,17 @@ final class IPASigner {
         var entID = firstEntID
         if profile.pinsBundleID {
             if let other = IPASigner.idHolder?(newID, oldID) { throw FreeAppID.taken(by: other) }
-            log("Free Apple ID: iOS installs it only as \(newID), so its own bundle ID isn't kept")
+            log("Free Apple ID: bundle ID becomes \(newID)")
         }
         // B138: an app on the phone keeps the application-identifier it was installed with
         if let have = installedAppID?(newID), have != "\(profile.team).\(entID)" {
             let others = [profile, imported].reduce(into: [Profile]()) { l, p in if !l.contains(where: { $0.data == p.data }) { l.append(p) } }
             guard let m = AppIDMatch.pick(others, installed: have) else {
                 let name = main.plist["CFBundleDisplayName"] as? String ?? main.plist["CFBundleName"] as? String ?? options.name ?? ""
-                log("Installed under App ID \(have); no profile here gives it (this one gives \(profile.team).\(entID))")
+                log("Installed under App ID \(have), not in this profile")
                 throw AppIDMatch.mismatch(name: options.name ?? name, installed: have, profile: profile, wouldBe: "\(profile.team).\(entID)")
             }
-            log("Installed under App ID \(have): signed with that (profile \(m.profile.name))")
+            log("Signing with installed App ID \(have)")
             profile = m.profile
             entID = m.entitlementsID // the bundle ID stays the one it is installed as
         }
@@ -266,11 +266,11 @@ final class IPASigner {
         for c in cut { removed.append(String(c.dropFirst(appDir.count).dropLast())); }
         bundles = bundles.filter { k, _ in !cut.contains { k.hasPrefix($0) } }
         log("App \(appDir.dropFirst(8).dropLast()): \(oldID)" + (newID == oldID ? "" : " -> \(newID)") + ", \(zip.entries.count) files")
-        if keep && entID != newID { log("Kept its bundle ID; App ID \(profile.team).\(entID) in the entitlements") }
+        if keep && entID != newID { log("Kept bundle ID, App ID \(profile.team).\(entID)") }
         let encryptedPaths = Set(encryptedExtensions.map { String($0.split(separator: "|", omittingEmptySubsequences: false)[0]) })
         for r in removed {
-            log("Left out \(r)" + (encryptedPaths.contains(r) ? ": encrypted by the App Store (the app itself is decrypted)"
-                                   : profile.isWildcard || keep ? "" : " (the profile covers one app ID)"))
+            log("Left out \(r)" + (encryptedPaths.contains(r) ? ": encrypted"
+                                   : profile.isWildcard || keep ? "" : ": one App ID"))
         }
         func gone(_ name: String) -> Bool { dropped(name) || cut.contains { SealPath.inside(name, $0) } }
 
@@ -330,7 +330,7 @@ final class IPASigner {
             files[e.name] = .entry(e, sha1: r.sha1, sha256: r.sha256)
             if SealPath.inside(e.name, appDir) && r.macho { machos.insert(e.name) }
         }
-        log("Read \(kept.count) files (\(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))), \(machos.count) Mach-O, \(bundles.count) bundles to sign")
+        log("Read \(kept.count) files (\(ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file))), signing \(bundles.count) bundles")
         for (path, d) in changed { files[path] = .data(d, mode: 0o100644) }
         // The user's name in the app's own localisations, and the user's icon (F14).
         if options.name != nil {
@@ -343,7 +343,7 @@ final class IPASigner {
         if let icon = options.icon { for f in options.iconFiles { files[appDir + f] = .data(icon, mode: 0o100644) } }
         // F329a: your own icon over the own-icon sets' files (Info.plist untouched: its alternate icons stay)
         for (f, png) in options.ownIconFiles.sorted(by: { $0.key < $1.key }) { files[appDir + f] = .data(png, mode: 0o100644) }
-        if !options.ownIconFiles.isEmpty { log("Own icon: \(options.ownIconFiles.count) files of the own-icon sets replaced") }
+        if !options.ownIconFiles.isEmpty { log("Own icon: \(options.ownIconFiles.count) files") }
         // B211: the original signature's app groups and keychain groups, read before signing, decide whether the app
         // gets the group fix (GroupFix.swift) beside the user's tweaks; never iFizBox's own IPA.
         var tweaks = options.tweaks
@@ -362,7 +362,7 @@ final class IPASigner {
         log(Profile.keychainLine(appEnts))
         let keptOwn = profile.entitlements(for: entID, keptID: keep ? newID : nil, ownGroups: ownKeychain)["keychain-access-groups"] as? [String] ?? []
         let ownKept = keptOwn.filter { !(appEnts["keychain-access-groups"] as? [String] ?? []).contains($0) }
-        if !ownKept.isEmpty { log("Keychain: the app's own groups kept: \(ownKept.joined(separator: ", "))") }
+        if !ownKept.isEmpty { log("Keychain groups kept: \(ownKept.joined(separator: ", "))") }
         if oldID == SignOptions.selfBundleID {
             log(GroupFix.logLine(nil, none: "\(Brand.name)'s own IPA"))
         } else if let exe = main.plist["CFBundleExecutable"] as? String, files[appDir + exe] != nil {
@@ -374,7 +374,7 @@ final class IPASigner {
                 groupFix = SignerStamp.hash(dylib)
                 sharedFix = plan.shared != nil
                 log(GroupFix.logLine(plan))
-                if let lost = plan.lost { log("Warning: this profile has no \(lost), where the app kept its shared data until now; iOS keeps that folder from it") }
+                if let lost = plan.lost { log("Warning: profile has no \(lost)") }
             } else {
                 log(GroupFix.logLine(nil, none: plan == nil ? GroupFix.notNeeded : "this build has no fix dylib, the app's groups go unmapped"))
             }
@@ -476,7 +476,7 @@ final class IPASigner {
                     do {
                         data = try MachOEdit.inject(data, [GroupFix.inject], rpath: GroupFix.extensionRpath).0
                         log("Group fix in \(name)")
-                    } catch { log("No group fix in \(name): its executable couldn't take it") }
+                    } catch { log("No group fix in \(name)") }
                 }
                 let ownID = own[dir]?.appID ?? (keep || id == newID ? entID : id)
                 var ents = isApp ? signing.entitlements(for: ownID, keptID: keep ? newID : nil, dataProtection: dataProtection,
@@ -490,13 +490,13 @@ final class IPASigner {
                 files[exe] = try hold(try MachO.sign(consume data, params, identity, time: time), mode: m, sealed: dir != appDir)
             }
             let rel = dir == appDir ? String(appDir.dropFirst(8).dropLast()) : String(dir.dropFirst(appDir.count).dropLast())
-            log("Signed \(rel) (\(id))" + (isApp ? ", with the profile's entitlements" : ""))
+            log("Signed \(rel) (\(id))")
             progress?("signing", Double(n + 1) / Double(dirs.count))
             if stop() { throw SignJob.cancelledError }
         }
 
         for f in fixedArm64e { log("Fixed the old arm64e slice of \(f)") }
-        for f in thin32.sorted() { log("Skipped \(f): 32-bit only, iOS 15+ can't load it, sealed as a resource") }
+        for f in thin32.sorted() { log("Skipped \(f): 32-bit only") }
         skipped += thin32
         if stop() { throw SignJob.cancelledError }
         // Write: kept entries in their order (copied raw when untouched), then the new files.

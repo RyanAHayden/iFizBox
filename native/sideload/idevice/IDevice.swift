@@ -1004,8 +1004,8 @@ enum IDevice {
         let wait = UUID() // F417a2: Cellular Installs keeps cellular data off until this connection is open
         defer { CellularShortcut.connected(wait) }
         let paused = { (p: LocalVPN.Pause) -> Void in // B423
-            if p == .app { note("Waiting for \(Brand.name): open it to go on") }
-            if p == .network { note("No network: iOS starts a VPN only with one. Turn Airplane Mode off for a moment, or join Wi-Fi") }
+            if p == .app { note("Open \(Brand.name) to go on") }
+            if p == .network { note("No network: join Wi-Fi or toggle Airplane Mode") }
             progress(.appWait(p))
             if p == .over, !cancelled() { progress(run.installSent ? .install(0) : .connected) } // the row leaves that line
         }
@@ -1016,7 +1016,7 @@ enum IDevice {
             let waited: Bool
             do {
                 waited = try LocalVPN.waitOffCellular(finishing: run.connected, cancelled: cancelled, paused: paused) {
-                    note("On cellular: join Wi-Fi or turn on Airplane Mode")
+                    note("On cellular: join Wi-Fi or use Airplane Mode")
                     progress(.airplane)
                 }
             } catch let f as Failure {
@@ -1065,7 +1065,7 @@ enum IDevice {
                     throw Failure(code: first.code, text: "lost the connection to iOS \(stage) and couldn't get it back (\(first.text))\(maybe)", lib: first.lib)
                 }
                 ilog("dropped \(stage): \(f.errorDescription ?? f.text) (try \(attempt) of \(HereRecheck.reconnects))")
-                note("Lost the connection to iOS \(stage): \(f.text). Connecting again (\(attempt) of \(HereRecheck.reconnects))")
+                note("Lost the connection, trying again (\(attempt) of \(HereRecheck.reconnects))")
                 Thread.sleep(forTimeInterval: HereRecheck.pause(attempt))
             }
         }
@@ -1081,11 +1081,11 @@ enum IDevice {
         run.onConnect = nil
         let route = s.kind == .remotePairing ? "\(s.via) (RemotePairing tunnel)" : "\(s.via) (lockdown)"
         if !run.connected {
-            note("Connected to iOS through \(route) after \(String(format: "%.1f", Date().timeIntervalSince(run.began))) s")
+            note("Connected through \(route)")
             progress(.connected)
             run.connected = true
         } else {
-            note("Connected to iOS again through \(route)")
+            note("Connected again through \(route)")
         }
         if run.before == nil, let bid = run.bundleID {
             do {
@@ -1122,7 +1122,7 @@ enum IDevice {
         w.begin("iOS installing the app (installd)", Limit.install)
         // R91: what the quiet before installd's first percentage is: iOS unpacks and checks the staged IPA first
         // (measured on the iPhone 15 Pro: about 8 of 9.5 s for 12,000 files, 2 of 4 s for one file of the same size)
-        note("The IPA is on iOS: asking installd to install it. Its first percentage comes after it has unpacked and checked the IPA (seconds; longer with thousands of files)")
+        note("Installing")
         let requestAt = Date()
         var lastPct: UInt64 = .max
         let box = Unmanaged.passRetained(ProgressBox { pct in
@@ -1149,7 +1149,7 @@ enum IDevice {
                 // B433: iOS refused the Developer package: once more as a plain install. installd deletes the staged
                 // IPA when it refuses, so it is copied again (a drop from here on reconnects plainly too).
                 ilog("installd refused the Developer package: \(f.text); copying it again for a plain install")
-                note("iOS refused the install: \(f.text). Trying once more the plain way")
+                note("iOS refused: \(f.text). Trying again")
                 run.copyAgainPlain()
                 do { try upload(run, session: s, watch: w, note: note, progress: progress) } catch let u as Failure where !u.dropped {
                     ilog("couldn't copy it again: \(u.text)")
@@ -1209,13 +1209,13 @@ enum IDevice {
                 note("iOS lists \(bid) \(version): installed")
                 return true
             case .cannotTell where Date().timeIntervalSince(unsureSince ?? Date()) >= HereRecheck.settle:
-                note("iOS lists \(bid) \(version); nothing tells it from the copy that was there, so it counts as installed")
+                note("iOS lists \(bid) \(version)")
                 return true
             case .cannotTell, .notYet, .sameAsBefore:
                 if v == .cannotTell, unsureSince == nil { unsureSince = Date() }
                 if Date() >= until { return v == .cannotTell }
                 let line = v == .notYet ? "not yet" : v == .sameAsBefore ? "still the earlier copy" : "this version, nothing to tell it from the earlier copy"
-                if line != said { said = line; note("iOS doesn't list the new copy yet (\(line)); asking again") }
+                if line != said { said = line; note("Not listed yet (\(line)), asking again") }
                 w.begin("waiting for iOS to list \(bid) \(version)", HereRecheck.askEvery + Limit.service)
                 Thread.sleep(forTimeInterval: HereRecheck.askEvery)
             }
@@ -1461,10 +1461,10 @@ enum IDevice {
             }
             try fh.seek(toOffset: UInt64(from))
             ilog("AFC: carrying on from \(mb(from)) of \(mb(total)) (iOS had \(mb(run.sent)) when the connection dropped)")
-            note("Carrying on with the copy from \(mb(from)) of \(mb(total))")
+            note("Copying from \(mb(from)) of \(mb(total))")
         } else {
             try check(afc_file_open(afc, remote, AfcWrOnly, &file), "upload_failed")
-            note("Copying the IPA to iOS: \(mb(total)) to send")
+            note("Copying \(mb(total))")
         }
         if from == 0, parallel > 1 {
             // T80: debug-only test: the file in `parallel` ranges, each on its own AFC connection

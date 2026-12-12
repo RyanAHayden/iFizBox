@@ -119,7 +119,7 @@ enum ProfileRefresh {
             var failure = install(r.profile)
             for p in r.extensions { let e = install(p); failure = failure ?? e }
             for id in r.lapsed {
-                log("No new profile for \(id): that extension of \(r.record.shownName) isn't renewed")
+                log("No new profile for \(id)")
                 failure = failure ?? SignError("no_profile", "No new profile for its extension \(id).")
             }
             if let error = failure { out.failed.append((r.record, error)) } else { out.renewed.append(r) }
@@ -128,10 +128,10 @@ enum ProfileRefresh {
             if let p = own.profile {
                 do {
                     try misagent.install(p.data)
-                    log("Installed the new profile for \(p.appID) (\(Brand.name) itself)")
+                    log("Installed new profile for \(p.appID)")
                     out.ownRenewed = own.bundleID
                 } catch { out.ownError = error }
-            } else { log("No new profile for \(own.appID): \(Brand.name)'s own isn't renewed") }
+            } else { log("No new profile for \(own.appID)") }
         }
         resign(plan.resign)
         return out
