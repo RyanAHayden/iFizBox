@@ -84,5 +84,5 @@ test("tab icons have crisp top edges: no emboss drop-shadow, no blur filter in t
   for (const f of ["./ios6.css", "./ios5-tabs.css"]) assert.doesNotMatch(read(f), /filter='url\(%23h[ms]-sh\)'/, f);
 });
 test("iOS 6's Home picture is as large as iOS 5's, wider than the glyph box", () => {
-  assert.match(ios6, /html\[data-style="ios6"\] \.tab\[data-tab="home"\] \.tab-icon::before\s*\{[^}]*width:\s*40px;\s*height:\s*39px/);
+  assert.match(read("./style.css"), /html\[data-style="ios6"\] \.tab\[data-tab="home"\] \.tab-icon::before\s*\{[^}]*width:\s*40px;\s*height:\s*39px/);
 });

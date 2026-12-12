@@ -436,8 +436,6 @@ html[data-theme="dark"] .pair-button.delete-button:is(:active, .is-pressed) {
   background: var(--tab-home-art) center / contain no-repeat;
 }
 .tab[data-tab="home"] .tab-icon { filter: none; }
-/* The spotlights picture is 40x39 pt, wider than the 28 pt glyph box, centred on it: contained in the box it drew Home smaller than the other icons. */
-html[data-style="ios6"] .tab[data-tab="home"] .tab-icon::before { width: 40px; height: 39px; margin: -6px 0 -5px -6px; }
 .tab[data-tab="home"].active .tab-icon::before,
 .tab[data-tab="home"].is-pressed .tab-icon::before {
   background: var(--tab-home-art-active) center / contain no-repeat;
