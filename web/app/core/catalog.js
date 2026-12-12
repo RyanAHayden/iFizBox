@@ -1274,7 +1274,7 @@ export function createCatalog() {
     return installedPkgs.map((p) => {
       const e = all.get(p.id);
       return { id: e?.row.id ?? p.id, name: p.name, short: p.short, version: p.version, section: p.section,
-        icon: e?.row.icon ?? p.icon ?? null, key: e?.row.key ?? null, author: p.author, installed: p.version, // F569: dpkg's own Icon when no source has it held: p.held, tier: p.tier, // F127
+        icon: e?.row.icon ?? p.icon ?? null, key: e?.row.key ?? null, author: p.author, installed: p.version, held: p.held, tier: p.tier, // F127; F569: dpkg's own Icon when no source has it
         purpose: e?.row.purpose ?? (statusById.has(p.id) ? purposeOf(statusById.get(p.id)) : null),
         size: installedBytes(statusById.get(p.id)),
         compat: e ? e.row.compat : (device && statusById.has(p.id) ? compatCode(statusById.get(p.id), device) : null) };
