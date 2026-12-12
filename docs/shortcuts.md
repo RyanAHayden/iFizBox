@@ -35,6 +35,7 @@ returns the packages it installed.
   and set up (Installation & Signing); otherwise it shows a short notice and does nothing.
   On the next launch iFizBox checks the host's new expiry and shows "LiveContainer renewed: expires <date>." (or says it wasn't renewed).
   A phone with a passcode that is locked when the time comes runs the automation at the next unlock, since Shortcuts can't open apps on a locked phone.
+  Making the automation on iOS 27: the Automation page's + opens a "New Shortcut" generator, not the old trigger list. Describe it there ("every day at 8:20 PM, open URL …"), then tap Edit: the top card reads At 8:20 PM; its arrow shows Event Time of Day, Repeat, Automation (on = Run Immediately, no ask) and Notify. Tested on an iPhone 15 Pro (iOS 27, no passcode): at the set time the link opened the guest and its Console Log said "the page took ifizbox://renew-host", with the phone unlocked and with the screen locked.
 
 ## Widget
 
