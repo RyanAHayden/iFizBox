@@ -13,3 +13,9 @@ The 4S's other 29 icons (`HYI_-_*`, `SiNfuL_iPhone`, `Planet-iPhones Mods`) were
 repositories, are not Cydia's and are not included.
 
 Used by `core/sectionicons.js` (F126). Cydia's logo is not among them and must never be added.
+
+## iFizBox's own section icons (SVG)
+
+The 13 `*.svg` files here (Business, Finance, Food_and_Drink, Kids, Lifestyle, Magazines, Medical, News, Reference,
+Shopping, Sports, Travel, Weather) are not Cydia's: they are iFizBox's own, drawn for iFizBox in the style of Cydia's
+section icons (120×120). They cover the App Store genres Cydia has no icon for, and are used in every Style.

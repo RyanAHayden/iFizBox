@@ -10,14 +10,16 @@ test("F556: AltStore categories and App Store genres map to section icons", () =
   assert.equal(sectionIconName("Developer Tools"), "Development");
   assert.equal(sectionIconName("Social Networking"), "Social");
   assert.equal(sectionIconName("games"), "Games");
-  for (const g of ["Lifestyle", "Finance", "News"]) assert.equal(sectionIconName(g), null);
+  assert.equal(sectionIconName("Lifestyle"), "Lifestyle"); // F577: iFizBox's own icons
+  for (const g of ["Stickers", "Developer Edition"]) assert.equal(sectionIconName(g), null);
 });
 
 test("F556: the source's category first, then other sources, then the App Store's genre", () => {
   assert.equal(badgeCategory({ source: "games", listed: ["Apps (Social)"], genre: "Photo & Video" }), "Games");
   assert.equal(badgeCategory({ source: "other", listed: ["Apps (Games)"], genre: "Social Networking" }), "Games");
   assert.equal(badgeCategory({ listed: ["Apps (Other)"], genre: "Social Networking" }), "Social");
-  assert.equal(badgeCategory({ genre: "Lifestyle" }), null);
+  assert.equal(badgeCategory({ genre: "Lifestyle" }), "Lifestyle");
+  assert.equal(badgeCategory({ genre: "Stickers" }), null);
   assert.equal(badgeCategory({}), null);
   assert.equal(badgeUrl("Games"), "icons/sections/Games.png");
   assert.equal(badgeUrl(null), null);
