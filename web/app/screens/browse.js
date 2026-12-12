@@ -28,6 +28,7 @@ import { olderWatcher, olderLine } from "./storeage.js"; // F514
 import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
+import { showIcon } from "../icon-fade.js"; // F566
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { description, parseRelations, compareVersions, sameId } from "../core/apt.js";
 import { displayName, releaseDepiction } from "../core/sources.js";
@@ -424,8 +425,6 @@ function createRow() {
   const row = el("div", "pkg-row");
   const a = el("a", "cell-inner pkg");
   const { art, icon, img, badge } = createArt();
-  img.onload = () => { iconOk.add(img.dataset.url); img.classList.add("loaded"); art.classList.add("own"); };
-  img.onerror = () => { iconBad.add(img.dataset.url); img.removeAttribute("src"); badge.classList.contains("section") && (badge.hidden = true); };
   const text = el("span", "pkg-text");
   const top = el("span", "pkg-top");
   const compatEl = el("span", "compat-mark"); // F35: the check, X or ? (F17's text badge is on the package page)
@@ -468,11 +467,11 @@ function bindRow(row, item, route) {
   const src = iconSrc(item);
   // Icons only load once scrolling stops (idle), unless this one already loaded: a fling starts no fetches.
   if (src && iconOk.has(item.icon)) {
-    if (r.img.dataset.url !== item.icon) { r.img.dataset.url = item.icon; r.img.src = src; }
+    if (r.img.dataset.url !== item.icon) { r.img.dataset.url = item.icon; showRowIcon(r, src); }
     r.img.classList.add("loaded");
     r.art.classList.add("own");
   } else {
-    r.img.classList.remove("loaded");
+    r.img.classList.remove("loaded", "icon-fade");
     r.art.classList.remove("own");
     if (r.img.dataset.url) { r.img.removeAttribute("src"); delete r.img.dataset.url; }
   }
@@ -522,7 +521,16 @@ function loadIcon(row, item) {
   const src = iconSrc(item);
   if (!src || row._.img.dataset.url === item.icon) return;
   row._.img.dataset.url = item.icon;
-  row._.img.src = src;
+  showRowIcon(row._, src);
+}
+
+// F566: the row's own picture, hidden until decoded, then faded in (icon-fade.js); one shown before appears at once.
+function showRowIcon(r, src) {
+  const url = r.img.dataset.url;
+  showIcon(r.img, src, {
+    onShow: () => { iconOk.add(url); r.art.classList.add("own"); },
+    onFail: () => { iconBad.add(url); r.img.removeAttribute("src"); r.badge.classList.contains("section") && (r.badge.hidden = true); },
+  });
 }
 
 // A virtualised package list. `letters`: Cydia's A–Z headers (lists sorted by name; search results aren't).
@@ -2923,9 +2931,7 @@ export function iconBox(row, cls) {
     const img = el("img");
     img.alt = "";
     img.decoding = "async";
-    img.onload = () => img.classList.add("loaded");
-    img.onerror = () => img.remove();
-    img.src = src;
+    showIcon(img, src);
     box.append(img);
   }
   return box;

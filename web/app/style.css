@@ -584,3 +584,7 @@ html[data-style="ios5"] #sb5.sb5-ears { padding: 0 26px; align-items: flex-start
 #sb5.sb5-ears .sb5-side:last-child { margin-left: auto; }
 #sb5.sb5-ears .sb5-time { position: static; transform: none; order: -1; margin-right: 4px; }
 #sb5.sb5-ears .sb5-carrier, #sb5.sb5-ears .sb5-bars { display: none; }
+
+/* F566: an icon's picture fades in (opacity only) once decoded; web/app/icon-fade.js adds the class with "loaded".
+   A picture already shown gets "loaded" alone and appears at once. */
+img.icon-fade { transition: opacity 150ms linear; }
