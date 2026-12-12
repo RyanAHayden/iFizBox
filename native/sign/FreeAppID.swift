@@ -101,6 +101,15 @@ enum FreeAppID {
     }
     static let claims = Claims()
 
+    // iFizBox's own App ID under a free team: its bundle ID and the 10-character team ID.
+    static func isOwnAppID(_ appID: String) -> Bool {
+        let head = SignOptions.selfBundleID.lowercased() + "."
+        let id = appID.lowercased()
+        guard id.hasPrefix(head) else { return false }
+        let team = id.dropFirst(head.count)
+        return team.count == 10 && team.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+
     // The name of the other app that has `bundleID`, or nil when signing `originalID` as it replaces nothing else.
     // `own`: the running app's bundle ID (a computer install on a free Apple ID has the profile's). `claimed`: the
     // signed copies not installed yet (`claims`). `installed`: what iOS says; nil (it can't be asked: iOS 27) counts as
@@ -109,6 +118,9 @@ enum FreeAppID {
                        claimed: [SignedRecord] = [], installed: (String) -> Bool?) -> String? {
         if originalID == bundleID { return nil } // that app itself, signed again
         if own == bundleID { return originalID == SignOptions.selfBundleID ? nil : Brand.name }
+        // B606: a guest inside another app (LiveContainer) has that host's bundle ID as `own`, but the setup's profile
+        // is still iFizBox's App ID (<its bundle ID>.TEAMID): another app signed with it would replace iFizBox.
+        if isOwnAppID(bundleID), originalID != SignOptions.selfBundleID { return Brand.name }
         if let c = claimed.first(where: { $0.bundleID == bundleID && $0.originalBundleID != originalID }) { return c.shownName }
         guard let r = records.first(where: { $0.bundleID == bundleID }), r.originalBundleID != originalID,
               installed(bundleID) != false else { return nil }
