@@ -82,7 +82,7 @@ enum LocalVPN {
     }
     static func setVia(_ via: String) {
         UserDefaults.standard.set(via == "app" ? "app" : "builtin", forKey: viaKey)
-        log("connect through: \(routeName)")
+        log("Connecting through \(routeName)")
     }
 
     /// The keys of features this build no longer has: removed once at launch.
@@ -191,7 +191,7 @@ enum LocalVPN {
             }
         }
         guard Path.now().cellular else { return false }
-        log("on cellular before \(name) is on; path: \(Path.described())")
+        log("On cellular before \(name) is on")
         func hold(_ finishing: Bool) throws {
             try begin(finishing: finishing) { _ in
                 if cancelled() { throw IDevice.Failure(code: "cancelled", text: "Cancelled") } // while another install's start goes on
@@ -207,18 +207,18 @@ enum LocalVPN {
             lock.lock(); offWaits += on ? 1 : -1; lock.unlock()
         }
         defer { count(false) }
-        log("on cellular: reading the path again for \(Int(airplaneReread)) s; path: \(Path.described())")
+        log("On cellular: checking again for \(Int(airplaneReread)) s")
         var t0 = Date() // after begin: Wi-Fi can drop as the VPN starts
         var left: Date?
         var asked = false
         while true {
             if cancelled() {
-                log("the airplane wait was cancelled")
+                log("Airplane Mode wait cancelled")
                 throw IDevice.Failure(code: "cancelled", text: "Cancelled")
             }
             let now = Path.now()
             if now.wifi && !asked {
-                log("on Wi-Fi: no wait; path: \(Path.described())")
+                log("On Wi-Fi")
                 return false
             }
             // Cellular Installs is being opened (its verdict has its own limits): the VPN stays on, for iOS starts none once
@@ -226,7 +226,7 @@ enum LocalVPN {
             let running = CellularShortcut.running
             if running && asked { t0 = Date() }
             if now.cellular, !running, IDevice.AppFront.away >= awayGrace {
-                log("out of the app for \(Int(awayGrace)) s, still on cellular: the wait pauses")
+                log("Out of the app: wait paused")
                 count(false)
                 end()
                 held = false
@@ -241,17 +241,17 @@ enum LocalVPN {
             }
             if now.cellular { left = nil } else if left == nil { left = Date() }
             if let l = left, Date().timeIntervalSince(l) >= airplaneSettle {
-                log("off cellular after \(Int(Date().timeIntervalSince(t0))) s; path: \(Path.described())")
+                log("Off cellular after \(Int(Date().timeIntervalSince(t0))) s")
                 return asked
             }
             if now.cellular && !asked && Date().timeIntervalSince(t0) >= airplaneReread {
                 asked = true
-                log("on cellular: waiting for Wi-Fi or Airplane Mode; path: \(Path.described())")
+                log("Waiting for Wi-Fi or Airplane Mode")
                 count(true)
                 waiting()
             }
             if Date().timeIntervalSince(t0) > airplaneLimit {
-                log("no Airplane Mode in \(Int(airplaneLimit)) s")
+                log("No Airplane Mode in \(Int(airplaneLimit)) s")
                 throw IDevice.Failure(code: "airplane_timeout", text: "Airplane Mode wasn't turned on in \(Int(airplaneLimit / 60)) minutes, so nothing was installed")
             }
             Thread.sleep(forTimeInterval: 0.25)
@@ -282,7 +282,7 @@ enum LocalVPN {
     /// Before an install's first connect: blocking until the app is in front, when the VPN would have to start.
     static func waitForApp(cancelled: () -> Bool, paused: (Pause) -> Void) throws {
         guard inUse, mustWait() else { return } // F447: nothing of ours to start through LocalDevVPN
-        log("in the background: the install waits for the app to be opened")
+        log("In the background: waiting for the app")
         try pause(cancelled: cancelled, paused: paused)
     }
 
@@ -308,7 +308,7 @@ enum LocalVPN {
             if cancelled() { throw IDevice.Failure(code: "cancelled", text: "Cancelled") }
             Thread.sleep(forTimeInterval: 0.25)
         }
-        log("the app is in front: going on")
+        log("App is open: going on")
     }
 
     /// At launch and on coming back: nothing is going on and our tunnel is up (a killed or suspended app left it, or
@@ -336,7 +336,7 @@ enum LocalVPN {
         startLock.lock()
         defer { startLock.unlock() }
         guard idle(), ![.disconnected, .invalid].contains(m.connection.status) else { return }
-        takeDown(m) { log("off (\(why)); the configuration stays") }
+        takeDown(m) { log("VPN off (\(why))") }
     }
 
     /// Blocking, under startLock: `m`'s tunnel stopped, until iOS says it is off (downWait at most). Nothing when it is.
@@ -358,7 +358,7 @@ enum LocalVPN {
     static var restore: Bool { UserDefaults.standard.bool(forKey: restoreKey) }
     static func setRestore(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: restoreKey)
-        log("Restore My VPN turned \(on ? "on" : "off")")
+        log("Restore My VPN \(on ? "on" : "off")")
         if !on { RestoreBack.forget() }
     }
 
@@ -463,7 +463,7 @@ enum LocalVPN {
                 m.localizedDescription = name
                 m.isOnDemandEnabled = false
                 m.isEnabled = true
-                log(found == nil ? "saving a new configuration (iOS asks to allow it)" : "enabling the configuration")
+                log(found == nil ? "Saving the VPN configuration" : "Enabling the VPN configuration")
                 var stale = false // written before done() signals the wait
                 do {
                     let _: Bool? = try wait("saving the VPN configuration", saveLimit, refusable: found == nil) { done in
@@ -479,7 +479,7 @@ enum LocalVPN {
                 } catch {
                     guard stale, !retried else { throw error }
                     retried = true
-                    log("the configuration was stale: loading it again")
+                    log("Loading the VPN configuration again")
                     continue
                 }
             }
@@ -536,7 +536,7 @@ enum LocalVPN {
         var waited: TimeInterval = 0 // awake: a suspended app doesn't count
         while true {
             while !finishing && mustWait() {
-                if waited == 0 { log("in the background: \(name) waits for the app to be opened") }
+                if waited == 0 { log("In the background: waiting for the app") }
                 guard waited < awayLimit else { throw IDevice.Failure(code: "vpn_failed", text: "\(name) starts only while \(Brand.name) is open") }
                 try step("waiting for \(Brand.name)")
                 Thread.sleep(forTimeInterval: 0.25)
@@ -560,18 +560,18 @@ enum LocalVPN {
     /// throws to cancel.
     private static func waitForNetwork(_ step: (String) throws -> Void) throws -> Bool {
         if Path.online() || connectedNow() { return true }
-        log("no network: waiting up to \(Int(networkWait)) s for one; path: \(Path.described())")
+        log("No network: waiting up to \(Int(networkWait)) s")
         var waited: TimeInterval = 0
         while waited < networkWait {
             try step("waiting for a network")
             Thread.sleep(forTimeInterval: 0.25)
             waited += 0.25
             if Path.online() {
-                log("a network after \(String(format: "%.1f", waited)) s; path: \(Path.described())")
+                log("Network after \(String(format: "%.1f", waited)) s")
                 return true
             }
         }
-        log("no network in \(Int(networkWait)) s")
+        log("No network in \(Int(networkWait)) s")
         return false
     }
 
@@ -601,7 +601,7 @@ enum LocalVPN {
                 if routeUp(wait: 1) { return nil }
                 // B574: iOS says connected but our tunnel interface isn't there: 10.7.0.1 would go out the default route
                 // (cellular turns it down at once). Take it down and start fresh.
-                log("\(name) says connected but has no tunnel interface; up tunnels: \(tunnelList(tunnelAddresses())): starting it again")
+                log("Starting the VPN again")
                 takeDown(m)
             }
             try step("turning on \(name)")
@@ -618,17 +618,17 @@ enum LocalVPN {
             let took = String(format: "%.2f", Date().timeIntervalSince(t0))
             if stall == nil, !routeUp(wait: routeWait) {
                 // B574: connected, yet no route to 10.7.0.1 on the phone: the connect after it would be refused
-                log("connected but no tunnel interface after \(Int(routeWait)) s (status \(conn.status.rawValue)); up tunnels: \(tunnelList(tunnelAddresses()))")
+                log("No tunnel after \(Int(routeWait)) s")
                 return .timeout
             }
             if let s = stall {
-                log("start \(attempt) \(s.rawValue): \(stateOf(conn.status).rawValue) (status \(conn.status.rawValue)) after \(took) s; enabled \(m.isEnabled)")
+                log("Start \(attempt): \(stateOf(conn.status).rawValue) after \(took) s")
             } else {
-                log("on in \(took) s\(attempt > 1 ? " (start \(attempt))" : "")")
+                log("VPN on in \(took) s\(attempt > 1 ? " (start \(attempt))" : "")")
             }
             return stall
         }, again: { stall in
-            log("\(name) \(stall.rawValue); path: \(Path.described()); up tunnels: \(tunnelList(tunnelAddresses()))")
+            log("\(name) \(stall.rawValue)")
             guard finishing || !mustWait() else { return false } // B423: no start once the app was left
             try step("turning on \(name) again")
             if m.connection.status == .connected { return true } // since: the next read finds it
@@ -672,7 +672,7 @@ enum LocalVPN {
         lock.lock(); holds += 1; stopGen += 1; lock.unlock()
         beat()
         let tunnels = tunnelAddresses() // read before up() takes another VPN's place
-        log("on; up tunnels: \(tunnelList(tunnels))")
+        log("VPN on")
         do { try up(finishing: finishing, step) } catch {
             end()
             throw error
@@ -711,7 +711,7 @@ enum LocalVPN {
         guard idle else { return }
         // B423: under a background task, so an app that iOS suspends meanwhile still takes it down
         let task = BackgroundHold("\(name) off") { stopNow() } // cut short: now, off the main thread
-        if cancelled { log("the install was cancelled: off now") }
+        if cancelled { log("Install cancelled: VPN off") }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + RestoreDue.offAfter(linger: linger, cancelled: cancelled)) {
             stopNow(gen: gen)
             task.end()

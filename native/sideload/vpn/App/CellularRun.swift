@@ -51,7 +51,7 @@ enum CellularRun {
         guard LocalVPN.connectedNow() else { return ("vpn_off", nil, nil) }
         lock.lock(); let atLaunch = launching; lock.unlock()
         guard !atLaunch, CellularShortcut.begin(.run, vpnUp: true) else { return ("busy", nil, nil) }
-        log("run begins; path: \(LocalVPN.Path.described())")
+        log("Run starts")
         CellularShortcut.releaseIfNone() // the last install ended meanwhile
         owed = true
         let verdict = CellularShortcutBridge.drive(.run) { r, s in
@@ -59,7 +59,7 @@ enum CellularRun {
         }
         guard case .failed(let code, let text) = verdict else {
             owed = false
-            log("run over: \(CellularShortcut.report?.turns ?? 0) turns; path: \(LocalVPN.Path.described())")
+            log("Run over")
             return (nil, nil, nil)
         }
         log("run failed: \(code)\(text.map { " (\($0))" } ?? "")")
@@ -87,7 +87,7 @@ enum CellularRun {
 
     private static func launched() {
         guard owed, CellularShortcutBridge.available else { return }
-        log("the app ended during a run")
+        log("App ended during a run")
         lock.lock(); launching = true; lock.unlock()
         DispatchQueue.global(qos: .utility).async(group: launch) {
             let o = putBack()
@@ -100,7 +100,7 @@ enum CellularRun {
     private static func putBack() -> String? {
         func nothing() -> Bool {
             guard dataOn() else { return false }
-            log("cellular data is on: nothing to put back")
+            log("Cellular data is on")
             return true
         }
         if nothing() { return nil }
@@ -117,7 +117,7 @@ enum CellularRun {
             CellularShortcut.verdict(r, elapsed: s.elapsed, front: s.front, said: s.said)
         }
         guard case .failed(let code, let text) = verdict else {
-            log("cellular data put back")
+            log("Cellular data put back")
             return "on"
         }
         _ = CellularShortcut.giveUp()
