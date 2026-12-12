@@ -237,11 +237,12 @@ body { color: var(--text); background: #000; }
   --bar-btn-pressed: linear-gradient(#8b97af, #283e6b);
   /* Tab bar: "Tab bar" */
   --tabbar:
-    linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,.7)) top / 100% 1px no-repeat,          /* top dark highlight */
-    linear-gradient(rgba(255,255,255,.1), rgba(255,255,255,.1)) 0 1px / 100% 1px no-repeat, /* top highlight */
-    linear-gradient(#2f2f2f, #151515 49.5%, #000 49.5%) 0 1px / 100% 48px no-repeat, /* background */
-    #000;
-  --tabbar-shadow: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.18)); /* 2.5px above, black at 18% */
+    linear-gradient(#000, #000) top / 100% 2.5px no-repeat,                              /* black edge (4S: 5 px at 2x) */
+    linear-gradient(#1c1c1c, #1c1c1c) 0 2.5px / 100% 1px no-repeat,                      /* dark line under it */
+    linear-gradient(#565656 0 25%, #444 0 50%, #303030 0 75%, #2f2f2f 0) 0 3.5px / 100% 2px no-repeat, /* highlight fading into the body: 86, 68, 48, 47 */
+    linear-gradient(#2e2e2e, #252525) 0 5.5px / 100% 22.5px no-repeat,                   /* body: 46 down to 37, no split */
+    #252525;
+  --tabbar-shadow: none; /* the 4S page ends clean at the bar: no soft shadow above it */
   --tab-text: #a8a8a8;
   --tab-text-active: #fff;
   /* The chosen tab's spotlight: the 4S's UIButtonBarSelectedIndicator, #b9b9b9 at 20% with 3pt corners whose
