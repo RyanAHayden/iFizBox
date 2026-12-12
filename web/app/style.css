@@ -563,6 +563,9 @@ html.has-reload :is(.page-body, .sheet-scroll, .search-results, .progress-scroll
 /* F504: a package with an update: the gear Modify icon button left of the blue Upgrade (white glyph, as Share) */
 .bar-button.modify-icon-button { min-width: 43px; width: 43px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .bar-button.modify-icon-button::before { content: ""; width: 20px; height: 20px; filter: var(--bar-glyph-emboss); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff'%3E%3Ccircle cx='10' cy='10' r='7.2' stroke-width='3.4' stroke-dasharray='2.83 2.83'/%3E%3Ccircle cx='10' cy='10' r='4.6' stroke-width='3.6'/%3E%3C/svg%3E") center / 20px no-repeat; }
+/* The iOS 5 era (ios5.css): Cydia 1.1.6's Home spotlights, wider than the glyph box (80x78 px at 2x: 40x39 pt) and
+   centred on it. */
+html[data-style="ios5"] .tab[data-tab="home"] .tab-icon::before { width: 40px; height: 39px; margin: -6px 0 -5px -6px; }
 /* F566: an icon's picture fades in (opacity only) once decoded; web/app/icon-fade.js adds the class with "loaded".
    A picture already shown gets "loaded" alone and appears at once. */
 img.icon-fade { transition: opacity 150ms linear; }
