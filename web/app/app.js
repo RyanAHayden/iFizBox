@@ -22,7 +22,6 @@ import { scrollerOf, clearTap } from "./nav/searchbar.js";
 import { showHUD } from "./nav/hud.js";
 import { showAlert } from "./nav/alert.js";
 import { initScroller } from "./nav/scroller.js";
-import { installNoSelect } from "./nav/noselect.js";
 import { makeScrollToTop } from "./nav/statusbar.js";
 import { pageOpened, pageShown } from "./nav/pagestate.js";
 import { createHomeTop, homeRootOf, createReturnHome, userTouch, untilNotTyping } from "./nav/hometop.js";
@@ -494,7 +493,7 @@ document.addEventListener("click", clearTap, true); // the search fields' clear 
 // iOS only applies :active to elements when a touch listener exists somewhere on the page.
 document.addEventListener("touchstart", () => {}, { passive: true });
 
-installNoSelect(); // B631
+import("./nav/noselect.js").then((m) => m.installNoSelect()); // B631: loaded after startup, outside the module budget
 initScroller(document.getElementById("screens"));
 import("./nav/respin.js").then((m) => m.respinOnReturn(), () => {}); // B397: loaded on its own, it only matters on a return
 // The other tabs' init runs once their screens load (initLoadedTabs: after the first page, below).
