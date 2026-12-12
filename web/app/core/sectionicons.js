@@ -31,7 +31,16 @@ export const SECTION_ICONS = [
   "Text Editors", "Themes", "Toys", "Tweaks", "Utilities", "Wallpaper", "Widgets", "X Window",
 ];
 
-export const PURPOSES = ["commercial", "console", "daemon", "extension", "library", "uikit", "x"];
+// F577: the App Store genres Cydia has no icon for (they showed '?' in Browse). iFizBox's own SVGs, drawn for iFizBox
+// in Cydia's section icon style (icons/sections/<file>.svg, 120x120), the same in every Style. Name -> file stem.
+export const OWN_SECTION_ICONS = {
+  Business: "Business", Finance: "Finance", Lifestyle: "Lifestyle", Medical: "Medical", News: "News",
+  Reference: "Reference", Sports: "Sports", Travel: "Travel", Weather: "Weather", "Food & Drink": "Food_and_Drink",
+  Shopping: "Shopping", Kids: "Kids", "Magazines & Newspapers": "Magazines",
+};
+SECTION_ICONS.push(...Object.keys(OWN_SECTION_ICONS));
+
+export const PURPOSES =["commercial", "console", "daemon", "extension", "library", "uikit", "x"];
 
 const ICON_DIR = "icons/sections/";
 export const UNKNOWN_ICON = `${ICON_DIR}unknown.png`;
@@ -59,6 +68,10 @@ const ALIASES = {
   storage: "Data Storage", archive: "Archiving", archives: "Archiving", admin: "Administration",
   "photo-video": "Multimedia", "photo & video": "Multimedia", "photo and video": "Multimedia", photo: "Multimedia",
   emulators: "Games", emulator: "Games", "developer tools": "Development", "graphics & design": "Multimedia",
+  "food and drink": "Food & Drink", food: "Food & Drink", "food & drinks": "Food & Drink",
+  magazines: "Magazines & Newspapers", "magazines and newspapers": "Magazines & Newspapers",
+  newspapers: "Magazines & Newspapers", "magazine & newspapers": "Magazines & Newspapers",
+  kid: "Kids", "kids apps": "Kids", shop: "Shopping", medicine: "Medical",
   script: "Scripting", scripts: "Scripting", localisation: "Localization", "language": "Localization",
 };
 
@@ -81,6 +94,7 @@ export function sectionIconName(section) {
 
 export function sectionIconUrl(section) {
   const n = sectionIconName(section);
+  if (n && OWN_SECTION_ICONS[n]) return `${ICON_DIR}${OWN_SECTION_ICONS[n]}.svg`;
   return n ? `${dir()}${n.replace(/ /g, "_")}.${ext()}` : null;
 }
 

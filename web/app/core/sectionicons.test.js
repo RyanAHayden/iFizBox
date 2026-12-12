@@ -10,7 +10,7 @@ import {
 const APP = fileURLToPath(new URL("../", import.meta.url));
 
 test("every section icon, purpose badge and unknown.png is in icons/sections/", () => {
-  assert.equal(SECTION_ICONS.length, 39);
+  assert.equal(SECTION_ICONS.length, 39 + 13); // Cydia's 39 + F577's 13 App Store genres
   for (const n of SECTION_ICONS) assert.ok(existsSync(APP + sectionIconUrl(n)), n);
   for (const p of PURPOSES) assert.ok(existsSync(APP + purposeBadgeUrl(p)), p);
   assert.ok(existsSync(APP + UNKNOWN_ICON));
@@ -96,4 +96,25 @@ test("catalog rows carry the purpose tag for the badge", () => {
   const rows = c.list("k", "*");
   assert.equal(rows.find((r) => r.id === "a.tweak").purpose, "extension");
   assert.equal(rows.find((r) => r.id === "b.plain").purpose, null);
+});
+
+test("F577: the App Store genres Cydia has no icon for map to iFizBox's own SVGs, in every Style", () => {
+  const cases = {
+    Business: "Business", Finance: "Finance", Lifestyle: "Lifestyle", Medical: "Medical", News: "News",
+    Reference: "Reference", Sports: "Sports", Travel: "Travel", Weather: "Weather", Shopping: "Shopping", Kids: "Kids",
+    "Food & Drink": "Food_and_Drink", "Magazines & Newspapers": "Magazines",
+    "Apps (Food & Drink)": "Food_and_Drink", "food and drink": "Food_and_Drink", "Magazines and Newspapers": "Magazines",
+  };
+  for (const [section, file] of Object.entries(cases)) {
+    assert.equal(sectionIconUrl(section), `icons/sections/${file}.svg`, section);
+    assert.ok(existsSync(`${APP}icons/sections/${file}.svg`), file);
+  }
+  assert.equal(packageIcon({ section: "Travel" }).fallback, "icons/sections/Travel.svg");
+  assert.equal(packageIcon({ section: "News", icon: "https://r.test/i.png" }).badge, "icons/sections/News.svg");
+  const prev = globalThis.document;
+  globalThis.document = { documentElement: { getAttribute: () => "ios5" } };
+  try {
+    assert.equal(sectionIconUrl("Weather"), "icons/sections/Weather.svg");
+    assert.equal(sectionIconUrl("Games"), "icons/sections/ios5/Games.svg");
+  } finally { globalThis.document = prev; }
 });

@@ -7,7 +7,7 @@ test("F556: OpenTennis gets Games from the source, Facebook Social from the App 
   const asked = [];
   const got = await badgeCategories([{ bundleId: "io.github.fizl0.hst" }, { bundleId: "com.facebook.Facebook" }, { bundleId: "com.x.news" }], {
     sources: async () => new Map([["io.github.fizl0.hst", ["Apps (Games)"]]]),
-    store: async (ids) => { asked.push(ids); return { "com.facebook.facebook": [4, 9, "Facebook", "1", "Social Networking"], "com.x.news": [0, 0, "N", "1", "News"] }; },
+    store: async (ids) => { asked.push(ids); return { "com.facebook.facebook": [4, 9, "Facebook", "1", "Social Networking"], "com.x.news": [0, 0, "N", "1", "Stickers"] }; },
   });
   assert.equal(got.get("io.github.fizl0.hst"), "Games");
   assert.equal(got.get("com.facebook.facebook"), "Social");
