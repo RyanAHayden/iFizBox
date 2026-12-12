@@ -213,13 +213,26 @@ export function mergeCategories(rows, { jailbroken = true } = {}) {
 // name (it shows with the unknown icon), so no package or app drops out. `genres`: { bundle ID, lower case: App Store
 // genre } for apps whose source gives no category; the source's own category wins.
 const EMULATED_SECTIONS = new Set(["Games", "Utilities", "Entertainment"]);
-export function browseSection(row, genres = null) {
+// B647: { bundle ID, lower case: the first real category any copy of the app has } over `rows`: an app with a category
+// anywhere is never also listed under No Section.
+export function knownSections(rows) {
+  const known = new Map();
+  for (const r of rows) {
+    const b = String(r?.bundle ?? "").toLowerCase();
+    const s = sectionName(r?.section);
+    if (b && !known.has(b) && s !== NO_SECTION && !/^apps \(no section\)$/i.test(s)) known.set(b, s);
+  }
+  return known;
+}
+export function browseSection(row, genres = null, known = null) {
   const raw = sectionName(row?.section);
   let section = raw;
   if (/^apps \(no section\)$/i.test(raw)) {
-    const g = genres?.[String(row?.bundle ?? "").toLowerCase()];
+    // B647: another copy of the app (same bundle ID, from another source) has a category: this one is listed there too.
+    const other = known?.get(String(row?.bundle ?? "").toLowerCase());
+    const g = other ?? genres?.[String(row?.bundle ?? "").toLowerCase()];
     if (!g) return NO_SECTION;
-    section = `Apps (${g})`;
+    section = other ? other : `Apps (${g})`;
   } else if (raw === NO_SECTION) return NO_SECTION;
   let name = sectionIconName(section);
   if (!name) {
@@ -235,8 +248,9 @@ export function browseSection(row, genres = null) {
 // Themes and Tweaks are left out unless `jailbroken`.
 export function mergeSections(rows, { jailbroken = true, genres = null } = {}) {
   const counts = new Map();
+  const known = knownSections(rows);
   for (const r of rows) {
-    const c = browseSection(r, genres);
+    const c = browseSection(r, genres, known);
     counts.set(c, (counts.get(c) ?? 0) + 1);
   }
   const rank = (n) => (n === NO_SECTION ? 2 : SECTION_ICONS.includes(n) ? 0 : 1);
@@ -1076,12 +1090,14 @@ export function createCatalog() {
 
   function browse(category, genres = null) {
     if (appsOnly && JAILBREAK_CATEGORIES.has(category)) return [];
-    return visibleOf(ALL).filter((r) => browseSection(r, genres) === category).map(slim);
+    const rows = visibleOf(ALL), known = knownSections(rows);
+    return rows.filter((r) => browseSection(r, genres, known) === category).map(slim);
   }
 
   // B629: the bundle IDs of the apps whose source gives no category, for the App Store's genre.
   function noSectionBundles() {
-    return [...new Set(visibleOf(ALL).filter((r) => r.bundle && browseSection(r) === NO_SECTION).map((r) => r.bundle.toLowerCase()))];
+    const rows = visibleOf(ALL), known = knownSections(rows);
+    return [...new Set(rows.filter((r) => r.bundle && browseSection(r, null, known) === NO_SECTION).map((r) => r.bundle.toLowerCase()))];
   }
 
   // The date popular() and refine()'s newest rank by: the candidate's AltStore version date; APT has none.

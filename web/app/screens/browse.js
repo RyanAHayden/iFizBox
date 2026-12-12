@@ -15,6 +15,7 @@ import { grouped, placeholder, el, segments, note, buttonZone } from "../nav/ui.
 import { createVList, withLetterHeaders } from "../nav/vlist.js";
 import { createSectionIndex } from "../nav/sectionindex.js";
 import { KEYS } from "../core/storagekeys.js";
+import { shownSection } from "../core/altparse.js";
 import { onPageOpen, onPageShow } from "../nav/pagestate.js";
 import { searchBar, pinned } from "../nav/searchbar.js"; // F426c
 import { listScope, refineOptions, byName, listNote } from "./listfilter.js";
@@ -2962,7 +2963,7 @@ function pkgCell(row, href) {
   a.href = href;
   a.append(iconBox(row, "cell-icon"));
   const text = el("span", "cell-text");
-  text.append(el("span", "cell-label", row.name), el("span", "cell-subtitle", row.short || row.section || ""));
+  text.append(el("span", "cell-label", row.name), el("span", "cell-subtitle", row.short || (row.section ? shownSection(row.section) : "")));
   a.append(text);
   li.append(a);
   return li;
@@ -3011,7 +3012,7 @@ export function heroCard(row, { jailbroken = true, href = null } = {}) {
     card.style.setProperty("--hero-b", b);
     card.append(iconBox(row, "browse-hero-icon"));
     words.append(el("span", "browse-hero-name", row.name), el("span", "browse-hero-desc", row.short || ""));
-    foot.append(el("span", "browse-hero-meta", [row.author, row.section].filter(Boolean).join(" · ")), el("span", "store-btn", storeLabel(row)));
+    foot.append(el("span", "browse-hero-meta", [row.author, row.section && shownSection(row.section)].filter(Boolean).join(" · ")), el("span", "store-btn", storeLabel(row)));
   } else {
     card.append(el("span", "browse-hero-icon ph-box"));
     words.append(el("span", "ph-bar ph-w60"), el("span", "ph-bar ph-sub ph-w70"));
