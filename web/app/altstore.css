@@ -30,6 +30,9 @@
   --alt-icon-shadow: 0 1px 2px rgba(0,0,0,.4);
   --alt-name-emboss: 0 -1px 0 rgba(0,0,0,.4);
   --alt-glyph-emboss: drop-shadow(0 -1px 0 rgba(0,0,0,.45)); /* the nav bar toggles' glyphs */
+  /* the Installed mark, outline and filled: white, the emboss drawn in (a filter here rendered soft on the phone) */
+  --alt-mark-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg opacity='.45' transform='translate(0 -1)'%3E%3Ccircle cx='10' cy='10' r='8.17' fill='none' stroke='%23000' stroke-width='1.61'/%3E%3Cpath d='M6.01 10.29L8.76 13.04L14.09 7.15' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/g%3E%3Ccircle cx='10' cy='10' r='8.17' fill='none' stroke='%23fff' stroke-width='1.61'/%3E%3Cpath d='M6.01 10.29L8.76 13.04L14.09 7.15' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --alt-mark-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg opacity='.45' transform='translate(0 -1)'%3E%3Cpath d='M10 1.07A8.93 8.93 0 1 1 10 18.93A8.93 8.93 0 1 1 10 1.07ZM5.27 11.02L8.03 13.78A1.04 1.04 0 0 0 9.54 13.74L14.86 7.85A1.04 1.04 0 0 0 13.31 6.45L8.73 11.52L6.75 9.55A1.04 1.04 0 0 0 5.27 11.02Z' fill='%23000' fill-rule='evenodd'/%3E%3C/g%3E%3Cpath d='M10 1.07A8.93 8.93 0 1 1 10 18.93A8.93 8.93 0 1 1 10 1.07ZM5.27 11.02L8.03 13.78A1.04 1.04 0 0 0 9.54 13.74L14.86 7.85A1.04 1.04 0 0 0 13.31 6.45L8.73 11.52L6.75 9.55A1.04 1.04 0 0 0 5.27 11.02Z' fill='%23fff' fill-rule='evenodd'/%3E%3C/svg%3E");
   /* the kit's "Button (Gloss Blue)" on an alert, and pressed */
   --alert-btn-blue-edge: #1f3f86;
   --alert-btn-blue: linear-gradient(#79a1f3, #3b71e1 49%, #215fdd 51%, #2361dd);
@@ -88,7 +91,7 @@ html[data-theme="dark"] .perm-more .cell-label { color: var(--dk-link); }
    checkmark, white on a dark shadow 1pt up. Outline: not installed (a tap marks it); filled with the check cut out:
    installed (a tap forgets it). */
 .bar-button.bar-icon.mark-toggle { min-width: 34px; width: 34px; }
-.bar-button.mark-toggle::before { width: 19px; height: 19px; }
+.bar-button.mark-toggle::before { width: 20px; height: 20px; }
 
 /* F242a: the jailbreak app page's queue toggle in the same place (screens/altstore.js queueToggle): the same narrow
    bordered bar button holding UIKit's Add glyph (UIButtonBarPlus: a 16x17pt plus, 4pt bars) while the app isn't
@@ -98,12 +101,15 @@ html[data-theme="dark"] .perm-more .cell-label { color: var(--dk-link); }
 .bar-button.queue-toggle.is-queued::before { width: 17px; }
 
 /* ==== look-only { ==== the Installed and queue toggles' glyphs */
+/* B598: the Installed mark stays sharp at 3x: a 20px box (a whole-pixel offset in the 34px button, one SVG unit to a
+   pixel), no CSS filter (the emboss is drawn in the SVG) and no SVG <mask> (the check is cut out of the disc by an
+   even-odd path), in every era's copy too. */
 .bar-button.mark-toggle::before {
-  content: ""; filter: var(--alt-glyph-emboss);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.6' fill='none' stroke='%23fff' stroke-width='1.7'/%3E%3Cpath d='M5.8 10.3l2.9 2.9 5.6-6.2' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 19px 19px no-repeat;
+  content: "";
+  background: var(--alt-mark-off) center / 20px 20px no-repeat;
 }
 .bar-button.mark-toggle.is-marked::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cmask id='m'%3E%3Crect width='20' height='20' fill='%23fff'/%3E%3Cpath d='M5.8 10.3l2.9 2.9 5.6-6.2' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Ccircle cx='10' cy='10' r='9.4' fill='%23fff' mask='url(%23m)'/%3E%3C/svg%3E");
+  background-image: var(--alt-mark-on);
 }
 .bar-button.queue-toggle::before {
   content: ""; filter: var(--alt-glyph-emboss);

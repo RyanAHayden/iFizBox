@@ -73,7 +73,7 @@ import { showAlert } from "../nav/alert.js";
 import { detectMode } from "../core/settings.js";
 import { apps, appRows, appUpgrades, removeInstall, onAppsChange, MODES, MODE_LABEL, TYPES, modeRows, typeRows, queryRows,
   dayHeaders, dayLabel, markedRows, manageKinds, manageable, presetIds, selectSheet, selectLabel, manageCounts, manageSummary,
-  manageToolbar, pruneSelection, SELECT } from "../core/installed.js";
+  manageToolbar, pruneSelection, SELECT, DESELECT, wishManageSummary, wishManageToolbar, wishSelectLabel } from "../core/installed.js";
 import { signedAppsNamed } from "../core/installed.js"; // B150
 import { recordInstall, unrecordedSigned, sourceRecordFor } from "../core/installed.js"; // B156
 import { creditedRecords, recreditedRecords, urlCredit, recordWithCredit } from "../core/installed.js"; // B247
@@ -257,7 +257,7 @@ export function pageKind(route, mode = detectMode()) {
 // B43: a page pushed onto the stack opens on its defaults (nav/pagestate.js): the apps and dpkg pages get a new view
 // each (C25, above); the Wish List opens out of Edit. A tab root is built once, so Installed's own root keeps its
 // choice; Back rebuilds nothing, so a page below keeps what it showed.
-onPageOpen((r) => r.tab === "installed" && pageKind(r) === "wishlist", () => { wishView.editing = false; });
+onPageOpen((r) => r.tab === "installed" && pageKind(r) === "wishlist", () => { if (wishView.managing) setManaging(false, wishView); });
 // The views nav() made last (the page drawn last of each kind), for tests.
 export const pageStates = () => ({ apps: latest.apps, dpkg: latest.dpkg, wish: wishView });
 // Every live apps list or dpkg list view (C25).
@@ -280,7 +280,7 @@ export function init(ctx) {
   catalog.onLoaded(() => fillRecordPages()); // B417
   // F125/F147: the count on the Wish List button, and the Wish List page, follow the list (the package page's sheet, a Delete).
   browse.wishlist().onChange(() => {
-    if (wishView.body) loadWish();
+    if (wishView.body && !wishView.own) loadWish(); // B597: our own removal slid the row off already
     updateWishButton();
   });
   // F134: Settings > Signing > Show Expiry Dates puts the pills back or takes them away.
@@ -340,7 +340,9 @@ const ROUTES = [
   { match: "app", nav: (route) => installedAppNav(route), render: (body, route, ctx) => { renderInstalledApp(body, route, ctx); } },
   { match: "wishlist",
     nav: () => ({ title: "Wish List", style: "plain",
-      right: { label: wishView.editing ? "Done" : "Edit", onClick: (e) => setWishEditing(!wishView.editing, e.currentTarget) } }),
+      // F526: Installed's Manage (circles, grey line, bottom Delete), not an Edit of its own; a swipe still removes one.
+      right: { label: wishView.managing ? "Done" : "Manage", onClick: () => setManaging(!wishView.managing, wishView),
+        ref: (b) => { wishView.right = b; b.classList.add("manage-button"); b.classList.toggle("done", wishView.managing); } } }),
     render: (body, route) => {
       wishView.body = body;
       wishView.route = route;
@@ -1655,27 +1657,29 @@ export function pickMode(m, view = latest.apps) {
 // slide in or out, the grey line and the toolbar come or go. Off drops the selection. One page manages at a time (the
 // toolbar is the app's): turning it on ends it on any other.
 export function setManaging(on, view = latest.apps) {
-  if (!recordsApps()) return;
-  if (on) for (const v of appsLive()) if (v !== view && v.managing) setManaging(false, v);
+  if (view !== wishView && !recordsApps()) return; // F526: the Wish List manages in every mode
+  if (on) for (const v of manageViews()) if (v !== view && v.managing) setManaging(false, v);
   view.managing = Boolean(on);
   if (!on) view.selected = new Set();
   view.hash = on ? globalThis.location?.hash ?? null : null; // the page it was turned on over (rootShown)
   if (on) manageBar.owner = view;
   else if (manageBar.owner === view) manageBar.owner = null;
   if (typeof document === "undefined") return;
-  for (const li of view.body?.querySelectorAll(".installed-app.armed") ?? []) li.classList.remove("armed");
+  for (const li of view.body?.querySelectorAll(".installed-app.armed, .wish-row.armed") ?? []) li.classList.remove("armed");
   const b = view.right;
   if (b) { b.textContent = on ? "Done" : "Manage"; b.classList.toggle("done", Boolean(on)); }
-  const ul = appListOf(view);
+  if (view === wishView) wishSelectSlot(on);
+  const ul = view === wishView ? view.list?.el ?? null : appListOf(view);
   ul?.classList.toggle("managing", Boolean(on));
   if (on && ul && !view.summary) {
     const line = manageSummaryLine(view);
     ul.before(line);
-    view.tail.unshift(line);
+    view.tail?.unshift(line);
   }
   if (!on) { view.summary?.remove(); view.summary = null; }
   for (const li of view.body?.querySelectorAll(".install-ipas-row") ?? []) li.hidden = Boolean(on); // F269
   syncManage(view);
+  if (view === wishView) return;
   import("./queue.js").then((q) => q.setAppChromeManaging(on), () => {}); // B81: Manage on hides Queue
 }
 
@@ -1702,7 +1706,7 @@ export async function selectButton({ view = latest.apps, sheet = showActionSheet
 // The grey line over a managing page's list (drawAppList draws it again with the list, so the view keeps the newest).
 function manageSummaryLine(view) {
   const p = Object.assign(document.createElement("p"), { className: "manage-summary" });
-  p.textContent = manageSummary(view.manageRows, view.selected);
+  p.textContent = view === wishView ? wishManageSummary(view.rows, view.selected) : manageSummary(view.manageRows, view.selected);
   view.summary = p;
   return p;
 }
@@ -1719,28 +1723,33 @@ function installIpasNote(route, before, after, cls) {
 function rootShown(view) {
   if (!view?.body?.isConnected || typeof location === "undefined") return false;
   const r = mounted(parse(location.hash));
+  if (view === wishView) return location.hash === view.hash && r.tab === "installed" && pageKind(r) === "wishlist";
   return location.hash === view.hash && r.tab === "installed" && isRoot(r) && pageKind(r) === "apps";
 }
 
 // The picked circles, the grey line, Select…/Deselect and the toolbar's counts, from `view`.
 function syncManage(appView = latest.apps) {
   if (typeof document === "undefined" || !appView.body) return;
+  const wish = appView === wishView; // F526: the Wish List page, its rows are packages (only Delete)
   for (const li of appView.body.querySelectorAll(".manage-row") ?? []) {
-    const picked = appView.managing && appView.selected.has(li._app?.id);
+    const picked = appView.managing && appView.selected.has(wish ? li._item?.id : li._app?.id);
     li.classList.toggle("picked", picked);
     li.querySelector(".cell-inner")?.setAttribute("aria-selected", String(picked));
   }
-  if (appView.summary) appView.summary.textContent = manageSummary(appView.manageRows, appView.selected);
-  updateWishButton(appView);
+  if (appView.summary) appView.summary.textContent = wish ? wishManageSummary(appView.rows, appView.selected) : manageSummary(appView.manageRows, appView.selected);
+  if (wish) wishSelectSlot(appView.managing); else updateWishButton(appView);
   if (manageBar.owner && manageBar.owner !== appView) return; // the toolbar is another page's
-  const show = appView.managing && recordsApps() && rootShown(appView);
+  const show = appView.managing && (wish || recordsApps()) && rootShown(appView);
   if (!show && !manageBar.toolbar) return;
   const t = manageToolbarEl();
   if (show) {
-    const specs = manageToolbar(manageCounts(appView.manageRows, appView.selected));
+    const specs = wish ? wishManageToolbar(wishPicked(appView).length, { install: wishCanInstall() }) : manageToolbar(manageCounts(appView.manageRows, appView.selected));
+    t.buttons.update.hidden = wish;
+    t.buttons.resign.hidden = wish && !wishCanInstall(); // F530: in the Wish List the blue button is Install
     for (const s of specs) {
-      t.buttons[s.kind].textContent = s.label;
-      t.buttons[s.kind].disabled = s.disabled;
+      const b = t.buttons[wish && s.kind === "install" ? "resign" : s.kind];
+      b.textContent = s.label;
+      b.disabled = s.disabled;
     }
     if (!t.el.isConnected) document.body.append(t.el);
     requestAnimationFrame(() => requestAnimationFrame(() => { if (appView.managing) t.el.classList.add("shown"); }));
@@ -1765,7 +1774,7 @@ function manageToolbarEl() {
 
 // Leaving the root (another tab, a pushed page) ends Manage, so the toolbar never shows over another page.
 if (typeof window !== "undefined") {
-  window.addEventListener("hashchange", () => { for (const v of appsLive()) if (v.managing && !rootShown(v)) setManaging(false, v); });
+  window.addEventListener("hashchange", () => { for (const v of manageViews()) if (v.managing && !rootShown(v)) setManaging(false, v); });
 }
 
 // The queue jobs for `kind` ("resign" | "update") from the picked rows: Re-sign signs an app iFizBox signed again from
@@ -1861,6 +1870,7 @@ export function bulkDeleteSheet(plan) {
 export async function runManage(kind, { view = latest.apps, mode = detectMode(), sheet = showActionSheet, alert = showAlert, run = runManageJobs,
   remove = deleteOne, done = () => { setManaging(false, view); loadAllApps(); },
   keep = () => { syncManage(view); loadAllApps(); }, busy = appQueueBusy } = {}) {
+  if (view === wishView) return kind === "delete" ? removeWishPicked(view, { sheet }) : kind === "resign" ? installWishPicked(view) : false; // F526, F530 (the blue button)
   const picked = manageable(view.manageRows).filter((r) => view.selected.has(r.id));
   if (!picked.length) return false;
   if (kind === "delete") {
@@ -1986,7 +1996,12 @@ export function bulkHud(factory, { verb, name, i, n }) {
 
 // ---- F125: the Wish List page --------------------------------------------------------------------------------
 
-const wishView = { body: null, route: null, list: null, seq: 0, editing: false, swipe: null };
+const wishView = { body: null, route: null, list: null, seq: 0, swipe: null, rows: [], own: false,
+  managing: false, selected: new Set(), summary: null, right: null, hash: null, select: null }; // F526: Manage, as the apps page's
+
+// Every page that can be managing (one at a time): the apps pages and the Wish List.
+const manageViews = () => [...appsLive(), wishView];
+const wishPicked = (view) => view.rows.filter((r) => r.id && view.selected.has(r.id));
 
 // The wished packages the sources carry, as a plain package list; installed ones drop off the list for good (as
 // browse.js renderWishlist, F102).
@@ -2005,6 +2020,7 @@ async function loadWish() {
     return;
   }
   if (seq !== wishView.seq) return;
+  wishView.rows = rows;
   drawWish(rows);
 }
 
@@ -2018,11 +2034,14 @@ function drawWish(rows) {
   wishView.swipe = null;
   const list = browse.packageList(body, wishView.route, rows, { letters: false, decorate: decorateWish });
   list.el.classList.add("wish-list");
-  list.el.classList.toggle("editing", wishView.editing);
+  list.el.classList.toggle("managing", wishView.managing);
+  wishView.selected = new Set([...wishView.selected].filter((id) => rows.some((r) => r.id === id)));
   attachWishGestures(list.el);
   wishView.swipe = attachWishSwipe(list.el); // B356
   wishView.list = list;
+  if (wishView.managing) { wishView.summary = manageSummaryLine(wishView); body.append(wishView.summary); }
   body.append(list.el);
+  if (wishView.managing) syncManage(wishView);
 }
 
 // The list's rows are pooled (vlist.js): the Delete controls go in once per row and act on whatever it shows now.
@@ -2030,16 +2049,14 @@ function decorateWish(row, item) {
   if (!row._wish) {
     row._wish = true;
     row.classList.add("source-row", "wish-row");
-    const toggle = Object.assign(document.createElement("button"), { type: "button", className: "del-toggle" });
-    toggle.addEventListener("click", (e) => { e.preventDefault(); armWish(row, !row.classList.contains("armed")); });
     const confirm = Object.assign(document.createElement("button"), { type: "button", className: "del-confirm", textContent: "Delete" });
     confirm.addEventListener("click", (e) => { e.preventDefault(); removeWish(row, row._item.id); });
-    row.append(toggle, confirm);
-    row._wishToggle = toggle;
+    row.append(confirm);
+    selectCircle(row, false); // F526: Manage's circle
   }
   wishView.swipe?.reset(row); // B356: a recycled row drops a swipe that was on its last package
   row.classList.remove("armed", "removing");
-  row._wishToggle.setAttribute("aria-label", "Remove " + item.name);
+  row.classList.toggle("picked", wishView.managing && wishView.selected.has(item.id));
 }
 
 // B356: under iOS 7, 13 and 26 (fullSwipeEra) a wished package leaves the list with a full-row swipe, as the apps
@@ -2047,7 +2064,7 @@ function decorateWish(row, item) {
 function attachWishSwipe(el) {
   return attachRowSwipe(el, {
     rowSelector: ".wish-row",
-    canStart: (row) => fullSwipeEra() && !wishView.editing && !!row._item?.id && !el.querySelector(".wish-row.armed"),
+    canStart: (row) => fullSwipeEra() && !wishView.managing && !!row._item?.id && !el.querySelector(".wish-row.armed"),
     prepare: (row) => ({ id: row._item.id }),
     kindOf: () => "remove",
     full: () => true,
@@ -2060,15 +2077,23 @@ function armWish(row, on) {
   row.classList.toggle("armed", on);
 }
 
-// As the apps list's attachRowGestures: while editing, or while a row shows Delete, a tap only puts the Delete away;
-// a left swipe shows it, a right one hides it.
+// As the apps list's attachRowGestures: while managing a tap picks the row; while a row shows Delete, a tap only puts
+// the Delete away; a left swipe shows it, a right one hides it.
 function attachWishGestures(el) {
   let start = null;
   let swiped = false;
   el.addEventListener("click", (e) => {
-    if (e.target.closest(".del-toggle, .del-confirm")) return;
+    if (e.target.closest(".del-confirm")) return;
+    if (wishView.managing) { // F526: a tap picks the row
+      const row = e.target.closest(".wish-row");
+      if (!row) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleWishPick(row._item?.id);
+      return;
+    }
     const armed = el.querySelector(".wish-row.armed");
-    if (!(wishView.editing && e.target.closest(".wish-row")) && !armed && !swiped) return;
+    if (!armed && !swiped) return;
     e.preventDefault();
     e.stopPropagation();
     if (armed && !swiped) armed.classList.remove("armed");
@@ -2077,7 +2102,7 @@ function attachWishGestures(el) {
   el.addEventListener("pointerdown", (e) => {
     const row = e.target.closest(".wish-row");
     swiped = false;
-    start = row && !wishView.editing && !e.target.closest(".del-confirm") && !fullSwipeEra()
+    start = row && !wishView.managing && !e.target.closest(".del-confirm") && !fullSwipeEra()
       ? { row, x: e.clientX, y: e.clientY } : null; // B356: iOS 7 and later swipe the row off instead (attachWishSwipe)
   });
   el.addEventListener("pointermove", (e) => {
@@ -2095,18 +2120,85 @@ function attachWishGestures(el) {
   el.addEventListener("pointercancel", stop);
 }
 
-function setWishEditing(on, button) {
-  wishView.editing = on;
-  wishView.list?.el.classList.toggle("editing", on);
-  for (const row of wishView.body?.querySelectorAll(".wish-row.armed") ?? []) row.classList.remove("armed");
-  if (button) {
-    button.textContent = on ? "Done" : "Edit";
-    button.classList.toggle("done", on);
-  }
+function toggleWishPick(id) {
+  if (!id || !wishView.managing) return;
+  const next = new Set(wishView.selected);
+  if (next.has(id)) next.delete(id); else next.add(id);
+  wishView.selected = next;
+  syncManage(wishView);
 }
 
-// The row fades, then leaves the list; the page redraws from the list's change (init).
+// F526: Select… on the left while managing (the page's Back goes away): every package, or none once all are picked.
+function selectAllWish() {
+  const ids = wishView.rows.filter((r) => r.id).map((r) => r.id);
+  wishView.selected = wishSelectLabel(wishView.rows, wishView.selected) === DESELECT ? new Set() : new Set(ids);
+  syncManage(wishView);
+}
+
+function wishSelectSlot(on) {
+  const left = wishView.right?.parentNode?.parentNode?.querySelector?.(".nav-left");
+  if (!left) return;
+  const back = left.querySelector(".back");
+  if (back) back.hidden = Boolean(on);
+  if (!on) { wishView.select?.remove(); wishView.select = null; return; }
+  if (!wishView.select?.isConnected) {
+    wishView.select = Object.assign(document.createElement("button"), { type: "button", className: "bar-button" });
+    wishView.select.addEventListener("click", selectAllWish);
+    left.append(wishView.select);
+  }
+  const label = wishSelectLabel(wishView.rows, wishView.selected);
+  if (wishView.select.textContent !== label) wishView.select.textContent = label;
+  wishView.select.setAttribute("aria-label", label === SELECT ? "Select" : label);
+}
+
+// F530: Install needs the install queue (the jailbreak app's); the site and the sideload app have none.
+const wishCanInstall = () => typeof safeBackend()?.queue === "function";
+
+// F530: the toolbar's Install: every picked package goes in the install queue, then Confirm opens (the one a package's
+// Install opens; it adds their dependencies) and Manage ends. `add`, `open` are what tests replace.
+export async function installWishPicked(view, { add = null, open = null, version = null } = {}) {
+  const picked = wishPicked(view);
+  if (!picked.length) return false;
+  const q = add ?? ((job) => installQueue.add(job, { quiet: true }));
+  const ver = version ?? (async (r) => r.version || (await catalog.package(r.id).catch(() => null))?.stanza?.version || null);
+  for (const r of picked) {
+    const v = await ver(r);
+    if (v) q({ op: "install", id: r.id, version: v, name: r.name });
+  }
+  view.selected = new Set();
+  setManaging(false, view);
+  const o = open ?? (async () => (await import("./queue.js")).openConfirm());
+  await o();
+  return true;
+}
+
+// F526: the toolbar's Delete: one confirm sheet, then the picked packages leave the list together and Manage ends.
+export async function removeWishPicked(view, { sheet = showActionSheet, set = (i) => browse.wishlist().set(i, false), redraw = (rows) => drawWish(rows) } = {}) {
+  const picked = wishPicked(view);
+  if (!picked.length) return false;
+  const n = picked.length;
+  const title = n === 1 ? `Removes ${picked[0].name} from your Wish List.` : `Removes ${n} packages from your Wish List.`;
+  if (await sheet({ title, buttons: [n === 1 ? "Remove from Wish List" : `Remove ${n} Packages`], destructive: 0 }) !== 0) return false;
+  view.own = true;
+  try { for (const r of picked) set(r.id); } finally { view.own = false; }
+  view.rows = view.rows.filter((r) => !picked.includes(r));
+  view.selected = new Set();
+  setManaging(false, view);
+  redraw(view.rows);
+  return true;
+}
+
+// B597: the row fades and the rows under it slide up (the list's collapseItem, as the apps list's Delete); the page
+// is not drawn again, so the scroll position stays. Our own change to the list (wishView.own) does not reload it; the
+// empty note shows when the last one goes. `view`, `set` and `empty` are what the page passes in (tests pass fakes).
+export async function dropWish(view, item, id, { set = (i) => browse.wishlist().set(i, false), empty = () => drawWish([]) } = {}) {
+  await view.list?.collapseItem(item);
+  view.rows = view.rows.filter((r) => r !== item);
+  view.own = true;
+  try { set(id); } finally { view.own = false; }
+  if (!view.rows.some((r) => r.id)) empty();
+}
+
 function removeWish(row, id) {
-  row.classList.add("removing");
-  setTimeout(() => browse.wishlist().set(id, false), 250);
+  dropWish(wishView, row._item, id);
 }

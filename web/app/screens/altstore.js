@@ -63,6 +63,7 @@ import { slideChange, isWatched } from "../nav/slide.js"; // B191
 import { handleOf } from "../nav/go.js";
 import { APP_MODE_LABEL } from "../core/appqueue.js"; // F242a
 import { installedOnPhone } from "../core/appqueue.js"; // B136
+import { appGithubIsGuess, appCodeIsPublic } from "../core/appcode.js"; // B603
 import { whereFromGroup, reportBanner, reports, reportMalicious } from "./safety.js"; // F291
 import { addTweaksGroup } from "./tweaks.js"; // F302a
 import { EASE, DURATION } from "../nav/motion.js";
@@ -79,6 +80,8 @@ import { MARK_WHICH_TITLE, installWhichButtons, installWhichVersion, appPageBodi
   MARK_INSTALLED_LABEL, MARK_NOT_INSTALLED_LABEL, handMarking, markToggleApplies, sectionMarkNotInstalled, markToggle } from "./altstore-marks.js";
 export * from "./altstore-install.js";
 export * from "./altstore-marks.js";
+
+import { setAppIconBackground } from "../core/sectionicons.js"; // B595
 
 function img(url, cls) {
   const src = mediaUrl(url);
@@ -329,7 +332,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
 
   // Header: the large glossy icon, name, developer, the App Store's stars once known, "Version · size · Free".
   const icon = el("span", "pkg-icon large alt-app-icon");
-  icon.append(el("span", "pkg-letter", app.name.charAt(0).toUpperCase()));
+  setAppIconBackground(icon, app.category); // B595: the section icon under the picture, no letter
   const i = img(app.iconURL);
   if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
   // F160: no iOS range from the source: what the IPA itself said, kept on this device, else asked below (once).
@@ -471,9 +474,12 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   };
   // F291: Where It Comes From (the source's trust label, public source code, reports), right above Install; a version
   // enough devices reported as malicious gets the red card at the top of Details.
+  const guessed = appGithubIsGuess(app);
   const where = whereFromGroup({ source, sourceName: app.sourceName || (source ? displayName(source) : ""), sourceUrl: app.sourceUrl,
-    github: appGithub(app) });
+    github: guessed ? null : appGithub(app) });
   details.append(where.node);
+  // B603: a repo only guessed from the source's repo or a release counts as code once GitHub says it has some.
+  if (guessed) appCodeIsPublic(getBackend(), appGithub(app)).then((yes) => { if (yes && body.isConnected) where.setCode(appGithub(app)); }, () => {});
   reports().summary(reviewId, v.version ?? "").then((s) => {
     if (!body.isConnected) return;
     where.setReports(s);
@@ -568,7 +574,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
 export function renderRecordApp(body, r, { icon: src = null, sections, loading = false } = {}) {
   const page = el("div", "alt-app");
   const icon = el("span", "pkg-icon large alt-app-icon");
-  icon.append(el("span", "pkg-letter", r.name.charAt(0).toUpperCase()));
+  setAppIconBackground(icon, r.category); // B595
   const i = img(src);
   if (i) { i.onload = () => i.classList.add("loaded"); icon.append(i); }
   const header = storeHeader({ art: icon, name: r.name, line: headerLine({ version: r.version || null }) });

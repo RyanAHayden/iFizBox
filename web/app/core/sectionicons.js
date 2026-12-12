@@ -103,3 +103,17 @@ export function packageIcon(row) {
   const badge = purpose ?? (src && section) ?? null;
   return { src, fallback: section ?? UNKNOWN_ICON, badge, badgeKind: purpose ? "purpose" : badge ? "section" : null };
 }
+
+// B595: what an app's icon tile shows without its picture (none, not loaded yet, or failed): the section icon of its
+// AltStore category when that maps, else the unknown section icon. The picture draws over it.
+export function appIconFallback(category) {
+  return packageIcon({ section: category }).fallback;
+}
+
+// The same as a CSS background for a tile, and set on a tile element.
+export const appIconBackground = (category) => `url("${appIconFallback(category)}") center / cover no-repeat`;
+export function setAppIconBackground(box, category) {
+  box.style.backgroundImage = `url("${appIconFallback(category)}")`;
+  box.style.backgroundSize = "cover";
+  box.style.backgroundPosition = "center";
+}

@@ -185,6 +185,7 @@ export function appPageOf(id) {
 // left behind brings the record back (restoreSourceRecords) and the nav button keeps reading Modify.
 export const MARK_INSTALLED_LABEL = "Mark as Installed";
 export const MARK_NOT_INSTALLED_LABEL = "Mark as Not Installed";
+export const FORGET_SIGNED_TITLE = `${NAME} will stop tracking when this app expires.`;
 
 const markRecordOf = (app, pkg, source, version) => ({ id: app.bundleIdentifier, name: app.name, version, key: pkg?.key ?? null,
   source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL });
@@ -225,12 +226,14 @@ async function markedOrSigned(app, store, signedOf, key = null) {
 // B372: with `body` (the app page), the forget is held until that page is left (holdForget); a tap while it is held
 // cancels it, so the records (the signed one and its expiry too) stay. A held forget that fails shows `warn`.
 export async function toggleMarked(app, pkg, source, { store = apps, signedOf = (id) => signedRecordOf(id), native = undefined,
-  forget = forgetListed, body = null, warn = forgetWarning } = {}) {
+  forget = forgetListed, body = null, warn = forgetWarning, ask = showActionSheet } = {}) {
   if (cancelHeldForget(app.bundleIdentifier)) return true;
   const s = await store();
   // B358: by the installed bundle ID first; B483: only this source's (another source's same ID: the tap marks this one)
   const { rec, signed } = pageInstall(await s.all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key, app);
   if (rec || signed) {
+    // F529: forgetting a signature iFizBox holds loses the expiry tracking: ask first; Cancel keeps it marked
+    if (signed && (await ask({ title: FORGET_SIGNED_TITLE, buttons: [MARK_NOT_INSTALLED_LABEL], destructive: 0 })) !== 0) return "kept"; // truthy: still marked
     const run = () => forget({ id: rec?.id ?? app.bundleIdentifier, signed, signedOnly: !rec }, native ?? nativeBridge(), async (id) => removeInstall(s, id));
     if (body) {
       holdForget(app.bundleIdentifier, () => Promise.resolve().then(run).catch(async (e) => { try { await warn(e); } catch { /* no alert here */ } }), body);
@@ -252,13 +255,13 @@ export async function toggleMarked(app, pkg, source, { store = apps, signedOf = 
 // (`body`) both wait until the page is left. A forget already held is left as it is (the row is gone while held).
 // -> true when a forget is held or done. A forget that fails at once shows `warn`.
 export async function sectionMarkNotInstalled(app, pkg, source, { store = apps, signedOf = (id) => signedRecordOf(id), native = undefined,
-  forget = forgetListed, body = null, warn = forgetWarning } = {}) {
+  forget = forgetListed, body = null, warn = forgetWarning, ask = showActionSheet } = {}) {
   if (forgetHeld(app.bundleIdentifier)) return true;
   try {
     // nothing left to forget (gone since the row was drawn): never let the toggle mark it installed
     const found = pageInstall(await (await store()).all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key, app); // B483
     if (!found.signed && !found.rec) return false;
-    return !(await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn }));
+    return !(await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn, ask }));
   } catch (e) {
     if (e?.forgetFailed) { try { await warn(e); } catch { /* no alert here */ } }
     return false;
@@ -271,7 +274,7 @@ const forgetWarning = (e) => showAlert({ title: "Error", message: deviceError(e)
 // The button. `refresh()` redraws it from the record (renderApp calls it on every onAppsChange).
 // B338: `after()` runs once a tap's change is written (renderApp redraws the Installed section and the nav label).
 export function markToggle(app, pkg, source, { store = apps, signedOf = (id) => signedRecordOf(id), native = undefined, forget = forgetListed,
-  after = null, buzz = haptic, feedback = markFeedback, warn = forgetWarning, body = null } = {}) {
+  after = null, buzz = haptic, feedback = markFeedback, warn = forgetWarning, body = null, ask = showActionSheet } = {}) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "bar-button bar-icon mark-toggle";
@@ -286,9 +289,9 @@ export function markToggle(app, pkg, source, { store = apps, signedOf = (id) => 
     busy = true;
     try { buzz(); } catch { /* no haptics here */ }
     try {
-      const on = await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn }); // B372: held on the page
-      show(on);
-      feedback(on ? "Marked as Installed" : "Marked as Not Installed");
+      const on = await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn, ask }); // B372: held on the page
+      show(Boolean(on));
+      if (on !== "kept") feedback(on ? "Marked as Installed" : "Marked as Not Installed");
       try { await after?.(); } catch { /* the page is gone */ }
     } catch (e) {
       // B338: signing.forget failed: an alert, as Installed's Remove from List shows; no store: nothing changed

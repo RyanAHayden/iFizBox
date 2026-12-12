@@ -51,7 +51,7 @@ test("jailbreak: the apps page pushed from Installed opens on User, empty, out o
   assert.deepEqual([dpkg.mode, dpkg.type], ["expert", "Tweaks"], "pushing the apps page leaves the root alone");
 }));
 
-test("the site: the dpkg page pushed from Installed opens on User / All; the Wish List out of Edit", () => withMode("site", () => {
+test("the site: the dpkg page pushed from Installed opens on User / All; the Wish List out of Manage", () => withMode("site", () => {
   const stacks = build();
   stacks.sync({ tab: "installed", path: [] });
   const apps = viewAt(stacks);
@@ -66,10 +66,10 @@ test("the site: the dpkg page pushed from Installed opens on User / All; the Wis
   stacks.sync({ tab: "installed", path: [] });
   stacks.sync({ tab: "installed", path: ["wishlist"] });
   const { wish } = pageStates();
-  wish.editing = true;
+  wish.managing = true;
   stacks.sync({ tab: "installed", path: [] });
   stacks.sync({ tab: "installed", path: ["wishlist"] });
-  assert.equal(wish.editing, false);
+  assert.equal(wish.managing, false);
 }));
 
 test("C25: two copies of the root (its tab, and pushed on Home) keep their own mode, search and Manage", () => withMode("sideload", () => {

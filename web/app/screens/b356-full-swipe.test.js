@@ -86,5 +86,5 @@ test("B356: Sources and the Wish List put the full-row swipe on their rows, iOS 
     assert.match(body, /kindOf: \(\) => "remove"/, `${file}: red`);
   }
   assert.match(src("./sources.js"), /!e\.target\.closest\("\.del-confirm"\) && !fullSwipeEra\(\)/, "Sources' red Delete swipe: iOS 6 only");
-  assert.match(src("./installed.js"), /start = row && !wishView\.editing && !e\.target\.closest\("\.del-confirm"\) && !fullSwipeEra\(\)/, "Wish List's: iOS 6 only");
+  assert.match(src("./installed.js"), /start = row && !wishView\.managing && !e\.target\.closest\("\.del-confirm"\) && !fullSwipeEra\(\)/, "Wish List's: iOS 6 only");
 });

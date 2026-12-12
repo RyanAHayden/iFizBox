@@ -66,7 +66,7 @@ class UiRelease(unittest.TestCase):
         self.assertEqual((self.run_dir / "ifizbox-15-ui.lock" / "slot").read_text().strip(), "5")
 
     def test_every_phone_lock_records_the_slot_and_is_freed_by_it(self):
-        for phone in ("15", "7", "4s"):
+        for phone in ("15", "7", "4s", "sim"):
             with self.subTest(phone=phone):
                 ui = ROOT / "tools" / f"ui-{phone}.sh"
                 lock = self.run_dir / f"ifizbox-{phone}-ui.lock"

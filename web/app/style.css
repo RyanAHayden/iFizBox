@@ -64,6 +64,12 @@ a, img { -webkit-user-drag: none; }
   /* 20px under the last thing on every page, so a closing note never sits against the tab bar */
   padding: var(--nav-h) env(safe-area-inset-right) calc(var(--tab-h) + 20px) env(safe-area-inset-left);
 }
+/* Held upright, a phone has no side insets except the Duo's side status pill (it sits by the top right): padding the
+   whole page clear of it would leave a blank strip down the right. The nav bar keeps clear of it; the page runs to
+   the edge. (Held sideways, the inset is the notch's: kept.) */
+@media (orientation: portrait) {
+  .page-body { padding-right: 0; }
+}
 /* A swipe back under way (nav/swipe.js lockScroll): nothing on its two pages scrolls up or down. */
 .page.scroll-held .page-body, .page.scroll-held [data-scroller] { overflow-y: hidden !important; }
 .page-shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
@@ -354,9 +360,10 @@ html.no-zoom, html.no-zoom body { touch-action: pan-x pan-y; }
 .menu-items { display: flex; height: var(--callout-h); overflow: hidden; }
 .menu-item { flex: none; padding: 0 12px; margin: 0; cursor: pointer; white-space: nowrap; }
 .menu-page { width: 36px; padding: 0; position: relative; }
-.menu-page::before { content: ""; position: absolute; top: 50%; left: 50%; border-style: solid; border-width: 5px 7px; }
-.menu-page-next::before { margin: -5px 0 0 -3px; border-width: 5px 0 5px 7px; }
-.menu-page-prev::before { margin: -5px 0 0 -4px; border-width: 5px 7px 5px 0; }
+.menu-items.slide-next { animation: menu-slide-next .22s ease-out; }
+.menu-items.slide-prev { animation: menu-slide-prev .22s ease-out; }
+@keyframes menu-slide-next { from { transform: translateX(24px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes menu-slide-prev { from { transform: translateX(-24px); opacity: .3; } to { transform: none; opacity: 1; } }
 .menu-arrow { position: absolute; top: 100%; width: 0; height: 0; margin: -1px 0 0 -10px; }
 .menu.below .menu-arrow { top: auto; bottom: 100%; margin: 0 0 -1px -10px; }
 .queue-hint { position: fixed; z-index: 15; pointer-events: none; }

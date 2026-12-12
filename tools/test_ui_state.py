@@ -1,5 +1,5 @@
-"""`state` of tools/ui-15.sh, ui-7.sh and ui-4s.sh: exit 0 free, 75 busy (line 1 = holder), 69 missing (line 1 = why).
-Fake lock folder and fake phone commands (ssh, ios) on PATH: never the real phones."""
+"""`state` of tools/ui-15.sh, ui-7.sh, ui-4s.sh and ui-sim.sh: exit 0 free, 75 busy (line 1 = holder), 69 missing (line 1 = why).
+Fake lock folder and fake phone commands (ssh, ios, simbox) on PATH: never the real phones or simulator."""
 import os
 import subprocess
 import tempfile
@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PHONES = {"ui-7.sh": "ifizbox-7-ui.lock", "ui-4s.sh": "ifizbox-4s-ui.lock", "ui-15.sh": "ifizbox-15-ui.lock"}
+PHONES = {"ui-7.sh": "ifizbox-7-ui.lock", "ui-4s.sh": "ifizbox-4s-ui.lock", "ui-15.sh": "ifizbox-15-ui.lock",
+          "ui-sim.sh": "ifizbox-sim-ui.lock"}
 
 
 class UiState(unittest.TestCase):
@@ -20,15 +21,17 @@ class UiState(unittest.TestCase):
         self.rig = self.dir / "rig"
         self.rig.mkdir()
         self.env = {**os.environ, "XDG_RUNTIME_DIR": str(self.dir), "PATH": f"{self.bin}:{os.environ['PATH']}",
-                    "IFIZBOX_15_RIG": str(self.rig), "IFIZBOX_15_UDID": "FAKEUDID"}
+                    "IFIZBOX_15_RIG": str(self.rig), "IFIZBOX_15_UDID": "FAKEUDID",
+                    "IFIZBOX_SIM_DEVICE": "FAKEUDID"}
+        self.env.pop("IFIZBOX_SIMBOX", None)
         self.env.pop("AGENT_SLOT", None)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def phone(self, up):
-        fake = f"#!/bin/sh\n{'echo FAKEUDID; exit 0' if up else 'exit 1'}\n"
-        for name in ("ssh", "ios"):
+        fake = f"#!/bin/sh\n{'echo \\"name\\": \\"FAKEUDID\\"; exit 0' if up else 'exit 1'}\n"
+        for name in ("ssh", "ios", "simbox"):
             p = self.bin / name
             p.write_text(fake)
             p.chmod(0o755)
@@ -46,7 +49,7 @@ class UiState(unittest.TestCase):
 
     def test_hung_phone_answers_within_timeout(self):
         for script in PHONES:
-            for name in ("ssh", "ios"):
+            for name in ("ssh", "ios", "simbox"):
                 p = self.bin / name
                 p.write_text("#!/bin/sh\nsleep 60\n")
                 p.chmod(0o755)

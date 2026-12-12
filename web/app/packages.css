@@ -1399,3 +1399,10 @@ html[data-theme="dark"] .dep-piracy .dep-review-title { color: var(--dk-bad); }
 .price-btn.tw-row-add.added { color: var(--tw-added-text); border-color: var(--tw-added-edge); }
 html[data-theme="dark"] .price-btn.tw-row-add.added { color: var(--subtitle); }
 /* ==== } look-only ==== */
+
+/* F526: the Wish List page's Manage (screens/installed.js): the same circles as Installed's, sliding in with the row's
+   content; the chevron and the version go as they do there. */
+.wish-list .wish-row > .cell-inner { transition: transform .3s ease-in-out; }
+.wish-list.managing .wish-row > .cell-inner { transform: translateX(37px); width: calc(100% - 37px); }
+.wish-list.managing .manage-check { transform: none; }
+.wish-list.managing .wish-row > .cell-inner::after { opacity: 0; }

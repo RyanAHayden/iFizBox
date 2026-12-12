@@ -1,0 +1,2 @@
+(()=>{const app={trackName:"StikDebug",trackId:"123456789",trackViewUrl:"https://apps.apple.com/app/id123456789",developer:"Stik",category:"Utilities",rating:4.5,ratingCount:120,screenshots:[],description:"x",version:"3.0",minimumOs:"15.0"};
+for(const c of ["us","gb","ca","au"]) localStorage.setItem("ifizbox.applookup."+c+".com.stik.stikdebug",JSON.stringify({at:Date.now(),app}));return "seeded "+navigator.language})()

@@ -572,7 +572,7 @@ int main(int argc, char *argv[]) {
     /* F329: own-icon copies your picture into the app's own icon set and runs nothing (ownicon.h). */
     if (argc >= 2 && !strcmp(argv[1], "own-icon")) {
         if (argc != 4 || !helper_own_slot_ok(argv[2]) || !helper_own_dir_ok(argv[3])) {
-            fprintf(stderr, "ifizbox-helper: own-icon takes a slot (a or b) and the picture's folder (absolute)\n");
+            fprintf(stderr, "ifizbox-helper: own-icon takes a slot (a to h) and the picture's folder (absolute)\n");
             return HELPER_EX_USAGE;
         }
         char app[PATH_MAX];

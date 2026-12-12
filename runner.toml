@@ -20,6 +20,7 @@ pass_env = ["SWIFT_TOOLCHAIN", "IOS_SDK"]
 # waits out the 30-minute stale timeout.
 on_exit = "tools/ui-release.sh"
 session_max = 100
+mode = "rapid"
 
 [git]
 push = "origin"
@@ -60,6 +61,14 @@ label = "Reboot"
 cmd = "tools/ui-15.sh lock USER && tools/ui-15.sh USER reboot; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-15.sh unlock USER; exit $r"
 confirm = "Reboot the iPhone 15 Pro? It is back in about 3 minutes."
 
+[[run.tools.iphone15.buttons]]
+label = "Install latest release"
+cmd = "tools/install-build.sh --bg 15 release"
+
+[[run.tools.iphone15.buttons]]
+label = "Install main"
+cmd = "tools/install-build.sh --bg 15 main"
+
 [run.tools.iphone7]
 check = "tools/ui-7.sh state"
 label = "iPhone 7"
@@ -74,6 +83,14 @@ cmd = "tools/ui-7.sh lock USER && tools/ui-7.sh USER home; r=$?; IFIZBOX_UI_TIDY
 [[run.tools.iphone7.buttons]]
 label = "Lock"
 cmd = "tools/ui-7.sh lock USER && tools/ui-7.sh USER lock-button; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-7.sh unlock USER; exit $r"
+
+[[run.tools.iphone7.buttons]]
+label = "Install latest release"
+cmd = "tools/install-build.sh --bg 7 release"
+
+[[run.tools.iphone7.buttons]]
+label = "Install main"
+cmd = "tools/install-build.sh --bg 7 main"
 
 [run.tools.iphone4s]
 check = "tools/ui-4s.sh state"
@@ -90,9 +107,34 @@ cmd = "tools/ui-4s.sh lock USER && tools/ui-4s.sh USER home; r=$?; IFIZBOX_UI_TI
 label = "Lock"
 cmd = "tools/ui-4s.sh lock USER && tools/ui-4s.sh USER lock-button; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-4s.sh unlock USER; exit $r"
 
+[run.tools.simulator]
+check = "tools/ui-sim.sh state"
+label = "iOS Simulator"
+description = "Local iOS 27.2 Simulator (iPhone 18 Pro, simbox over x86sim) for web view, layout and launch screen checks and recordings; drive it only through tools/ui-sim.sh (docs/simulator.md)."
+# x86sim's browser view: the device's live screen, to tap and type into. HTTPS on the tailnet only (tailscale serve,
+# no token: you are the owner by your Tailscale login), so it opens on a phone; http://127.0.0.1:8103 on this desktop.
+page = "https://omarchy-desktop.beetal-ling.ts.net:10000/"
+start = "tools/ui-sim.sh serve"
+
+[[run.tools.simulator.buttons]]
+label = "Boot"
+cmd = "tools/ui-sim.sh boot-bg"
+
+[[run.tools.simulator.buttons]]
+label = "Shutdown"
+cmd = "tools/ui-sim.sh lock USER && tools/ui-sim.sh USER shutdown; r=$?; IFIZBOX_UI_TIDY=0 tools/ui-sim.sh unlock USER; exit $r"
+
+[[run.tools.simulator.buttons]]
+label = "Install latest release"
+cmd = "tools/install-build.sh --bg sim release"
+
+[[run.tools.simulator.buttons]]
+label = "Install main"
+cmd = "tools/install-build.sh --bg sim main"
+
 [run.tools.liveapp]
 check = "true"
 label = "Live app (main)"
-description = "The current app from the main branch in a phone frame, rebuilt when main changes (tools/concept/live.py)."
-page = ":8102"
-start = "tools/concept/live.py"
+description = "The simulator showing main's build of the app (the Lite IPA), rebuilt and reinstalled when main's HEAD changes; the same browser view as iOS Simulator (tools/ui-sim.sh live, docs/simulator.md)."
+page = "https://omarchy-desktop.beetal-ling.ts.net:10000/"
+start = "tools/ui-sim.sh live"

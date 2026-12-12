@@ -2,7 +2,7 @@
  *
  * Info.plist lists two alternate icons of loose PNGs, Icon-owna and Icon-ownb (native/icon/alternates.py OWN_SLOTS;
  * native/build.sh ships the primary icon in them). This copies <dir>/IconOwn<size>@2x.png and @3x.png for every size
- * (20, 29, 40, 60 pt), the picture the app drew in its own container, over <app>/IconOwn<A|B><size>@…; the app then
+ * (20, 29, 40, 60 pt), the picture the app drew in its own container, over <app>/IconOwn<A-H><size>@…; the app then
  * switches to that set quietly (Sources/AppIcon.swift). Info.plist never changes, so nothing is re-registered: a
  * uicache would close the running app (checked on the iPhone 7). The bundle is root's, so only the helper can write.
  *
@@ -15,12 +15,12 @@
 
 #include "launch.h"
 
-/* icon/alternates.py OWN_SIZES at @2x and @3x: <size><scale> after IconOwn (dir) or IconOwn<A|B> (app) */
+/* icon/alternates.py OWN_SIZES at @2x and @3x: <size><scale> after IconOwn (dir) or IconOwn<A-H> (app) */
 #define HELPER_OWN_N 8
 static const char *const helper_own_files[HELPER_OWN_N] = {"20x20@2x", "20x20@3x", "29x29@2x", "29x29@3x",
                                                            "40x40@2x", "40x40@3x", "60x60@2x", "60x60@3x"};
 
-static int helper_own_slot_ok(const char *slot) { return slot && (!strcmp(slot, "a") || !strcmp(slot, "b")); }
+static int helper_own_slot_ok(const char *slot) { return slot && slot[0] >= 'a' && slot[0] <= 'h' && !slot[1]; }
 
 static int helper_own_dir_ok(const char *dir) {
     size_t n = dir ? strlen(dir) : 0;
@@ -34,7 +34,7 @@ static int helper_own_dir_ok(const char *dir) {
 
 static int helper_own_icon(const char *app, const char *slot, const char *dir, const char **err) {
     static const unsigned char sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
-    if (!helper_own_slot_ok(slot)) { *err = "bad slot (a or b)"; return -1; }
+    if (!helper_own_slot_ok(slot)) { *err = "bad slot (a to h)"; return -1; }
     if (!helper_own_dir_ok(dir)) { *err = "bad folder (an absolute path)"; return -1; }
     unsigned char *bufs[HELPER_OWN_N] = {0};
     size_t lens[HELPER_OWN_N] = {0};

@@ -90,7 +90,7 @@ function signedRig() {
   const mem = memoryAppStore([{ id: "com.x.a", version: "2.1" }]);
   const calls = [];
   const native = { call: async (m, a) => { calls.push([m, a]); if (m === "signing.forget") signed.delete(a.bundleId); return {}; } };
-  const opts = { store: async () => mem, signedOf: async (id) => signed.get(id) ?? null, native };
+  const opts = { store: async () => mem, signedOf: async (id) => signed.get(id) ?? null, native, ask: async () => 0 }; // F529: the sheet is answered Mark as Not Installed
   return { signed, mem, calls, native, opts, forgets: () => calls.filter(([m]) => m === "signing.forget").length };
 }
 

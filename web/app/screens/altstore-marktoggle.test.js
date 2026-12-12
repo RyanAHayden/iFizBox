@@ -294,7 +294,7 @@ test("markToggle (B338): a signed + remembered app's off tap calls signing.forge
     assert.equal(navButton.textContent, "Modify");
     assert.ok(tracking.querySelector(".group"), "the Installed section shows");
 
-    const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native: page.native,
+    const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native: page.native, ask: async () => 0,
       after: () => tracking.redraw(), buzz() {}, feedback() {} });
     await b.refreshed;
     assert.ok(b.classList.contains("is-marked"));
@@ -316,7 +316,7 @@ test("markToggle (B338): a signed app with no installed record reads filled, and
   await withDocument(async () => {
     const page = signedPage();
     await page.mem.remove("com.x.a");
-    const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native: page.native, buzz() {}, feedback() {} });
+    const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native: page.native, ask: async () => 0, buzz() {}, feedback() {} });
     await b.refreshed;
     assert.ok(b.classList.contains("is-marked"), "a signature counts as marked");
     await b.click();
@@ -332,7 +332,7 @@ test("markToggle (B338): signing.forget fails: an alert says why, no HUD, and th
     const native = { call: async () => { throw new Error("The helper is not running."); } };
     const said = [];
     const warned = [];
-    const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native, buzz() {}, feedback: (t) => said.push(t),
+    const b = markToggle(APP, PKG, null, { store: page.store, signedOf: page.signedOf, native, ask: async () => 0, buzz() {}, feedback: (t) => said.push(t),
       warn: (e) => warned.push(e.message) });
     await b.refreshed;
     await b.click();

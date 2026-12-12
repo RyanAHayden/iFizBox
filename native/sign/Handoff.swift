@@ -97,7 +97,7 @@ enum IncomingLink {
     static let tabs: Set<String> = ["home", "sources", "changes", "installed", "search", "settings"]
     // free-id: F460b, the website's Finish Setup (ifizbox://free-id#<key>)
     // app: F492, a shared app link opened as a universal link (universal(_:) below), the web page's /app?id=…&source=…
-    static let hosts: Set<String> = Set(["import", "install", "myipas", "add", "shared", "package", "account", "free-id", "app", "renew"]).union(tabs)
+    static let hosts: Set<String> = Set(["import", "install", "myipas", "add", "shared", "package", "account", "free-id", "app", "renew", "renew-host"]).union(tabs)
     static let maxLength = 512 * 1024
 
     // F492: a universal link (https://<site>/app?…, /add?…, the site's own paths) as the ifizbox:// link the page already

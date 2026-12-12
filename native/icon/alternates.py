@@ -186,11 +186,12 @@ BEGIN = "<!-- F323: the alternate icons, written by icon/alternates.py plist (do
 END = "<!-- end of icon/alternates.py's block -->"
 
 
-# F329: your own icon. Two sets of loose PNGs (CFBundleIconFiles, not the catalog), placeholders in the build
+# F329: your own icon. Sets of loose PNGs (OWN_SLOTS) (CFBundleIconFiles, not the catalog), placeholders in the build
 # (native/build.sh copies the primary icon), that the jailbreak build's root helper overwrites with your picture
 # (helper/ownicon.h). Listed from the start, so applying one changes no Info.plist and needs no uicache (which closes
-# the running app); two, so a new picture goes into the set not on screen and the switch is a real change of name.
-OWN_SLOTS = ("a", "b")
+# the running app); several, so a new picture goes into a set not on screen (the switch is a real change of name)
+# and every kept icon can sit in its own set (F532), so switching between them needs no re-sign.
+OWN_SLOTS = tuple("abcdefgh")  # F532: eight, 8 sizes x 2 scales of small PNGs each (~100 KB all); OwnIcons.assign keeps one kept icon in each
 OWN_SIZES = (20, 29, 40, 60)  # every iPhone size the primary has: notifications, Settings, Spotlight, Home Screen
 
 

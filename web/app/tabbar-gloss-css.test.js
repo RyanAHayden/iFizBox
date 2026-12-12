@@ -60,3 +60,12 @@ test("the base colour under the gloss is the gloss's last colour, so the strip c
     }
   }
 });
+
+// The chosen tab's spotlight is the 4S's UIButtonBarSelectedIndicator (ref/4s/artwork/Shared@2x/, sampled):
+// #b9b9b9 at 20% (not the kit's white) with 3pt corners.
+test("the chosen tab's spotlight is UIButtonBarSelectedIndicator's grey at 20%, with 3pt corners", () => {
+  assert.match(ios6, /--tab-active:\s*rgba\(185,\s*185,\s*185,\s*\.2\)\s*;/);
+  const tab = /(?:^|\n)\.tab\s*\{([^}]*)\}/.exec(ios6)?.[1] ?? "";
+  assert.match(tab, /border-radius:\s*3px/);
+  assert.match(ios6, /\.tab\.active, \.tab\.is-pressed \{[^}]*background:\s*var\(--tab-active\)/);
+});

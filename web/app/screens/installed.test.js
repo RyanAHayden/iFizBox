@@ -214,7 +214,7 @@ test("F147: the button sits top left on Installed's root only; Edit stays on the
   assert.deepEqual(seen, [{ tab: "installed", path: [WISH] }]);
   if (root.right) assert.notEqual(root.right.label, "Wish List"); // Edit (the apps list) or nothing (dpkg), on the right
   assert.equal(nav(r(WISH), {}).left, undefined); // the Wish List page itself: back button only
-  assert.equal(nav(r(WISH), {}).right.label, "Edit");
+  assert.equal(nav(r(WISH), {}).right.label, "Manage"); // F526: Installed's Manage, not an Edit
 });
 
 test("F147: F125's Wish List row is gone from Installed's page", () => {
@@ -826,4 +826,86 @@ test("B460: Installed's A–Z index starts below its search bar and kinds row", 
 test("B521: drawApps keeps the list scroll position across a redraw", () => {
   const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
   assert.match(src, /const top = scrollerOf\(body\)\?\.scrollTop \?\? 0;[\s\S]*?body\.replaceChildren\(\);[\s\S]*?scroller\.scrollTop = top;/);
+});
+
+// ---- B597: removing a wished package slides its row off; the page is not redrawn ---------------------------------
+import { dropWish } from "./installed.js";
+
+test("B597: dropWish collapses the row, sets the list without a reload, and shows the empty note after the last", async () => {
+  const a = { id: "a" }, b = { id: "b" };
+  const log = [];
+  const view = { rows: [a, b], own: false, list: { collapseItem: async (it) => { log.push("collapse " + it.id); } } };
+  const set = (id) => { log.push("set " + id + (view.own ? " own" : "")); };
+  await dropWish(view, a, "a", { set, empty: () => log.push("empty") });
+  assert.deepEqual(log, ["collapse a", "set a own"], "the slide ends first; the change is ours, so init does not reload");
+  assert.equal(view.own, false);
+  await dropWish(view, b, "b", { set, empty: () => log.push("empty") });
+  assert.deepEqual(log.slice(2), ["collapse b", "set b own", "empty"]);
+});
+
+test("B597: init's wishlist change handler skips a reload for our own removal", () => {
+  const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
+  assert.match(src, /if \(wishView\.body && !wishView\.own\) loadWish\(\)/);
+});
+
+// ---- F526: the Wish List page uses Installed's Manage ------------------------------------------------------------
+import { removeWishPicked, installWishPicked, setManaging, pageStates } from "./installed.js";
+import { wishSelectLabel, wishManageSummary, wishManageToolbar } from "../core/installed.js";
+
+test("F526: the Wish List's Select…, grey line and bottom bar (Delete only)", () => {
+  const rows = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { name: "no id" }];
+  assert.equal(wishSelectLabel(rows, new Set()), "Select…");
+  assert.equal(wishSelectLabel(rows, new Set(["a", "b"])), "Deselect");
+  assert.equal(wishManageSummary(rows, new Set(["a"])), "1 selected · 2 packages");
+  assert.equal(wishManageSummary([rows[0]], new Set()), "0 selected · 1 package");
+  assert.deepEqual(wishManageToolbar(0), [{ kind: "delete", label: "Delete", disabled: true }]);
+  assert.deepEqual(wishManageToolbar(2), [{ kind: "delete", label: "Delete (2)", disabled: false }]);
+});
+
+test("F526: Delete removes the picked packages together after one sheet; Cancel keeps them", async () => {
+  const view = pageStates().wish;
+  const a = { id: "a", name: "A" };
+  const b = { id: "b", name: "B" };
+  const c = { id: "c", name: "C" };
+  Object.assign(view, { rows: [a, b, c], selected: new Set(["a", "c"]), managing: true });
+  const sheets = [];
+  const set = [];
+  assert.equal(await removeWishPicked(view, { sheet: async (o) => { sheets.push(o); return 1; }, set: (i) => set.push(i) }), false);
+  assert.deepEqual(set, []);
+  let drawn = null;
+  assert.equal(await removeWishPicked(view, { sheet: async (o) => { sheets.push(o); return 0; }, set: (i) => set.push(i), redraw: (r) => { drawn = r; } }), true);
+  assert.equal(sheets.length, 2, "one sheet per Delete");
+  assert.equal(sheets[1].title, "Removes 2 packages from your Wish List.");
+  assert.deepEqual(set, ["a", "c"]);
+  assert.deepEqual(drawn, [b]);
+  assert.equal(view.managing, false);
+  assert.equal(view.selected.size, 0);
+});
+
+test("F526: the Wish List page has Manage, not Edit or a red minus", () => {
+  const src = readFileSync(new URL("./installed.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /setWishEditing|wishView\.editing|_wishToggle/);
+  assert.match(src, /if \(view === wishView\) return kind === "delete"/);
+});
+
+test("F530: the Wish List toolbar has Install beside Delete where a queue exists", () => {
+  assert.deepEqual(wishManageToolbar(2, { install: true }), [
+    { kind: "install", label: "Install (2)", disabled: false }, { kind: "delete", label: "Delete (2)", disabled: false }]);
+  assert.deepEqual(wishManageToolbar(0, { install: true })[0], { kind: "install", label: "Install", disabled: true });
+});
+
+test("F530: Install queues every picked package, opens Confirm once and ends Manage", async () => {
+  const view = pageStates().wish;
+  const a = { id: "a", name: "A", version: "1" };
+  const b = { id: "b", name: "B" };
+  const c = { id: "c", name: "C", version: "3" };
+  Object.assign(view, { rows: [a, b, c], selected: new Set(["a", "b"]), managing: true });
+  const jobs = [];
+  let opened = 0;
+  assert.equal(await installWishPicked(view, { add: (j) => jobs.push(j), open: () => { opened++; }, version: async (r) => r.version || "2" }), true);
+  assert.deepEqual(jobs, [{ op: "install", id: "a", version: "1", name: "A" }, { op: "install", id: "b", version: "2", name: "B" }]);
+  assert.equal(opened, 1);
+  assert.equal(view.managing, false);
+  assert.equal(view.selected.size, 0);
+  assert.equal(await installWishPicked(view, { add: () => assert.fail(), open: () => assert.fail() }), false);
 });

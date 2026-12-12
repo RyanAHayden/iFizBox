@@ -24,6 +24,9 @@ SIZES = {
     HERE / "icon-glossy-152.png": 152,
     HERE / "icon-glossy-228.png": 228,
     HERE / "sash-lite.png": 1024,  # F329a: the LITE sash alone, over your own icon in the Lite app
+    HERE / "sash-lite-ios7.png": 1024,  # F527: one sash per era (iOS 6's is sash-lite.png)
+    HERE / "sash-lite-ios13.png": 1024,
+    HERE / "sash-lite-ios26.png": 1024,
     ROOT / "native/icon/AppIcon60x60.png": 60,
     ROOT / "native/icon/AppIcon60x60@2x.png": 120,
     ROOT / "native/icon/AppIcon60x60@3x.png": 180,

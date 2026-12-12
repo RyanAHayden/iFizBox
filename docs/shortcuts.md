@@ -28,13 +28,14 @@ returns the packages it installed.
 - **Back up before a re-jailbreak.** Export My Packages; Save File to iCloud Drive. After the re-jailbreak (or on a new
   phone): Get File; Restore My Packages. Packages no source has any more are listed, not installed.
 - **Renew LiveContainer every 5 days (sideload app inside LiveContainer).** Automation → Time of Day, every 5 days → Run Immediately.
-  A free profile lasts 7 days, so the renewal lands before it ends.
+  A free profile lasts 7 days, so the renewal lands before it ends. The renewal needs LiveContainer listed under Settings > Installation & Signing > Signed Apps with the bundle ID it is installed under; otherwise iFizBox shows "LiveContainer isn't one of the apps signed here, so nothing was renewed."
   Action: Open URLs `livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app&open-url=aWZpemJveDovL3JlbmV3LWhvc3Q=` (the base64 form of `ifizbox://renew-host`: LiveContainer does not deliver the percent-encoded one to the guest). The old `ifizbox://renew` link still works the same.
   iFizBox, running as a guest, re-signs and reinstalls LiveContainer with a fresh profile, with no alert. It keeps LiveContainer's keychain groups, so iFizBox keeps its certificate and pairing. The install call
   never returns (installd ends LiveContainer), so iFizBox waits and checks the app list again. It needs This iPhone paired
   and set up (Installation & Signing); otherwise it shows a short notice and does nothing.
   On the next launch iFizBox checks the host's new expiry and shows "LiveContainer renewed: expires <date>." (or says it wasn't renewed).
   A phone with a passcode that is locked when the time comes runs the automation at the next unlock, since Shortcuts can't open apps on a locked phone.
+  Making the automation on iOS 27: the Automation page's + opens a "New Shortcut" generator, not the old trigger list. Describe it there ("every day at 8:20 PM, open URL …"), then tap Edit: the top card reads At 8:20 PM; its arrow shows Event Time of Day, Repeat, Automation (on = Run Immediately, no ask) and Notify. Tested on an iPhone 15 Pro (iOS 27, no passcode): at the set time the link opened the guest and its Console Log said "the page took ifizbox://renew-host", with the phone unlocked and with the screen locked.
 
 ## Widget
 

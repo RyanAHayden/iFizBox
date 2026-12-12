@@ -25,7 +25,7 @@ class Names(unittest.TestCase):
     def test_slots_and_files_match_alternates(self):
         with open(os.path.join(HERE, "ownicon.h")) as f:
             c = f.read()
-        self.assertEqual(alternates.OWN_SLOTS, ("a", "b"))
+        self.assertEqual(alternates.OWN_SLOTS, tuple("abcdefgh"))
         self.assertIn('"%s/IconOwn%c%s.png"', c)
         files = re.search(r"helper_own_files\[HELPER_OWN_N\] = \{(.*?)\};", c, re.S).group(1)
         self.assertEqual(re.findall(r'"([^"]+)"', files), SIZES)
@@ -102,7 +102,7 @@ class OwnIcon(unittest.TestCase):
         self.assertEqual(self.get("IconOwnA60x60@2x.png"), PNG + b"primary")
 
     def test_bad_words_refused(self):
-        for words in (["own-icon"], ["own-icon", "a"], ["own-icon", "c", self.src], ["own-icon", "A", self.src],
+        for words in (["own-icon"], ["own-icon", "a"], ["own-icon", "i", self.src], ["own-icon", "A", self.src],
                       ["own-icon", "a", "relative/dir"], ["own-icon", "a", self.src + "/../x"],
                       ["own-icon", "a", self.src, "x"]):
             out = self.spawn(*words)

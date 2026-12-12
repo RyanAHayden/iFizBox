@@ -781,6 +781,11 @@ async function forgetInApp(native, saved) {
   flow.kept = null;
 }
 
+// B608: setup has stopped short: a row failed, or it threw before any row did (success leaves this view for Ready), so
+// Try Again and Sign Out show instead of a checklist that never changes.
+export const setupStopped = (steps = {}, running = false) =>
+  Object.values(steps).some((s) => s.state === "failed") || !running;
+
 function setupView(ctx) {
   const ol = el("ol", "free-checklist table grouped");
   for (const row of checklist(flow.steps)) {
@@ -795,8 +800,7 @@ function setupView(ctx) {
   }
   const g = el("div", "group");
   g.append(el("h2", "group-header", `Setting Up${flow.team?.name ? ` ${flow.team.name}` : ""}`), ol);
-  const failed = Object.values(flow.steps).some((s) => s.state === "failed");
-  if (!failed) return [g];
+  if (!setupStopped(flow.steps, flow.running)) return [g];
   // B473: Register This iPhone stopped for want of the UDID: offer Find This iPhone's UDID, and go on once it's here
   const udid = ctx.native ? null : storedUdid()?.udid ?? null;
   if (!ctx.native && !flow.running && udid && flow.steps.device?.state === "failed" && !flow.phone?.udid) {

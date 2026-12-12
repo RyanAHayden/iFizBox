@@ -432,6 +432,7 @@ test("incoming ifizbox:// links") {
     check(IncomingLink.accepts(URL(string: "ifizbox://sources")!), "a tab (B14)")
     check(IncomingLink.accepts(URL(string: "ifizbox://free-id#0123456789abcdefghijklmnopqrstuvwxyzABCDE_-")!), "free-id (F460b)")
     check(IncomingLink.accepts(URL(string: "ifizbox://Changes")!), "a tab, any case (B14)")
+    check(IncomingLink.accepts(URL(string: "ifizbox://renew-host")!) && IncomingLink.accepts(URL(string: "ifizbox://renew")!), "renew and renew-host (F517, F520)")
     check(!IncomingLink.accepts(URL(string: "https://import/x")!), "other scheme")
     check(!IncomingLink.accepts(URL(string: "ifizbox://import?d=" + String(repeating: "A", count: 600_000))!), "too long")
 }
@@ -1054,6 +1055,11 @@ test("free Apple ID: signed as the App ID, replacing no other app (B502)") {
     check(holder("com.b", [rec("com.a")], installed: false) == nil, "deleted")
     check(holder("com.a", [rec("com.a")], installed: true) == nil, "its own update")
     check(holder("com.b", own: appID, [], installed: nil) == Brand.name, "the running app has it")
+    // B606: a guest inside another app (LiveContainer) isn't `own`, but the held profile is still iFizBox's App ID
+    check(FreeAppID.holder(of: "\(SignOptions.selfBundleID).TEAM123456", for: "com.a", own: "com.host.app", records: [], installed: { _ in nil }) == Brand.name,
+          "B606: iFizBox's App ID under a free team, asked by another app")
+    check(FreeAppID.holder(of: "\(SignOptions.selfBundleID).TEAM123456", for: SignOptions.selfBundleID, own: "com.host.app", records: [], installed: { _ in nil }) == nil,
+          "B606: iFizBox itself may have it")
     check(holder(SignOptions.selfBundleID, own: appID, [], installed: nil) == nil, "\(Brand.name) updating itself")
     check(holder(appID, own: appID, [], installed: nil) == nil, "an IPA with that ID already")
     check(FreeAppID.taken(by: Brand.name).code == "app_id_taken", "the running app: no delete advice")

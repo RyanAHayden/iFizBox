@@ -58,3 +58,20 @@ test("the header's rating wraps beside Share instead of running under it", () =>
   assert.doesNotMatch(css, /\.store-head-rating \{[^}]*nowrap/);
   assert.match(css, /\.store-head-rating \{ min-height: 15px; \}/);
 });
+
+// B598: the Installed mark stays sharp on a 3x phone: no SVG <mask> (the check is cut out with an even-odd path), no
+// CSS filter on iOS 6's glyph (its emboss is drawn into the picture), and a 20px box in the 34px button (a whole-pixel
+// offset), one SVG unit to a CSS pixel.
+test("the Installed mark is drawn without SVG masks, filters or half-pixel offsets", () => {
+  for (const f of ["altstore.css", "ios7.css", "ios13.css", "ios26.css", "palettes.css"]) {
+    const css = read(f);
+    for (const m of css.matchAll(/--alt-mark-o(n|ff): ([^;]*);/g)) assert.doesNotMatch(m[2], /%3Cmask/, `${f}: an SVG mask`);
+    for (const m of css.matchAll(/[^{}]*mark-toggle[^{}]*\{([^{}]*)\}/g)) {
+      assert.doesNotMatch(m[1], /%3Cmask/, `${f}: an SVG mask in ${m[0].trim().slice(0, 60)}`);
+      assert.doesNotMatch(m[1], /\/ 19px/, `${f}: a 19px glyph box`);
+    }
+  }
+  const css = read("altstore.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.bar-button\.mark-toggle::before \{ width: 20px; height: 20px; \}/);
+  assert.doesNotMatch(ruleFor(css, ".bar-button.mark-toggle::before") ?? "", /filter/);
+});

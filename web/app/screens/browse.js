@@ -1965,10 +1965,12 @@ export async function installTap(route, button, { pages = packagePages, mode = d
 // or Cancel on F249's original-app question.
 // `queue`: the install queue (undefined: installQueue where the backend has one; null: none, as on the website).
 export async function installHold(route, button, { pages = packagePages, mode = detectMode(), options = packageActions, queue = undefined,
-  appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck, quiet: quietAdd = true } = {}) {
+  appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck, quiet: quietAdd = true, addApp = queueApp } = {}) {
   // B580: `quiet: false` (the blue Upgrade / Re-sign tap) adds the job the normal way, so Confirm opens, and shows no undo bar.
   const quietOpt = quietAdd ? { quiet: true } : undefined;
   if (!quietAdd) undo = () => {};
+  // B599: the sideload build's app queue opens no Confirm on an add (queueApp does); the jailbreak's listener does.
+  const addTo = (jobs, job, sideload) => (!quietAdd && sideload ? addApp(job, { queue: jobs }) : jobs.add(job, quietOpt));
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
   if (!(await settlePreview(page.pkg))) return null; // F495
@@ -1979,7 +1981,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   if (st.kind === "ipa" && appResignJob(page.body)) { // F507: the blue Re-sign queues the re-sign, quietly
     const job = appResignJob(page.body);
     const prev = appJobs.get(job.id);
-    appJobs.add(job, quietOpt);
+    addTo(appJobs, job, mode === "sideload");
     markHintSeen();
     undo({ message: `Re-sign ${job.name} queued.`, onUndo: () => restoreApp(job.id, prev, { quiet: true, queue: appJobs }) });
     return "queued";
@@ -1993,7 +1995,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
     if (!job || !page.body.isConnected) return null;
     const prev = appJobs.get(state.id);
     if (state.held) cancelHeldForget(st.ipa.bundleIdentifier); // B372
-    appJobs.add(job, quietOpt);
+    addTo(appJobs, job, !state.jbApps);
     markHintSeen();
     undo({ message: swipeMessage(action, job.name || pkg.row?.name || id, prev), onUndo: () => restoreApp(state.id, prev, { quiet: true, queue: appJobs }) });
     return "queued";

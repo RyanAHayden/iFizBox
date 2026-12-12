@@ -170,12 +170,14 @@ enum AppIcon {
 //   app.icon.remove {name}       -> {icons}
 //   app.icon.decode {data}       -> {jpeg}           a picture the web view can't draw (HEIC on iOS 15), as JPEG
 // Applying one (app.icon with an own name): the jailbreak build draws it at every icon size into AppIcons/Apply/, the
-// helper copies them over one of Info.plist's two own sets (helper/ownicon.h, icon/alternates.py OWN_SLOTS), the
-// one not on screen, and the shell switches to it quietly.
+// helper copies them over one of Info.plist's own sets (helper/ownicon.h, icon/alternates.py OWN_SLOTS), one not on
+// screen and not holding another kept icon (OwnSlots.assign), and the shell switches to it quietly.
 // F329a: the sideload build's signed bundle can't change, so it re-signs itself with the picture in that set
 // (selfSource: an IPA of the running bundle, SignOptions.ownIconFiles) and installs it as its own update
 // (signing.install {selfIcon}, the hosted or This iPhone route); once it reopens, app.icon finds the picture in the
 // set and switches to it with the public call (iOS's alert). Until then app.icon answers resign_needed.
+// F532: that re-sign (and an update of the app) puts every kept icon in a set of its own, so picking one the bundle
+// holds already is a plain switch.
 //   app.icon.ready {name}        -> {ready, canResign}  ready: the picture is in an own set already (always true in
 //                                the jailbreak build); canResign: this build has the own sets to re-sign into
 // Lite pictures carry the LITE sash unless Move and Scale's switch left it off (app.icon.add's sash, drawn into the
@@ -238,8 +240,8 @@ enum OwnIcons {
         }
     }
 
-    static func add(_ data: Data, crop: [String: Double], label: String, sash: Bool = false) throws -> String {
-        guard let plain = cropped(data, crop: crop, px: 1024), let out = sash ? sashed(plain) : plain else {
+    static func add(_ data: Data, crop: [String: Double], label: String, sash: Bool = false, era: String = "ios6") throws -> String {
+        guard let plain = cropped(data, crop: crop, px: 1024), let out = sash ? sashed(plain, era: era) : plain else {
             throw BridgeError("bad_image", "The picture couldn't be read.")
         }
         lock.lock(); defer { lock.unlock() }
@@ -263,8 +265,12 @@ enum OwnIcons {
     // F329a: a 1024 px picture with the LITE sash over it (the bundle's web/icons/sash-lite.png); nil when either
     // can't be read.
     static let sashFile = Bundle.main.bundlePath + "/web/icons/sash-lite.png"
-    static func sashed(_ png: Data) -> Data? {
-        guard let image = UIImage(data: png), let sash = UIImage(contentsOfFile: sashFile) else { return nil }
+    // F527: each era has its own sash (sash-lite-<era>.png); iOS 6 and anything unknown take sash-lite.png
+    static func sashPath(era: String) -> String {
+        ["ios7", "ios13", "ios26"].contains(era) ? Bundle.main.bundlePath + "/web/icons/sash-lite-\(era).png" : sashFile
+    }
+    static func sashed(_ png: Data, era: String = "ios6") -> Data? {
+        guard let image = UIImage(data: png), let sash = UIImage(contentsOfFile: sashPath(era: era)) else { return nil }
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
         f.opaque = true
@@ -299,7 +305,8 @@ enum OwnIcons {
                 }
                 let crop = raw.compactMapValues { ($0 as? NSNumber)?.doubleValue }
                 let name = try add(d, crop: crop, label: c.params["label"] as? String ?? "",
-                                   sash: AppMode.current == .sideload && c.params["sash"] as? Bool == true)
+                                   sash: AppMode.current == .sideload && c.params["sash"] as? Bool == true,
+                                   era: c.params["era"] as? String ?? "ios6")
                 return ["name": name, "icons": list()]
             }
         }
@@ -349,27 +356,25 @@ enum OwnIcons {
         Bundle.main.bundlePath + "/IconOwn\(slot.uppercased())\(size).png"
     }
 
-    // The slot to show the picture in, given the set on screen: the one on screen if its files are the picture
-    // already, else the other one (so the switch is a change of name and SpringBoard draws the new picture).
-    // `write`: its files need the picture first. `holds(slot)`: that slot's files in the bundle are the picture (a
-    // byte compare, so a .deb upgrade, which puts the placeholders back, is noticed).
-    static func pick(current: String?, holds: (String) -> Bool) -> (slot: String, write: Bool) {
-        let shown = current == setName("a") ? "a" : current == setName("b") ? "b" : nil
-        if let s = shown, holds(s) { return (s, false) }
-        let target = shown == "a" ? "b" : "a"
-        return (target, !holds(target))
-    }
+    // The slot on screen: Icon-own<slot> -> slot
+    static func slot(of name: String?) -> String? { OwnSlots.all.first { setName($0) == name } }
 
     // The picture at every size in AppIcons/Apply/IconOwn<size>.png (what the helper copies), in `sizes` order.
     static func render(_ name: String) throws -> [Data] {
+        let pngs = try draw(name)
+        let apply = dir.appendingPathComponent("Apply")
+        try FileManager.default.createDirectory(at: apply, withIntermediateDirectories: true)
+        for (size, p) in zip(sizes, pngs) { try p.write(to: apply.appendingPathComponent("IconOwn\(size.file).png"), options: .atomic) }
+        return pngs
+    }
+
+    // The picture at every size, in `sizes` order (F532: also for the kept icons that aren't being applied).
+    static func draw(_ name: String) throws -> [Data] {
         guard let d = try? Data(contentsOf: file(name)), let image = UIImage(data: d) else {
             throw BridgeError("missing", "That icon isn't kept any more.")
         }
-        let apply = dir.appendingPathComponent("Apply")
-        try FileManager.default.createDirectory(at: apply, withIntermediateDirectories: true)
         return try sizes.map { size in
             guard let p = png(image, px: size.px) else { throw BridgeError("bad_image", "The picture couldn't be drawn.") }
-            try p.write(to: apply.appendingPathComponent("IconOwn\(size.file).png"), options: .atomic)
             return p
         }
     }
@@ -407,16 +412,32 @@ enum OwnIcons {
         }
     }
 
-    // The slot `name` goes in given the set on screen, and its PNGs (render, pick). Under `lock`, off the main queue.
-    static func plan(_ name: String, current: String?) throws -> (slot: String, write: Bool, pngs: [Data]) {
-        let pngs = try render(name)
-        let p = pick(current: current) { holds($0, pngs) }
-        return (p.slot, p.write, pngs)
+    // F532: where `name` goes given the set on screen, and every kept icon's place beside it. The sets are
+    // `OwnSlots.assign`'s: an icon the bundle holds already (a byte compare, so a .deb upgrade, which puts the
+    // placeholders back, is noticed) keeps its set; `write`: `name` isn't in any set yet. `layout`: name -> slot, with
+    // `pngs` for each (the kept icons that fit, newest first past the sets this build has). Under `lock`, off the main queue.
+    struct Plan { let slot: String; let write: Bool; let pngs: [Data]; let layout: [String: String]; let drawn: [String: [Data]] }
+    static func plan(_ name: String, current: String?) throws -> Plan {
+        let own = try render(name)
+        let slots = OwnSlots.all.filter { ready($0) }
+        var drawn = [name: own]
+        let names = OwnSlots.chosen(kept: list().compactMap { $0["name"] }, wanted: name, n: slots.count)
+        for n in names where drawn[n] == nil { drawn[n] = try? draw(n) }
+        let live = names.filter { drawn[$0] != nil }
+        let shown = slot(of: current)
+        var held = [String: String]()
+        for n in live {
+            let order = (shown.map { [$0] } ?? []) + slots.filter { $0 != shown }
+            if let s = order.first(where: { holds($0, drawn[n]!) }) { held[n] = s }
+        }
+        let layout = OwnSlots.assign(names: live, held: held, wanted: name, shown: shown, slots: slots)
+        guard let slot = layout[name] else { return Plan(slot: "a", write: true, pngs: own, layout: [:], drawn: drawn) }
+        return Plan(slot: slot, write: held[name] != slot, pngs: own, layout: layout, drawn: drawn)
     }
 
     // F329a: the Lite app's re-sign of itself with `name`: an IPA of the running bundle (deleted by the signer's
-    // caller) and the own-set files to put in it (SignOptions.ownIconFiles). `current`: the set on screen (main queue's
-    // AppIcon.onScreen). Off the main queue.
+    // caller) and the own-set files to put in it (SignOptions.ownIconFiles): `name` and every other kept icon, each in
+    // its own set (F532). `current`: the set on screen (main queue's AppIcon.onScreen). Off the main queue.
     static func selfSource(_ name: String, current: String?, stop: () -> Bool = { false }) throws -> (ipa: URL, files: [String: Data]) {
         lock.lock(); defer { lock.unlock() }
         let files = try setFiles(name, current: current)
@@ -428,28 +449,26 @@ enum OwnIcons {
         return (out, files)
     }
 
-    // B469: the own-set files for `name` alone (SignOptions.ownIconFiles), for an IPA of the app itself downloaded as an
-    // update (Sideload.withOwnIcon): the slot is the one plan picks, so an update while the picture is on screen puts
-    // it in the set on screen and the reopened app's app.icon has nothing to switch. `other`: the other tone's own
-    // icon when it differs, put in the other set (plan then finds it there when the tone changes); one that can't be
-    // drawn is left out. Off the main queue.
+    // B469: the own-set files for an IPA of the app itself downloaded as an update (Sideload.withOwnIcon): every kept
+    // icon in its own set (F532), `name` (the picked one) among them, in the set plan picks, so an update while the
+    // picture is on screen puts it in the set on screen and the reopened app's app.icon has nothing to switch.
+    // `other` (the other tone's icon) is kept for the callers: it's one of the kept icons, so it goes in anyway.
+    // Off the main queue.
     static func selfFiles(_ name: String, other: String? = nil, current: String?) throws -> [String: Data] {
         lock.lock(); defer { lock.unlock() }
-        var files = try setFiles(name, current: current)
-        guard let o = other, o != name, isOwn(o) else { return files }
-        let slot = files.keys.contains { $0.hasPrefix("IconOwnA") } ? "b" : "a"
-        guard ready(slot), let pngs = try? render(o) else { return files }
-        for (size, png) in zip(sizes, pngs) { files["IconOwn\(slot.uppercased())\(size.file).png"] = png }
-        return files
+        return try setFiles(name, current: current)
     }
 
-    // The own-set files for `name` given the set on screen. Under `lock`.
+    // The own-set files for `name` and the other kept icons given the set on screen. Under `lock`.
     private static func setFiles(_ name: String, current: String?) throws -> [String: Data] {
-        let p: (slot: String, write: Bool, pngs: [Data])
+        let p: Plan
         do { p = try plan(name, current: current) } catch let e as BridgeError { throw SignError(e.code, e.message) }
         guard ready(p.slot) else { throw SignError("old_build", "This build has no own icon sets.") }
         var files = [String: Data]()
-        for (size, png) in zip(sizes, p.pngs) { files["IconOwn\(p.slot.uppercased())\(size.file).png"] = png }
+        for (n, slot) in p.layout {
+            guard let pngs = p.drawn[n] else { continue }
+            for (size, png) in zip(sizes, pngs) { files["IconOwn\(slot.uppercased())\(size.file).png"] = png }
+        }
         return files
     }
 

@@ -226,3 +226,15 @@ test("a resign_needed answer for an own icon goes to the re-sign offer, not the 
     delete globalThis.ifizboxNative;
   }
 });
+
+// F533: the Home Screen icon waits while Settings > Theme's pages are open, then goes once.
+import { onThemePages } from "./screens/settings.js";
+test("onThemePages: Theme and its sub pages only", () => {
+  const r = (...path) => ({ tab: "home", path });
+  assert.equal(onThemePages(r("settings", "theme")), true);
+  assert.equal(onThemePages(r("settings", "theme", "appIcon")), true);
+  assert.equal(onThemePages(r("settings", "theme", "lightTheme")), true);
+  assert.equal(onThemePages(r("settings")), false);
+  assert.equal(onThemePages(r("settings", "general")), false);
+  assert.equal(onThemePages({ tab: "search", path: ["settings", "theme"] }), false);
+});

@@ -31,7 +31,12 @@
 .alert-button:disabled { cursor: default; }
 /* ==== look-only { ==== the alert: box, gloss, type, field and buttons */
 .alert-scrim {
-  background: radial-gradient(ellipse at center, rgba(0,0,0,.25), rgba(0,0,0,.6) 70%) center / 100% 100vh no-repeat, rgba(0,0,0,.6);
+  /* the scrim is 300vh tall: the radial dim fills the middle screen, flat bands the screen above and below. They must
+     not stack on a colour layer (that composited .37 over .49 to about .7). */
+  background:
+    radial-gradient(ellipse at center, rgba(0,0,0,.37), rgba(0,0,0,.49) 70%) center / 100% 100vh no-repeat,
+    linear-gradient(rgba(0,0,0,.49), rgba(0,0,0,.49)) top / 100% 100vh no-repeat,
+    linear-gradient(rgba(0,0,0,.49), rgba(0,0,0,.49)) bottom / 100% 100vh no-repeat;
 }
 .alert {
   border-radius: 10px;

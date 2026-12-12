@@ -737,3 +737,22 @@ export function pruneSelection(selected, rows) {
   const have = new Set(manageable(rows).map((r) => r.id));
   return new Set([...(selected ?? [])].filter((id) => have.has(id)));
 }
+
+// ---- F526: the Wish List page's Manage (screens/installed.js): the same circles, grey line, Select… and bottom bar, with
+// Delete only. `rows` are the page's package rows (the ones with an id), `selected` a Set of package IDs.
+export const wishSelectLabel = (rows, selected) => {
+  const ids = (rows ?? []).filter((r) => r.id).map((r) => r.id);
+  return ids.length && ids.every((id) => selected?.has(id)) ? DESELECT : SELECT;
+};
+
+export function wishManageSummary(rows, selected) {
+  const all = (rows ?? []).filter((r) => r.id);
+  const n = all.filter((r) => selected?.has(r.id)).length;
+  return `${n} selected · ${all.length === 1 ? "1 package" : `${all.length} packages`}`;
+}
+
+// F530: Install (where a queue exists: `install`) beside Delete.
+export const wishManageToolbar = (n, { install = false } = {}) => [
+  ...(install ? [{ kind: "install", label: n > 0 ? `Install (${n})` : "Install", disabled: !n }] : []),
+  { kind: "delete", label: n > 0 ? `Delete (${n})` : "Delete", disabled: !n },
+];

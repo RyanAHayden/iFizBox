@@ -67,6 +67,7 @@ import { ipaIsInstalled, copySource, replaceKind } from "../core/exactipa.js"; /
 import { addNavIcon } from "../nav/navbar.js"; // F506
 import { queueApp } from "./queue.js";
 import { storedKeep, originalState, originalNote, OLD_WAY_ALERT, OLD_WAY_TEXT } from "../core/keepid.js";
+import { appIconBackground, setAppIconBackground } from "../core/sectionicons.js"; // B595
 import { loadStyle } from "../nav/motion.js";
 import { go as navGo, back, handleOf } from "../nav/go.js";
 import { nativeBridge } from "../native.js";
@@ -396,7 +397,7 @@ export function libraryGroup(list, { site: isSite = site(), jailbreak: jb = jail
   const rows = sections.flatMap((s) => s.rows);
   const any = libraryRows(list, { site: isSite, jailbreak: jb }).length > 0;
   const groups = sections.map((s, i) => ({ header: s.header, rows: s.rows.map((r) => ({
-    label: r.title, subtitle: r.line, icon: { text: r.title.charAt(0).toUpperCase() },
+    label: r.title, subtitle: r.line, icon: { text: "", color: appIconBackground() }, // B595
     href: format({ tab: "installed", path: ipaPath(r.file) }),
   })), footer: i === sections.length - 1 ? libraryFooterText(isSite, { jailbreak: jb }) : "" }));
   if (!sections.length) groups.push({ footer: any ? "No Results" : libraryEmptyText(isSite, { jailbreak: jb }) });
@@ -1105,7 +1106,7 @@ const dateText = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { d
 export function header(entry, { isSite = site() } = {}) {
   const name = entry.name || entry.file;
   const icon = el("span", "pkg-icon large alt-app-icon");
-  icon.append(el("span", "pkg-letter", name.charAt(0).toUpperCase()));
+  setAppIconBackground(icon); // B595: the unknown section icon under the picture, no letter
   putIcon(icon, entry.icon);
   const h = storeHeader({ art: icon, name, author: entry.bundleId || (isSite ? hostOf(entry.url) : "") || null,
     line: headerLine({ version: entry.version || null, size: formatBytes(entry.size) || null }) });

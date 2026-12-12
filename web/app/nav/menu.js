@@ -118,13 +118,20 @@ function cssMenu(anchor, items, { x = null } = {}) {
   const pages = pageMenu(widths, (globalThis.innerWidth || 390) - 14, arrowW); // 6px margins and the 1px borders
   let pageNo = 0;
   const showPage = (n) => {
+    const dir = n - pageNo;
     pageNo = n;
     const [a, b] = pages[n];
     const parts = buttons.slice(a, b);
     if (n > 0) { const p = pageBtn("prev"); p.addEventListener("click", guarded(() => showPage(pageNo - 1))); parts.unshift(p); }
     if (n < pages.length - 1) { const p = pageBtn("next"); p.addEventListener("click", guarded(() => showPage(pageNo + 1))); parts.push(p); }
     row.replaceChildren(...parts);
-    if (placed) place();
+    if (placed) {
+      place();
+      // F523: the new page slides in from the side it came from
+      row.classList.remove("slide-next", "slide-prev");
+      void row.offsetWidth;
+      row.classList.add(dir > 0 ? "slide-next" : "slide-prev");
+    }
   };
   let placed = false;
 

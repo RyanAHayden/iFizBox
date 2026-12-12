@@ -119,6 +119,40 @@ liteSash=$(mktemp --suffix=.svg)
 trap 'rm -f "$bg" "$web" "$lite" "$webg" "$liteg" "$liteSash"' EXIT
 sash_only LITE '#ffa53b' '#e8660a' > "$liteSash"
 png "$liteSash" 1024 web/app/icons/sash-lite.png
+# era_sash <era>: the LITE sash in that era's style, alone on a transparent square, the same band as the iOS 6 one
+# (F527). ios7 is flat (a solid orange band: no stripes, shadow or edges), ios13 a flat band with a soft shadow and
+# semibold text, ios26 a glass band: translucent orange, a bright rim light, a top sheen and a soft shadow.
+era_sash() {
+  local band text defs=""
+  case "$1" in
+    ios7)
+      band='<rect x="-560" y="250" width="1120" height="250" fill="#ff9500"/>'
+      text='<text x="0" y="420" text-anchor="middle" font-family="Helvetica Neue" font-weight="500" font-size="140" letter-spacing="14" fill="#fff">LITE</text>'
+      ;;
+    ios13)
+      defs='<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity=".28"/></filter>'
+      band='<g filter="url(#sh)"><rect x="-560" y="250" width="1120" height="250" fill="#ff9f0a"/></g>'
+      text='<text x="0" y="424" text-anchor="middle" font-family="SF Pro Text, Helvetica Neue" font-weight="600" font-size="150" letter-spacing="10" fill="#fff">LITE</text>'
+      ;;
+    ios26)
+      defs='<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc561" stop-opacity=".92"/><stop offset=".5" stop-color="#ff9f1a" stop-opacity=".82"/><stop offset="1" stop-color="#ff8a00" stop-opacity=".9"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#5a2a00" flood-opacity=".4"/></filter>'
+      band='<g filter="url(#sh)"><rect x="-560" y="250" width="1120" height="250" fill="url(#gl)"/></g><rect x="-560" y="251.5" width="1120" height="247" fill="none" stroke="url(#rim)" stroke-width="3"/><rect x="-560" y="256" width="1120" height="70" fill="#fff" fill-opacity=".22"/>'
+      text='<text x="0" y="424" text-anchor="middle" font-family="SF Pro Rounded, Helvetica Neue" font-weight="bold" font-size="150" letter-spacing="10" fill="#fff">LITE</text>'
+      ;;
+  esac
+  cat <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>$defs</defs>
+  <g transform="translate(1024,0) rotate(45)">$band$text</g>
+</svg>
+SVG
+}
+eras=$(mktemp -d)
+trap 'rm -f "$bg" "$web" "$lite" "$webg" "$liteg" "$liteSash"; rm -rf "$eras"' EXIT
+for e in ios7 ios13 ios26; do
+  era_sash $e > "$eras/$e.svg"
+  png "$eras/$e.svg" 1024 web/app/icons/sash-lite-$e.png
+done
 png "$lite" 120 native/icon/AppIconLite60x60@2x.png
 png "$lite" 180 native/icon/AppIconLite60x60@3x.png
 
@@ -143,7 +177,7 @@ png "$lite" 1024 native/icon/AppIconLite1024.png
 #   web/app/icons/themes/<theme>/icon{,-lite}-glossy-{76,152,228}.png  iOS 6 corners, for the Home header
 # Classic is the master above, copied so every theme has the same set.
 themes=$(mktemp -d)
-trap 'rm -f "$bg" "$web" "$lite" "$webg" "$liteg"; rm -rf "$themes"' EXIT
+trap 'rm -f "$bg" "$web" "$lite" "$webg" "$liteg"; rm -rf "$themes" "$eras"' EXIT
 python3 -I tools/icon_themes.py "$themes" >/dev/null
 # ios6 <svg>: that icon inside iOS 6's rounded square (SVG on stdout), as icon-lite-glossy above
 ios6() {

@@ -14,7 +14,8 @@ const blockIn = (css, selector) => {
   return css.slice(at, css.indexOf("\n}", at));
 };
 const tokens = (css) => new Map([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-const root = tokens(blockIn(ios6, ":root"));
+// :root tokens: ios6.css's, and altstore.css's (B598: its Installed mark glyphs, which Brushed Metal swaps)
+const root = new Map([...tokens(blockIn(ios6, ":root")), ...tokens(blockIn(read("./altstore.css"), ":root"))]);
 const oled = tokens(blockIn(ios6, 'html[data-theme="dark"]'));
 const NEW_DARK = ["midnight", "linen", "nord", "dracula", "leather", "felt", "wood"];
 const NEW_LIGHT = ["sepia", "solarized", "legalpad", "metal"];

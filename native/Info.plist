@@ -109,6 +109,12 @@
 			<key>Icon-glass</key><dict><key>CFBundleIconName</key><string>Icon-glass</string></dict>
 			<key>Icon-owna</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnA20x20</string><string>IconOwnA29x29</string><string>IconOwnA40x40</string><string>IconOwnA60x60</string></array></dict>
 			<key>Icon-ownb</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnB20x20</string><string>IconOwnB29x29</string><string>IconOwnB40x40</string><string>IconOwnB60x60</string></array></dict>
+			<key>Icon-ownc</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnC20x20</string><string>IconOwnC29x29</string><string>IconOwnC40x40</string><string>IconOwnC60x60</string></array></dict>
+			<key>Icon-ownd</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnD20x20</string><string>IconOwnD29x29</string><string>IconOwnD40x40</string><string>IconOwnD60x60</string></array></dict>
+			<key>Icon-owne</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnE20x20</string><string>IconOwnE29x29</string><string>IconOwnE40x40</string><string>IconOwnE60x60</string></array></dict>
+			<key>Icon-ownf</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnF20x20</string><string>IconOwnF29x29</string><string>IconOwnF40x40</string><string>IconOwnF60x60</string></array></dict>
+			<key>Icon-owng</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnG20x20</string><string>IconOwnG29x29</string><string>IconOwnG40x40</string><string>IconOwnG60x60</string></array></dict>
+			<key>Icon-ownh</key><dict><key>CFBundleIconFiles</key><array><string>IconOwnH20x20</string><string>IconOwnH29x29</string><string>IconOwnH40x40</string><string>IconOwnH60x60</string></array></dict>
 		</dict>
 		<!-- end of icon/alternates.py's block -->
 	</dict>

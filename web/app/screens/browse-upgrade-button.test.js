@@ -72,3 +72,24 @@ test("B581: the word button orders last without needing nav-after-icon", () => {
   const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
   assert.match(css, /\.nav-right > \.bar-button:not\(\.nav-icon-left\):not\(\.share-button\)\s*\{[^}]*order:\s*2/);
 });
+
+// B599: in the sideload (Lite) build the app queue's add opens no Confirm by itself (queueApp does), so the blue
+// Upgrade / Re-sign tap goes through queueApp; the hold stays a quiet add.
+test("B599: Lite Re-sign tap opens Confirm through queueApp; the hold adds quietly", async () => {
+  const body = { isConnected: true };
+  setAppResign(body, { id: "app1", name: "App" });
+  const mkApp = () => {
+    const adds = [], opened = [];
+    const jobs = { get: () => undefined, add: (j, o) => { adds.push([j, o]); } };
+    const t = mk({ kind: "ipa", package: "x" }, null, body);
+    return { adds, opened, opts: { ...t.opts, mode: "sideload", appJobs: jobs, addApp: (j, o) => { opened.push([j, o]); } } };
+  };
+  const tap = mkApp();
+  assert.equal(await upgradeOrInstallTap(ROUTE, "btn", tap.opts), "queued");
+  assert.equal(tap.opened.length, 1);
+  assert.equal(tap.adds.length, 0);
+  const hold = mkApp();
+  assert.equal(await installHold(ROUTE, "btn", hold.opts), "queued");
+  assert.equal(hold.opened.length, 0);
+  assert.deepEqual(hold.adds[0][1], { quiet: true });
+});

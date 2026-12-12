@@ -8,7 +8,8 @@ dark. iOS 26's is the Glass icon (icon/glass.py), not drawn here.
 
 Writes icon/era/<name>/<name>.svg (the master, flat and square: iOS masks the corners) and every size icon/themes/<theme>/
 has: AppIcon{,Lite}{20x20,29x29,40x40,60x60}@{2x,3x}.png, AppIcon{,Lite}60x60.png and AppIcon{,Lite}1024.png. The
-Lite build's carry the LITE sash, web/app/icons/sash-lite.png (tools/icons.sh), as the theme icons do.
+Lite build's carry the LITE sash of their era, web/app/icons/sash-lite-ios7.png or -ios13.png (tools/icons.sh);
+iOS 26's Glass icon is an .icon with no sash.
 
     python3 native/icon/era/make.py      (needs rsvg-convert; commit what it writes, then icon/assets.sh)
 """
@@ -53,8 +54,10 @@ ICONS = {
 SIZES = [(pt * s, "%dx%d@%dx" % (pt, pt, s)) for pt in (20, 29, 40, 60) for s in (2, 3)] + [(60, "60x60"), (1024, "1024")]
 
 
-def sash_layer():
-    with open(SASH, "rb") as f:
+def sash_layer(name):
+    # F527: each era draws its own sash (web/app/icons/sash-lite-<era>.png); ios7dark's is iOS 7's
+    era = "ios13" if name.startswith("ios13") else "ios7"
+    with open(SASH.replace("sash-lite.png", "sash-lite-%s.png" % era), "rb") as f:
         data = base64.b64encode(f.read()).decode()
     return '<image width="1024" height="1024" xlink:href="data:image/png;base64,%s"/>' % data
 
@@ -69,8 +72,8 @@ def render(svg_text, px, out):
 
 
 def main():
-    sash = sash_layer()
     for name, args in ICONS.items():
+        sash = sash_layer(name)
         d = os.path.join(HERE, name)
         os.makedirs(d, exist_ok=True)
         plain = svg(*args)

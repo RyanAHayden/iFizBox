@@ -852,6 +852,15 @@ export function previewOf(route) {
   if (second && first !== "theme") return null;
   return THEME_LISTS[second ?? first] ?? null;
 }
+// F533: Settings > Theme and its pages (Light, Dark, App Icon...): the Home Screen icon waits until they're left.
+export function onThemePages(route) {
+  if (route?.tab !== "home" || route.path[0] !== "settings") return false;
+  return pathOf({ path: route.path.slice(1) })[0] === "theme";
+}
+let iconTold = false; // the first applyTheme (launch) tells the shell whatever page is open
+function inThemePages(win) {
+  try { return onThemePages(parse(win.location?.hash)); } catch { return false; }
+}
 function currentPreview(win) {
   try { return previewOf(parse(win.location?.hash)); } catch { return null; }
 }
@@ -876,7 +885,7 @@ export function applyStyleHooks(style, doc = document) {
   return done;
 }
 
-export function applyTheme(doc = document, win = window) {
+export function applyTheme(doc = document, win = window, force = false) {
   const dark = win.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
   const appearance = settings.get("appearance");
   const lightTheme = settings.get("lightTheme");
@@ -909,7 +918,9 @@ export function applyTheme(doc = document, win = window) {
     DARK_TEXT_BARS.has(palette));
   // F323: the Home Screen icon follows, once the theme lists are left (a tap through them would switch it each time,
   // with iOS's alert in the sideload build); the icons the page shows follow at once.
-  if (!preview) tellIcon(theme);
+  // F533: and not while the Theme pages are open (one iOS alert per pick in Lite): leaving them, the next applyTheme
+  // (hashchange) sends the final state once; launch and return from the background send it whatever page is open.
+  if (!preview && (force || !iconTold || !inThemePages(win))) { iconTold = true; tellIcon(theme); }
   refreshIcons(doc);
 }
 
@@ -963,6 +974,7 @@ export function init() {
   applyZoom();
   for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, stopPinch, { passive: false });
   window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme());
+  document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "visible") applyTheme(document, window, true); }); // F533
   window.addEventListener?.("hashchange", () => applyTheme()); // F199: a theme list's preview starts and ends
   settings.onChange((key) => {
     if (key === "style" || key === "appearance" || key === "lightTheme" || key === "darkTheme") applyTheme(); // F201: style
