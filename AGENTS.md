@@ -93,7 +93,10 @@ app with the change, built and run on the simulator (docs/simulator.md), publish
   Drive it
   only through `tools/ui-sim.sh` under its lock (busy: `/home/ryha/repos/agent-runner/run wait-for simulator`). It
   can't check signing, installd or the jailbreak: those stay on the phones. Its Apple parts come from an Xcode 27.x
-  `.xip` (doc, Setup).
+  `.xip` (doc, Setup). A visual change the user reports from the phone (user, 2026-12-12) is checked by the agent
+  on a real build, never handed to the user to test: on the Simulator whenever it can show the change, on a phone
+  only when it can't (signing, installd, the jailbreak, push, Home Screen icons, touch gestures and feedback; the
+  2026-12-04 exception stays).
 - **Phone only when Chromium/local can't check** (both phones; user, 2026-11-21). Web and app changes in `web/app/`
   are checked in Chromium (the `tools/readme_shots.py` / `capture.mjs` route with the fake bridge) and with
   `node --test`. Take a phone's lock only for what needs the real device: the native shell, signing and installing,
