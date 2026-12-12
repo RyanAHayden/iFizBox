@@ -50,7 +50,11 @@ export function refreshIcons(doc = globalThis.document) {
 }
 
 // The message app.icon takes, for the tests and tellIcon.
-export const iconMessage = (read, onScreen) => ({ method: "app.icon", params: iconState(read, onScreen) });
+// F528: `sash: false` (Lite's LITE Sash switch off) asks for the no-sash form of the icon.
+export const iconMessage = (read, onScreen) => ({
+  method: "app.icon",
+  params: { ...iconState(read, onScreen), ...(read("liteSash") === false ? { sash: false } : {}) },
+});
 
 // B243: a switch the shell answers "failed: …" (iOS refused it) is sent again, after each of these waits in turn; a
 // newer change cancels the retry (it sends its own). Other refusals (an older shell, bad_params, resign_needed) aren't.
