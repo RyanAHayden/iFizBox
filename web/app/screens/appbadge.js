@@ -5,13 +5,13 @@
 import { catalog, ALL, storeInfo } from "../catalog.js";
 import { badgeCategory, badgeUrl, listedSections } from "../core/appbadge.js";
 import { sectionIconName } from "../core/sectionicons.js";
-import { appIndex } from "./appindex-feed.js"; // F582: the one app index keeps what the lists learn
+import { appIndex, startIndex } from "./appindex-feed.js"; // F582: the one app index keeps what the lists learn
 
 let listed = null; // the added sources' apps by bundle ID, read once per page load
 const sourcesListing = () => (listed ??= Promise.resolve()
   .then(() => catalog.ensure())
   .then(() => catalog.list(ALL, ALL))
-  .then(listedSections)
+  .then((rows) => { startIndex({ rows }); return listedSections(rows); }) // F584: the index learns every source's apps
   .catch(() => { listed = null; return new Map(); }));
 
 // Draws (or clears) the badge on `host` (a positioned box holding the icon).

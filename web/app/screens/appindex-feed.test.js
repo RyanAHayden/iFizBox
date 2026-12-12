@@ -37,3 +37,16 @@ test("withSignedIcons fills rows by id from signing.installed, keeping rows that
   assert.equal(out[0].change, "resign");
   assert.equal(out[1].icon, "https://keep.png");
 });
+
+test("F584: feedAll files records, every source's apps and the store's answers in one index", async () => {
+  const { feedAll, appIndex, iconUrls, iconFailed } = await import("./appindex-feed.js");
+  await feedAll({
+    records: [{ id: "com.a.one", icon: "https://x/one.png" }],
+    rows: [{ kind: "ipa", id: "com.b.two", key: "k", section: "Apps (Games)" }],
+    store: async (ids) => ({ "com.a.one": [0, 0, "One", "1", "Games", "https://x/store.png"] }),
+  });
+  assert.equal(appIndex().category("com.b.two"), "Games");
+  assert.deepEqual(iconUrls("com.a.one", "https://x/src.png"), ["https://x/src.png", "https://x/one.png", "https://x/store.png"]);
+  iconFailed("https://x/one.png");
+  assert.deepEqual(iconUrls("com.a.one"), ["https://x/store.png"]);
+});

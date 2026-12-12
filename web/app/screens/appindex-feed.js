@@ -61,3 +61,30 @@ export async function withSignedIcons(rows, { installed, native = nativeBridge()
   try { icons = await signedIcons(apps, opts); } catch { return rows; }
   return rows.map((r) => (r?.icon || !icons.get(r?.id) ? r : { ...r, icon: icons.get(r.id) }));
 }
+
+// F584: at start, everything the page already has goes in: install records, every added source's apps (their
+// sections, so a category is known without a second lookup) and, for the ids asked, the App Store's answers.
+let started = null;
+export function feedAll({ records = null, rows = null, ids = [], store = storeInfo } = {}) {
+  return (async () => {
+    let recs = records;
+    if (!recs) try { recs = await (await appStore()).all(); } catch { recs = []; }
+    index.addRecords(recs ?? []);
+    let list = rows;
+    if (!list) try { await catalog.ensure(); list = await catalog.list(ALL, ALL); } catch { list = []; }
+    index.addEntries((list ?? []).filter((r) => r?.kind === "ipa" && (r.bundle ?? r.id))
+      .map((r) => ({ ...r, bundle: r.bundle ?? r.id, key: `${r.key ?? ""}:${r.id}`, stanza: r.stanza ?? {} })));
+    const want = [...new Set([...(ids ?? []), ...(recs ?? []).map((r) => r?.id)].filter(Boolean))];
+    if (want.length) try { index.addStore(await store(want.map((i) => String(i).toLowerCase()))); } catch { /* no answer */ }
+    return index;
+  })();
+}
+export const startIndex = (opts) => (started ??= feedAll(opts).catch(() => { started = null; return index; }));
+
+// F584: an <img> over the index's icons for `bundleId` after `first` (the entry's own URL): a failed one is marked in
+// the index (so every list skips it for a while) and the next one is tried; none left -> `onNone`.
+export function iconUrls(bundleId, first = null) {
+  const urls = [first, ...(bundleId ? index.icons(bundleId) : [])].filter((u) => u && !index.failed(u));
+  return [...new Set(urls)];
+}
+export const iconFailed = (url) => { if (url) index.markFailed(url); };
