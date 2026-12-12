@@ -321,8 +321,11 @@ class Alternates(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             alternates.thumbs(d, lite=True)
-            self.assertEqual(sorted(os.listdir(d)), sorted(i + ".png" for i in alternates.icons()
-                                                           + [alternates.GLASS, alternates.GLASS_DARK]))
+            names = alternates.icons() + [alternates.GLASS, alternates.GLASS_DARK]
+            # B649: the Lite build also has each thumbnail without the baked-in sash (the pages draw the era's over it)
+            self.assertEqual(sorted(os.listdir(d)), sorted([i + ".png" for i in names] + [i + "-plain.png" for i in names]))
+            with open(os.path.join(d, "sepia-plain.png"), "rb") as f:
+                self.assertEqual(f.read(), read(os.path.join("themes", "sepia", "AppIcon60x60@3x.png")))
             with open(os.path.join(d, "sepia.png"), "rb") as f:
                 self.assertEqual(f.read(), read(os.path.join("themes", "sepia", "AppIconLite60x60@3x.png")))
             with open(os.path.join(d, "ios7dark.png"), "rb") as f:  # F371: the eras' with their sash too
