@@ -46,3 +46,14 @@ html[data-style="ios5"][data-theme="dark"] {
   --i5-dk-nav-gloss: linear-gradient(rgba(255,255,255,.15), rgba(255,255,255,.05) 50%, rgba(0,0,0,.18) 50%, rgba(0,0,0,.05)) bottom / 100% 44px no-repeat;
 }
 html[data-style="ios5"][data-theme="dark"] .navbar { background: var(--i5-dk-nav-gloss), var(--dk-nav-bar); }
+
+/* B627: iOS 5's App Store page header is dark, not silver: the kit's dark grey (sheet.svg "Button (Large Dark Grey)": #454b53 to
+   #2b313b); in a dark theme the same grey sinks to the kit's black (#2b313b to #000). Text, author, rating and stars are
+   light on it. iOS 6 and the other styles keep their own header. */
+html[data-style="ios5"] .store-head {
+  --text: #fff; --head: #cfd4da; --detail: #fff; --subtitle: #b4bac2;
+  background: linear-gradient(#454b53, #2b313b);
+  border-bottom-color: #000; text-shadow: 0 -1px 0 rgba(0,0,0,.6);
+}
+html[data-style="ios5"][data-theme="dark"] .store-head { background: linear-gradient(#2b313b, #000); }
+html[data-style="ios5"] .store-head .store-stars { --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23697079' d='M10 1l2.6 6.2 6.9.4-5.3 4.4 1.7 6.6L10 15l-5.9 3.6 1.7-6.6L.5 7.6l6.9-.4z'/%3E%3C/svg%3E"); }
