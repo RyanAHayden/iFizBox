@@ -255,8 +255,6 @@ select { font: inherit; color: var(--ink); background: var(--panel); border: 1px
     // status bar): dark glyphs on a light one (iOS 7 White's #f7f7f7, Brushed Metal)
     var darkText = lum(stripColor) > 0.6;
     $("sb").classList.toggle("dark-text", darkText);
-    // in the iOS 5 era the app hides iOS's status bar and draws its own (web/app/nav/statusbar5.js)
-    $("sb").style.visibility = themeParts(state.theme).era === "ios5" && !site ? "hidden" : "";
     $("safari").classList.toggle("dark", dark);
     // over Safari's light bar the home bar is dark; in the apps it sits on the tab bar, black in every theme but
     // iOS 7 White's near-white one (Brushed Metal's grey nav bar keeps the black tab bar, hence not 0.6)

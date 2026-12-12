@@ -639,3 +639,16 @@ test("the shell is told the iOS 5 era, so it hides iOS's own status bar (B617)",
   assert.equal(themeMessage("light", "light").params.era, undefined);
   assert.equal(themeMessage("light", "light", "gunmetal", "classic", false, "ios6").params.era, undefined);
 });
+
+test("B621: iOS 5 shows iOS's own status bar, silver with dark text; the dark console strip is solid black", async () => {
+  const { darkTextBar } = await import("./settings.js");
+  assert.equal(darkTextBar("ios5", "classic"), true);
+  assert.equal(darkTextBar("ios5", "gunmetal"), true); // the era's strip is silver in every palette
+  assert.equal(darkTextBar("ios6", "classic"), false);
+  assert.equal(darkTextBar("ios7", "white"), true);
+  const fs = await import("node:fs");
+  const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.ok(!app.includes("statusbar5"), "no app-drawn status bar");
+  const css = fs.readFileSync(new URL("../ios5.css", import.meta.url), "utf8");
+  assert.match(css, /html\[data-style="ios5"\] \.console \.navbar::before \{ background: #000; \}/);
+});

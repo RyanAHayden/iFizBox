@@ -242,11 +242,11 @@ enum Theme {
     static var darkText: Bool = {
         let s = saved
         let dark = s.style == "dark" || (s.style == "auto" && UIScreen.main.traitCollection.userInterfaceStyle == .dark)
-        return darkTextPalettes.contains(dark ? s.darkPalette : s.lightPalette)
+        return ios5 || darkTextPalettes.contains(dark ? s.darkPalette : s.lightPalette) // B621: iOS 5's strip is silver
     }()
 
-    // B617: the iOS 5 era draws its own silver status bar (nav/statusbar5.js), so iOS's is hidden then
-    // (WebController.prefersStatusBarHidden). Saved, so the launch before the page has run is right too.
+    // B621: the iOS 5 era's strip is silver, so iOS's own status bar shows dark text (Theme.darkText). Saved, so the
+    // launch before the page has run is right too.
     static let eraKey = "ifizbox.shellEra"
     static var ios5: Bool = UserDefaults.standard.string(forKey: eraKey) == "ios5"
 
@@ -401,7 +401,7 @@ enum ClipboardRead {
     private static func text(_ pb: UIPasteboard) -> String? { pb.string ?? pb.url?.absoluteString }
 }
 
-// F564: the iOS 5 status bar's battery (web/app/nav/statusbar5.js).
+// F564: the battery level, for pages that show it.
 //   device.battery -> {level: 0...1 or -1, state: unknown|unplugged|charging|full}
 // The first call turns battery monitoring on; after it every change is pushed to the page as ifizboxBattery(level, state).
 enum BatteryBridge {
