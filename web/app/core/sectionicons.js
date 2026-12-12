@@ -21,7 +21,7 @@
 // (catalog.js sectionName), Simplify() ("Themes (SpringBoard)" -> "Themes"), case-insensitive, then common aliases
 // ("Tweak", "Theme", "Utility", "eBooks"...), then the part in brackets ("Apps (Games)", AltStore's -> Games).
 
-import { sectionName, simpleSection } from "./catalog.js";
+import { sectionName, simpleSection } from "./sections.js";
 
 export const SECTION_ICONS = [
   "Addons", "Administration", "Archiving", "Books", "Carrier Bundles", "Data Storage", "Development", "Dictionaries",
@@ -58,6 +58,7 @@ const ALIASES = {
   toy: "Toys", "social networking": "Social", media: "Multimedia", music: "Multimedia", video: "Multimedia",
   storage: "Data Storage", archive: "Archiving", archives: "Archiving", admin: "Administration",
   "photo-video": "Multimedia", "photo & video": "Multimedia", "photo and video": "Multimedia", photo: "Multimedia",
+  emulators: "Games", emulator: "Games", "developer tools": "Development", "graphics & design": "Multimedia",
   script: "Scripting", scripts: "Scripting", localisation: "Localization", "language": "Localization",
 };
 
