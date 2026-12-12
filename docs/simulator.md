@@ -147,3 +147,6 @@ is accepted). The parts must come from an Xcode 27.x one, to match the iOS 27.2 
 
 The AMD GPU shares buffers through `/dev/udmabuf` (your user needs read-write access); `simbox native status` checks
 it. A boot needs about 3 GB of free memory.
+
+The Duo preset needs its own runtime (`simbox native runtime fetch 24B91016s`, about 8 GB); without it the sweep lists
+the Duo as skipped.
