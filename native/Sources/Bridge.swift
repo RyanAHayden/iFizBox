@@ -59,6 +59,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         on("clipboard.peek") { c in
             DispatchQueue.main.async { ClipboardRead.hasURL { c.reply(["url": $0], nil) } }
         }
+        BatteryBridge.register(self) // F564: device.battery, the iOS 5 status bar's level (below)
         SelfUpdate.register(self) // F72: app.openURL (below)
         Apt.register(self) // N3: apt's files, the network, ifizbox-helper, haptic.tap (Apt.swift)
         SourceIcon.register(self) // B58: net.icon, source icons' bytes (http ones past ATS), Icons.swift
@@ -398,4 +399,42 @@ enum ClipboardRead {
     }
 
     private static func text(_ pb: UIPasteboard) -> String? { pb.string ?? pb.url?.absoluteString }
+}
+
+// F564: the iOS 5 status bar's battery (web/app/nav/statusbar5.js).
+//   device.battery -> {level: 0...1 or -1, state: unknown|unplugged|charging|full}
+// The first call turns battery monitoring on; after it every change is pushed to the page as ifizboxBattery(level, state).
+enum BatteryBridge {
+    private static var observing = false
+
+    static func snapshot() -> [String: Any] {
+        let d = UIDevice.current
+        let state: String
+        switch d.batteryState {
+        case .unplugged: state = "unplugged"
+        case .charging: state = "charging"
+        case .full: state = "full"
+        default: state = "unknown"
+        }
+        return ["level": Double(d.batteryLevel), "state": state]
+    }
+
+    static func register(_ b: Bridge) {
+        b.on("device.battery") { c in
+            DispatchQueue.main.async {
+                UIDevice.current.isBatteryMonitoringEnabled = true
+                if !observing {
+                    observing = true
+                    for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification] {
+                        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak web = c.web] _ in
+                            let s = snapshot()
+                            web?.callAsyncJavaScript("globalThis.ifizboxBattery && ifizboxBattery(level, state)",
+                                                     arguments: s, in: nil, in: .page, completionHandler: nil)
+                        }
+                    }
+                }
+                c.reply(snapshot(), nil)
+            }
+        }
+    }
 }

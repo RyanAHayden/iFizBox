@@ -3,7 +3,7 @@
 // Teehan+Lax iOS 5 kit ("top bar (application)": blue bars and Wi-Fi #1dadfb to #0775f1, battery frame #565656, its
 // charge #85e149 / #278507). What a real app can show: the time, the battery level and charging (UIDevice), Wi-Fi or
 // not (NWPathMonitor). Signal strength and the carrier name are no longer given to apps: the bars are full and the
-// carrier is the app's name. Here the battery is a fixed 100 % charging.
+// carrier is the app's name. The battery follows device.battery (F564); with no bridge it stays a fixed 100 % charging.
 
 import { NAME } from "../brand.js";
 
@@ -20,8 +20,24 @@ const BATTERY = `<svg class="sb5-batt" width="25" height="11" viewBox="0 0 25 11
     <stop offset=".62" stop-color="#85e149"/><stop offset=".81" stop-color="#bdf785"/><stop offset="1" stop-color="#51bb1d"/></linearGradient></defs>
   <rect x=".5" y=".5" width="21" height="10" rx="1.2" fill="none" stroke="#565656"/>
   <rect x="22" y="3.5" width="2" height="4" rx=".6" fill="#565656"/>
-  <rect x="2" y="2" width="18" height="7" fill="url(#sb5g)"/>
-  <path fill="#000" d="M4 5h4.5L10 3h4v1h2v1h-2v2h2v1h-2v1h-4L8.5 7H4z"/></svg>`; // the plug: cord from the left, two prongs right (iPhone 4)
+  <rect class="sb5-fill" x="2" y="2" width="18" height="7" fill="url(#sb5g)"/>
+  <path class="sb5-plug" fill="#000" d="M4 5h4.5L10 3h4v1h2v1h-2v2h2v1h-2v1h-4L8.5 7H4z"/></svg>`; // the plug: cord from the left, two prongs right (iPhone 4)
+
+// F564: the battery glyph from UIDevice's level (0...1, or -1 unknown) and state (unknown|unplugged|charging|full).
+// The fill is the kit's art scaled to the level (18 wide at 100 %); the plug shows only while charging or full.
+export function batteryLook(level, state) {
+  const known = typeof level === "number" && level >= 0 && level <= 1;
+  const pct = known ? Math.round(level * 100) : 100;
+  const width = known ? (pct > 0 ? Math.max(1, Math.round(18 * level * 10) / 10) : 0) : 18;
+  return { text: `${pct}%`, width, plug: state === "charging" || state === "full" || !known };
+}
+
+function showBattery(bar, level, state) {
+  const look = batteryLook(level, state);
+  bar.querySelector(".sb5-pct").textContent = look.text;
+  bar.querySelector(".sb5-fill").setAttribute("width", String(look.width));
+  bar.querySelector(".sb5-plug").style.display = look.plug ? "" : "none";
+}
 
 const two = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${d.getHours() % 12 || 12}:${two(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`;
@@ -40,6 +56,11 @@ export function mountStatusBar5(doc = document, onTap) {
     <span class="sb5-time"></span><span class="sb5-side"><span class="sb5-pct">100%</span>${BATTERY}</span>`;
   doc.body.append(bar);
   barTap(bar, onTap);
+  // F564: the shell pushes the level on start (the reply) and on every change (ifizboxBattery); no bridge: 100 % charging
+  globalThis.ifizboxBattery = (level, state) => showBattery(bar, level, state);
+  try {
+    globalThis.ifizboxNative?.call?.("device.battery", {})?.then((r) => r && showBattery(bar, r.level, r.state), () => {});
+  } catch { /* keep the fixed look */ }
   const time = bar.querySelector(".sb5-time");
   // a notch or an island: the strip is taller than iOS 5's 20 pt, and its middle is taken
   const layout = () => bar.classList.toggle("sb5-ears", bar.getBoundingClientRect().height > 30);
