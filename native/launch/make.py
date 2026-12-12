@@ -13,7 +13,7 @@ web/app/ios6.css with data-shell="app"):
 - LaunchNavTop / LaunchNavBottom: the nav bar's gloss (#bdcbdc to #597498) cut at its half: the top half fills the
   bar's first 22 pt (from the safe area top), the bottom half its last 22 pt.
 - LaunchTabGloss: the tab bar's 48 pt gloss (#2f2f2f, #151515 at 49.5 %, then #000), pixel for pixel.
-- LaunchNavShadow / LaunchTabShadow: the bars' 2.5 pt shadows, black at 18 % fading out.
+- LaunchNavShadow / LaunchTabShadow: the bars' 2.5 pt shadows, black fading out (the tab bar's is 0 unless a theme sets it).
 
 The bar lines (highlight, bottom edge) are plain colour views in the storyboard. Stdlib only. Rerun after changing
 the colours in ios6.css, then rerun native/launch/storyboard.sh (it compiles the storyboard on a Mac).
@@ -64,11 +64,26 @@ def stops(*pairs):
 #   tab_line:   the tab bar's 1 pt top line as the storyboard can draw it: a colour view on the bar's second point
 #               (rrggbb, alpha), so a theme whose line is opaque has it 1 pt lower than the page (see the journal)
 #   tab_gloss:  the bar's 48 pt from 1 pt down; tab_base: the bar's colour under it and on its first point
-#   tab_shadow: the alpha the tab bar's 2.5 pt shadow starts at, when not 0.18 (White has none)
+#   tab_shadow: the alpha the tab bar's 2.5 pt shadow starts at, when not 0 (the page draws none: --tabbar-shadow)
 # Besides Settings' palettes, the eras' own (core/settings.js STYLE_PALETTES): white, and their OLED Black's launch
 # sets (STYLE_LAUNCH): oled7, oled13, and iOS 13's White: white13.
-CLASSIC_TAB = dict(tab_line=("ffffff", 0.1), tab_gloss=stops((0, "2f2f2f"), (0.495, "151515"), (0.495, "000000"),
-                                                            (1, "000000")), tab_base="000000")
+# The kit's glossy bar, split at half: the dark themes' copy of it (--dk-tabbar "the light theme's .tabbar").
+GLOSS_TAB = dict(tab_line=("ffffff", 0.1), tab_gloss=stops((0, "2f2f2f"), (0.495, "151515"), (0.495, "000000"),
+                                                           (1, "000000")), tab_base="000000")
+
+
+def tab_pt(y):
+    """A point y down from the tab bar's top as a position in its 48 pt gloss (from 1 pt down)."""
+    return round(max(0, y - 1) / 48, 4)
+
+
+# Classic's bar is the 4S's rows: 2.5 pt black, 1 pt #1c1c1c, a 2 pt highlight in four rows, the body fading from
+# 5.5 pt to 28 pt, #252525 under it. The black's first point is the bar's base colour here (the storyboard's limit).
+CLASSIC_TAB = dict(tab_line=("000000", 1), tab_base="252525", tab_gloss=stops(
+    (tab_pt(0), "000000"), (tab_pt(2.5), "000000"), (tab_pt(2.5), "1c1c1c"), (tab_pt(3.5), "1c1c1c"),
+    (tab_pt(3.5), "565656"), (tab_pt(4), "565656"), (tab_pt(4), "444444"), (tab_pt(4.5), "444444"),
+    (tab_pt(4.5), "303030"), (tab_pt(5), "303030"), (tab_pt(5), "2f2f2f"), (tab_pt(5.5), "2f2f2f"),
+    (tab_pt(5.5), "2e2e2e"), (tab_pt(28), "252525"), (1, "252525")))
 THEMES = {
     "classic": dict(pins=("cbd0da", "ced3dc"), nav_line="2d3642", nav_hi=("eff2f7", 1),
                     nav_gloss=stops((0, "bdcbdc"), (1, "597498")), nav_shadow=0.18, **CLASSIC_TAB),
@@ -81,14 +96,14 @@ THEMES = {
                  tab_line=("1c1c1e", 1), tab_gloss=stops((0, "000000"), (1, "000000")), tab_base="000000"),
     "gunmetal": dict(pins=("2b2e33", "303338"), nav_line="0b0c0e", nav_hi=("7a808a", 1),
                      nav_gloss=stops((0, "5f656f"), (0.5, "3b4048"), (0.51, "30343b"), (1, "23262b")),
-                     nav_shadow=0.5, **CLASSIC_TAB),
+                     nav_shadow=0.5, **GLOSS_TAB),
     "midnight": dict(pins=("0a1424", "0c172a"), nav_line="050a14", nav_hi=("ffffff", 0.18),
                      nav_gloss=stops((0, "2c3d5f"), (0.5, "18253e"), (0.51, "0f1a2f"), (1, "0a1424")),
                      nav_shadow=0.5, tab_line=("1a2740", 1), tab_gloss=stops((0, "070e1b"), (1, "070e1b")),
                      tab_base="070e1b"),
     "linen": dict(pins=("36383d", "36383d"), nav_line="000000", nav_hi=("ffffff", 0.18),
                   nav_gloss=stops((0, "4c4c4c"), (0.5, "262626"), (0.51, "141414"), (1, "000000")),
-                  nav_shadow=0.5, **CLASSIC_TAB),
+                  nav_shadow=0.5, **GLOSS_TAB),
     "nord": dict(pins=("2e3440", "313744"), nav_line="1f232c", nav_hi=("ffffff", 0.15),
                  nav_gloss=stops((0, "4c566a"), (0.5, "3b4252"), (0.51, "343a48"), (1, "2b303b")), nav_shadow=0.35,
                  tab_line=("1f232c", 1), tab_gloss=stops((0, "3b4252"), (1, "2b303b")), tab_base="2b303b"),
@@ -99,13 +114,13 @@ THEMES = {
     # F325's textured themes: the bar's gloss flattened over its texture's colour, no texture or stitching drawn
     "leather": dict(pins=("382617", "3b2819"), nav_line="1c1007", nav_hi=("ffebc8", 0.3),
                     nav_gloss=stops((0, "8f633f"), (0.5, "5e3d24"), (0.51, "553620"), (1, "4a2e1a")),
-                    nav_shadow=0.5, **CLASSIC_TAB),
+                    nav_shadow=0.5, **GLOSS_TAB),
     "felt": dict(pins=("2a6432", "2c6834"), nav_line="1e0f04", nav_hi=("ffebc8", 0.3),
                  nav_gloss=stops((0, "926e4f"), (0.5, "7f5531"), (0.51, "704825"), (1, "58381d")),
-                 nav_shadow=0.45, **CLASSIC_TAB),
+                 nav_shadow=0.45, **GLOSS_TAB),
     "wood": dict(pins=("633e21", "66401f"), nav_line="1a0c03", nav_hi=("ffe6be", 0.25),
                  nav_gloss=stops((0, "634831"), (0.5, "52331a"), (0.51, "462a13"), (1, "331f0e")),
-                 nav_shadow=0.5, **CLASSIC_TAB),
+                 nav_shadow=0.5, **GLOSS_TAB),
     "legalpad": dict(pins=("f3e397", "f9eba0"), nav_line="2a1608", nav_hi=("b07a4c", 1),
                      nav_gloss=stops((0, "8a5530"), (1, "5a3218")), nav_shadow=0.18, **CLASSIC_TAB),
     "metal": dict(pins=("c6cbd2", "cbd0d6"), nav_line="6d737c", nav_hi=("ffffff", 1),
@@ -209,7 +224,7 @@ def images(theme="classic"):
         out["LaunchNavBottom" + x] = nav_half(False, th["nav_gloss"])
         out["LaunchTabGloss" + x] = tab_gloss(s, th["tab_gloss"])
         out["LaunchNavShadow" + x] = shadow(s, True, th["nav_shadow"])
-        out["LaunchTabShadow" + x] = shadow(s, False, th.get("tab_shadow", 0.18))
+        out["LaunchTabShadow" + x] = shadow(s, False, th.get("tab_shadow", 0))
     return {k + ".png": v for k, v in out.items()}
 
 
@@ -279,8 +294,8 @@ def nib_slots(theme):
     return [
         (rgba("eff2f7"), rgba(*th["nav_hi"])),         # Lnh: the nav bar's highlight
         (rgba("2d3642"), rgba(th["nav_line"])),        # Lnl: its bottom edge
-        (rgba("ffffff", 0.1), rgba(*th["tab_line"])),  # Lth: the tab bar's line
-        (rgba("000000"), rgba(th["tab_base"])),        # Ltb: the tab bar
+        (rgba("000000"), rgba(*th["tab_line"])),       # Lth: the tab bar's line
+        (rgba("252525"), rgba(th["tab_base"])),        # Ltb: the tab bar
         (rgba("ced3dc"), rgba(th["pins"][1])),         # the root view (under the stripes)
     ]
 
