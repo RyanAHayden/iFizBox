@@ -53,7 +53,7 @@ test("no pairing: a notice, nothing signed", async () => {
 });
 
 test("no route: a notice, nothing signed", async () => {
-  const n = phone({ status: { paired: true, vpn: { available: false } }, apps: [lc("x")] });
+  const n = phone({ status: { paired: true, vpn: { available: true, tested: false } }, apps: [lc("x")] });
   assert.equal(await renewHost({ native: n, hud: hud(), wait: noWait, later }), "no-route");
   assert.ok(!n.calls.some(([m]) => m === "signing.resign"));
 });
@@ -66,4 +66,15 @@ test("no host among the signed apps: a notice", async () => {
 test("a signature that never gets newer ends with a notice", async () => {
   const n = phone({ apps: [lc("2026-12-01T00:00:00Z")] });
   assert.equal(await renewHost({ native: n, hud: hud(), wait: noWait, handProfiles: async () => {}, limits: fast, later }), "failed");
+});
+
+test("B607: a guest on the Clash route (vpn not available, not tested) still renews", async () => {
+  const n = phone({ status: { paired: true, vpn: { available: false, tested: false } }, apps: (i) => [lc(i < 1 ? "2026-12-01T00:00:00Z" : "2026-12-08T00:00:00Z")] });
+  const r = await renewHost({ native: n, hud: hud(), wait: noWait, handProfiles: async () => {}, limits: { every: 1, limit: 20 }, later });
+  assert.equal(r, "renewed");
+});
+
+test("B607: the built-in VPN present but not tested is still no-route", async () => {
+  const n = phone({ status: { paired: true, vpn: { available: true, tested: false } }, apps: [lc("x")] });
+  assert.equal(await renewHost({ native: n, hud: hud(), wait: noWait, later }), "no-route");
 });

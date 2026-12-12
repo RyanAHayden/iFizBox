@@ -8,7 +8,7 @@
 import { liveHUD } from "./nav/hud.js";
 import { NAME } from "./brand.js";
 import { nativeBridge } from "./native.js";
-import { iphoneSetUp } from "./core/installroute.js";
+import { routeReady } from "./core/installroute.js";
 import { getServer } from "./signing/identity.js";
 import { renewOutcome } from "./core/freeroute.js";
 import { KEYS } from "./core/storagekeys.js";
@@ -48,7 +48,7 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   let st = null;
   try { st = await native.call("idevice.status", {}); } catch { st = null; }
   if (!st?.paired) return say("no-pairing");
-  if (!iphoneSetUp(st)) return say("no-route");
+  if (!routeReady(st)) return say("no-route");
   let before = null;
   try { before = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return say("failed"); }
   if (!before) return say("no-host");
