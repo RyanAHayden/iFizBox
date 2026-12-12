@@ -106,5 +106,6 @@ export const KEY_PREFIXES = Object.freeze({
   ipaInfo: "ifizbox.ipainfo.",
   payment: "ifizbox.payment:",
   previews: "ifizbox.previews.",
+  storeGenres: "ifizbox.storegenres.", // B644
   storeRatings: "ifizbox.storeratings.",
 });
