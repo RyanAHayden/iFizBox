@@ -18,8 +18,8 @@ frames. The last three have no counterpart in the app and are listed in "Not dra
 ## Gaps
 
 ### G1 Large buttons: hard-split gloss (action sheet, alert buttons, wide buttons)
-iOS 5 draws a flat top half and a darker bottom half with a visible mid line (`action-sheet.png`).
-Stops (top to bottom): red `#ed1313 #e10111 #e7333f #ef838b`; light grey `#bfc1c3 #bfc1c3 #d1d3d5 #f5f5f5`;
+iOS 5 draws a top half that fades light to dark and a flat, darker bottom half, with a visible mid line (`action-sheet.png`).
+Stops (bottom to top): red `#ed1313 #e10111 #e7333f #ef838b`; light grey `#bfc1c3 #bfc1c3 #d1d3d5 #f5f5f5`;
 dark grey `#454b53 #2b313b #353d45 #6d7177`; outline `#000000 #454951 #414141`.
 iOS 6 uses a smooth gradient: light grey `#f1f1f1 #c1c3c5 #fdfdfd`, dark grey `#454d57 #2b2f37 #696b6f`.
 Build: the action sheet and alert button skin. Files: `web/app/ios5.css` (new part), the action sheet and alert CSS.
