@@ -1346,5 +1346,27 @@ test("F329a: an IPA of the running bundle, own-icon files replaced, alternate ic
     check(SignOptions(SignOptions().stored).ownIconFiles.isEmpty, "not stored")
 }
 
+// F552: the host of a guest: found from the process's executable, adopted with a record that keeps no IPA.
+test("F552: HostBundle finds the host's .app and writes its record") {
+    let host = work.appendingPathComponent("hostapp/LiveContainer.app")
+    try? FileManager.default.removeItem(at: host.deletingLastPathComponent())
+    try FileManager.default.createDirectory(at: host, withIntermediateDirectories: true)
+    let plist: [String: Any] = ["CFBundleIdentifier": "com.kdt.livecontainer.ABCDE12345", "CFBundleName": "LiveContainer",
+                                "CFBundleShortVersionString": "3.8.0"]
+    try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: host.appendingPathComponent("Info.plist"))
+    let guest = work.appendingPathComponent("hostapp/Guest.app")
+    let exe = host.appendingPathComponent("LiveContainer").path
+    let id = "com.kdt.livecontainer.ABCDE12345"
+    check(HostBundle.isHostID("com.kdt.livecontainer") && HostBundle.isHostID(id) && !HostBundle.isHostID("com.kdt.livecontainerx"), "ids")
+    check(HostBundle.bundle(for: id, main: guest, executable: exe)?.lastPathComponent == "LiveContainer.app", "found")
+    check(HostBundle.bundle(for: id, main: host, executable: exe) == nil, "not a guest: the executable is the main bundle's")
+    check(HostBundle.bundle(for: "com.kdt.livecontainer.OTHER", main: guest, executable: exe) == nil, "another ID")
+    check(HostBundle.bundle(for: "dev.ifizbox.fixture", main: guest, executable: exe) == nil, "not a host ID")
+    let r = HostBundle.record(bundleID: id, app: host)
+    check(r?.url == HostBundle.url && r?.version == "3.8.0" && r?.name == "LiveContainer" && r?.expires == nil, "record: \(String(describing: r))")
+    check(r?.options.keepBundleID == true && r?.originalBundleID == id, "keeps its ID")
+    check(!OriginalIPA.keeps(source: HostBundle.url, bundleID: id, originalBundleID: id, own: nil), "no IPA kept")
+}
+
 print(failures == 0 ? "all passed" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

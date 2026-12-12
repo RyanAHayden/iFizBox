@@ -1299,6 +1299,11 @@ enum Sideload {
     // F91: one app, from the queue's "resign" job: the same path with only its record.
     static func resignOne(_ c: Bridge.Call) {
         let bid = c.params["bundleId"] as? String ?? ""
+        if SignedRecords.only(records(), bundleID: bid).isEmpty, let app = HostBundle.bundle(for: bid),
+           let r = HostBundle.record(bundleID: bid, app: app) {
+            // F552: a guest's host with no record is adopted: its own bundle is signed, no IPA kept
+            saveRecords(SignedRecords.adding(r, to: records()))
+        }
         guard !SignedRecords.only(records(), bundleID: bid).isEmpty else {
             return Apt.reply(c, nil, "not_signed: \(Brand.name) has no record of signing \(bid.isEmpty ? "that app" : bid)")
         }
@@ -1427,6 +1432,17 @@ enum Sideload {
                 if r.url == SelfIPA.url {
                     let out = SignBridge.work.appendingPathComponent("\(SignBridge.token())-self.ipa")
                     do { try SelfIPA.make(app: Bundle.main.bundleURL, to: out) { job.cancelled }; return signThat(out, nil) } catch {
+                        try? FileManager.default.removeItem(at: out)
+                        fail(error); return next()
+                    }
+                }
+                // F552: a guest's host adopted without a record's IPA signs from its own bundle
+                if r.url == HostBundle.url {
+                    guard let app = HostBundle.bundle(for: r.bundleID) else {
+                        fail(Failed(text: "gone: \(r.name) isn't the app this one runs inside")); return next()
+                    }
+                    let out = SignBridge.work.appendingPathComponent("\(SignBridge.token())-host.ipa")
+                    do { try SelfIPA.make(app: app, to: out) { job.cancelled }; return signThat(out, nil) } catch {
                         try? FileManager.default.removeItem(at: out)
                         fail(error); return next()
                     }
