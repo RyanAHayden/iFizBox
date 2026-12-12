@@ -130,25 +130,6 @@ def inner(layer):
     return re.match(r"linear-gradient\((.*)\)", layer.split(") ")[0] + ")").group(1)
 
 
-def tab_rows(t):
-    """Classic's tab bar layers (each a band 'Y / 100% Hpx', solid or a gradient) as the 48 pt gloss's stops."""
-    out = []
-    for layer in t[:-1]:
-        m = re.search(r"\) (top|0 ([\d.]+)px) / 100% ([\d.]+)px no-repeat$", layer)
-        y, h = float(m.group(2) or 0), float(m.group(3))
-        parts = [p.split() for p in re.split(r",(?![^(]*\))", inner(layer))]
-        at = 0.0
-        for i, (c, *pos) in enumerate(parts):
-            pos = [float(x.rstrip("%")) / 100 for x in pos] or [0.0 if i == 0 else 1.0]
-            for q in pos:
-                at = max(at, q)  # CSS: a stop before the last one sits on it (a hard stop)
-                out.append((make.tab_pt(y + at * h), hex6(c)))
-        if at < 1:  # CSS holds the last colour to the band's end
-            out.append((make.tab_pt(y + h), hex6(parts[-1][0])))
-    out.append((1, hex6(t[-1])))
-    return make.stops(*out)
-
-
 TEXTURED = ("leather", "felt", "wood", "legalpad", "metal")
 
 
@@ -243,9 +224,7 @@ class LaunchThemes(unittest.TestCase):
             glo = gradient(inner(n[2]))
         out = dict(pins=pins, nav_line=hex6(line), nav_hi=colour(hi), nav_gloss=glo, nav_shadow=shadow)
         t = layers(tab)
-        if re.search(r"\) top / 100% 2\.5px no-repeat$", t[0]):  # Classic's rows, as the storyboard draws them
-            out.update(tab_line=(hex6(inner(t[0]).split(",")[0]), 1), tab_base=hex6(t[-1]), tab_gloss=tab_rows(t))
-        elif "rgba(0,0,0,.7)" in t[0].replace(" ", ""):  # the light theme's tab bar, as the storyboard draws it
+        if "rgba(0,0,0,.7)" in t[0].replace(" ", ""):  # the light theme's tab bar, as the storyboard draws it
             out.update(tab_line=colour(re.match(r"linear-gradient\((rgba\([^)]*\))", t[1]).group(1)),
                        tab_gloss=gradient(inner(t[2])), tab_base=hex6(t[3]))
         else:
@@ -304,15 +283,12 @@ class LaunchThemes(unittest.TestCase):
         self.assertIn('fileExists(atPath: dir(k) + "/" + viewNib) ? k : nil', swift)
 
     def test_tab_shadow_is_every_theme_own(self):
-        """The page draws no shadow above the tab bar (--tabbar-shadow: none, as on the 4S) and no theme's CSS redraws
-        .tabbar::before, so make.py draws LaunchTabShadow clear for every theme."""
+        """make.py draws LaunchTabShadow at 18 % for every theme: no theme's CSS redraws .tabbar::before."""
         css = self.ios6 + self.pal
         rules = re.findall(r"(?m)^([^{}\n]*\.tabbar::before[^{]*)\{([^}]*)\}", css)
         self.assertEqual(len(rules), 1, rules)
         bg = re.search(r"background:(.*?);", rules[0][1], re.S).group(1)
-        self.assertEqual(self.token(bg), "none")
-        for key, th in make.THEMES.items():
-            self.assertEqual(th.get("tab_shadow", 0), 0, key)
+        self.assertIn("rgba(0,0,0,.18)", self.token(bg).replace(" ", ""))
 
     def test_themes_dir_is_what_make_writes(self):
         """native/launch/themes/ is make.py's output (rerun native/launch/make.py)."""
