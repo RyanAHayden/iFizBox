@@ -3,13 +3,13 @@
    idle: #7e94b0 on top, a line, #7f93b0 to #9dacbe; selected: #4a6b99 on top, #476999 to #889fbd; square corners. */
 
 html[data-style="ios5"][data-palette="classic"] {
-  --seg-edge: #3a4a62; --seg-shadow: 0 1px 0 rgba(255,255,255,.3); --seg-divider: #3a4a62;
-  --seg-text: #fff; --seg-emboss: 0 -1px 0 rgba(0,0,0,.45);
+  --seg-edge: #5d6877; --seg-shadow: 0 1px 0 rgba(255,255,255,.3); --seg-divider: #4a5567;
+  --seg-text: #fff; --seg-emboss: 0 1px 0 rgba(0,0,0,.6);
   --seg: linear-gradient(#7e94b0, #7e94b0 50%, #7f93b0 50%, #9dacbe);
   --seg-pressed: linear-gradient(#6b82a0, #6b82a0 50%, #6c7f9d 50%, #8a9ab0);
-  --seg-selected-text: #fff; --seg-selected-emboss: 0 -1px 0 rgba(0,0,0,.45); --seg-selected-edge: #2d3b52;
+  --seg-selected-text: #fff; --seg-selected-emboss: 0 1px 0 rgba(0,0,0,.6); --seg-selected-edge: #2c4a7c;
   --seg-selected: linear-gradient(#4a6b99, #4a6b99 50%, #476999 50%, #889fbd);
 }
 html[data-style="ios5"][data-palette="classic"] .store-segmented { border-radius: 0; }
-html[data-style="ios5"][data-palette="classic"] .store-segment { box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
-html[data-style="ios5"][data-palette="classic"] .store-segment.selected { box-shadow: inset 0 1px 2px rgba(0,0,0,.35); }
+html[data-style="ios5"][data-palette="classic"] .store-segment { box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+html[data-style="ios5"][data-palette="classic"] .store-segment.selected { box-shadow: inset 0 1px 1px rgba(0,0,0,.3); }
