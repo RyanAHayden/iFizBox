@@ -14,6 +14,7 @@ import { shownSection } from "../core/altparse.js";
 import { format } from "../router.js";
 import { catalog } from "../catalog.js";
 import { haptic } from "../nav/haptic.js";
+import { sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { ROULETTE_TYPES, ROULETTE_VIBES, ROULETTE_PRICES, spinPick, choosePick } from "../core/catalog.js";
 import { wishlist, iconBox, rememberNames, token, storeLabel } from "./browse.js";
 // The streak and Browse's row live in roulette-row.js, which browse.js imports (C38: no browse <-> roulette cycle).
@@ -40,6 +41,7 @@ const mod = (a, n) => ((a % n) + n) % n;
 
 // ---- the page ----------------------------------------------------------------------------------------------
 
+const typeIcon = (t) => (t.icon && sectionIconUrl(t.icon)) || UNKNOWN_ICON;
 export const nav = () => ({ title: "Roulette" });
 
 // Haptics only where the app's bridge plays them (nav/haptic.js "haptic.tap"); Safari's fallbacks need a gesture.
@@ -48,7 +50,7 @@ const hasHaptics = () => Boolean(globalThis.ifizboxApp && globalThis.webkit?.mes
 export function render(body, route, { jailbroken = true, storage = globalThis.localStorage } = {}) {
   body.classList.add("roulette-page");
   const types = ROULETTE_TYPES[jailbroken ? "jailbreak" : "apps"];
-  const lists = [types.map((t) => ({ label: t.label, icon: `icons/sections/${t.icon}.png` })),
+  const lists = [types.map((t) => ({ label: t.label, icon: typeIcon(t) })),
     ROULETTE_VIBES.map((label) => ({ label })), ROULETTE_PRICES.map((label) => ({ label }))];
 
   const stats = el("div", "roulette-stats");
@@ -88,7 +90,7 @@ export function render(body, route, { jailbroken = true, storage = globalThis.lo
   // The worker knows the device for sure: where its types aren't the ones drawn, the type wheel takes the pool's.
   loadPool().then((p) => {
     if (!p.length || p.map((t) => t.label).join() === lists[0].map((t) => t.label).join()) return;
-    lists[0] = p.map((t) => ({ label: t.label, icon: `icons/sections/${t.icon}.png` }));
+    lists[0] = p.map((t) => ({ label: t.label, icon: typeIcon(t) }));
     fillReel(wheels[0].reel, lists[0]);
     wheels[0].len = lists[0].length;
     wheels[0].pos = wheels[0].len;
