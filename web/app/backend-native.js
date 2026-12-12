@@ -184,6 +184,12 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
       const s = String(raw ?? "");
       return keptIconUrl(/^file:\/\/\//i.test(s) ? s : encodeUrl(s));
     },
+    // F583: hand the shell an icon this page already holds (its own store), to keep on disk under `raw`'s key.
+    async keepIcon(raw, bytes) {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      await native.call("icon.keep", { url: encodeUrl(String(raw ?? "")), body: btoa(bin) });
+    },
     // F567: an icon that is a file on the device (a package's file:///Applications/X.app/icon.png, as Cydia reads them):
     // the jailbreak shell's icon.file. -> { type, bytes }; throws in the sideload build and for a path it won't read.
     async localIconBytes(raw) {
