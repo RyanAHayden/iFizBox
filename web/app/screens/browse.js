@@ -107,7 +107,7 @@ import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, foote
   detailsFooter, MORE_INFO_LABEL, installsLine } from "./details.js"; // F350
 import { rowIcon } from "../icons/rowicons.js";
 import { appInfoNodes } from "./altstore.js"; // F350: an app's More Information
-import { createIconFailures } from "./icon-failures.js"; // B648
+import { appIndex } from "./appindex-feed.js"; // F582: the one app index holds the failed icons (B648)
 import { loadStyle } from "../nav/motion.js"; // F352: Add Tweaks' price button (myipas.css)
 
 
@@ -384,8 +384,7 @@ function sectionRow(name, count, href) {
 // ---- package lists ---------------------------------------------------------------------------------------
 
 const iconOk = new Set();  // icon URLs that loaded once: shown at once when their row comes back
-const iconBad = createIconFailures(); // and those that failed: forgotten after a minute (B648), then asked again
-globalThis.addEventListener?.("online", () => iconBad.clear()); // B648: the network is back: retry at once
+// F582: icons that failed live in the app index (forgotten after a minute, and when the network is back: B648)
 
 // F126, Cydia's PackageCell: the section's icon (else unknown.png) until the package's own icon loads, and a small
 // badge in the bottom-right corner (core/sectionicons.js packageIcon: the purpose:: tag's, else the section's on
@@ -411,7 +410,7 @@ function paintArt(r, item) {
     r.icon.dataset.fallback = look.fallback;
     r.icon.style.backgroundImage = `url("${look.fallback}")`;
   }
-  const badge = look.badgeKind === "section" && iconBad.has(item.icon) ? null : look.badge;
+  const badge = look.badgeKind === "section" && appIndex().failed(item.icon) ? null : look.badge;
   r.badge.hidden = !badge;
   r.badge.classList.toggle("section", look.badgeKind === "section");
   if (badge && r.badge.dataset.url !== badge) { r.badge.dataset.url = badge; r.badge.src = badge; }
@@ -421,7 +420,7 @@ function paintArt(r, item) {
 // its source's, other sources', else the App Store's genre. Drawn like a section badge: over the app's own picture only.
 function paintAppBadge(row, item) {
   const ask = appBadgeItem(item);
-  if (!ask || item.icon && iconBad.has(item.icon)) return;
+  if (!ask || item.icon && appIndex().failed(item.icon)) return;
   badgeCategories([ask]).then((got) => {
     const name = got.get(ask.bundleId.toLowerCase());
     const url = name && badgeUrl(name);
@@ -461,7 +460,7 @@ function createRow() {
 }
 
 function iconSrc(item) {
-  if (!item.icon || iconBad.has(item.icon)) return null;
+  if (!item.icon || appIndex().failed(item.icon)) return null;
   return mediaUrl(item.icon);
 }
 
@@ -551,7 +550,7 @@ function loadIcon(row, item) {
 // F567: a file:/// Icon (an installed app's own): the jailbreak shell reads it; elsewhere the section icon stays.
 function loadLocalIcon(row, item) {
   const { local } = packageIcon(item);
-  if (!local || iconBad.has(item.icon) || row._.img.dataset.url === item.icon) return;
+  if (!local || appIndex().failed(item.icon) || row._.img.dataset.url === item.icon) return;
   localIconSrc(local).then((src) => {
     if (!src || row._item !== item || row._.img.dataset.url === item.icon) return; // gone, recycled, or already shown
     row._.img.dataset.url = item.icon;
@@ -564,7 +563,7 @@ function showRowIcon(r, src) {
   const url = r.img.dataset.url;
   showIcon(r.img, src, {
     onShow: () => { iconOk.add(url); r.art.classList.add("own"); },
-    onFail: () => { iconBad.add(url); r.img.removeAttribute("src"); delete r.img.dataset.url; r.badge.classList.contains("section") && (r.badge.hidden = true); },
+    onFail: () => { appIndex().markFailed(url); r.img.removeAttribute("src"); delete r.img.dataset.url; r.badge.classList.contains("section") && (r.badge.hidden = true); },
   });
 }
 

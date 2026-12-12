@@ -30,7 +30,7 @@ import { dayTitle, filterGroups, filterRows, defaultScope } from "../core/change
 import { apps, installedIds, isInstalledRow, onAppsChange } from "../core/installed.js";
 import { withEntries } from "../core/altstore.js";
 import { signedAppsNamed } from "../core/installed.js"; // B150
-import { withSignedIcons } from "./signedicons.js"; // B625
+import { withSignedIcons } from "./appindex-feed.js"; // B625
 import { siteSignedApps, siteSignerNow } from "../core/installed.js"; // F342
 import { settings } from "../settings-store.js";
 import { sourceFilter } from "../core/sources.js";

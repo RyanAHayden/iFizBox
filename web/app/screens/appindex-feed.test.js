@@ -1,7 +1,7 @@
 // B625: Needs Re-sign rows and Installed's signed-only rows wear their source's icon.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { signedIcons, withSignedIcons } from "./signedicons.js";
+import { signedIcons, withSignedIcons } from "./appindex-feed.js";
 
 const SRC = "alt:https://fastsign.dev/repo.json";
 const pkg = (name, icon, key = SRC) => ({ key, stanza: { name, ipa: { name, iconURL: icon } } });

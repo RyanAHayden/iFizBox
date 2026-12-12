@@ -76,7 +76,7 @@ import { apps, appRows, appUpgrades, removeInstall, onAppsChange, MODES, MODE_LA
   dayHeaders, dayLabel, markedRows, manageKinds, manageable, presetIds, selectSheet, selectLabel, manageCounts, manageSummary,
   manageToolbar, pruneSelection, SELECT, DESELECT, wishManageSummary, wishManageToolbar, wishSelectLabel } from "../core/installed.js";
 import { signedAppsNamed } from "../core/installed.js"; // B150
-import { signedIcons } from "./signedicons.js"; // B625
+import { signedIcons, appIndex } from "./appindex-feed.js"; // B625, F582
 import { recordInstall, unrecordedSigned, sourceRecordFor } from "../core/installed.js"; // B156
 import { creditedRecords, recreditedRecords, urlCredit, recordWithCredit } from "../core/installed.js"; // B247
 import { siteSignedApps } from "../core/installed.js"; // F342
@@ -866,7 +866,7 @@ export function appListElement(appSecs, extra, { route, cands = new Map(), signe
   const index = signedIndex(signed);
   // F567: an app with no icon of its own in its record wears its source's iconURL (the AltStore entry it came from)
   const sourceIcon = (r) => r.icon || cands?.get?.(r.id)?.pkg?.stanza?.ipa?.iconURL || cands?.get?.(r.id)?.pkg?.stanza?.iconUrl
-    || (r.self ? null : view?.signedIcons?.get?.(r.id)) || null; // B625: a signed-only row's, by its bundle ID
+    || (r.self ? null : view?.signedIcons?.get?.(r.id)) || (r.self ? null : appIndex().icon(r.id)) || null; // B625: a signed-only row's, by its bundle ID; F582: else the index's (the App Store's picture last)
   [...rows, ...extra].forEach((r, i) => decorateApp(cells[i], withSigned({ ...r, icon: sourceIcon(r) ?? r.icon }, index)));
   // B643: the corner category badge on each app's icon, as Browse's rows have it
   badgeCells([...rows, ...extra].map((r, i) => ({ host: cells[i]?.querySelector(".cell-icon"), bundleId: r.id, source: r.category ?? null }))).catch(() => {});

@@ -422,9 +422,10 @@ test("B592: an ipa row or an AltStore source's row shares like the app's page", 
 });
 
 test("B648: a failed icon is asked again after a while, not for good", async () => {
-  const { createIconFailures } = await import("./icon-failures.js");
+  const { createAppIndex } = await import("../core/appindex.js");
   let t = 1000;
-  const bad = createIconFailures({ ttl: 60000, now: () => t });
+  const ix = createAppIndex({ ttl: 60000, now: () => t });
+  const bad = { has: ix.failed, add: ix.markFailed, clear: ix.clearFailed };
   assert.equal(bad.has("u"), false);
   bad.add("u");
   assert.equal(bad.has("u"), true);
