@@ -573,7 +573,7 @@ html[data-style="ios5"] .tab[data-tab="home"] .tab-icon::before { width: 40px; h
 #sb5 { display: none; }
 html[data-style="ios5"] #sb5 {
   display: flex; position: fixed; z-index: 1000; left: 0; right: 0; top: 0; height: var(--top-inset, env(safe-area-inset-top));
-  align-items: center; justify-content: space-between; box-sizing: border-box; padding: 0 6px 2px; pointer-events: none;
+  align-items: center; justify-content: space-between; box-sizing: border-box; padding: 0 6px 2px; pointer-events: auto; /* B619: takes the status bar tap */
 }
 #sb5 .sb5-side { display: flex; align-items: center; gap: 4px; min-width: 0; }
 #sb5 .sb5-time { position: absolute; left: 50%; transform: translateX(-50%); }
