@@ -1,0 +1,12 @@
+/* iOS 5 toolbars and search/URL fields (Theme > Style > iOS 5, light themes; the dark ones keep their own bars).
+   Sampled off the Teehan+Lax iOS 5 kit: the toolbar runs #b2bdcc, #97a6bb, #7c91ae, #6f85a2 top to bottom, lighter at
+   the bottom than iOS 6's and with no dark keyline; the search field's inner top shadow is stronger. */
+
+html[data-style="ios5"][data-theme="light"] {
+  --ios5-toolbar: linear-gradient(#b2bdcc, #97a6bb 34%, #7c91ae 67%, #6f85a2);
+  --search-bar: var(--ios5-toolbar);
+  --search-bar-scoped: var(--ios5-toolbar);
+  --search-field-edge: #5f7694; --search-field-edge-top: #4d6385;
+  --search-field-shadow: inset 0 2px 3px rgba(35,31,32,.6), 0 1px 0 rgba(255,255,255,.3);
+}
+html[data-style="ios5"][data-theme="light"] .manage-toolbar { background: var(--ios5-toolbar); }
