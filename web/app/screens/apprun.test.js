@@ -620,3 +620,20 @@ test("the row bar is striped on Connecting to iPhone and solid while copying wit
   prog("installing", 0.2); await settle();
   assert.ok(!bar().classList.contains("is-waiting"), "installd's percent");
 }));
+
+test("B630: a failed or cancelled row shows its own Retry only once the run has ended; the button retries it", () => withDom(async () => {
+  const s = setup([app("a", "Alpha"), app("b", "Beta")], { bad: ["b"] });
+  const done = runAppRun(s.queue.list(), { queue: s.queue, lanes: s.l, open: () => s.page });
+  await settle();
+  const rows = rowsOf(s.page);
+  const btn = (li) => li.children.find((c) => c.className === "qr-retry");
+  assert.ok(btn(rows[1]).hidden, "hidden while the run goes");
+  await s.l.release("a");
+  await done;
+  assert.ok(btn(rows[0]).hidden, "installed: none");
+  assert.ok(!btn(rows[1]).hidden, "failed: shown");
+  s.l.calls.sign.length = 0;
+  btn(rows[1]).click();
+  await settle();
+  assert.deepEqual(s.l.calls.sign, ["b"]);
+}));
