@@ -24,6 +24,7 @@
 // the certificate is needed, with Download IPA (altstore.js siteCertificateAlert).
 // Rules and labels: core/myipas.js.
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { iconFailed } from "./appindex-feed.js"; // F585
 import { grouped, placeholder, el, note } from "../nav/ui.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
 import * as browse from "./browse.js";
@@ -923,7 +924,7 @@ function putIconUrl(box, url) {
   img.alt = "";
   img.decoding = "async";
   img.onload = () => img.classList.add("loaded");
-  img.onerror = () => img.remove();
+  img.onerror = () => { iconFailed(url); img.remove(); }; // F585: other lists skip it for a while
   img.src = mediaUrl(url);
   box.append(img);
 }
