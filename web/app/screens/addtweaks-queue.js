@@ -64,7 +64,8 @@ export function queueTweak(target, tweak, { queue = appQueue, records, install =
     };
     const queued = jobOf(queue, target, rec);
     if (queued) return take(queued);
-    const job = rec ? resignJob(rec) : await install(target);
+    // the source still has the app: a Reinstall (fresh IPA, tweaks signed in); else re-sign what this phone signed
+    const job = (await install(target)) ?? (rec ? resignJob(rec) : null);
     if (!job) return {};
     const now = jobOf(queue, target, rec) ?? queue.get(job.id); // queued elsewhere while its page's questions were up
     if (now) return take(now);

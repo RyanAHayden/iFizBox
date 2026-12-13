@@ -44,8 +44,18 @@ function setup({ records = [REC], install = async () => INSTALL, info = { ok: tr
 }
 const names = async (s, id = BID) => (await savedTweaks(id, { store: s.store })).map((x) => x.name);
 
-test("ADD on a signed app: a re-sign with the tweak is queued; several ADDs, side by side, make one job", () => withDoc(async () => {
+test("ADD on a signed app whose source still has it: a Reinstall with the tweak is queued, once", () => withDoc(async () => {
   const s = setup();
+  await Promise.all([s.button(tweak("dev.x.One")).fire("click"), s.button(tweak("dev.x.Two")).fire("click")]);
+  assert.equal(s.queue.size, 1);
+  const job = s.queue.list()[0];
+  assert.equal(job.mode, "install");
+  assert.equal(s.seen.installs, 1);
+  assert.deepEqual(job.tweaks.map((t) => t.name).sort(), ["One", "Two"]);
+}));
+
+test("ADD on a signed app its source no longer has: a re-sign with the tweak is queued; several ADDs, side by side, make one job", () => withDoc(async () => {
+  const s = setup({ install: async () => null });
   await Promise.all([s.button(tweak("dev.x.One")).fire("click"), s.button(tweak("dev.x.Two")).fire("click")]);
   assert.deepEqual((await names(s)).sort(), ["dev.x.One_1.0.deb", "dev.x.Two_1.0.deb"], "neither write lost the other's");
   assert.equal(s.queue.size, 1);
@@ -53,7 +63,6 @@ test("ADD on a signed app: a re-sign with the tweak is queued; several ADDs, sid
   const job = s.queue.get(REC.bundleId);
   assert.equal(job.mode, "resign");
   assert.deepEqual(job.tweaks.map((t) => t.name).sort(), ["One", "Two"]);
-  assert.equal(s.seen.installs, 0);
   const p = await keptTweakParams({ record: job.id }, job, { store: s.store, records: async () => [REC], ellekit: async () => null, toBase64: () => "b" })
     .catch((e) => e);
   assert.ok(p.tweaks || p instanceof Error, "the kept tweaks are sent (or asked ElleKit)");
@@ -102,7 +111,7 @@ test("a failed check, or a paid tweak not bought, queues nothing", () => withDoc
 }));
 
 test("Remove: the tweak leaves the job; the job goes with its last tweak when only they queued it", () => withDoc(async () => {
-  const s = setup();
+  const s = setup({ install: async () => null });
   await s.button(tweak("dev.x.One")).fire("click");
   await s.button(tweak("dev.x.Two")).fire("click");
   await s.button(tweak("dev.x.One"), { on: true }).fire("click");
