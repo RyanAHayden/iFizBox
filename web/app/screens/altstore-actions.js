@@ -128,7 +128,7 @@ export function queueToggle(pkg, source, { queue = appQueue, store = apps, buzz 
       try { buzz(); } catch { /* no haptics here */ }
       const name = prev?.name || job?.name || app?.name || id;
       if (prev) queue.clear(id);
-      else queue.add(job, { quiet: true });
+      else { queue.add(job, { quiet: true }); import("./kept-tweaks-job.js").then((m) => m.keepTweaksOnJob(job, { queue })).catch(() => {}); } // B654
       show();
       undo({ message: queueToggleMessage(prev ?? queue.get(id) ?? job, name, !prev), onUndo: () => {
         if (!prev) queue.clear(id);
