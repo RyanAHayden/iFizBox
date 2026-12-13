@@ -98,6 +98,13 @@ export function sectionIconUrl(section) {
   return n ? `${dir()}${n.replace(/ /g, "_")}.${ext()}` : null;
 }
 
+// B656: `url` (a section or purpose icon drawn under another style) as the current style's art; anything else as is.
+export function restyleIconUrl(url) {
+  const m = /^icons\/sections\/(?:ios5\/)?((?:purposes\/)?[^/]+)\.(?:png|svg)$/.exec(String(url ?? ""));
+  if (!m || Object.values(OWN_SECTION_ICONS).includes(m[1]) || m[1] === "unknown") return url;
+  return `${dir()}${m[1]}.${ext()}`;
+}
+
 export function purposeBadgeUrl(purpose) {
   const p = String(purpose ?? "").trim().toLowerCase();
   return PURPOSES.includes(p) ? `${dir()}purposes/${p}.${ext()}` : null;

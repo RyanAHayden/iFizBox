@@ -32,3 +32,22 @@ test("B652: refreshCornerBadges repaints a drawn badge with the current theme's 
   assert.notEqual(imgs[0].src, before);
   delete globalThis.document;
 });
+
+// B656: a package-list row's badge (.pkg-badge, url kept in data-url) follows the theme switch too.
+test("B656: refreshCornerBadges repaints a package row's badge", async () => {
+  const { refreshCornerBadges } = await import("./appbadge.js");
+  const style = { v: "ios5" };
+  globalThis.document = { documentElement: { getAttribute: () => style.v } };
+  const mk = (url) => ({ dataset: { url }, src: url });
+  const a = mk("icons/sections/Games.png"), b = mk("icons/sections/purposes/daemon.png"), c = mk("icons/sections/ios5/Social.svg");
+  const doc = { querySelectorAll: (sel) => (sel === ".pkg-badge" ? [a, b, c] : []) };
+  refreshCornerBadges(doc);
+  assert.equal(a.src, "icons/sections/ios5/Games.svg");
+  assert.equal(b.src, "icons/sections/ios5/purposes/daemon.svg");
+  assert.equal(c.src, "icons/sections/ios5/Social.svg");
+  style.v = "ios6";
+  refreshCornerBadges(doc);
+  assert.equal(a.src, "icons/sections/Games.png");
+  assert.equal(c.dataset.url, "icons/sections/Social.png");
+  delete globalThis.document;
+});
