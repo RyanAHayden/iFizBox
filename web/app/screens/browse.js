@@ -100,7 +100,7 @@ import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
 import { sameBuilds, pickBuild } from "../core/appbuilds.js"; // B514b
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
-import { queueApp } from "./queue.js";
+import { queueApp, openAppConfirm } from "./queue.js";
 import { fileOfToken } from "../core/myipas.js"; // F401
 import { worksInGroup, addToApp, addTweaksAppName, appsWith } from "./tweaks.js"; // F302, F401
 import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, footerGroup,
@@ -229,7 +229,7 @@ export function nav(route, sourceName = () => null) {
     case "conflicts": return { title: "Conflicts" };
     case "package": return packageNav(route);
     case "versions": return { title: "Version" };
-    case "addtweaks": return { title: "Add Tweaks", style: "plain" }; // F352
+    case "addtweaks": return addTweaksNav(route); // F352
     default: return { title: "Not Found" };
   }
 }
@@ -1243,6 +1243,23 @@ async function renderAddTweaks(body, route, bundleId) {
   const read = () => tw.appTweakRows(bundleId, { name: appName }).catch(() => ({ made: [], any: [] }));
   await catalog.live(read, (got) => { made = got.made; any = got.any; draw(bar.input.value); },
     { has: (got) => got.made.length + got.any.length > 0, alive: () => body.isConnected }).catch(() => draw(""));
+}
+
+// F590: the Install button at the right of Add Tweaks' bar (sideload build): it opens the app queue's Confirm. It shows
+// only while this app has a queued job (an ADD queues one), and hides again when the queue has none.
+export const addTweaksJobQueued = (target, queue = appQueue) => Boolean(target && (queue.get(target.bundleId)
+  || queue.list().some((j) => j.tweaksOf === target.bundleId || (target.file && j.library === target.file))));
+
+function addTweaksNav(route) {
+  const info = { title: "Add Tweaks", style: "plain" };
+  if (detectMode() !== "sideload") return info;
+  const target = addTweaksContext(route);
+  info.right = { label: "Install", onClick: () => openAppConfirm(appQueue), ref: (b) => {
+    const show = () => { b.style.display = addTweaksJobQueued(target) ? "" : "none"; };
+    show();
+    const off = appQueue.subscribe(() => (b.isConnected === false ? off() : show()));
+  } };
+  return info;
 }
 
 const addTweaksPages = new WeakMap(); // an Add Tweaks page's body -> its reload
