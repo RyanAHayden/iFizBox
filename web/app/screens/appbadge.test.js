@@ -14,3 +14,21 @@ test("F556: OpenTennis gets Games from the source, Facebook Social from the App 
   assert.equal(got.has("com.x.news"), false);
   assert.deepEqual(asked, [["com.facebook.facebook", "com.x.news"]]);
 });
+
+// B652: a painted badge follows a theme switch (iOS 6 PNG set -> iOS 5 SVGs) without a page rebuild.
+test("B652: refreshCornerBadges repaints a drawn badge with the current theme's art", async () => {
+  const { paintCornerBadge, refreshCornerBadges } = await import("./appbadge.js");
+  const style = { v: "ios6" };
+  const mkImg = () => { const a = {}; return { className: "", dataset: {}, remove() {}, setAttribute(k, v) { a[k] = v; }, getAttribute: (k) => a[k] ?? null, set src(v) { a.src = v; }, get src() { return a.src; } }; };
+  const imgs = [];
+  const host = { querySelector: () => imgs[0] ?? null, append: (i) => imgs.push(i) };
+  globalThis.document = { documentElement: { getAttribute: () => style.v }, createElement: mkImg, querySelectorAll: () => imgs };
+  paintCornerBadge(host, "Games");
+  const before = imgs[0].src;
+  assert.match(before, /Games\.png$/);
+  style.v = "ios5";
+  refreshCornerBadges(globalThis.document);
+  assert.match(imgs[0].src, /ios5\/Games\.svg$/);
+  assert.notEqual(imgs[0].src, before);
+  delete globalThis.document;
+});

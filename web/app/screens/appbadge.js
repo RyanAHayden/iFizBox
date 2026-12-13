@@ -26,7 +26,24 @@ export function paintCornerBadge(host, name) {
     img.alt = "";
     host.append(img);
   }
+  img.dataset.badge = name; // B652: kept so a theme switch can redraw the badge with the new art
   if (img.getAttribute("src") !== url) img.src = url;
+  watchTheme();
+}
+
+// B652: the art's folder and format follow the style (core/sectionicons.js dir()/ext()), so badges already drawn
+// are repainted when <html data-style> changes.
+export function refreshCornerBadges(doc = globalThis.document) {
+  for (const img of doc?.querySelectorAll?.(".app-corner-badge") ?? []) {
+    const url = img.dataset?.badge ? badgeUrl(img.dataset.badge) : null;
+    if (url && img.getAttribute("src") !== url) img.src = url;
+  }
+}
+let watching = false;
+function watchTheme() {
+  if (watching || typeof MutationObserver === "undefined" || !globalThis.document?.documentElement) return;
+  watching = true;
+  new MutationObserver(() => refreshCornerBadges()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-style"] });
 }
 
 // -> Map(lower-case bundle ID -> category name) for [{ bundleId, source (the source's category, or null) }].
