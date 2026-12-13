@@ -32,7 +32,7 @@ def get(url, limit=64 << 20):
 
 def entries():
     text = (ROOT / "web/app/core/recommended.js").read_text()
-    for m in re.finditer(r'name: "([^"]+)", url: "([^"]+)"([^}]*)', text):
+    for m in re.finditer(r'name: "([^"]+)",(?: tag: "[^"]*",)? url: "([^"]+)"([^}]*)', text):
         yield m.group(1), m.group(2), "jailbreak: true" in m.group(3)
 
 
