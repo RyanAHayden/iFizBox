@@ -29,7 +29,7 @@ import { join, normalize, extname, resolve, dirname, basename } from "node:path"
 const argv = process.argv.slice(2);
 const steps = [];
 const answers = {};
-let slowOn = false, iconsOff = false;
+let slowOn = false, iconsOff = false, realnet = false, ios = "18.1"; // --realnet: net.fetch of other origins really goes out (B653)
 const serve = []; // --serve FILE: the file at /fx/<its name>, "{{days:N}}" in it = N days ago (an ISO date)
 let route = null, out = "smoke-open.png", mode = "jailbreak", dir = "web/app";
 for (let i = 0; i < argv.length; i++) {
@@ -40,6 +40,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--answer") { const [m, ...j] = argv[++i].split("="); answers[m] = JSON.parse(j.join("=")); }
   else if (a === "--eval-file") steps.push({ eval: readFileSync(argv[++i], "utf8") });
   else if (a === "--serve") serve.push(argv[++i]);
+  else if (a === "--realnet") realnet = true;
+  else if (a === "--ios") ios = argv[++i]; // the iOS version the page's user agent says, e.g. 27.0 (B653)
   else if (a === "--edge-back") steps.push({ edge: true });
   else if (["--tap", "--text", "--swipe", "--wait", "--shot", "--eval"].includes(a)) steps.push({ [a.slice(2)]: argv[++i] });
   else if (!route && !a.startsWith("--")) route = a;
@@ -57,6 +59,13 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/apple/status") { res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ on: true })); return; }
   // /slow/<name>: the same file as /fx/<name>, after 8 s once /slowon was asked (to hold a refresh open for a shot)
+  if (url.pathname === "/__net" && realnet) {
+    try {
+      const r = await fetch(url.searchParams.get("u"), { redirect: "follow", headers: { "User-Agent": "iFizBox-smoke/1" }, signal: AbortSignal.timeout(25000) });
+      res.writeHead(r.status, { "Content-Type": "application/octet-stream" }).end(Buffer.from(await r.arrayBuffer()));
+    } catch { res.writeHead(502).end(); }
+    return;
+  }
   if (url.pathname === "/slowon") { slowOn = true; res.writeHead(200).end("on"); return; }
   // /fxicon/<name>.png: 404 while /iconsoff was asked (an icon host that is down), else web/app's icon-192.png (T160)
   if (url.pathname === "/iconsoff") { iconsOff = true; res.writeHead(200).end("off"); return; }
@@ -121,13 +130,13 @@ const ev = async (expr) => {
 
 const BRIDGE = mode === "site" ? `try { localStorage.setItem("ifizbox.firstVisit", "later"); } catch {}`
   : `window.ifizboxNative = { jailbreak: ${mode === "jailbreak" ? '"rootless"' : "null"}, mode: ${JSON.stringify(mode)}, call: async (m, p) => { const a = (${JSON.stringify(answers)})[m]; if (a !== undefined) return a;
-    if (m === "net.fetch") { if (new URL(p.url).origin !== location.origin) return { status: 404, headers: {}, body: "" }; const r = await fetch(p.url); const b = new Uint8Array(await r.arrayBuffer()); let s = ""; for (const c of b) s += String.fromCharCode(c); return { status: r.status, headers: {}, body: btoa(s) }; }
+    if (m === "net.fetch") { const own = new URL(p.url).origin === location.origin; if (!own && !${realnet}) return { status: 404, headers: {}, body: "" }; const r = await fetch(own ? p.url : "/__net?u=" + encodeURIComponent(p.url)); const b = new Uint8Array(await r.arrayBuffer()); let s = ""; for (const c of b) s += String.fromCharCode(c); return { status: r.status, headers: {}, body: btoa(s) }; }
     return null; } };`;
 
 await send("Page.enable");
 await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
-await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", platform: "iPhone" });
+await send("Emulation.setUserAgentOverride", { userAgent: `Mozilla/5.0 (iPhone; CPU iPhone OS ${Number(ios.split(".")[0]) >= 26 ? "18_6" : ios.replace(".", "_")} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${ios} Mobile/15E148 Safari/604.1`, platform: "iPhone" });
 await send("Page.addScriptToEvaluateOnNewDocument", { source: BRIDGE });
 await send("Page.navigate", { url: base + route });
 
