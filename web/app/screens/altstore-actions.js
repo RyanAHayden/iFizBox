@@ -2,7 +2,7 @@
 // them, so every importer is as before). What they share with the page (installRows, the held forgets, the
 // signed record) is imported back from altstore.js: used only inside functions, so the cycle is harmless.
 import { installRows, appBundleId, signedRecordOf } from "./altstore-install.js";
-import { forgetHeld, holdForget, cancelHeldForget, appPageOf, markedRecord, FORGET_SIGNED_TITLE, MARK_NOT_INSTALLED_LABEL } from "./altstore-marks.js";
+import { clearingTweaks, tweakIdsOf, forgetHeld, holdForget, cancelHeldForget, appPageOf, markedRecord, FORGET_SIGNED_TITLE, MARK_NOT_INSTALLED_LABEL } from "./altstore-marks.js";
 import { grouped, placeholder, el, note } from "../nav/ui.js";
 import { format } from "../router.js";
 import { catalog, ALL } from "../catalog.js";
@@ -204,10 +204,10 @@ export async function appPageAction(pkg, source, { queue = appQueue, ask = showA
     // F529: forgetting iFizBox's signature loses the expiry tracking: ask first; Cancel keeps it marked
     if (signed && (await ask({ title: FORGET_SIGNED_TITLE, buttons: [MARK_NOT_INSTALLED_LABEL], destructive: 0 })) !== 0) return true;
     // B358: iFizBox's signature goes too, or the app still reads as installed (Installed's Remove from List does both)
-    const run = async () => {
+    const run = clearingTweaks(async () => {
       if (signed) await Promise.resolve().then(() => forgetSigned(signed)).catch(() => {});
       await Promise.resolve().then(() => forget(rec?.id ?? app.bundleIdentifier)).catch(() => {});
-    };
+    }, tweakIdsOf(app, signed, rec)); // B657
     // B372: from the app page, held until the page is left (Mark as Installed meanwhile keeps the signature's expiry)
     const page = body ?? appPageOf(app.bundleIdentifier);
     if (page) holdForget(app.bundleIdentifier, run, page);
