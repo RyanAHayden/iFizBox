@@ -533,9 +533,11 @@ export function updateAppChrome({ left, open = () => openAppConfirm(appChrome.qu
 }
 
 // Queues an app (a core/appqueue.js job) and opens Confirm, or redraws the open one. -> the job.
-export function queueApp(job, { queue = appQueue, open = openAppConfirm } = {}) {
+export function queueApp(job, { queue = appQueue, open = openAppConfirm, keep = {} } = {}) {
   const j = queue.add(job);
   if (!appRunning) open(queue);
+  // B654: a reinstall of an app signed with tweaks lists them (the run signs them in either way)
+  if (j && !job.tweaks?.length) import("./kept-tweaks-job.js").then((m) => m.keepTweaksOnJob(j, { queue, ...keep })).catch(() => {});
   return j;
 }
 

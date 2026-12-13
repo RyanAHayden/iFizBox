@@ -1527,7 +1527,8 @@ function installedAppNav(route) {
         const job = appResignJobOf(route);
         if (job) { // quietly, as the source page's Re-sign does; the button goes back to Modify
           appQueue.add(job, { quiet: true });
-          const v = appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === format(route));
+          import("./kept-tweaks-job.js").then((m) => m.keepTweaksOnJob(job, { queue: appQueue })).catch(() => {}); // B654
+          const v =appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === format(route));
           if (v?.record) decorateRecordNav(v.body, v.record, false);
           return;
         }
