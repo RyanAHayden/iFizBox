@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.4.9",
+          "date": "2026-12-13T19:15:28Z",
+          "localizedDescription": "Settings > Theme > Style has a new iOS 5 look, with its silver bar, classic icons and stripes.\nThe tab bar has sharper, bolder icons, and the chosen tab's highlight now looks like iOS 6's.\nApps a major version behind the App Store show their version in red, with the App Store's below.\nA source you just added scrolls into view in Sources and shows a blue New badge.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.4.9/iFizBox.ipa",
+          "size": 36745573,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.4.8",
           "date": "2026-12-10T15:47:11Z",
           "localizedDescription": "Smaller fixes and improvements.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Signing in with a free Apple ID no longer stops with a \"could not provision\" error.\nAfter a computer install, tap Finish Setup on ifizbox.com; the server can't read your certificate.\nPopular now counts your package installs and ranks more apps by their App Store rating.\nModded apps no longer rank high in Popular on the original app's rating.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.6/iFizBox.ipa",
           "size": 31898835,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.5",
-          "date": "2026-11-27T01:45:03Z",
-          "localizedDescription": "Changes > Installed shows each app's update from the source you installed it from.\nUpgrading an app you installed with a changed bundle ID now updates it instead of adding a copy.\nA bundle ID you type before signing is now the ID the app installs as.\nBrowse lists can be sorted by rating, and Popular puts the best-rated packages first.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.5/iFizBox.ipa",
-          "size": 31883665,
           "minOSVersion": "15.0"
         }
       ]
