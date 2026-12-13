@@ -4,7 +4,7 @@
 // the App Store's genre (core/applookup.js batch lookup, kept a day, so a list asks once). Badges may come in late.
 import { catalog, ALL, storeInfo } from "../catalog.js";
 import { badgeCategory, badgeUrl, listedSections } from "../core/appbadge.js";
-import { sectionIconName } from "../core/sectionicons.js";
+import { sectionIconName, restyleIconUrl } from "../core/sectionicons.js";
 import { appIndex, startIndex } from "./appindex-feed.js"; // F582: the one app index keeps what the lists learn
 
 let listed = null; // the added sources' apps by bundle ID, read once per page load
@@ -38,6 +38,12 @@ export function refreshCornerBadges(doc = globalThis.document) {
     const url = img.dataset?.badge ? badgeUrl(img.dataset.badge) : null;
     if (url && img.getAttribute("src") !== url) img.src = url;
   }
+  // B656: a package-list row's badge (screens/browse.js paintArt) keeps its url in data-url and draws it once.
+  for (const img of doc?.querySelectorAll?.(".pkg-badge") ?? []) {
+    const was = img.dataset?.url;
+    const url = was ? restyleIconUrl(was) : null;
+    if (url && url !== was) { img.dataset.url = url; img.src = url; }
+  }
 }
 let watching = false;
 function watchTheme() {
@@ -45,6 +51,8 @@ function watchTheme() {
   watching = true;
   new MutationObserver(() => refreshCornerBadges()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-style"] });
 }
+
+watchTheme(); // B656: package rows draw badges without paintCornerBadge, and a theme switch still has to repaint them
 
 // -> Map(lower-case bundle ID -> category name) for [{ bundleId, source (the source's category, or null) }].
 export async function badgeCategories(items, { sources = sourcesListing, store = storeInfo } = {}) {
