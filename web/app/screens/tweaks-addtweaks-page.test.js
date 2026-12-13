@@ -143,3 +143,17 @@ test("the Add Tweaks route: addtweaks:<bundle id> under the app's Details, its t
   assert.deepEqual(pageOf({ tab: "sources", path: ["alt:x", "package:com.x.tube", "addtweaks:com.x.tube", "package:com.t.yt@k1"] }),
     { key: "k1", page: "package", value: "com.t.yt" });
 });
+
+test("F590: Add Tweaks' Install button shows only while the app has a queued job", async () => {
+  const { addTweaksJobQueued } = await import("./browse.js");
+  const jobs = [];
+  const q = { get: () => null, list: () => jobs };
+  const target = { bundleId: "com.x.tube", name: "Tube", id: "com.x.tube" };
+  assert.equal(addTweaksJobQueued(target, q), false);
+  assert.equal(addTweaksJobQueued(null, q), false);
+  jobs.push({ id: "other", tweaksOf: "com.y" });
+  assert.equal(addTweaksJobQueued(target, q), false);
+  jobs.push({ id: "com.x.tube", tweaksOf: "com.x.tube" });
+  assert.equal(addTweaksJobQueued(target, q), true);
+  assert.equal(addTweaksJobQueued(target, { get: () => ({ id: "a" }), list: () => [] }), true);
+});
