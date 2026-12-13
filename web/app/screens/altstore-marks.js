@@ -118,6 +118,19 @@ const heldNotify = () => { for (const f of [...heldListeners]) { try { f(); } ca
 export const forgetHeld = (id) => Boolean(id) && heldForgets.has(id);
 export function onHeldForget(fn) { heldListeners.add(fn); return () => heldListeners.delete(fn); }
 
+// B657: the app's saved Add Tweaks list goes when its forget runs (never while Undo can still cancel the hold), under
+// its bundle ID and its signed record's original one. Wraps a forget's `run`.
+export const tweakIdsOf = (app, signed, rec) => [...new Set([app?.bundleIdentifier, rec?.id, signed?.bundleId, signed?.originalBundleId].filter(Boolean))];
+export function clearingTweaks(run, ids, { store } = {}) {
+  return async () => {
+    await run();
+    try {
+      const t = await import("./tweaks.js");
+      for (const id of ids) await t.saveTweaks(id, [], store ? { store } : {});
+    } catch { /* no tweak store */ }
+  };
+}
+
 // `run` does the forget; `body` is the app page whose leaving runs it.
 export function holdForget(id, run, body) {
   heldForgets.set(id, { run, body });
@@ -226,7 +239,7 @@ async function markedOrSigned(app, store, signedOf, key = null) {
 // B372: with `body` (the app page), the forget is held until that page is left (holdForget); a tap while it is held
 // cancels it, so the records (the signed one and its expiry too) stay. A held forget that fails shows `warn`.
 export async function toggleMarked(app, pkg, source, { store = apps, signedOf = (id) => signedRecordOf(id), native = undefined,
-  forget = forgetListed, body = null, warn = forgetWarning, ask = showActionSheet } = {}) {
+  forget = forgetListed, body = null, warn = forgetWarning, ask = showActionSheet, tweakStore = undefined } = {}) {
   if (cancelHeldForget(app.bundleIdentifier)) return true;
   const s = await store();
   // B358: by the installed bundle ID first; B483: only this source's (another source's same ID: the tap marks this one)
@@ -234,7 +247,8 @@ export async function toggleMarked(app, pkg, source, { store = apps, signedOf = 
   if (rec || signed) {
     // F529: forgetting a signature iFizBox holds loses the expiry tracking: ask first; Cancel keeps it marked
     if (signed && (await ask({ title: FORGET_SIGNED_TITLE, buttons: [MARK_NOT_INSTALLED_LABEL], destructive: 0 })) !== 0) return "kept"; // truthy: still marked
-    const run = () => forget({ id: rec?.id ?? app.bundleIdentifier, signed, signedOnly: !rec }, native ?? nativeBridge(), async (id) => removeInstall(s, id));
+    const run = clearingTweaks(() => forget({ id: rec?.id ?? app.bundleIdentifier, signed, signedOnly: !rec }, native ?? nativeBridge(), async (id) => removeInstall(s, id)),
+      tweakIdsOf(app, signed, rec), { store: tweakStore }); // B657
     if (body) {
       holdForget(app.bundleIdentifier, () => Promise.resolve().then(run).catch(async (e) => { try { await warn(e); } catch { /* no alert here */ } }), body);
       return false;
@@ -255,13 +269,13 @@ export async function toggleMarked(app, pkg, source, { store = apps, signedOf = 
 // (`body`) both wait until the page is left. A forget already held is left as it is (the row is gone while held).
 // -> true when a forget is held or done. A forget that fails at once shows `warn`.
 export async function sectionMarkNotInstalled(app, pkg, source, { store = apps, signedOf = (id) => signedRecordOf(id), native = undefined,
-  forget = forgetListed, body = null, warn = forgetWarning, ask = showActionSheet } = {}) {
+  forget = forgetListed, body = null, warn = forgetWarning, ask = showActionSheet, tweakStore = undefined } = {}) {
   if (forgetHeld(app.bundleIdentifier)) return true;
   try {
     // nothing left to forget (gone since the row was drawn): never let the toggle mark it installed
     const found = pageInstall(await (await store()).all(), app.bundleIdentifier, await signatureOf(app, signedOf), pkg?.key, app); // B483
     if (!found.signed && !found.rec) return false;
-    return !(await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn, ask }));
+    return !(await toggleMarked(app, pkg, source, { store, signedOf, native, forget, body, warn, ask, tweakStore }));
   } catch (e) {
     if (e?.forgetFailed) { try { await warn(e); } catch { /* no alert here */ } }
     return false;
