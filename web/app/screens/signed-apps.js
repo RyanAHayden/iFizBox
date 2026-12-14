@@ -175,6 +175,7 @@ export async function handFreeProfiles(native, { session = null } = {}) {
     const [{ liveSession, pinnedProfile }, { otherProfiles }, { b64encode }] = await Promise.all(
       [import("../signing/freeappid.js"), import("../core/freeroute.js"), import("../core/gsa.js")]);
     s = await (session ?? liveSession)();
+    if (!s) return false; // B665: no sign-in to get a fresh profile with
     const held = s && await pinnedProfile(native);
     if (!held || s.teamId !== held.team) return;
     const apps = (await native.call("signing.installed", {}))?.apps ?? [];
@@ -182,8 +183,9 @@ export async function handFreeProfiles(native, { session = null } = {}) {
     for (const p of await otherProfiles({ portal: s.portal, teamId: held.team, appIds, apps })) {
       await native.call("signing.addProfile", { profile: b64encode(p) });
     }
+    return true;
   } catch (e) {
-    if (e?.kind === "session") s?.end?.();
+    if (e?.kind === "session") { s?.end?.(); return false; }
   }
 }
 

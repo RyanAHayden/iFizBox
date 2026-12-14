@@ -92,3 +92,15 @@ test("B614: no built-in VPN but a tested flag kept from an earlier try is still 
     assert.notEqual(r, "no-route", JSON.stringify(vpn));
   }
 });
+
+// B665: no Free Apple ID session = no fresh profile; re-signing under the old one would not move the expiry
+test("B665 no Free Apple ID sign-in: nothing signed, the sign-in opens, a notice says why", async () => {
+  const n = phone({ apps: [lc("2026-12-01T00:00:00Z")] });
+  const h = hud();
+  let opened = 0;
+  const r = await renewHost({ native: n, hud: h, wait: noWait, handProfiles: async () => false, openSignIn: async () => { opened++; }, later });
+  assert.equal(r, "no-session");
+  assert.ok(!n.calls.some(([m]) => m === "signing.resign"));
+  assert.equal(opened, 1);
+  assert.match(h.log[0], /Free Apple ID/);
+});
