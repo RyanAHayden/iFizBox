@@ -19,3 +19,12 @@ test("F506: Install a Copy queues the job with Keep Bundle ID off and no Replace
   assert.equal(job.options.edits.keepBundleId, false);
   assert.equal(job.installed, null);
 });
+
+test("F591: installed, the gear sheet offers Custom Reinstall and Install a Copy", async () => {
+  const { REINSTALL_SHEET } = await import("./myipas.js");
+  const seen = [];
+  await gearSheet("a.ipa", { installed: true, sheet: async (o) => { seen.push(o.buttons); return 0; }, options: (f) => seen.push(`opts:${f}`), copy: () => seen.push("copy") });
+  await gearSheet("a.ipa", { installed: true, sheet: async () => 1, options: () => seen.push("opts"), copy: (f) => seen.push(`copy:${f}`) });
+  assert.deepEqual(seen, [REINSTALL_SHEET, "opts:a.ipa", "copy:a.ipa"]);
+  assert.deepEqual(REINSTALL_SHEET, ["Custom Reinstall", "Install a Copy"]);
+});

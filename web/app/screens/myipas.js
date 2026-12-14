@@ -136,7 +136,7 @@ export function nav(route) {
     case "browse": return browse.nav(route);
     case "ipa": return { title: DETAILS_TITLE, // B361: the app page's Details, for a file
       // F392: Open when the app is on the phone (Install is then a row of the page)
-      right: { label: barLabel(isInstalled(known.get(p.file)), Boolean(queuedIdOf(p.file)), kindOf(p.file)), onClick: () => barTap(p.file) } };
+      right: { label: barLabel(isInstalled(known.get(p.file)), Boolean(queuedIdOf(p.file)), kindOf(p.file), reinstalling.has(p.file)), onClick: () => barTap(p.file) } };
     case "options": return { title: "Sign Options", right: { label: "Save", onClick: (e) => saveOptions(p.file, e.currentTarget) } };
     case "userapps": return { title: USERAPPS_TITLE, style: "plain" }; // F374
     case "userapp": return { title: userAppTitle(p.id) };
@@ -768,7 +768,10 @@ export async function deleteMany(es, { sheet = showActionSheet, isSite = site(),
 
 // F506: Upgrade / Replace for a file whose bundle ID is on the phone as another version or build (sideload only).
 const BAR_KIND = { upgrade: "Upgrade", replace: "Replace" };
-const barLabel = (installed, queued = false, kind = null) => (queued ? "Modify" : installed ? "Open" : BAR_KIND[kind] ?? "Install");
+// F591: files whose Sign Options were opened from the gear's Custom Reinstall: the bar says Reinstall (not Open) until it's tapped.
+const reinstalling = new Set();
+const barLabel = (installed, queued = false, kind = null, again = false) =>
+  (queued ? "Modify" : installed ? (again ? "Reinstall" : "Open") : BAR_KIND[kind] ?? "Install");
 const otherKind = new Map(); // file -> "upgrade" | "replace" (not there: Install)
 const kindOf = (file) => otherKind.get(file) ?? null;
 // B569: Modify while this file is queued, as an app page's button: the queued job's ID, or null.
@@ -801,23 +804,29 @@ function decorateIpaBar(body, b, file) {
   right?.querySelector(":scope > [data-nav-icon='modify']")?.remove();
   handleOf(body)?.item?.classList.remove("has-nav-icon");
   b.classList.remove("done", "nav-after-icon");
-  if (!BAR_KIND[kindOf(file)] || b.textContent !== BAR_KIND[kindOf(file)]) return;
+  const again = !kindOf(file) && (b.textContent === "Open" || b.textContent === "Reinstall") && !site() && !jailbreak(); // F591
+  if (!again && (!BAR_KIND[kindOf(file)] || b.textContent !== BAR_KIND[kindOf(file)])) return;
   b.classList.add("done");
   const x = el("button", "bar-button modify-icon-button");
   x.type = "button";
   x.setAttribute("aria-label", "Modify");
-  x.addEventListener("click", (e) => { e.stopPropagation(); gearSheet(file).catch(() => {}); });
+  x.addEventListener("click", (e) => { e.stopPropagation(); gearSheet(file, { installed: again }).then(() => { if (again && reinstalling.has(file) && b.isConnected) b.textContent = "Reinstall"; }).catch(() => {}); });
   if (!addNavIcon(body, x, "modify")) setTimeout(() => addNavIcon(body, x, "modify"), 0);
 }
+// F591: the same gear beside Open (this exact IPA is on the phone): Custom Reinstall opens Sign Options, and the bar then
+// says Reinstall: it signs again and installs over the app on the phone.
+export const REINSTALL_SHEET = ["Custom Reinstall", "Install a Copy"];
 export async function gearSheet(file, { sheet = showActionSheet, options = (f) => navGo({ tab: "installed", path: [...ipaPath(f), "options"] }),
-  copy = (f) => install(f, null, { copy: true }) } = {}) {
-  const i = await sheet({ title: shownName(known.get(file) ?? { file }), buttons: COPY_SHEET });
+  copy = (f) => install(f, null, { copy: true }), installed = false } = {}) {
+  const i = await sheet({ title: shownName(known.get(file) ?? { file }), buttons: installed ? REINSTALL_SHEET : COPY_SHEET });
+  if (i === 0 && installed) reinstalling.add(file);
   if (i === 0) options(file);
   else if (i === 1) await copy(file);
 }
 function barTap(file) {
   if (queuedIdOf(file)) return queuedSheet(file);
   const entry = known.get(file);
+  if (entry && isInstalled(entry) && reinstalling.has(file)) { reinstalling.delete(file); return install(file); } // F591
   return entry && isInstalled(entry) ? openApp(entry) : install(file);
 }
 
@@ -1160,7 +1169,7 @@ async function renderIpa(body, route, file) {
   const bar = handleOf(body)?.rightButton();
   if (bar) {
     const relabel = () => {
-      bar.textContent = barLabel(installed, Boolean(queuedIdOf(file)), kindOf(file));
+      bar.textContent = barLabel(installed, Boolean(queuedIdOf(file)), kindOf(file), reinstalling.has(file));
       decorateIpaBar(body, bar, file);
     };
     relabel();
