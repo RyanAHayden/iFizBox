@@ -362,13 +362,21 @@ enum Sideload {
         let ownIcon = ownIconPick(c) // B469
         if let tok = c.params["token"] as? String {
             SignBridge.queue.async {
-                guard let p = prepared.removeValue(forKey: tok) else {
+                guard let p = prepared[tok] else {
                     job.end(); released()
                     return Apt.reply(c, nil, "gone: that IPA was looked at more than 15 minutes ago; start again")
                 }
                 log("Using the IPA downloaded for the look-first sheet (\(p.url))")
-                guard hashed(p.file) else { return }
-                signAndOpen(p.file, url: p.url, id: id, profile: profile, options: withOwnIcon(options, ownIcon, log: log), servers: servers, emit: emit, log: log, job: job, opened: finish, serving: released, step: step,
+                // B664: the look stays for a retry (This iPhone fails, then the Signing Server): signAndOpen deletes
+                // its input, so it gets a hard link (a copy where that fails); forgetPrepared drops the look at 15 minutes
+                let mine = SignBridge.work.appendingPathComponent("\(SignBridge.token())-look.ipa")
+                do { try FileManager.default.linkItem(at: p.file, to: mine) }
+                catch {
+                    do { try FileManager.default.copyItem(at: p.file, to: mine) }
+                    catch { job.end(); released(); return Apt.reply(c, nil, SignBridge.text(error)) }
+                }
+                guard hashed(mine) else { return }
+                signAndOpen(mine, url: p.url, id: id, profile: profile, options: withOwnIcon(options, ownIcon, log: log), servers: servers, emit: emit, log: log, job: job, opened: finish, serving: released, step: step,
                             sha256: ipaSha) // F343
             }
             return
