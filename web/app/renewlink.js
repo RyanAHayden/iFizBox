@@ -39,11 +39,12 @@ export const NOTICES = {
   "no-host": "Renew: LiveContainer isn't one of the apps signed here, so nothing was renewed.",
   "no-pairing": "Renew skipped: pair this iPhone in Settings first.",
   "no-route": "Renew skipped: finish setting up This iPhone in Installation & Signing first.",
+  "no-session": `Renew needs your Free Apple ID signed in: sign in, then open the ${NAME} link again.`,
   failed: `Renew didn't finish: open ${NAME} again to check.`,
 };
 
 export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait = (ms) => new Promise((r) => setTimeout(r, ms)),
-  handProfiles = null, sign = null, limits = RENEW_WAIT, notice = 3500, later = setTimeout } = {}) {
+  handProfiles = null, openSignIn = null, sign = null, limits = RENEW_WAIT, notice = 3500, later = setTimeout } = {}) {
   const say = (kind) => { const h = hud(NOTICES[kind]); later(() => h.hide?.(), notice); return kind; };
   let st = null;
   try { st = await native.call("idevice.status", {}); } catch { st = null; }
@@ -53,7 +54,12 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   try { before = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return say("failed"); }
   if (!before) return say("no-host");
   const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
-  await hand(native);
+  // B665: no Free Apple ID session = no fresh profile handed in, and the shell would sign under the old one (the expiry stays)
+  if ((await hand(native)) === false) {
+    say("no-session");
+    try { await (openSignIn ?? (async () => (await import("./signing/freeappid.js")).openFreeGroup()))(); } catch { /* the notice stands */ }
+    return "no-session";
+  }
   try { store()?.setItem(PENDING_KEY, JSON.stringify({ bundleId: before.bundleId, before: before.expires ?? "", at: Date.now() })); } catch { /* no storage */ }
   const h = hud("Renewing");
   // started, never awaited to its end: the host (and this guest) goes down with the install
