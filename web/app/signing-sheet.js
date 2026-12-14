@@ -29,7 +29,7 @@ import { phaseLabel, deviceError, inspectGroups, installParams, installedId, sig
 import { NAME } from "./brand.js";
 import { selfLevels } from "./core/progress.js";
 import { lockSelfUpdate } from "./nav/progress.js";
-import { storedKeep, withKeep, sheetNotes, originalState, OLD_WAY_ALERT, OLD_WAY_TEXT, GUIDE_LINK } from "./core/keepid.js";
+import { storedKeep, withKeep, sheetNotes, originalState, keepDefault,OLD_WAY_ALERT, OLD_WAY_TEXT, GUIDE_LINK } from "./core/keepid.js";
 import { keepGuideHref, openAppHelp } from "./screens/guides.js";
 import { tweaksGroup } from "./screens/tweaks.js"; // F288
 import { tweakParams } from "./core/tweaks.js";
@@ -197,7 +197,8 @@ export function openSignSheet(info, { onSign, onClose = () => {}, fallbackName =
   style();
   const app = info?.app ?? {};
   // F237: keepBundleId, the Keep Bundle ID switch below, starts as the global setting (inspect echoes what it got)
-  const keep0 = typeof info?.keepBundleId === "boolean" ? info.keepBundleId : storedKeep();
+  // B662b: off for an app that runs only under its own App ID when the profile is for another (keepid.js keepDefault)
+  const keep0 = keepDefault(info, typeof info?.keepBundleId === "boolean" ? info.keepBundleId : storedKeep());
   // B502a2: a free Apple ID's profile (pinned): iOS installs the app only as its App ID, so there's no choice to show,
   // and (B505) none to send: a false sent from here could be saved and then apply under another profile
   const pinned = info?.pinned === true;
