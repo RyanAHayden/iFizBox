@@ -5,6 +5,7 @@ import { fakeStream } from "../stream.test-helper.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { keepPlan, profileFacts, profileNotes, originalNote, sheetNotes, notifyNote, originalState, withKeep, storedKeep, keepOn,
+  checksOwnId, refusesKept, keepDefault,
   OLD_WAY_ALERT, GUIDE_ID, GUIDE_ROUTE, siteSigned, rememberSiteSigned, resignNote, installWarningText, SITE_SIGNED_KEY,
   RESIGN_TITLE, RESIGN_BUTTONS, INSTALL_WARNING_TITLE, INSTALL_WARNING_BUTTONS } from "./keepid.js";
 import { signingIds, profileInfo, plistXml } from "./websign.js";
@@ -80,6 +81,37 @@ test("B662a: the profile's App ID isn't the app's own: a note on what to do if t
   assert.deepEqual(ids(sheetNotes({ ...info, app: { ...info.app, bundleId: "com.you.youtube" } }).notes), ["one-app"]);
   assert.deepEqual(ids(sheetNotes({ ...info, profileAppId: "com.you.*", wildcard: true }).notes), ["wildcard"]);
   assert.deepEqual(ids(keepPlan(ADHOC_PUSH, "io.facet.app").notes), ["one-app", "other-id"]);
+});
+
+test("B662b: an app with the App ID check's marker starts with Keep Bundle ID off when the profile is for another App ID", () => {
+  // signing.inspect's answer for Facet (app.checksAppId: its executable names Siri Shortcuts' service), RSideload's profile
+  const facet = { app: { name: "Facet", bundleId: "com.huami.facet", checksAppId: true }, profileAppId: "com.you.sideload",
+    push: "production", profileKind: "Ad Hoc", wildcard: false, appIdAs: "com.you.sideload", keepBundleId: true, pinned: false };
+  assert.equal(checksOwnId(facet), true);
+  assert.equal(refusesKept(facet), true);
+  assert.equal(keepDefault(facet, true), false);
+  assert.equal(keepDefault(facet, false), false);
+  // off: one line says why, before the old way's note
+  const off = sheetNotes(facet, { keep: false });
+  assert.deepEqual(ids(off.notes), ["checks-id", "old-way"]);
+  assert.equal(off.notes[0].text, "Facet runs only when it's signed for its own ID, which your profile's App ID (com.you.sideload) isn't, so Keep Bundle ID is off for it.");
+  // turned back on: B662a's "if it says" note becomes a plain one
+  const on = sheetNotes(facet, { keep: true });
+  assert.deepEqual(ids(on.notes), ["checks-id", "one-app"]);
+  assert.match(on.notes[0].text, /^Facet runs only when it's signed for its own ID, which your profile's App ID \(com\.you\.sideload\) isn't: turn Keep Bundle ID off or use a wildcard profile\.$/);
+  // the profile fits: a wildcard, or one for the app's own ID; a free Apple ID's (pinned) has no switch
+  for (const fits of [{ profileAppId: "*", wildcard: true }, { profileAppId: "com.huami.*", wildcard: true },
+    { profileAppId: "com.huami.facet" }, { pinned: true, keepBundleId: false }]) {
+    const info = { ...facet, ...fits };
+    assert.equal(refusesKept(info), false, JSON.stringify(fits));
+    assert.equal(keepDefault(info, true), true, JSON.stringify(fits));
+    assert.ok(!ids(sheetNotes(info).notes).includes("checks-id"), JSON.stringify(fits));
+  }
+  // no marker (an older shell sends no checksAppId): as before, B662a's note
+  const plain = { ...facet, app: { name: "Facet", bundleId: "com.huami.facet" } };
+  assert.equal(checksOwnId(plain), false);
+  assert.equal(keepDefault(plain, true), true);
+  assert.deepEqual(ids(sheetNotes(plain).notes), ["one-app", "other-id"]);
 });
 
 test("profileFacts reads signing.status, signing.inspect and the website's parsed profile alike", () => {

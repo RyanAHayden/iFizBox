@@ -158,6 +158,10 @@ test("sign with the user's edits") {
     check(d.extensions.map(\.bundleID) == ["com.me.renamed.share"], "extension moved")
     check(d.iconPath == "Payload/Fixture.app/iFizBoxIcon60x60@3x.png", "icon \(String(describing: d.iconPath))")
     check(d.missing(from: profile).isEmpty, "the profile covers what it signed")
+    // B662b: the marker of apps that refuse another app's App ID
+    check(!d.checksAppID && d.json["checksAppId"] as? Bool == false, "the fixture doesn't check its App ID")
+    check(Inspect.checksAppID(Data("\0x\0com.apple.siri.VoiceShortcuts.xpc\0".utf8)), "marker found")
+    check(!Inspect.checksAppID(Data("com.apple.siri.VoiceShortcuts".utf8)), "no marker")
     let wants = AppDetails(name: "", bundleID: "", version: "", minimumOS: "", executable: "",
                            entitlements: ["com.apple.developer.healthkit": true, "get-task-allow": true,
                                           "keychain-access-groups": ["x"]],

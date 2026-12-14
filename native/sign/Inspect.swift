@@ -27,10 +27,11 @@ struct AppDetails {
     let extensions: [Extension]
     let iconPath: String?              // the largest loose icon PNG in the app, if any (may be Apple's CgBI PNG)
     let size: UInt64                   // unpacked bytes
+    var checksAppID = false            // B662b: its executable has Inspect.appIDCheckMarkers (it refuses another app's App ID)
 
     var json: [String: Any] {
         ["name": name, "bundleId": bundleID, "version": version, "minimumOS": minimumOS, "size": size,
-         "entitlements": entitlements,
+         "entitlements": entitlements, "checksAppId": checksAppID,
          "permissions": permissions.map { ["key": $0.key, "label": $0.label, "text": $0.text] },
          "extensions": extensions.map { ["path": $0.path, "bundleId": $0.bundleID, "name": $0.name, "point": $0.point] }]
     }
@@ -81,8 +82,10 @@ enum Inspect {
         }
         let exe = pl["CFBundleExecutable"] as? String ?? ""
         var ents = [String: Any]()
+        var checks = false
         if !exe.isEmpty, let e = zip.entries.first(where: { $0.name == appDir + exe }), let bin = try? zip.data(e) {
             ents = entitlements(bin) ?? [:]
+            checks = checksAppID(bin)
         }
         var perms = [AppDetails.Permission]()
         for (k, label) in AppDetails.permissionNames {
@@ -108,7 +111,18 @@ enum Inspect {
             executable: exe, entitlements: ents, permissions: perms,
             extensions: exts.sorted { $0.path < $1.path },
             iconPath: icon(pl, appDir: appDir, names: Set(zip.entries.map(\.name))),
-            size: zip.entries.reduce(0) { $0 + $1.size })
+            size: zip.entries.reduce(0) { $0 + $1.size }, checksAppID: checks)
+    }
+
+    // B662b: apps built on the "hotd0g" helper (Facet, Regitela and others: the Wallet folder "lease") talk to Siri
+    // Shortcuts' own service, and siriactionsd refuses a client whose application-identifier doesn't end in its
+    // bundle ID: with Keep Bundle ID on and a profile for another App ID they say they're "signed for another app".
+    // No app reaches that service by name through Apple's own frameworks, so the name in the executable marks them.
+    // Joined at run time: as one literal it would sit in iFizBox's own executable and mark iFizBox too.
+    static let appIDCheckMarkers = [["com.apple.siri", "VoiceShortcuts", "xpc"].joined(separator: ".")]
+
+    static func checksAppID(_ bin: Data) -> Bool {
+        appIDCheckMarkers.contains { bin.range(of: Data($0.utf8)) != nil }
     }
 
     // The app's icon PNG: the names Info.plist lists (CFBundleIcons...CFBundleIconFiles, CFBundleIconFiles), with

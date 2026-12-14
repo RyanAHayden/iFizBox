@@ -306,3 +306,29 @@ test("B511: pinned, before the app's App ID is made: the row and footer say <bun
   assert.equal(job.signsAs, own);
   assert.deepEqual(job.edits, {});
 });
+
+test("B662b: an app that runs only under its own App ID: the switch starts off and the job signs the old way", async () => {
+  const facet = { ...INFO, app: { ...INFO.app, name: "Facet", bundleId: "com.huami.facet", checksAppId: true },
+    profileAppId: "com.you.sideload", wildcard: false, push: "production", profileKind: "Ad Hoc", appIdAs: "com.you.sideload",
+    signsAs: "com.huami.facet", keepBundleId: true, pinned: false };
+  const draw = (info) => withDocument(async (doc) => {
+    const signed = [];
+    openSignSheet(info, { onSign: (e) => signed.push(e) });
+    await tick();
+    const on = doc.body.querySelector(".ss-keep .switch")?.getAttribute("aria-checked");
+    const footers = doc.body.querySelectorAll(".group-footer").map((n) => n.textContent).join(" ");
+    await doc.body.querySelector(".ss-install").click();
+    for (let i = 0; i < 5; i++) await tick();
+    return { on, footers, edits: signed[0] };
+  });
+  const off = await draw(facet);
+  assert.equal(off.on, "false");
+  assert.equal(off.edits.keepBundleId, false);
+  assert.equal(off.edits.bundleId, "com.you.sideload");
+  assert.ok(off.footers.includes("Facet runs only when it's signed for its own ID, which your profile's App ID (com.you.sideload) isn't, so Keep Bundle ID is off for it."));
+  // a profile for its own ID: kept, as before
+  const own = await draw({ ...facet, profileAppId: "com.huami.facet", appIdAs: "com.huami.facet" });
+  assert.equal(own.on, "true");
+  assert.equal(own.edits.keepBundleId, true);
+  assert.doesNotMatch(own.footers, /runs only when/);
+});
