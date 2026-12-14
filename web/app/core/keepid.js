@@ -11,7 +11,7 @@
 //   profileFacts(p)                          { appId, push, kind, wildcard } from signing.status's profile, a
 //                                            signing.inspect answer, or the website's parseProfile + profileInfo
 //   keepPlan(profile, bundleId, { keep })    { keep, bundleId (Info.plist), entitlementsId, notes: [note] }
-//   profileNotes(profile, { keep, name })    what the profile can't do the new way, or the old way's warning
+//   profileNotes(profile, { keep, name, bundleId })  what the profile can't do the new way, or the old way's warning
 //   notifyNote(info, { keep, name })         App Groups or Communication Notifications the app asks for and the profile has
 //                                            none of (F413), from a signing.inspect answer; null when there is nothing to say
 //   originalNote(name, { installed, ours })  the original (same ID) is on the phone and would be replaced
@@ -73,7 +73,8 @@ export const OLD_WAY_ALERT = {
 
 // What this profile can't do when the ID is kept; the old way's warning when it isn't. R25: every kind still installs
 // with the ID kept (iOS's installer never compares application-identifier with the bundle ID), so none falls back.
-export function profileNotes(profile, { keep = true, name = "", as = "" } = {}) {
+// `bundleId`: the app's own ID, when known (B662a: a profile for another App ID gets the other-id note).
+export function profileNotes(profile, { keep = true, name = "", as = "", bundleId = "" } = {}) {
   const f = profileFacts(profile);
   if (!keep) return [{ id: "old-way", text: OLD_WAY_TEXT(name, as), guide: false }];
   if (!f) return [];
@@ -93,6 +94,12 @@ export function profileNotes(profile, { keep = true, name = "", as = "" } = {}) 
   // B227: each app gets a keychain group of its own first (TEAM.<its ID>); only the profile's App Groups folders are shared
   notes.push({ id: "one-app", guide: false,
     text: `Your profile's App ID (${f.appId}) covers every app's notifications. Each app keeps its own keychain, but apps signed with it share the profile's App Groups folders, so data they keep there can mix. Make an App ID per app only to keep those apart.` });
+  // B662a: some apps read their own signature's App ID at launch and refuse to run when it isn't theirs (iOS's
+  // installer doesn't mind, so R25 saw them install); the old way or a wildcard profile gives them their own.
+  if (bundleId && f.appId && f.appId !== bundleId) {
+    notes.push({ id: "other-id", guide: false,
+      text: `If ${who} says it's signed for another app, sign it again with Keep Bundle ID off or a wildcard profile.` });
+  }
   return notes;
 }
 
@@ -187,7 +194,7 @@ export function selfOpenNote(info, { keep = true } = {}) {
 // original-app note while the ID is kept (the old way installs a copy beside it, replacing nothing).
 export function sheetNotes(info, { keep = true, installed = false, ours = false, name = "" } = {}) {
   const who = name || info?.app?.name || "";
-  const notes = profileNotes(info, { keep, name: who, as: info?.appIdAs || "" });
+  const notes = profileNotes(info, { keep, name: who, as: info?.appIdAs || "", bundleId: info?.app?.bundleId || "" });
   const notify = notifyNote(info, { keep, name: who });
   if (notify) notes.unshift(notify);
   const orig = keep ? originalNote(who, { installed, ours }) : null;
@@ -215,5 +222,5 @@ export function keepPlan(profile, bundleId, { keep = true, name = "" } = {}) {
   const f = profileFacts(profile) ?? { appId: "*" };
   const entitlementsId = targetBundleId(f.appId || "*", bundleId);
   const id = keep ? bundleId : entitlementsId;
-  return { keep, bundleId: id, entitlementsId, notes: profileNotes(profile, { keep, name, as: entitlementsId }) };
+  return { keep, bundleId: id, entitlementsId, notes: profileNotes(profile, { keep, name, as: entitlementsId, bundleId }) };
 }

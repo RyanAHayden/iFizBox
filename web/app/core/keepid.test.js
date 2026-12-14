@@ -60,6 +60,28 @@ test("profileNotes per profile kind: what it can't do with the ID kept, and the 
   assert.deepEqual(GUIDE_ROUTE, ["guides", GUIDE_ID]);
 });
 
+test("B662a: the profile's App ID isn't the app's own: a note on what to do if the app says it's signed for another app", () => {
+  const other = profileNotes(ADHOC_PUSH, { name: "Facet", bundleId: "io.facet.app" });
+  assert.deepEqual(ids(other), ["one-app", "other-id"]);
+  assert.match(other[1].text, /If Facet says it's signed for another app, sign it again with Keep Bundle ID off or a wildcard profile\./);
+  assert.equal(other[1].guide, false);
+  for (const p of [ADHOC, DEV]) assert.ok(ids(profileNotes(p, { bundleId: "io.facet.app" })).includes("other-id"), p.kind);
+  // wildcard: no note (the entitlements' ID is the app's own, narrowed)
+  for (const p of [PREFIX, ALL]) assert.ok(!ids(profileNotes(p, { bundleId: "io.facet.app" })).includes("other-id"), p.appId);
+  // matching ID: no note
+  assert.deepEqual(ids(profileNotes(ADHOC_PUSH, { bundleId: "com.you.youtube" })), ["one-app"]);
+  // ID not known (Settings), or Keep Bundle ID off: no note
+  assert.deepEqual(ids(profileNotes(ADHOC_PUSH)), ["one-app"]);
+  assert.deepEqual(ids(profileNotes(ADHOC_PUSH, { keep: false, bundleId: "io.facet.app" })), ["old-way"]);
+  // the Custom Install sheet: the app's own ID from signing.inspect
+  const info = { app: { name: "Facet", bundleId: "io.facet.app" }, profileAppId: "com.you.youtube", push: "production",
+    profileKind: "Ad Hoc", wildcard: false, appIdAs: "com.you.youtube" };
+  assert.deepEqual(ids(sheetNotes(info).notes), ["one-app", "other-id"]);
+  assert.deepEqual(ids(sheetNotes({ ...info, app: { ...info.app, bundleId: "com.you.youtube" } }).notes), ["one-app"]);
+  assert.deepEqual(ids(sheetNotes({ ...info, profileAppId: "com.you.*", wildcard: true }).notes), ["wildcard"]);
+  assert.deepEqual(ids(keepPlan(ADHOC_PUSH, "io.facet.app").notes), ["one-app", "other-id"]);
+});
+
 test("profileFacts reads signing.status, signing.inspect and the website's parsed profile alike", () => {
   assert.deepEqual(profileFacts({ appId: "com.you.*", wildcard: true, kind: "Ad Hoc", push: null }), PREFIX);
   assert.deepEqual(profileFacts({ profileAppId: "com.you.youtube", profileKind: "Ad Hoc", push: "production", wildcard: false }), ADHOC_PUSH);
@@ -73,7 +95,7 @@ test("the original app on the phone: warned unless iFizBox signed that copy; not
   assert.match(originalNote("YouTube", { installed: true }).text, /YouTube is already on this iPhone.*replaces it.*App Store copy: delete that one first/);
   const info = { app: { name: "YouTube", bundleId: "com.google.ios.youtube" }, profileAppId: "com.you.youtube", push: "production",
     profileKind: "Ad Hoc", wildcard: false, appIdAs: "com.you.youtube" };
-  assert.deepEqual(ids(sheetNotes(info, { installed: true }).notes), ["original", "one-app"]);
+  assert.deepEqual(ids(sheetNotes(info, { installed: true }).notes), ["original", "one-app", "other-id"]);
   assert.deepEqual(ids(sheetNotes(info, { keep: false, installed: true }).notes), ["old-way"]);
   assert.equal(sheetNotes({ ...info, push: null }).guide, true);
   const calls = [];
@@ -93,7 +115,7 @@ test("notifyNote (F413): the app asks for App Groups or Communication Notificati
   const both = notifyNote(info, { name: "RyukGram" });
   assert.match(both.text, /no App Groups or Communication Notifications, which RyukGram asks for.*may not show.*newer profile that has them/);
   assert.equal(both.guide, true);
-  assert.deepEqual(ids(sheetNotes(info).notes), ["no-notify", "one-app"]);
+  assert.deepEqual(ids(sheetNotes(info).notes), ["no-notify", "one-app", "other-id"]);
   assert.equal(sheetNotes(info).guide, true);
   // missing one
   assert.match(notifyNote({ ...info, profileGroups: ["group.com.you.1"] }).text, /no Communication Notifications, which the app asks for.*has it/);
