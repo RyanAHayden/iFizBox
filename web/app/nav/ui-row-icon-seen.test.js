@@ -16,12 +16,13 @@ function rowImg(src) {
   return found[0];
 }
 
-test("a row's picture that loaded counts as seen", () => {
+test("a row's picture that loaded counts as seen", async () => {
   forgetIcons();
   const src = "https://x.test/delta.png";
   const img = rowImg(src);
   assert.ok(img, "the row has its picture");
   assert.equal(iconSeen(src), false, "not before it loads");
   img.onload();
+  await import("../icon-fade.js"); await new Promise((r) => setImmediate(r)); // the row marks it through a lazy import
   assert.equal(iconSeen(src), true);
 });

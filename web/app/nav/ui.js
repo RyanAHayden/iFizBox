@@ -12,7 +12,6 @@
 import { liveText } from "./pagestate.js";
 import { slideChange } from "./slide.js";
 import { nativeBridge, hasNativeCall } from "../native.js";
-import { markIconSeen } from "../icon-fade.js";
 
 export function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -44,7 +43,7 @@ function cell(row) {
     if (row.icon.src) {
       const img = el("img");
       img.alt = "";
-      img.onload = () => { img.classList.add("loaded"); markIconSeen(img.currentSrc || row.icon.src); }; // B637
+      img.onload = () => { img.classList.add("loaded"); const src = img.currentSrc || row.icon.src; import("../icon-fade.js").then((m) => m.markIconSeen(src)); }; // B637 (lazy: not in startup)
       img.onerror = () => img.remove();
       img.src = row.icon.src;
       icon.append(img);
