@@ -216,7 +216,10 @@ export function popularRepos(jsons, opts = {}) {
 
 // B389 (user 2026-11-23): almost nothing on Chariz works without a jailbreak, so the sideload build never recommends it.
 // It stays in the jailbreak build, and Lite still finds it by name or URL; an added one is never touched.
-const NOT_FOR_LITE = [{ domain: "chariz.com", name: "chariz" }];
+// B653: Sileo, Zebra, TIGI Software and Frida list packages (35, 19, 14, 4 on 2026-12-14) that Lite can inject none of
+// (tools/recommended_lite_counts.mjs), so their Popular row promised packages an added source then showed as 0.
+const NOT_FOR_LITE = [{ domain: "chariz.com", name: "chariz" }, { domain: "getsileo.app", name: "sileo" },
+  { domain: "getzbra.com", name: "zebra" }, { domain: "tigisoftware.com", name: "tigi" }, { domain: "frida.re", name: "frida" }];
 const notForLiteEntry = (uri) => {
   let host;
   try { host = new URL(uri).hostname.toLowerCase(); } catch { return null; }

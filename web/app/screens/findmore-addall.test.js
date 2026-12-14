@@ -100,7 +100,7 @@ test("B389: Popular and Add All leave Chariz out in sideload mode and keep it in
   };
   const jb = await draw(false), lite = await draw(true);
   assert.ok(jb.slugs.includes("chariz") && jb.added, "the jailbreak build offers it");
-  assert.deepEqual(lite.slugs, jb.slugs.filter((s) => s !== "chariz"), "only Chariz goes");
+  assert.deepEqual(lite.slugs, jb.slugs.filter((s) => !["chariz", "sileo", "zebra", "tigi", "frida"].includes(s)), "only the repos Lite doesn't recommend go");
   assert.equal(lite.added, false, "Lite's Add All never adds it");
   for (const q of ["Chariz", "repo.chariz.com", "https://repo.chariz.com/"]) {
     const found = await draw(true, q);
@@ -109,6 +109,12 @@ test("B389: Popular and Add All leave Chariz out in sideload mode and keep it in
   const broad = await draw(true, "free");
   assert.ok(!broad.slugs.includes("chariz") && !broad.added, "a search that doesn't name it: Add All stays clear of it");
   assert.ok((await draw(false, "free")).slugs.includes("chariz"));
+});
+
+test("B653: Lite leaves out the repos with nothing it can inject", () => {
+  for (const u of ["https://repo.getsileo.app", "https://getzbra.com/repo", "https://tigisoftware.com/cydia", "https://build.frida.re"]) assert.ok(notForLite(u), u);
+  assert.deepEqual(liteRepos([{ uri: "https://repo.getsileo.app" }, { uri: "https://havoc.app/" }]), [{ uri: "https://havoc.app/" }]);
+  assert.equal(liteRepos([{ uri: "https://repo.getsileo.app" }], "sileo").length, 1);
 });
 
 test("B389: notForLite matches Chariz's hosts only", () => {
