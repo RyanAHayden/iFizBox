@@ -16,6 +16,8 @@ const seen = new Set();
 const norm = (src) => { try { return new URL(src, globalThis.location?.href).href; } catch { return src; } };
 export const iconSeen = (src) => seen.has(norm(src));
 export const forgetIcons = () => seen.clear();
+// B637: a picture a plain list row loaded (nav/ui.js) counts as seen too, so the page opened from the row starts with it.
+export const markIconSeen = (src) => { if (src) seen.add(norm(src)); };
 
 export const FADE_CLASS = "icon-fade";
 
@@ -54,6 +56,13 @@ export function showIcon(img, src, o = {}) {
 // B628: how a page's big icon starts. A picture a row already showed (same URL) is put on at once: decoded
 // synchronously, no fade, so no frame shows the placeholder; any other one fades in once decoded.
 export function startMode(src) { return iconSeen(src) ? "instant" : "fade"; }
+
+// B637: the same for a big icon <img> already made with its src (the AltStore app page's): a seen picture decodes
+// synchronously and loads eagerly; revealIcon then shows it with no fade.
+export function bigIconInstant(img) {
+  const src = img.currentSrc || img.getAttribute?.("src") || img.src;
+  if (src && iconSeen(src)) { img.decoding = "sync"; img.loading = "eager"; }
+}
 
 export function showBigIcon(img, src, o = {}) {
   if (startMode(src) === "instant") img.decoding = "sync";

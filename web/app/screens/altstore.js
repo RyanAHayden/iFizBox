@@ -84,7 +84,7 @@ export * from "./altstore-marks.js";
 
 import { setAppIconBackground } from "../core/sectionicons.js"; // B595
 import { showAppBadge, badgeCells } from "./appbadge.js"; // F556, B643
-import { revealIcon } from "../icon-fade.js"; // F566
+import { revealIcon, bigIconInstant } from "../icon-fade.js"; // F566
 import { iconUrls, iconFailed } from "./appindex-feed.js"; // F584
 
 function img(url, cls) {
@@ -341,7 +341,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const icon = el("span", "pkg-icon large alt-app-icon");
   setAppIconBackground(icon, app.category); // B595: the section icon under the picture, no letter
   const i = firstImg(iconUrls(appBundleId(app, pkg.row?.id), app.iconURL)); // F584: the index's icons after the source's own
-  if (i) { revealIcon(i); icon.append(i); }
+  if (i) { bigIconInstant(i); revealIcon(i); icon.append(i); } // B637
   // F160: no iOS range from the source: what the IPA itself said, kept on this device, else asked below (once).
   const ipaStore = localStore();
   // B74: the source's range is used too, unless the IPA's own MinimumOSVersion (read before) is higher.
@@ -584,7 +584,7 @@ export function renderRecordApp(body, r, { icon: src = null, sections, loading =
   const icon = el("span", "pkg-icon large alt-app-icon");
   setAppIconBackground(icon, r.category); // B595
   const i = img(src);
-  if (i) { revealIcon(i); icon.append(i); }
+  if (i) { bigIconInstant(i); revealIcon(i); icon.append(i); } // B637
   const header = storeHeader({ art: icon, name: r.name, line: headerLine({ version: r.version || null }) });
   showAppBadge(header.head.querySelector(".store-icon"), { bundleId: r.id, source: r.category }); // F556
   page.append(header.head);
