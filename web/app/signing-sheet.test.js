@@ -309,7 +309,7 @@ test("B511: pinned, before the app's App ID is made: the row and footer say <bun
 
 test("B662b: an app that runs only under its own App ID: the switch starts off and the job signs the old way", async () => {
   const facet = { ...INFO, app: { ...INFO.app, name: "Facet", bundleId: "com.huami.facet", checksAppId: true },
-    profileAppId: "com.ryha.sideload", wildcard: false, push: "production", profileKind: "Ad Hoc", appIdAs: "com.ryha.sideload",
+    profileAppId: "com.you.sideload", wildcard: false, push: "production", profileKind: "Ad Hoc", appIdAs: "com.you.sideload",
     signsAs: "com.huami.facet", keepBundleId: true, pinned: false };
   const draw = (info) => withDocument(async (doc) => {
     const signed = [];
@@ -324,8 +324,8 @@ test("B662b: an app that runs only under its own App ID: the switch starts off a
   const off = await draw(facet);
   assert.equal(off.on, "false");
   assert.equal(off.edits.keepBundleId, false);
-  assert.equal(off.edits.bundleId, "com.ryha.sideload");
-  assert.ok(off.footers.includes("Facet runs only when it's signed for its own ID, which your profile's App ID (com.ryha.sideload) isn't, so Keep Bundle ID is off for it."));
+  assert.equal(off.edits.bundleId, "com.you.sideload");
+  assert.ok(off.footers.includes("Facet runs only when it's signed for its own ID, which your profile's App ID (com.you.sideload) isn't, so Keep Bundle ID is off for it."));
   // a profile for its own ID: kept, as before
   const own = await draw({ ...facet, profileAppId: "com.huami.facet", appIdAs: "com.huami.facet" });
   assert.equal(own.on, "true");

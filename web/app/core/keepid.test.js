@@ -85,8 +85,8 @@ test("B662a: the profile's App ID isn't the app's own: a note on what to do if t
 
 test("B662b: an app with the App ID check's marker starts with Keep Bundle ID off when the profile is for another App ID", () => {
   // signing.inspect's answer for Facet (app.checksAppId: its executable names Siri Shortcuts' service), RSideload's profile
-  const facet = { app: { name: "Facet", bundleId: "com.huami.facet", checksAppId: true }, profileAppId: "com.ryha.sideload",
-    push: "production", profileKind: "Ad Hoc", wildcard: false, appIdAs: "com.ryha.sideload", keepBundleId: true, pinned: false };
+  const facet = { app: { name: "Facet", bundleId: "com.huami.facet", checksAppId: true }, profileAppId: "com.you.sideload",
+    push: "production", profileKind: "Ad Hoc", wildcard: false, appIdAs: "com.you.sideload", keepBundleId: true, pinned: false };
   assert.equal(checksOwnId(facet), true);
   assert.equal(refusesKept(facet), true);
   assert.equal(keepDefault(facet, true), false);
@@ -94,11 +94,11 @@ test("B662b: an app with the App ID check's marker starts with Keep Bundle ID of
   // off: one line says why, before the old way's note
   const off = sheetNotes(facet, { keep: false });
   assert.deepEqual(ids(off.notes), ["checks-id", "old-way"]);
-  assert.equal(off.notes[0].text, "Facet runs only when it's signed for its own ID, which your profile's App ID (com.ryha.sideload) isn't, so Keep Bundle ID is off for it.");
+  assert.equal(off.notes[0].text, "Facet runs only when it's signed for its own ID, which your profile's App ID (com.you.sideload) isn't, so Keep Bundle ID is off for it.");
   // turned back on: B662a's "if it says" note becomes a plain one
   const on = sheetNotes(facet, { keep: true });
   assert.deepEqual(ids(on.notes), ["checks-id", "one-app"]);
-  assert.match(on.notes[0].text, /^Facet runs only when it's signed for its own ID, which your profile's App ID \(com\.ryha\.sideload\) isn't: turn Keep Bundle ID off or use a wildcard profile\.$/);
+  assert.match(on.notes[0].text, /^Facet runs only when it's signed for its own ID, which your profile's App ID \(com\.you\.sideload\) isn't: turn Keep Bundle ID off or use a wildcard profile\.$/);
   // the profile fits: a wildcard, or one for the app's own ID; a free Apple ID's (pinned) has no switch
   for (const fits of [{ profileAppId: "*", wildcard: true }, { profileAppId: "com.huami.*", wildcard: true },
     { profileAppId: "com.huami.facet" }, { pinned: true, keepBundleId: false }]) {
