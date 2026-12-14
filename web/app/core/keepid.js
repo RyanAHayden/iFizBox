@@ -15,6 +15,8 @@
 //   notifyNote(info, { keep, name })         App Groups or Communication Notifications the app asks for and the profile has
 //                                            none of (F413), from a signing.inspect answer; null when there is nothing to say
 //   originalNote(name, { installed, ours })  the original (same ID) is on the phone and would be replaced
+//   checksOwnId / refusesKept / keepDefault  apps that run only under their own App ID (B662b): Custom Install
+//                                            starts their switch off when the profile is for another App ID
 //   OLD_WAY_ALERT                            the alert that turning Keep Bundle IDs off shows first
 //   siteSigned / rememberSiteSigned / resignNote / installWarningText   the website's warnings before it signs and
 //                                            installs an app (F334, signing/browser.js)
@@ -190,11 +192,35 @@ export function selfOpenNote(info, { keep = true } = {}) {
     text: `An IPA you open from Files will ask to be chosen again, because this signature's App ID differs from ${NAME}'s bundle ID.` };
 }
 
+// B662b: an app whose executable signing.inspect found the App ID check's marker in (app.checksAppId: Facet and other
+// apps on the same Wallet-folder helper) runs only when its signature's App ID is its own. Kept with a profile for
+// another App ID, it says it's "signed for another app". A wildcard profile, or one for its own ID, gives it its own.
+//   checksOwnId(info)            the app has the marker
+//   refusesKept(info)            it has, and this profile (not a free Apple ID's) would sign it kept for another App ID
+//   keepDefault(info, keep)      Custom Install's switch to start with: off for such an app, else `keep`
+export const checksOwnId = (info) => info?.app?.checksAppId === true;
+
+export function refusesKept(info) {
+  const f = profileFacts(info), own = info?.app?.bundleId || "";
+  if (!checksOwnId(info) || !f || !own || info?.pinned === true) return false;
+  return !f.wildcard && Boolean(f.appId) && f.appId !== own;
+}
+
+export const keepDefault = (info, keep = true) => (keep && refusesKept(info) ? false : keep);
+
+const checksIdText = (who, appId, keep) => keep
+  ? `${who} runs only when it's signed for its own ID, which your profile's App ID (${appId}) isn't: turn Keep Bundle ID off or use a wildcard profile.`
+  : `${who} runs only when it's signed for its own ID, which your profile's App ID (${appId}) isn't, so Keep Bundle ID is off for it.`;
+
 // Custom Install's Keep Bundle ID group (signing-sheet.js) for a signing.inspect answer: { notes, guide } with the
 // original-app note while the ID is kept (the old way installs a copy beside it, replacing nothing).
 export function sheetNotes(info, { keep = true, installed = false, ours = false, name = "" } = {}) {
   const who = name || info?.app?.name || "";
-  const notes = profileNotes(info, { keep, name: who, as: info?.appIdAs || "", bundleId: info?.app?.bundleId || "" });
+  let notes = profileNotes(info, { keep, name: who, as: info?.appIdAs || "", bundleId: info?.app?.bundleId || "" });
+  if (refusesKept(info)) { // B662b: said plainly first, in place of B662a's "if it says" note
+    notes = notes.filter((n) => n.id !== "other-id");
+    notes.unshift({ id: "checks-id", guide: false, text: checksIdText(appName(who), profileFacts(info).appId, keep) });
+  }
   const notify = notifyNote(info, { keep, name: who });
   if (notify) notes.unshift(notify);
   const orig = keep ? originalNote(who, { installed, ours }) : null;
