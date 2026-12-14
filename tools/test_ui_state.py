@@ -36,9 +36,9 @@ class UiState(unittest.TestCase):
             p.write_text(fake)
             p.chmod(0o755)
 
-    def state(self, script):
+    def state(self, script, limit=30):
         return subprocess.run(["sh", str(ROOT / "tools" / script), "state"], env=self.env, capture_output=True,
-                              text=True, timeout=30)
+                              text=True, timeout=limit)
 
     def lock(self, script, owner, age_min=0):
         d = self.dir / PHONES[script]
@@ -51,12 +51,14 @@ class UiState(unittest.TestCase):
         for script in PHONES:
             for name in ("ssh", "ios", "simbox"):
                 p = self.bin / name
-                p.write_text("#!/bin/sh\nsleep 60\n")
+                # exec: the script's `timeout` must kill the sleep itself, not a shell whose child keeps the pipe open
+                p.write_text("#!/bin/sh\nexec sleep 120\n")
                 p.chmod(0o755)
-            t = time.time()
-            r = self.state(script)
+            t = time.monotonic()
+            r = self.state(script, limit=110)
             self.assertEqual(r.returncode, 69, script)
-            self.assertLess(time.time() - t, 12, script)
+            # The script gives up after its own 10 s; only waiting out the 120 s hang fails this, however loaded the machine is.
+            self.assertLess(time.monotonic() - t, 60, script)
 
     def test_ownerless_lock_is_busy(self):
         self.phone(True)
