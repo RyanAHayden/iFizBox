@@ -162,6 +162,10 @@ test("sign with the user's edits") {
     check(!d.checksAppID && d.json["checksAppId"] as? Bool == false, "the fixture doesn't check its App ID")
     check(Inspect.checksAppID(Data("\0x\0com.apple.siri.VoiceShortcuts.xpc\0".utf8)), "marker found")
     check(!Inspect.checksAppID(Data("com.apple.siri.VoiceShortcuts".utf8)), "no marker")
+    // B667: AirBeep 3.0.7's alert sentence; a bare key or iFizBox's own "(application-identifier " strings don't mark
+    check(Inspect.checksAppID(Data("The certificate's application-identifier does not match the app's bundle identifier".utf8)), "AirBeep sentence")
+    check(!Inspect.checksAppID(Data("\0application-identifier\0 (application-identifier \0: application-identifier \0SecTaskCopyValueForEntitlement".utf8)), "bare key")
+    check(Inspect.checksAppID(Data(), bundleID: "com.linkpass888.AirBeep") && !Inspect.checksAppID(Data(), bundleID: "com.me.app"), "known bundle IDs")
     let wants = AppDetails(name: "", bundleID: "", version: "", minimumOS: "", executable: "",
                            entitlements: ["com.apple.developer.healthkit": true, "get-task-allow": true,
                                           "keychain-access-groups": ["x"]],

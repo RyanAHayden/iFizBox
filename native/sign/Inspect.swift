@@ -85,7 +85,7 @@ enum Inspect {
         var checks = false
         if !exe.isEmpty, let e = zip.entries.first(where: { $0.name == appDir + exe }), let bin = try? zip.data(e) {
             ents = entitlements(bin) ?? [:]
-            checks = checksAppID(bin)
+            checks = checksAppID(bin, bundleID: id)
         }
         var perms = [AppDetails.Permission]()
         for (k, label) in AppDetails.permissionNames {
@@ -119,10 +119,20 @@ enum Inspect {
     // bundle ID: with Keep Bundle ID on and a profile for another App ID they say they're "signed for another app".
     // No app reaches that service by name through Apple's own frameworks, so the name in the executable marks them.
     // Joined at run time: as one literal it would sit in iFizBox's own executable and mark iFizBox too.
-    static let appIDCheckMarkers = [["com.apple.siri", "VoiceShortcuts", "xpc"].joined(separator: ".")]
+    // B667: AirBeep reads its own ID with SecTaskCopyValueForEntitlement and shows "The certificate's
+    // application-identifier does not match the app's bundle identifier, so AirBeep may not work": no Siri service
+    // in it, so the marker above missed it. Reading the key is no marker (Firebase, keychain code, iFizBox itself do
+    // it), but a sentence that says the application-identifier does/doesn't match is, and so is a known bundle ID.
+    static let appIDCheckMarkers = [
+        ["com.apple.siri", "VoiceShortcuts", "xpc"].joined(separator: "."),
+        ["application-identifier", "does not match"].joined(separator: " "),
+        ["application-identifier", "belongs to another"].joined(separator: " "),
+    ]
+    static let appIDCheckBundleIDs: Set<String> = ["com.linkpass888.airbeep", "com.huami.facet"]
 
-    static func checksAppID(_ bin: Data) -> Bool {
-        appIDCheckMarkers.contains { bin.range(of: Data($0.utf8)) != nil }
+    static func checksAppID(_ bin: Data, bundleID: String = "") -> Bool {
+        appIDCheckBundleIDs.contains(bundleID.lowercased())
+            || appIDCheckMarkers.contains { bin.range(of: Data($0.utf8)) != nil }
     }
 
     // The app's icon PNG: the names Info.plist lists (CFBundleIcons...CFBundleIconFiles, CFBundleIconFiles), with
