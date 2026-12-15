@@ -7,6 +7,8 @@ repo = "https://github.com/RyanAHayden/iFizBox-plan.git"
 auto_upgrade = true  # upgrade agent-runner by itself when a newer release is out, between merges
 weekly_max = 100
 test = "tools/check.sh"
+# T187: `done` runs the whole-tree guard tests (seconds), so a task fails them in its own session, not in a merge repair.
+done_test = "tools/check-fast.sh"
 slots = 5
 auto_release = false  # a release every 20 landed tasks, and when the run goes idle with landed work (user 2026-11-22)
 rules = "AGENTS.md"
