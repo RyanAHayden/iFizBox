@@ -521,7 +521,7 @@ if (isAddPath(location.pathname)) {
 // F469: with &source= it starts on Search and the page opens once that source is there (app-link.js, below).
 const appFrom = isAppPath(location.pathname) ? parseAppLink(location.search) : null;
 if (isAppPath(location.pathname)) {
-  setSharedAppSource(appFrom?.source); // F493: Install in iFizBox sends the source along
+  setSharedAppSource(appFrom?.source, appFrom?.id); // F493: Install in iFizBox sends the source along
   const at = appFrom ? format({ tab: "search", path: appFrom.source ? [] : [`package:${appFrom.id}`] }) : "";
   history.replaceState(null, "", location.pathname.replace(/app\/?$/, "") + at);
   tryAppLink({ appFrom, mode: detectMode(), win: window }); // F497: iFizBox opens on the app, if it is there
