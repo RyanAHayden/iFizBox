@@ -55,9 +55,21 @@ export const packageLink = (id) => `ifizbox://package?id=${encodeURIComponent(St
 
 // F493: a page opened from a shared /app?id=…&source=… link keeps that source, so Install in iFizBox sends
 // ifizbox://app?id=…&source=… (a phone without the source adds it first). app.js sets it before it rewrites the URL.
+// B671: also kept in the browser's storage with its app id: Firefox on iPhone reloads a tab that sat in the background
+// (adding the source, the "Open in iFizBox?" prompt), and a source lost with the page sent ifizbox://package, which the
+// app can't open without that source.
 let sharedAppSource = null;
-export const setSharedAppSource = (url) => { sharedAppSource = url || null; };
-export const sharedAppSourceOf = () => sharedAppSource;
+export function setSharedAppSource(url, id = null, storage = store()) {
+  sharedAppSource = url || null;
+  write(storage, KEYS.sharedAppSource, url && id ? JSON.stringify({ id: String(id), source: String(url) }) : null);
+}
+// The source shared for `id` (this page's, else the one kept for that app), or null.
+export function sharedAppSourceOf(id = null, storage = store()) {
+  if (sharedAppSource) return sharedAppSource;
+  let kept = null;
+  try { kept = JSON.parse(read(storage, KEYS.sharedAppSource) ?? "null"); } catch { /* none */ }
+  return id && kept?.id === String(id) && typeof kept.source === "string" ? kept.source : null;
+}
 export const appOpenLink = (id, source) =>
   `ifizbox://app?id=${encodeURIComponent(String(id))}&source=${encodeURIComponent(String(source))}`;
 
@@ -89,7 +101,8 @@ export function siteGateRows({ id, install, download = null, open = (u) => { loc
   const on = websiteInstallsOn(storage);
   const rows = [{ label: `Install in ${NAME}`, subtitle: IN_IFIZBOX_SUBTITLE, onClick: () => {
     const appId = id ?? idFromHash() ?? "";
-    open(sharedAppSource && appId ? appOpenLink(appId, sharedAppSource) : packageLink(appId));
+    const source = appId ? sharedAppSourceOf(appId, storage) : null;
+    open(source ? appOpenLink(appId, source) : packageLink(appId));
   } }];
   if (download) rows.push(download);
   rows.push({ label: "Install on the Website", subtitle: on ? WEBSITE_ON_SUBTITLE : WEBSITE_OFF_SUBTITLE, cls: on ? null : "websign-off",

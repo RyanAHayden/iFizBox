@@ -92,6 +92,7 @@ export const KEYS = Object.freeze({
   udidPending: "ifizbox.udid.pending",
   webBuild: "ifizbox.webBuild",
   websiteInstalls: "ifizbox.websiteInstalls",
+  sharedAppSource: "ifizbox.sharedAppSource",
   whyOpened: "ifizbox.whyOpened",
   wishlist: "ifizbox.wishlist",
 });
