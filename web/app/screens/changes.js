@@ -80,7 +80,7 @@ export function init(ctx) {
   catalog.onPartial(() => { if (shown()) show(); }); // B567: more sources landed
   // B567: a refresh (or an update alert's) ended without anything new: the loading rows give way to the list.
   globalThis.addEventListener?.("ifizbox:refreshing", () => { if (shown() && !state.data && !alertRefreshing()) show(); });
-  onAppsChange(() => { if (shown()) load(); else badge(); }); // I3: a recorded install can end an upgrade
+  onAppsChange(() => { badgeAfterForget().catch(() => {}); if (shown()) load(); else badge(); }); // I3: a recorded install can end an upgrade; B670: a forgotten one ends its upgrade at once
   // iFizBox's own source read (essential-ui.js readSelfInfo): its upgrade row and the badge count again.
   globalThis.addEventListener?.("ifizbox:self-info", () => { if (shown()) load(); else badge(); });
   settings.onChange((key) => { if (key === "holds" || key === "blockedPackages" || key === "resignReminder") { if (shown()) load(); else badge(); } });
@@ -146,6 +146,23 @@ export function badgeAfterRun(ids = [], { ctx = state.ctx, counted = lastCounted
   const left = { ...upgrades, available: (upgrades?.available ?? []).filter((r) => !done.has(r?.id)) };
   const n = badgeCount(left, resign);
   setCount(n, true, ctx);
+  return n;
+}
+
+// B670: an app's install record was forgotten (Mark as Not Installed, Remove from List): the app's upgrade leaves the
+// last count at once. While sources are still loading a recount from part of them only ever raises the badge, so
+// without this the 1 of an app that is no longer installed stayed. -> the count set, or null when nothing left it.
+export async function badgeAfterForget({ ctx = state.ctx, records = () => apps().then((s) => s.all()) } = {}) {
+  const counted = lastCounted;
+  if (!counted || !ctx) return null;
+  let ids;
+  try { ids = new Set((await records()).map((r) => r?.id)); } catch { return null; }
+  if (counted !== lastCounted) return null; // a newer count landed meanwhile
+  const kept = (counted.upgrades?.available ?? []).filter((r) => !r?.remembered || ids.has(r.id));
+  if (kept.length === (counted.upgrades?.available ?? []).length) return null;
+  lastCounted = { ...counted, upgrades: { ...counted.upgrades, available: kept } };
+  const n = badgeCount(lastCounted.upgrades, counted.resign);
+  setCount(n, false, ctx);
   return n;
 }
 
