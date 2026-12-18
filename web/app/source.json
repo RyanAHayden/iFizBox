@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.5.0",
+          "date": "2026-12-16T10:40:23Z",
+          "localizedDescription": "Apps from My IPAs that are already installed get a gear beside Open for Custom Reinstall.\nCustom Install turns Keep Bundle ID off for apps like Facet that need their own ID, and says why.\nCustom Install's footer says to sign again if an app reports it is signed for another app.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.5.0/iFizBox.ipa",
+          "size": 36750751,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.4.9",
           "date": "2026-12-13T19:15:28Z",
           "localizedDescription": "Settings > Theme > Style has a new iOS 5 look, with its silver bar, classic icons and stripes.\nThe tab bar has sharper, bolder icons, and the chosen tab's highlight now looks like iOS 6's.\nApps a major version behind the App Store show their version in red, with the App Store's below.\nA source you just added scrolls into view in Sources and shows a blue New badge.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Free Apple ID sign-in gets through more often, trying other ways when Apple turns it away.\nRefreshing a free Apple ID now renews your installed apps without installing them again.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.7/iFizBox.ipa",
           "size": 31934529,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.6",
-          "date": "2026-11-27T06:52:22Z",
-          "localizedDescription": "Signing in with a free Apple ID no longer stops with a \"could not provision\" error.\nAfter a computer install, tap Finish Setup on ifizbox.com; the server can't read your certificate.\nPopular now counts your package installs and ranks more apps by their App Store rating.\nModded apps no longer rank high in Popular on the original app's rating.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.6/iFizBox.ipa",
-          "size": 31898835,
           "minOSVersion": "15.0"
         }
       ]
