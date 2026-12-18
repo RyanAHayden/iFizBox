@@ -382,6 +382,12 @@ def main():
             print(f"already serving on http://{ip}:{port}/", flush=True)
             return 0
         raise
+    if ip != "127.0.0.1":  # agent-runner's /toolpage/ proxy connects to loopback; never 0.0.0.0
+        try:
+            local = ThreadingHTTPServer(("127.0.0.1", port), H)
+            threading.Thread(target=local.serve_forever, daemon=True).start()
+        except OSError:
+            pass
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     if PHONE != "4s":
