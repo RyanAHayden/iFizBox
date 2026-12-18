@@ -516,6 +516,7 @@ const installLink = takeInstallParam(window, { mode: detectMode() });
 const addFrom = isAddPath(location.pathname) ? parseAddLink(location.search) : null;
 if (isAddPath(location.pathname)) {
   history.replaceState(null, "", location.pathname.replace(/add\/?$/, "") + format({ tab: "sources" }));
+  tryAppLink({ addFrom, mode: detectMode(), win: window }); // F595: iFizBox opens on Add Source, if it is there
 }
 // F451: /app?id=<id> (Share iFizBox link on an app's page) opens that app's page, Search's package:<id>.
 // F469: with &source= it starts on Search and the page opens once that source is there (app-link.js, below).

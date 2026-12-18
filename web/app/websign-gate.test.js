@@ -265,7 +265,27 @@ test("F497: the app link fires only in iPhone Safari on the website, with an id 
   assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({ ifizboxApp: true }) }), false);
   assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, "Mozilla/5.0 (X11; Linux x86_64) Chrome/120 Safari/537.36") }), false);
   assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: { navigator: { userAgent: SAFARI, standalone: true } } }), false);
-  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, SAFARI.replace("Safari/604.1", "CriOS/120 Safari/604.1")) }), false);
+  assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, SAFARI.replace("Safari/604.1", "OPiOS/120 Safari/604.1")) }), false);
+});
+
+test("F595: Firefox, Chrome and Edge on iPhone try the app too", () => {
+  for (const tag of ["FxiOS/120.0", "CriOS/120.0", "EdgiOS/120.0"]) {
+    const ua = SAFARI.replace("Version/17.0 Mobile", tag + " Mobile");
+    assert.equal(shouldTryAppLink({ appFrom: APP_FROM, win: winOf({}, ua) }), true, tag);
+    assert.equal(shouldTryAppLink({ addFrom: { url: "https://a.example/r" }, win: winOf({}, ua) }), true, tag);
+  }
+});
+
+test("F595: /add tries ifizbox://add and /app wins over it", () => {
+  const went = [];
+  const win = winOf({ location: { assign: (u) => went.push(u) } });
+  assert.equal(tryAppLink({ addFrom: { url: "https://a.example/r" }, win }), "ifizbox://add?url=https%3A%2F%2Fa.example%2Fr");
+  assert.equal(tryAppLink({ addFrom: { url: "https://a.example/", dist: "stable", components: ["main", "x"] }, win }),
+    "ifizbox://add?url=https%3A%2F%2Fa.example%2F&suite=stable&component=main&component=x");
+  assert.equal(tryAppLink({ appFrom: APP_FROM, addFrom: { url: "https://a.example/r" }, win }).startsWith("ifizbox://app?"), true);
+  assert.equal(tryAppLink({ addFrom: { url: "https://a.example/r" }, mode: "sideload", win }), null);
+  assert.equal(tryAppLink({ addFrom: { url: "https://a.example/r" }, win: winOf({ ifizboxApp: true, location: {} }) }), null);
+  assert.equal(went.length, 3);
 });
 
 test("F498: it opens ifizbox://app by navigating the page to it", () => {

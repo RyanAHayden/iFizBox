@@ -251,25 +251,37 @@ export async function askFromInstallLink(took, { install, alert = showAlert } = 
 // The /app?id=…&source=… page opened in iPhone Safari tries ifizbox://app?id=…&source=… once, so the app opens on that
 // app's page whatever certificate signed it (a universal link can't: we don't know users' team IDs). Not inside the
 // app's web view, not on the Home Screen web app, not on desktop. -> true when it should fire.
-export function shouldTryAppLink({ appFrom, mode = "site", win = globalThis } = {}) {
-  if (!appFrom?.id || !appFrom?.source || mode !== "site") return false;
+export function shouldTryAppLink({ appFrom, addFrom = null, mode = "site", win = globalThis } = {}) {
+  if (!(appFrom?.id && appFrom?.source) && !addFrom?.url) return false;
+  if (mode !== "site") return false;
   if (win.ifizboxApp || win.ifizboxNative || win.webkit?.messageHandlers?.ifizbox) return false;
   if (win.navigator?.standalone) return false;
   const nav = win.navigator ?? {};
   const ua = String(nav.userAgent ?? "");
   if (!/iPhone/.test(ua)) return false;
-  if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)) return false; // Safari only
+  if (/OPiOS|GSA\//.test(ua)) return false; // F595: Safari, Firefox (FxiOS), Chrome (CriOS), Edge (EdgiOS); not Opera or the Google app
   return /Safari\//.test(ua);
 }
 
+// F595: /add?url=… -> ifizbox://add?url=…[&suite=…&component=…], what the app's Add Source takes (incoming.js).
+export function addOpenLink(addFrom) {
+  let link = `ifizbox://add?url=${encodeURIComponent(String(addFrom.url))}`;
+  if (addFrom.dist) {
+    link += `&suite=${encodeURIComponent(String(addFrom.dist))}`;
+    for (const c of addFrom.components ?? []) link += `&component=${encodeURIComponent(String(c))}`;
+  }
+  return link;
+}
+
 // F498: the hidden iframe of F497 is not honoured by iOS Safari without a tap (nothing opened), so the page now
-// navigates to the link itself, as the page's own load. When the app isn't there Safari shows its "cannot open the
-// page" alert once and the page stays as it is. Returns the link it tried, or null.
-export function tryAppLink({ appFrom, mode, win = globalThis } = {}) {
-  if (!shouldTryAppLink({ appFrom, mode, win })) return null;
+// navigates to the link itself, as the page's own load. When the app isn't there the browser shows its "cannot open the
+// page" alert once and the page stays as it is (for /add, the website's own Add Source). Returns the link it tried, or null.
+// F595: an /app link wins over /add; every iPhone browser (Safari, Firefox, Chrome, Edge) tries it.
+export function tryAppLink({ appFrom, addFrom = null, mode, win = globalThis } = {}) {
+  if (!shouldTryAppLink({ appFrom, addFrom, mode, win })) return null;
   const loc = win.location;
   if (!loc) return null;
-  const url = appOpenLink(appFrom.id, appFrom.source);
+  const url = appFrom?.id && appFrom?.source ? appOpenLink(appFrom.id, appFrom.source) : addOpenLink(addFrom);
   try {
     if (typeof loc.assign === "function") loc.assign(url);
     else loc.href = url;
