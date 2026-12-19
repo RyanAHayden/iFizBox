@@ -215,7 +215,13 @@ export function parseAppLink(search) {
   const id = (p.get("id") ?? "").trim();
   if (!id || id.length > 300 || /[/\s]/.test(id)) return null;
   const source = (p.get("source") ?? "").trim();
-  return isHttp(source) && !/\s/.test(source) ? { id, source } : { id };
+  const out = isHttp(source) && !/\s/.test(source) ? { id, source } : { id };
+  // B680a: the card's own words (B678), read the way worker/src/appmeta.js does: the name cut at 100 characters, the icon https only.
+  const name = (p.get("name") ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+  if (name) out.name = name;
+  const icon = (p.get("icon") ?? "").trim();
+  if (/^https:\/\/[^\s/@]+\S*$/i.test(icon)) out.icon = icon;
+  return out;
 }
 
 // True on the /app page (any base path): app.js then opens that app's page.

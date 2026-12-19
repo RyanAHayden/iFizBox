@@ -191,5 +191,13 @@ test("B678: appLink carries the app's name and https icon; cap, escape, length l
   const longIcon = "https://cdn.example.com/" + "a".repeat(1500);
   const cut = appLink("com.x.y", o, src, { name: "A", icon: longIcon });
   assert.ok(cut.length <= 1500 && !cut.includes("icon="), "icon left out over 1,500 characters");
-  assert.deepEqual(parseAppLink(new URL(l).search), { id: "com.x.y", source: "https://alt.example/apps.json" });
+  assert.deepEqual(parseAppLink(new URL(l).search), { id: "com.x.y", source: "https://alt.example/apps.json", name: "Cool & <App>", icon: "https://cdn.example.com/i.png?a=1&b=2" }); // B680a: read back
+});
+
+test("B680a: parseAppLink hands back the link's name and https icon", async () => {
+  const { parseAppLink } = await import("./handoff.js");
+  const l = parseAppLink("?id=com.x.y&source=https%3A%2F%2Fa.example%2Fs.json&name=%20Fast%20%20App&icon=https%3A%2F%2Fi.example%2Fi.png");
+  assert.deepEqual(l, { id: "com.x.y", source: "https://a.example/s.json", name: "Fast App", icon: "https://i.example/i.png" });
+  assert.deepEqual(parseAppLink("?id=a.b&source=https%3A%2F%2Fa.example%2Fs&icon=http%3A%2F%2Fi.example%2Fi.png"), { id: "a.b", source: "https://a.example/s" });
+  assert.equal(parseAppLink(`?id=a.b&name=${"x".repeat(300)}`).name.length, 100);
 });

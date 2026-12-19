@@ -25,12 +25,15 @@ async function load(screen, ctx) {
 // the list (shared-app-preview.js; null when it can't be). -> the route opened, or null.
 // F495: a source not in the list is not offered first: the app's page opens from it, read but not added, and Install
 // adds it (shared-app-preview.js settlePreview). Only when the app can't be read from it is the source offered.
-export async function openSharedApp({ id, source }, { backend, ctx, add, sourcesScreen, has, go, read = async () => null }) {
+// B680a: `fallback(link)` (the website only) -> a preview made of the link's own words when the source can't be read;
+// with it the page opens and add is never called. Without it (the app) the source is offered as before.
+export async function openSharedApp(link, { backend, ctx, add, sourcesScreen, has, go, read = async () => null, fallback = null }) {
+  const { id, source } = link;
   const open = (key) => { const to = appPageRoute(id, key); go(to); return to; };
   const screen = await sourcesScreen(); // first: an add starts its load from this screen, with its ctx
   let found = listedSource(await backend.sources(), source);
   if (!found) {
-    const preview = await read({ id, source });
+    const preview = (await read(link)) ?? (fallback ? await fallback(link) : null);
     if (preview) return open(preview.key);
   }
   if (!found) {

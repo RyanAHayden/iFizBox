@@ -74,3 +74,19 @@ test("Cancel stays put, unless another source already lists the app", async () =
   assert.deepEqual(await openSharedApp(LINK, other.deps), appPageRoute("com.x.y", null));
   assert.deepEqual(other.calls, [`add ${URL_}`, `go ${format(appPageRoute("com.x.y", null))}`]);
 });
+
+test("B680a: an unreadable source on the site opens the page from the link's own words, and never calls add", async () => {
+  const { calls, deps } = rig();
+  const link = { ...LINK, name: "Fast", icon: "https://i.example/i.png" };
+  deps.read = async () => null;
+  deps.fallback = async (l) => { calls.push(`fallback ${l.name}`); return { key: "alt:https://a.example/apps.json" }; };
+  assert.deepEqual(await openSharedApp(link, deps), appPageRoute("com.x.y", `alt:${URL_}`));
+  assert.deepEqual(calls, ["fallback Fast", `go ${at(`alt:${URL_}`)}`]);
+});
+
+test("B680a: with no fallback (the app) an unreadable source is still offered", async () => {
+  const { calls, deps } = rig();
+  deps.read = async () => null;
+  await openSharedApp(LINK, deps);
+  assert.deepEqual(calls, [`add ${URL_}`]);
+});
