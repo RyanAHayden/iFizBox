@@ -588,6 +588,9 @@ const openAppLink = (link) => import("./app-link.js").then((m) => m.openSharedAp
     p.setPreviewAdder((url) => load("manage").then((s) => s.addSource({ showHUD: ctx.showHUD, fromLink: true }, { url })));
     return p.readPreviewApp(link, { text: (u) => getBackend().text(u) });
   }),
+  // B680a: the website only: a source it can't read still opens the page, from the link's name and icon.
+  fallback: detectMode() === "site" ? (link) => Promise.all([import("./shared-app-preview.js"), import("./core/applookup.js")]).then(([p, a]) =>
+    p.linkPreviewApp(link, { lookup: (id) => a.lookupApp(id, { get: (b, c) => fetch(a.workerLookupUrl(b, c)).then((r) => (r.ok ? r.text() : null)) }) })) : null,
 })).catch(() => {});
 globalThis.ifizboxOpenAppLink = openAppLink; // F492: incoming.js, for ifizbox://app?id=…&source=… (a universal link in the app)
 if (appFrom?.source) requestAnimationFrame(() => openAppLink(appFrom));
