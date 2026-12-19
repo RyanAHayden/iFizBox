@@ -44,6 +44,7 @@ import { altVersionList } from "../core/catalog.js"; // B232: Install Which Vers
 import { ignoreVersionLabel, withVersionButton, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
 import { queueApp } from "./queue.js";
 import { descriptionGroup } from "./description.js";
+import { countText, hiddenCopiesNote } from "./source-count.js"; // B676
 import { infoGroup, sourceHeader } from "./sourcepage.js"; // F384: one source page
 import { storeHeader, headerLine, storeTabs, whatsNewGroup } from "./storepage.js";
 import { appRows, moreInfoShown, detailRows, descGroup, tileCells, footerGroup, detailsFooter, MORE_INFO_LABEL,
@@ -140,7 +141,8 @@ export async function renderAltSource(body, route, key, ctx = null) {
   // B571: the page from the sources loaded so far, drawn again as more land (not after the slowest source)
   const read = async () => {
     const [meta, source] = await Promise.all([catalog.partial.altSource(key), getBackend().sources().then((l) => l.find((s) => s.key === key))]);
-    return { meta, source, all: meta ? (await catalog.partial.list(key, ALL).catch(() => null)) || null : null };
+    const [all, older] = meta ? await Promise.all([catalog.partial.list(key, ALL).catch(() => null), catalog.partial.sections(key).then((s) => s?.older ?? 0, () => 0)]) : [null, 0];
+    return { meta, source, all: all || null, older };
   };
   try {
     await catalog.live(read, (got) => drawAltSource(body, route, key, ctx, got, failedGroup), { has: (got) => Boolean(got.meta || got.source?.unsupported || catalog.status(key)?.error), alive: () => body.isConnected });
@@ -149,7 +151,7 @@ export async function renderAltSource(body, route, key, ctx = null) {
   }
 }
 
-function drawAltSource(body, route, key, ctx, { meta, source, all }, failedGroup) {
+function drawAltSource(body, route, key, ctx, { meta, source, all, older = 0 }, failedGroup) {
   const status = catalog.status(key);
   // F16a: a source in a format only its own app reads (an encrypted GBox source): the reason, and Open in (F8).
   if (source?.unsupported) {
@@ -186,9 +188,10 @@ function drawAltSource(body, route, key, ctx, { meta, source, all }, failedGroup
     .filter((r) => r && !seen.has(r.id) && seen.add(r.id));
   const shown = listed.slice(0, 5).map(appRow);
   const total = all ? all.length : meta.count;
-  if (total > shown.length) shown.push({ label: "All Apps", detail: String(total), href: deeper(route, `section:${ALL}`) });
+  if (total > shown.length) shown.push({ label: "All Apps", detail: countText(total), href: deeper(route, `section:${ALL}`) });
+  // B676: Newest Copy Only hides the apps another source has newer: the footer says how many (the Sources badge counts what's listed).
   const appsGroup = grouped([{ header: total === 1 ? "App" : "Apps", rows: shown,
-    footer: total ? null : "No app on this source runs on this iPhone's iOS version." }]);
+    footer: total ? hiddenCopiesNote(older) : "No app on this source runs on this iPhone's iOS version." }]);
   const rowCells = appsGroup.querySelectorAll(".cell"); // B643: the rows' corner badges, as Browse's rows have them
   body.append(appsGroup);
   badgeCells(listed.slice(0, 5).map((r, i) => ({ host: rowCells[i]?.querySelector(".cell-icon"), bundleId: r.bundle ?? r.id, source: r.category ?? null }))).catch(() => {});

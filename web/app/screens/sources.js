@@ -697,6 +697,8 @@ function draw(view) {
   box.replaceChildren(ul);
   scrollToNew(); // F513
   if (tweakList.length) noteFilteredTweakSources(ul, tweakList); // F382
+  const appList = list.filter((s) => s.kind === "altstore" || String(s.key).startsWith("alt:"));
+  if (appList.length) noteFilteredTweakSources(ul, appList, { apps: true }); // B676: an app source's badge is what its page lists
   if (!list.length && !tweakList.length) {
     box.append(note(searching ? "No sources match." : "No sources. Tap Manage, then Sources."));
   }
@@ -709,7 +711,7 @@ function draw(view) {
 // whose packages are in the catalog already: this never starts a load.
 export const NO_APP_TWEAKS = "No app tweaks: this is a jailbreak source";
 export const ALL_FILTERED = "Filters hide everything here";
-async function noteFilteredTweakSources(ul, list) {
+async function noteFilteredTweakSources(ul, list, { apps = false } = {}) {
   // Sources not in the catalog yet are noted once a load put them there (catalog.onLoaded), if the list is still up.
   const later = list.filter((s) => !catalog.status(s.key));
   if (later.length) {
@@ -717,7 +719,7 @@ async function noteFilteredTweakSources(ul, list) {
       if (!ul.isConnected) { off(); return; }
       const now = later.filter((s) => catalog.status(s.key));
       if (now.length === later.length) off();
-      if (now.length) noteFilteredTweakSources(ul, now);
+      if (now.length) noteFilteredTweakSources(ul, now, { apps });
     });
   }
   for (const s of list) {
@@ -731,7 +733,7 @@ async function noteFilteredTweakSources(ul, list) {
     const count = li.querySelector(".cell-count");
     if (count) count.textContent = li.dataset.shownCount;
     const sub = li.querySelector(".cell-subtitle");
-    if (total !== 0 || !sub || sub.dataset.error === "1") continue;
+    if (apps || total !== 0 || !sub || sub.dataset.error === "1") continue; // B676: apps get the count, not the wording
     // The URL (the subtitle's last text) gives way; the Known Safe / Unknown pill before it stays (safety.js).
     // "jailbreak source" only where App Tweaks Only is on for it; another switch that emptied it gets the plain words.
     const text = settings.sourceFilters.isOn(s.key, "appTweaks") ? NO_APP_TWEAKS : ALL_FILTERED;

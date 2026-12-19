@@ -904,7 +904,20 @@ export function createCatalog() {
       list.push(withHidden ? { name: APP_TWEAKS, count: tweaks, hidden: hidden.has(APP_TWEAKS) } : { name: APP_TWEAKS, count: tweaks });
       list.sort((a, b) => collator.compare(a.name, b.name));
     }
-    return { total: visibleOf(key).length, sections: list };
+    const older = olderHidden(key);
+    return { total: visibleOf(key).length, sections: list, ...(older ? { older } : {}) };
+  }
+
+  // B676: how many of a source's apps Newest Copy Only leaves out of its list because another source has them newer
+  // (those that would otherwise show), so the Sources badge and the source's page can say why the file's count is more.
+  function olderHidden(key) {
+    if (key === ALL || !filterStore || !dupesOn()) return 0;
+    listMerges();
+    let n = 0;
+    for (const e of entries(key).values()) {
+      if (listed(e.row) && !filteredOut(e.row) && !systemTweak(e.row) && olderCopy(e) && !misfit(e.row) && !isHidden(e.row)) n++;
+    }
+    return n;
   }
 
   function list(key = ALL, section = ALL) {
