@@ -184,11 +184,21 @@ export const isAddPath = (pathname) => /(^|\/)add\/?$/.test(String(pathname ?? "
 
 // F451: Share iFizBox link on an app's page: /app?id=<id> opens iFizBox on that app's page (Search's package:<id>).
 // F469: &source=<url> names the app source it is listed in, so a device without that source can add it first.
-export function appLink(id, origin = PUBLIC_SITE, source = null) {
+// B678: { name, icon } add &name= and &icon= (the card's own words for a source the Worker can't read and an app the App
+// Store doesn't list): the name is cut at 100 characters, the icon must be https, and it is left out when the link
+// would pass APP_LINK_MAX characters.
+export const APP_LINK_MAX = 1500;
+export function appLink(id, origin = PUBLIC_SITE, source = null, { name = "", icon = "" } = {}) {
   const v = String(id ?? "").trim();
   if (!v || v.length > 300 || /[/\s]/.test(v)) return null;
   const url = shareSourceOf(source);
-  return `${String(origin).replace(/\/+$/, "")}/app?id=${enc(v)}${url ? `&source=${enc(url)}` : ""}`;
+  let out = `${String(origin).replace(/\/+$/, "")}/app?id=${enc(v)}${url ? `&source=${enc(url)}` : ""}`;
+  const n = String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+  if (!n) return out;
+  out += `&name=${enc(n)}`;
+  const i = String(icon ?? "").trim();
+  if (/^https:\/\/[^\s/@]+\S*$/i.test(i) && `${out}&icon=${enc(i)}`.length <= APP_LINK_MAX) out += `&icon=${enc(i)}`;
+  return out;
 }
 
 // F469: the URL another device adds an app source by (the one in its add link), or null (an APT source has no app

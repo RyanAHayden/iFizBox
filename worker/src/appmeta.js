@@ -118,15 +118,21 @@ export async function appMeta(u, { fetcher = globalThis.fetch, assets = null } =
   const read = assets && [DOMAIN, `www.${DOMAIN}`, u.hostname].includes(src.hostname) ? (href, init) => assets.fetch(new Request(href, init)) : fetcher;
   const found = await readSource(src.href, id.toLowerCase(), read);
   let app = found?.app, sourceName = text(found?.name, 100);
+  let httpsOnly = false;
   if (!app) {
-    app = await lookupApp(id, fetcher);
+    // B678: a source that couldn't be read (not one that was read and lacks the app) falls back to the name and icon
+    // the shared link carries, then to the App Store entry
+    const own = found ? "" : text(u.searchParams.get("name") ?? "", 100);
+    httpsOnly = !!own;
+    app = own ? { name: own, iconURL: u.searchParams.get("icon") ?? "" } : await lookupApp(id, fetcher);
     if (!app) return null;
     sourceName = src.hostname.replace(/^www\./, "");
   }
   const name = text(app.name, 100) || id;
   const cut = (s) => (s.length > 140 ? s.slice(0, 140).replace(/\s+\S*$/, "") + "…" : s);
   const about = cut(text(app.subtitle, 400) || text(app.localizedDescription, 400));
-  const icon = httpUrl(app.iconURL ?? "");
+  let icon = httpUrl(app.iconURL ?? "");
+  if (httpsOnly && icon?.protocol !== "https:") icon = null; // a link's icon is https only
   const lead = sourceName ? `From ${sourceName} in ${NAME}.` : `In ${NAME}.`;
   return { title: sourceName && sourceName !== name ?`${name} · ${sourceName}` : name, description: about ? `${about} ${lead}` : lead, image: icon && !blockedHost(icon.hostname) ? icon.href : null };
 }

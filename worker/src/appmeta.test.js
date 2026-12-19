@@ -99,3 +99,37 @@ test("other paths and non-HTML are left alone", async () => {
   assert.equal(await appCard(res, u, { fetcher: fetcherOf(source) }), res);
   assert.equal(rewriteCard("<title>x</title>", { title: "T", description: "D", image: null }, "u"), "<title>T</title>");
 });
+
+// B678: a 403 source and an app the App Store doesn't list: the link's own &name= and &icon= make the card.
+const noStore = { results: [] };
+const linkWith = (id, src, extra) => new URL(`https://ifizbox.com/app?id=${id}&source=${encodeURIComponent(src)}${extra}`);
+const forbidden = () => new Response("no", { status: 403 });
+
+test("B678: a 403 source and no App Store entry: the link's name and icon make the card", async () => {
+  const f = routed(forbidden, noStore);
+  const u = linkWith("app.bannrs.ios", "https://fastsign.dev/repo.json", `&name=${encodeURIComponent("Bannrs <Mod>")}&icon=${encodeURIComponent("https://cdn.example.com/b.png")}`);
+  const m = await appMeta(u, { fetcher: f });
+  assert.equal(m.title, "Bannrs <Mod> · fastsign.dev");
+  assert.equal(m.image, "https://cdn.example.com/b.png");
+  assert.equal(f.calls.some((c) => c.includes("itunes.apple.com")), false, "link values come before the App Store lookup");
+});
+
+test("B678: the link's name is capped, a bad icon URL is dropped, a name alone still works", async () => {
+  const f = routed(forbidden, noStore);
+  const long = "N".repeat(150);
+  assert.equal((await appMeta(linkWith("com.cap.a", "https://fs1.example.com/r.json", `&name=${long}`), { fetcher: f })).title, `${"N".repeat(100)} · fs1.example.com`);
+  for (const bad of ["http://cdn.example.com/i.png", "https://127.0.0.1/i.png", "https://localhost/i.png", "javascript:alert(1)", "https://u:p@cdn.example.com/i.png"]) {
+    const m = await appMeta(linkWith("com.bad.icon", "https://fs2.example.com/r.json", `&name=X&icon=${encodeURIComponent(bad)}`), { fetcher: f });
+    assert.equal(m.title, "X · fs2.example.com");
+    assert.equal(m.image, null, bad);
+  }
+});
+
+test("B678: a readable source wins over the link's values; a source that lacks the app keeps the App Store fallback", async () => {
+  const ok = routed(() => new Response(JSON.stringify(source)), itunes);
+  const m = await appMeta(linkWith("com.x.App", "https://fs3.example.com/r.json", `&name=Other&icon=${encodeURIComponent("https://cdn.example.com/o.png")}`), { fetcher: ok });
+  assert.equal(m.title, "Cool <App> · Fake Source");
+  assert.equal(m.image, "https://cdn.example.com/i.png");
+  const miss = await appMeta(linkWith("com.not.listed", "https://fs4.example.com/r.json", "&name=Other"), { fetcher: ok });
+  assert.equal(miss.title, "YouTube · fs4.example.com");
+});

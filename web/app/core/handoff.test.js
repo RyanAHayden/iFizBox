@@ -1,7 +1,7 @@
 // F8: every "Open in" link and iFizBox's /add link, exactly as each app's source code reads it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sourceLinks, packageLinks, formatOf, addLink, parseAddLink, siteOrigin, isAddPath, PUBLIC_SITE } from "./handoff.js";
+import { sourceLinks, packageLinks, formatOf, addLink, parseAddLink, siteOrigin, isAddPath, PUBLIC_SITE, appLink, parseAppLink } from "./handoff.js";
 
 const FLAT = { key: "deb:https://repo.chariz.com/:./", uri: "https://repo.chariz.com/", dist: "./", components: [] };
 const DIST = { key: "deb:https://apt.procurs.us/:1800", uri: "https://apt.procurs.us/", dist: "1800", components: ["main", "extra"] };
@@ -176,4 +176,20 @@ test("IPA formats: a package's links are its source's, and the add link carries 
     assert.equal(addLink(s), `${PUBLIC_SITE}/add?url=${E("https://example.com/r.json")}`);
   }
   assert.deepEqual(sourceLinks(ipa("scarlet", "file:///x.json")), []);
+});
+
+test("B678: appLink carries the app's name and https icon; cap, escape, length limit; parseAppLink ignores them", () => {
+  const src = { key: "alt:https://alt.example/apps.json", kind: "altstore", uri: "https://alt.example/apps.json" };
+  const o = "https://ifizbox.com";
+  assert.equal(appLink("com.x.y", o, src), `${o}/app?id=com.x.y&source=${encodeURIComponent("https://alt.example/apps.json")}`, "old form unchanged");
+  const l = appLink("com.x.y", o, src, { name: "Cool & <App>", icon: "https://cdn.example.com/i.png?a=1&b=2" });
+  const p = new URL(l).searchParams;
+  assert.equal(p.get("name"), "Cool & <App>");
+  assert.equal(p.get("icon"), "https://cdn.example.com/i.png?a=1&b=2");
+  assert.equal(new URL(appLink("com.x.y", o, src, { name: "N".repeat(150) })).searchParams.get("name").length, 100);
+  assert.equal(new URL(appLink("com.x.y", o, src, { name: "A", icon: "http://cdn.example.com/i.png" })).searchParams.get("icon"), null, "https only");
+  const longIcon = "https://cdn.example.com/" + "a".repeat(1500);
+  const cut = appLink("com.x.y", o, src, { name: "A", icon: longIcon });
+  assert.ok(cut.length <= 1500 && !cut.includes("icon="), "icon left out over 1,500 characters");
+  assert.deepEqual(parseAppLink(new URL(l).search), { id: "com.x.y", source: "https://alt.example/apps.json" });
 });

@@ -115,7 +115,7 @@ test("F194: the app page puts Share on its header (storeHeader's action), not in
   const { readFileSync } = await import("node:fs");
   const alt = readFileSync(new URL("./altstore.js", import.meta.url), "utf8");
   const app = alt.slice(alt.indexOf("export function renderApp("), alt.indexOf("export function storeLookup("));
-  assert.match(app, /storeHeader\(\{[^]*?action: headerShareButton\(source \?\? \{ key: pkg\.key \}, \{ app: true, appId: pkg\.row\?\.id \?\? pkg\.stanza\.package \}\)/);
+  assert.match(app, /storeHeader\(\{[^]*?action: headerShareButton\(source \?\? \{ key: pkg\.key \}, \{ app: true, appId: pkg\.row\?\.id \?\? pkg\.stanza\.package, appName: app\.name, appIcon: app\.iconURL \}\)/);
   assert.doesNotMatch(app, /setSourceShare\(/, "one Share, on the header");
 });
 

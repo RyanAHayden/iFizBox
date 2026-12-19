@@ -139,7 +139,7 @@ export function sourceUrlOf(source) {
 // Pure: what the sheet lists. [{ kind: "copy", label, text } | { kind: "qr", label, link } | { kind: "open", label,
 // url, letter, color }]. app: true on an app's page. mode: "site" | "jailbreak" | "sideload" (core/settings.js
 // detectMode); the jailbreak build lists no SIDELOAD_TOOLS (F194).
-export function shareItems(source, { app = false, appId = null, jailbroken = settings.jailbroken(), origin = siteOrigin(globalThis.location),
+export function shareItems(source, { app = false, appId = null, appName = "", appIcon = "", jailbroken = settings.jailbroken(), origin = siteOrigin(globalThis.location),
   mode = detectMode() } = {}) {
   if (!source) return [];
   const items = [];
@@ -147,7 +147,7 @@ export function shareItems(source, { app = false, appId = null, jailbroken = set
   const add = addLink(source, origin);
   // F451: iFizBox's own link: a source's opens iFizBox offering to add it, an app's opens that app's page.
   // F494: first in the sheet, drawn with the app's real icon (the site's own icon file).
-  const own = app ? appLink(appId, origin, source) : add;
+  const own = app ? appLink(appId, origin, source, { name: appName, icon: appIcon }) : add;
   if (own) items.push({ kind: "link", label: `Share ${NAME} link`, url: own, letter: NAME.charAt(0).toUpperCase(), color: "#2a6be0", image: ownIconFile() });
   if (url) items.push({ kind: "copy", label: "Copy Source Link", text: url });
   if (add) items.push({ kind: "qr", label: "Add on Another Device", link: add });
