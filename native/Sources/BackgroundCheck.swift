@@ -39,7 +39,7 @@ enum BackgroundCheck {
     // update handed to iOS reaches the server's badge while the page can't send its own (appHandedOff).
     static let pushRegistrationKey = "ifizbox.push.registration"
     static let interval: TimeInterval = 4 * 3600
-    static let maxBytes = 8 << 20 // AltStore's own source is about 1 MB; the biggest seen (F9) under 8 MB
+    static let maxBytes = 64 << 20 // B675: unpacked, read from a file; fastsign.dev's source is 19 MB (0.9 MB on the wire)
     private static let queue = DispatchQueue(label: "com.ryha.ifizbox.updates")
     private static var registered = false
 
@@ -161,6 +161,19 @@ enum BackgroundCheck {
         return (try? JSONDecoder().decode([UpdateCheck.Watched].self, from: d)) ?? []
     }
 
+    // B675: per source, the ETag of the last full read, the watched bundle IDs it was read for, and the offers found:
+    // a 304 reuses them.
+    struct StoredOffer: Codable { let name: String; let version: String }
+    struct SourceCache: Codable { let etag: String; let ios: String; let ids: [String]; let offers: [String: StoredOffer] }
+    static let sourceCacheKey = "ifizbox.updates.sourceCache"
+    fileprivate static func loadSourceCache() -> [String: SourceCache] {
+        guard let d = UserDefaults.standard.data(forKey: sourceCacheKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: SourceCache].self, from: d)) ?? [:]
+    }
+    fileprivate static func saveSourceCache(_ c: [String: SourceCache]) {
+        if let d = try? JSONEncoder().encode(c) { UserDefaults.standard.set(d, forKey: sourceCacheKey) }
+    }
+
     private static func loadKnown() -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: knownKey) ?? []) }
 
     private static func save(_ apps: [UpdateCheck.Watched], known: Set<String>) {
@@ -221,7 +234,7 @@ enum BackgroundCheck {
     // One background run: every watched source at once, then the comparison, then at most one notification.
     private final class Check {
         private let lock = NSLock()
-        private var tasks = [URLSessionDataTask]()
+        private var tasks = [URLSessionTask]()
         private var finished = false
         private var done: ((Bool) -> Void)?
         private lazy var session: URLSession = {
@@ -243,21 +256,44 @@ enum BackgroundCheck {
                 let group = DispatchGroup()
                 var offers = [String: [String: UpdateCheck.Offer]]()
                 let gather = NSLock()
+                var cache = BackgroundCheck.loadSourceCache()
                 for s in sources {
-                    guard let url = URL(string: s) else { continue }
+                    guard var req = URL(string: s).map({ URLRequest(url: $0) }) else { continue }
+                    let wanted = Set(watch.filter { $0.source == s }.map(\.id))
+                    // B675: an ETag only counts when the offers it stands for cover every app watched now.
+                    // and for this iOS (offers are cut to what runs on it).
+                    gather.lock(); let stored = cache[s]; gather.unlock()
+                    let had = stored.flatMap { $0.ios == ios && Set($0.ids).isSuperset(of: wanted) ? $0 : nil }
+                    if let etag = had?.etag { req.setValue(etag, forHTTPHeaderField: "If-None-Match") }
                     group.enter()
-                    let t = session.dataTask(with: url) { data, response, _ in
+                    // B675: to a file, scanned for the watched bundle IDs only (UpdateCheck.offers(file:)): a 19 MB
+                    // source (fastsign.dev) is never held or parsed whole. The file goes when the handler returns.
+                    let t = session.downloadTask(with: req) { location, response, _ in
                         defer { group.leave() }
-                        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                        guard let data, (200..<300).contains(status), data.count <= BackgroundCheck.maxBytes else { return }
-                        let read = UpdateCheck.offers(data, ios: ios)
-                        gather.lock(); offers[s] = read; gather.unlock()
+                        let http = response as? HTTPURLResponse
+                        let status = http?.statusCode ?? 0
+                        if status == 304, let had {
+                            gather.lock(); offers[s] = had.offers.mapValues { UpdateCheck.Offer(name: $0.name, version: $0.version) }; gather.unlock()
+                            return
+                        }
+                        guard let location, (200..<300).contains(status) else { return }
+                        let size = (try? FileManager.default.attributesOfItem(atPath: location.path)[.size] as? Int) ?? Int.max
+                        guard size <= BackgroundCheck.maxBytes else { return }
+                        let read = UpdateCheck.offers(file: location, ios: ios, watching: wanted)
+                        gather.lock()
+                        offers[s] = read
+                        if let etag = http?.value(forHTTPHeaderField: "ETag") {
+                            cache[s] = SourceCache(etag: etag, ios: ios, ids: wanted.sorted(), offers: read.mapValues { StoredOffer(name: $0.name, version: $0.version) })
+                        } else { cache[s] = nil }
+                        gather.unlock()
                     }
                     lock.lock(); tasks.append(t); lock.unlock()
                     t.resume()
                 }
                 group.notify(queue: BackgroundCheck.queue) { [self] in
                     if isFinished { return }
+                    gather.lock(); let kept = cache; gather.unlock()
+                    BackgroundCheck.saveSourceCache(kept.filter { sources.contains($0.key) })
                     let found = UpdateCheck.updates(watch, offers: offers)
                     // B47: the icon badge is Changes' count: what it counted when last open, plus updates for apps it
                     // didn't count (before, found.count alone, which disagreed with Changes' rows).
