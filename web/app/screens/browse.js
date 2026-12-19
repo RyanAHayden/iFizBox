@@ -28,6 +28,7 @@ import { catalog, ALL, storeInfo } from "../catalog.js";
 import { olderWatcher, olderLine } from "./storeage.js"; // F514
 import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
+import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { showIcon, showBigIcon } from "../icon-fade.js"; // F566, B628
 import { localIconSrc, localIconFor } from "./localicon.js"; // F567
@@ -1871,7 +1872,19 @@ function rememberPackage(body, route, page) {
   for (const [k, p] of packagePages) if (!p.body.isConnected) packagePages.delete(k);
   packagePages.set(format(route), { body, route, key: pageOf(route).key, ...page });
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
-  setRightLabel(body, isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed));
+  setRightLabel(body, openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
+}
+
+// B680b: an app page opened from a shared /app link in an iPhone browser: the nav button opens the installed app at
+// that app (websign-gate.js sharedOpenLink), never Add Source. -> the label, or null (desktop, the app, a package).
+export const openInAppLabel = (pkg, id, opts = {}) =>
+  pkg?.stanza?.kind === "ipa" && sharedOpenLink(id, { mode: detectMode(), ...opts }) ? OPEN_IN_APP : null;
+// -> "opened" when the page's button took the tap that way, else null
+function openInApp(page, opts = {}) {
+  const link = page.pkg?.stanza?.kind === "ipa" ? sharedOpenLink(page.id, { mode: detectMode(), ...opts }) : null;
+  if (!link) return null;
+  (opts.open ?? ((u) => { location.href = u; }))(link);
+  return "opened";
 }
 
 // F302: a tweak from a Tweak Source (core/catalog.js marks it `injectable`) in the sideload app: its page's button is
@@ -2016,9 +2029,10 @@ export function installNoModify(page, { mode = detectMode() } = {}) {
 // The tap. -> "queued" (Confirm opens) or "options" (packageActions ran), or null for a page gone.
 // `queue`: the install queue's add (undefined: the backend's; null: none, as on the website).
 export async function installTap(route, button, { pages = packagePages, mode = detectMode(), queue = undefined,
-  paidState = (box) => paidStateOf(box), options = packageActions } = {}) {
+  paidState = (box) => paidStateOf(box), options = packageActions, win = globalThis, storage = undefined, open = undefined } = {}) {
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
+  if (openInApp(page, { mode, win, storage, open })) return "opened"; // B680b: a shared link on an iPhone browser: the app, no Add Source
   if (!(await settlePreview(page.pkg))) return null; // F495: Add Source first, for a source not added yet
   if (installNoModify(page, { mode })) {
     const { id, pkg } = page;
@@ -2041,7 +2055,8 @@ export async function installTap(route, button, { pages = packagePages, mode = d
 // or Cancel on F249's original-app question.
 // `queue`: the install queue (undefined: installQueue where the backend has one; null: none, as on the website).
 export async function installHold(route, button, { pages = packagePages, mode = detectMode(), options = packageActions, queue = undefined,
-  appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck, quiet: quietAdd = true, addApp = queueApp } = {}) {
+  appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck, quiet: quietAdd = true, addApp = queueApp,
+  win = globalThis, storage = undefined, open = undefined } = {}) {
   // B580: `quiet: false` (the blue Upgrade / Re-sign tap) adds the job the normal way, so Confirm opens, and shows no undo bar.
   const quietOpt = quietAdd ? { quiet: true } : undefined;
   if (!quietAdd) undo = () => {};
@@ -2049,6 +2064,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   const addTo = (jobs, job, sideload) => (!quietAdd && sideload ? addApp(job, { queue: jobs }) : jobs.add(job, quietOpt));
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
+  if (openInApp(page, { mode, win, storage, open })) return "opened"; // B680b
   if (!(await settlePreview(page.pkg))) return null; // F495
   const { id, pkg } = page;
   const st = pkg.stanza;

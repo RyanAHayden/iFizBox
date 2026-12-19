@@ -19,7 +19,7 @@ import { signAndInstall, isSelfIpa, originalWarning } from "../signing/install.j
 import { localSigning } from "../signing/common.js";
 import { TOO_BIG_FOOTER } from "../signing/toobig.js";
 import { overSiteLimit } from "../core/websign.js";
-import { siteGateRows, markiFizBoxInstalled, websiteInstallsOn } from "../websign-gate.js";
+import { siteGateRows, markiFizBoxInstalled, websiteInstallsOn, sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js";
 import { showAlert } from "../nav/alert.js";
 import { showActionSheet } from "../nav/actionsheet.js";
 import { guarded } from "../nav/tapguard.js";
@@ -88,7 +88,8 @@ import { nativeBridge } from "../native.js";
 export function installRows(version, sourceUrl, opener = (u) => window.open(u, "_blank", "noopener"), onInstall = () => {},
   queue = null, name = "", { custom = localSigning() && !ipaInstallAvailable(), customize = null, jailbreak = ipaInstallAvailable(),
     ipaInstall = openIpaInstall, site = detectMode() === "site", needsCertificate = siteCertificateAlert, appId = null,
-    gate = siteGateRows, bundleId = null, sign = signAndInstall, iconUrl = null, builds = [], ask = showActionSheet } = {}) {
+    gate = siteGateRows, bundleId = null, sign = signAndInstall, iconUrl = null, builds = [], ask = showActionSheet,
+    win = globalThis, storage, open = (u) => { location.href = u; } } = {}) {
   // F452: a successful install counts once for Popular (best effort; the App Store hand-off below isn't counted)
   const counted = onInstall;
   onInstall = () => { try { (getBackend().installs ?? null)?.count(appId || bundleId)?.catch?.(() => {}); } catch { /* best effort */ } counted(); };
@@ -119,7 +120,11 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   } else if (o.download && site && !isSelfIpa(o.download)) {
     // F96: other apps go to iFizBox first; Install on the Website (F93's browser signing) waits for the warning.
     const install = withBuild((url, size) => sign({ url, name, ...own, size, onInstalled: () => onInstall() }));
-    return { rows: tapOnly(gate({ id: appId, install, download: download() })), options: o, gated: true };
+    return { rows: tapOnly(gate({ id: appId, install, download: download(), win })), options: o, gated: true };
+  } else if (site && !o.download && !o.itms && sharedOpenLink(appId, { win, storage })) {
+    // B680b: a shared link's source the site couldn't read (B680a's preview has no download): only the way into the app
+    const link = sharedOpenLink(appId, { win, storage });
+    return { rows: tapOnly([{ label: OPEN_IN_APP, subtitle: "Signed and installed on the iPhone: faster", onClick: () => open(link) }]), options: o, gated: true };
   } else if (o.download && site) {
     // F93: Install signs in the browser with the certificate in Settings > Signing (signing-client.js
     // signInBrowser). F92: no hand-offs follow it. F96: iFizBox itself always installs from the website.

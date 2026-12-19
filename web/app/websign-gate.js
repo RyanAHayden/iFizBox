@@ -73,6 +73,15 @@ export function sharedAppSourceOf(id = null, storage = store()) {
 export const appOpenLink = (id, source) =>
   `ifizbox://app?id=${encodeURIComponent(String(id))}&source=${encodeURIComponent(String(source))}`;
 
+// B680b: a details page opened from a shared /app link in an iPhone browser (user 2026-12-19: they use the installed
+// app, not the website): its buttons say Open in iFizBox and send ifizbox://app?id=…&source=…, with no Add Source here.
+// -> that link, or null (desktop, the app, no shared source for `id`).
+export const OPEN_IN_APP = `Open in ${NAME}`;
+export function sharedOpenLink(id, { win = globalThis, mode = "site", storage = store() } = {}) {
+  const source = id ? sharedAppSourceOf(id, storage) : null;
+  return source && shouldTryAppLink({ appFrom: { id, source }, mode, win }) ? appOpenLink(id, source) : null;
+}
+
 // ifizbox://package?id=<id> -> the id, or null.
 export function packageIdOf(link) {
   let id = null;
@@ -97,9 +106,9 @@ export const WEBSITE_OFF_SUBTITLE = "Slow, and can fail on big apps: tap to read
 
 // The website's rows for an app that isn't iFizBox, in order: Install in iFizBox, Download IPA (`download`, the row
 // installRows makes), Install on the Website (greyed out until accepted; once accepted it runs `install`).
-export function siteGateRows({ id, install, download = null, open = (u) => { location.href = u; }, alert = showAlert, storage = store() }) {
+export function siteGateRows({ id, install, download = null, open = (u) => { location.href = u; }, alert = showAlert, storage = store(), win = globalThis }) {
   const on = websiteInstallsOn(storage);
-  const rows = [{ label: `Install in ${NAME}`, subtitle: IN_IFIZBOX_SUBTITLE, onClick: () => {
+  const rows = [{ label: sharedOpenLink(id ?? idFromHash(), { win, storage }) ? OPEN_IN_APP : `Install in ${NAME}`, subtitle: IN_IFIZBOX_SUBTITLE, onClick: () => {
     const appId = id ?? idFromHash() ?? "";
     const source = appId ? sharedAppSourceOf(appId, storage) : null;
     open(source ? appOpenLink(appId, source) : packageLink(appId));
