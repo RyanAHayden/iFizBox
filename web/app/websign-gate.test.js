@@ -297,3 +297,77 @@ test("F498: it opens ifizbox://app by navigating the page to it", () => {
   assert.equal(tryAppLink({ appFrom: null, win }), null);
   assert.equal(went.length, 1);
 });
+
+// B680b: a page opened from a shared /app link in an iPhone browser opens the installed app instead of the website's
+// Add Source / install choices.
+import { setSharedAppSource, appOpenLink } from "./websign-gate.js";
+import * as browse from "./screens/browse.js";
+const { installTap, installHold } = browse;
+const openInAppLabel = (...a) => browse.openInAppLabel(...a);
+import { linkPreviewApp, readPreviewApp } from "./shared-app-preview.js";
+
+const IPHONE = { navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" } };
+const DESKTOP = { navigator: { userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" } };
+const SHARED = "https://src.example/apps.json";
+const LINK = appOpenLink("com.x.y", SHARED);
+
+test("B680b: a shared link on an iPhone browser: the first install row says Open in iFizBox and sends ifizbox://app", () => {
+  const s = memory();
+  setSharedAppSource(SHARED, "com.x.y", s);
+  const opened = [];
+  const { rows } = installRows(OTHER, null, undefined, () => {}, null, "Delta",
+    { ...SITE, appId: "com.x.y", win: IPHONE, storage: s, gate: (o) => siteGateRows({ ...o, storage: s, win: IPHONE, open: (u) => opened.push(u) }) });
+  assert.equal(rows[0].label, "Open in iFizBox");
+  assert.deepEqual(labels(rows).slice(1), ["Download IPA", "Install on the Website"], "the site's other choices stay below");
+  rows[0].onClick();
+  assert.deepEqual(opened, [LINK]);
+  setSharedAppSource(null, null, s);
+});
+
+test("B680b: desktop keeps Install in iFizBox", () => {
+  const s = memory();
+  setSharedAppSource(SHARED, "com.x.y", s);
+  const { rows } = installRows(OTHER, null, undefined, () => {}, null, "Delta",
+    { ...SITE, appId: "com.x.y", win: DESKTOP, storage: s, gate: (o) => siteGateRows({ ...o, storage: s, win: DESKTOP }) });
+  assert.equal(rows[0].label, "Install in iFizBox");
+  setSharedAppSource(null, null, s);
+});
+
+test("B680b: no shared source (a page opened in the site): Install in iFizBox even on an iPhone", () => {
+  const s = memory();
+  const { rows } = installRows(OTHER, null, undefined, () => {}, null, "Delta",
+    { ...SITE, appId: "com.x.y", win: IPHONE, storage: s, gate: (o) => siteGateRows({ ...o, storage: s, win: IPHONE }) });
+  assert.equal(rows[0].label, "Install in iFizBox");
+});
+
+test("B680b: a source the site could not read (no download): only Open in iFizBox", () => {
+  const s = memory();
+  setSharedAppSource(SHARED, "com.x.y", s);
+  const opened = [];
+  const { rows } = installRows({ version: "0" }, null, undefined, () => {}, null, "Delta",
+    { ...SITE, appId: "com.x.y", win: IPHONE, storage: s, open: (u) => opened.push(u) });
+  assert.deepEqual(labels(rows), ["Open in iFizBox"]);
+  rows[0].onClick();
+  assert.deepEqual(opened, [LINK]);
+  setSharedAppSource(null, null, s);
+  const desk = installRows({ version: "0" }, null, undefined, () => {}, null, "Delta", { ...SITE, appId: "com.x.y", win: DESKTOP, storage: s });
+  assert.deepEqual(labels(desk.rows), []);
+});
+
+test("B680b: the nav button reads Open in iFizBox and a tap opens the app without adding the source", async () => {
+  const s = memory();
+  setSharedAppSource(SHARED, "com.x.y", s);
+  const pkg = await linkPreviewApp({ id: "com.x.y", source: SHARED, name: "Y" });
+  const route = { tab: "sources", path: ["src1", "package:com.x.y"] };
+  const pages = new Map([[format(route), { id: "com.x.y", pkg, body: { isConnected: true } }]]);
+  const opened = [];
+  const o = { pages, mode: "site", win: IPHONE, storage: s, open: (u) => opened.push(u), options: async () => assert.fail("options") };
+  assert.equal(openInAppLabel(pkg, "com.x.y", o), "Open in iFizBox");
+  assert.equal(openInAppLabel(pkg, "com.x.y", { ...o, win: DESKTOP }), null);
+  globalThis.__added = 0;
+  assert.equal(await installTap(route, "btn", o), "opened");
+  assert.equal(await installHold(route, "btn", o), "opened");
+  assert.deepEqual(opened, [LINK, LINK]);
+  assert.ok(pkg.preview, "the preview is untouched: nothing was added");
+  setSharedAppSource(null, null, s);
+});
