@@ -148,6 +148,7 @@ enum UpdateCheck {
         }
 
         mutating func eachApp(_ body: (Range<Int>) -> Void) {
+            if b.count >= 3, b[0] == 0xEF, b[1] == 0xBB, b[2] == 0xBF { i = 3 } // a UTF-8 byte order mark
             space()
             guard i < b.count, b[i] == 123 else { return }
             i += 1

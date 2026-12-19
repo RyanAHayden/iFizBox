@@ -164,7 +164,7 @@ enum BackgroundCheck {
     // B675: per source, the ETag of the last full read, the watched bundle IDs it was read for, and the offers found:
     // a 304 reuses them.
     struct StoredOffer: Codable { let name: String; let version: String }
-    struct SourceCache: Codable { let etag: String; let ids: [String]; let offers: [String: StoredOffer] }
+    struct SourceCache: Codable { let etag: String; let ios: String; let ids: [String]; let offers: [String: StoredOffer] }
     static let sourceCacheKey = "ifizbox.updates.sourceCache"
     fileprivate static func loadSourceCache() -> [String: SourceCache] {
         guard let d = UserDefaults.standard.data(forKey: sourceCacheKey) else { return [:] }
@@ -234,7 +234,7 @@ enum BackgroundCheck {
     // One background run: every watched source at once, then the comparison, then at most one notification.
     private final class Check {
         private let lock = NSLock()
-        private var tasks = [URLSessionDataTask]()
+        private var tasks = [URLSessionTask]()
         private var finished = false
         private var done: ((Bool) -> Void)?
         private lazy var session: URLSession = {
@@ -261,7 +261,9 @@ enum BackgroundCheck {
                     guard var req = URL(string: s).map({ URLRequest(url: $0) }) else { continue }
                     let wanted = Set(watch.filter { $0.source == s }.map(\.id))
                     // B675: an ETag only counts when the offers it stands for cover every app watched now.
-                    let had = cache[s].flatMap { Set($0.ids).isSuperset(of: wanted) ? $0 : nil }
+                    // and for this iOS (offers are cut to what runs on it).
+                    gather.lock(); let stored = cache[s]; gather.unlock()
+                    let had = stored.flatMap { $0.ios == ios && Set($0.ids).isSuperset(of: wanted) ? $0 : nil }
                     if let etag = had?.etag { req.setValue(etag, forHTTPHeaderField: "If-None-Match") }
                     group.enter()
                     // B675: to a file, scanned for the watched bundle IDs only (UpdateCheck.offers(file:)): a 19 MB
@@ -281,7 +283,7 @@ enum BackgroundCheck {
                         gather.lock()
                         offers[s] = read
                         if let etag = http?.value(forHTTPHeaderField: "ETag") {
-                            cache[s] = SourceCache(etag: etag, ids: wanted.sorted(), offers: read.mapValues { StoredOffer(name: $0.name, version: $0.version) })
+                            cache[s] = SourceCache(etag: etag, ios: ios, ids: wanted.sorted(), offers: read.mapValues { StoredOffer(name: $0.name, version: $0.version) })
                         } else { cache[s] = nil }
                         gather.unlock()
                     }
@@ -290,7 +292,8 @@ enum BackgroundCheck {
                 }
                 group.notify(queue: BackgroundCheck.queue) { [self] in
                     if isFinished { return }
-                    BackgroundCheck.saveSourceCache(cache.filter { sources.contains($0.key) })
+                    gather.lock(); let kept = cache; gather.unlock()
+                    BackgroundCheck.saveSourceCache(kept.filter { sources.contains($0.key) })
                     let found = UpdateCheck.updates(watch, offers: offers)
                     // B47: the icon badge is Changes' count: what it counted when last open, plus updates for apps it
                     // didn't count (before, found.count alone, which disagreed with Changes' rows).
