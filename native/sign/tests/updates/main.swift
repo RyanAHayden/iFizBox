@@ -287,6 +287,8 @@ test("a big source read from a file, watched apps only") {
     check(o["com.watched.app"]?.version == "2.0", "watched app's newer version found: \(String(describing: o["com.watched.app"]))")
     check(o["com.ignored.app"]?.version == "5.0", "listed ignored app also read (the page filters it)")
     check(o["com.other.app"] == nil && o.count <= 3, "apps not watched are not kept: \(o.count)")
+    // B681: entries that hold no watched bundle ID are never parsed (they would pile up in iOS's autorelease pool)
+    check(UpdateCheck.parsedEntries <= 10, "only entries holding a watched ID are parsed: \(UpdateCheck.parsedEntries)")
     check(UpdateCheck.offers(file: url, ios: "17.4", watching: ["com.missing"]).isEmpty, "nothing watched, nothing kept")
     check(UpdateCheck.offers(file: URL(fileURLWithPath: "/nonexistent/x.json"), ios: nil, watching: ["a"]).isEmpty, "no file")
     // the watch list (the page leaves out Ignored Upgrades) alone decides who is alerted: the ignored app is not in it

@@ -85,18 +85,38 @@ enum UpdateCheck {
         return offers(apps: apps, ios: ios)
     }
 
+    // Foundation on Linux has no autorelease pools (nothing piles up there): a plain call stands in.
+    private static func pooled(_ body: () -> Void) {
+        #if canImport(Darwin)
+        autoreleasepool(invoking: body)
+        #else
+        body()
+        #endif
+    }
+
+    // how many entries the last offers(file:) parsed (tests read it)
+    nonisolated(unsafe) static var parsedEntries = 0
+
     // B675: a big source (fastsign.dev's is 19 MB) read from a file, never parsed whole: the file is memory-mapped,
-    // its top-level "apps" array walked entry by entry, and only entries whose bundle ID is in `watching` are parsed
-    // and kept. Same rules as offers(_:ios:).
+    // its top-level "apps" array walked entry by entry. An entry whose bytes hold no watched bundle ID is skipped
+    // unparsed (B681); the rest are parsed one by one, each in its own autorelease pool (iOS only frees a pool's
+    // objects when it drains), and only those whose bundle ID is in `watching` are kept. Same rules as offers(_:ios:).
     static func offers(file: URL, ios: String?, watching: Set<String>) -> [String: Offer] {
         guard let data = try? Data(contentsOf: file, options: .alwaysMapped) else { return [:] }
         var kept = [Any]()
+        parsedEntries = 0
+        let needles = watching.map { Data($0.utf8) }
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             var scan = JSONScan(raw.bindMemory(to: UInt8.self))
             scan.eachApp { range in
-                guard let a = try? JSONSerialization.jsonObject(with: Data(bytes: raw.baseAddress! + range.lowerBound, count: range.count)) as? [String: Any],
-                      let id = text(a["bundleIdentifier"]), watching.contains(id) else { return }
-                kept.append(a)
+                let bytes = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: raw.baseAddress! + range.lowerBound), count: range.count, deallocator: .none)
+                guard needles.contains(where: { bytes.range(of: $0) != nil }) else { return }
+                parsedEntries += 1
+                pooled {
+                    guard let a = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                          let id = text(a["bundleIdentifier"]), watching.contains(id) else { return }
+                    kept.append(a)
+                }
             }
         }
         return offers(apps: kept, ios: ios)
