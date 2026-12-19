@@ -699,6 +699,10 @@ function draw(view) {
   if (tweakList.length) noteFilteredTweakSources(ul, tweakList); // F382
   const appList = list.filter((s) => s.kind === "altstore" || String(s.key).startsWith("alt:"));
   if (appList.length) noteFilteredTweakSources(ul, appList, { apps: true }); // B676: an app source's badge is what its page lists
+  // B677: the badge can only say what the page lists once the catalog holds the source; a cold visit here loaded
+  // nothing, so the badge stayed the file's count until the source's page was opened. Load it now (it then lands
+  // through catalog.onLoaded above).
+  if (appList.some((s) => !catalog.status(s.key))) feedCatalog(state.ctx);
   if (!list.length && !tweakList.length) {
     box.append(note(searching ? "No sources match." : "No sources. Tap Manage, then Sources."));
   }
