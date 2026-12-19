@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.5.2",
+          "date": "2026-12-19T21:35:39Z",
+          "localizedDescription": "Update alerts now cover installed apps from very large sources such as fastsign.dev.\nShared Add Source links show the source's name and icon.\nShared app links show the app's name and icon in Discord and Messages, even if previews are blocked.\nShared app links open the app's details page with Open in iFizBox, not the Add Source alert.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.5.2/iFizBox.ipa",
+          "size": 36769455,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.5.1",
           "date": "2026-12-19T20:22:12Z",
           "localizedDescription": "Smaller fixes and improvements.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Apple TV builds no longer pass as iPhone ones: Install picks the iPhone build.\nWhen a version has several IPAs, Install now asks which build you want.\n\"Share iFizBox link\" now includes the app's source, so the link can add it first.\nReviews and ratings work again: Rating sort, Report as Malicious and a steady page.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.9/iFizBox.ipa",
           "size": 32625369,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.8",
-          "date": "2026-11-28T02:41:14Z",
-          "localizedDescription": "With a free Apple ID, each app and its extensions now get their own App IDs.\nFree Apple ID refresh keeps working after a week and renews a computer-installed iFizBox too.\nThe Free Apple ID page now lists your App IDs and when each one expires.\nAfter a computer setup, iFizBox now picks up the pairing by itself.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.8/iFizBox.ipa",
-          "size": 31995347,
           "minOSVersion": "15.0"
         }
       ]
