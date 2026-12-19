@@ -82,6 +82,103 @@ enum UpdateCheck {
     static func offers(_ json: Data, ios: String?) -> [String: Offer] {
         guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
               let apps = root["apps"] as? [Any] else { return [:] }
+        return offers(apps: apps, ios: ios)
+    }
+
+    // B675: a big source (fastsign.dev's is 19 MB) read from a file, never parsed whole: the file is memory-mapped,
+    // its top-level "apps" array walked entry by entry, and only entries whose bundle ID is in `watching` are parsed
+    // and kept. Same rules as offers(_:ios:).
+    static func offers(file: URL, ios: String?, watching: Set<String>) -> [String: Offer] {
+        guard let data = try? Data(contentsOf: file, options: .alwaysMapped) else { return [:] }
+        var kept = [Any]()
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            var scan = JSONScan(raw.bindMemory(to: UInt8.self))
+            scan.eachApp { range in
+                guard let a = try? JSONSerialization.jsonObject(with: Data(bytes: raw.baseAddress! + range.lowerBound, count: range.count)) as? [String: Any],
+                      let id = text(a["bundleIdentifier"]), watching.contains(id) else { return }
+                kept.append(a)
+            }
+        }
+        return offers(apps: kept, ios: ios)
+    }
+
+    // Walks a JSON document's top-level "apps" array without building it; strings and nesting are tracked, so a
+    // brace or quote inside a description doesn't end an entry.
+    private struct JSONScan {
+        let b: UnsafeBufferPointer<UInt8>
+        var i = 0
+        init(_ b: UnsafeBufferPointer<UInt8>) { self.b = b }
+
+        private mutating func space() { while i < b.count, b[i] == 32 || b[i] == 9 || b[i] == 10 || b[i] == 13 { i += 1 } }
+
+        // i at an opening quote: moves past the closing one and gives the string's bytes range (escapes untouched)
+        private mutating func string() -> Range<Int>? {
+            guard i < b.count, b[i] == 34 else { return nil }
+            i += 1
+            let start = i
+            while i < b.count {
+                if b[i] == 92 { i += 2; continue }
+                if b[i] == 34 { let r = start..<i; i += 1; return r }
+                i += 1
+            }
+            return nil
+        }
+
+        // moves past one value of any kind
+        private mutating func skipValue() -> Bool {
+            space()
+            guard i < b.count else { return false }
+            if b[i] == 34 { return string() != nil }
+            if b[i] == 123 || b[i] == 91 {
+                var depth = 0
+                while i < b.count {
+                    switch b[i] {
+                    case 34: guard string() != nil else { return false }; continue
+                    case 123, 91: depth += 1
+                    case 125, 93: depth -= 1
+                    default: break
+                    }
+                    i += 1
+                    if depth == 0 { return true }
+                }
+                return false
+            }
+            while i < b.count, b[i] != 44, b[i] != 125, b[i] != 93 { i += 1 } // number, true, false, null
+            return true
+        }
+
+        mutating func eachApp(_ body: (Range<Int>) -> Void) {
+            if b.count >= 3, b[0] == 0xEF, b[1] == 0xBB, b[2] == 0xBF { i = 3 } // a UTF-8 byte order mark
+            space()
+            guard i < b.count, b[i] == 123 else { return }
+            i += 1
+            while true {
+                space()
+                if i < b.count, b[i] == 44 { i += 1; space() }
+                guard let key = string() else { return }
+                space()
+                guard i < b.count, b[i] == 58 else { return }
+                i += 1
+                space()
+                let isApps = key.count == 4 && b[key.lowerBound] == 97 && b[key.lowerBound + 1] == 112
+                    && b[key.lowerBound + 2] == 112 && b[key.lowerBound + 3] == 115 // "apps"
+                if isApps, i < b.count, b[i] == 91 {
+                    i += 1
+                    while true {
+                        space()
+                        if i < b.count, b[i] == 44 { i += 1; space() }
+                        guard i < b.count, b[i] != 93 else { return }
+                        let start = i
+                        guard skipValue() else { return }
+                        if b[start] == 123 { body(start..<i) }
+                    }
+                }
+                guard skipValue() else { return }
+            }
+        }
+    }
+
+    private static func offers(apps: [Any], ios: String?) -> [String: Offer] {
         var out = [String: Offer]()
         var names = [String: Set<String>]() // bundle id -> its entries' names
         for case let a as [String: Any] in apps {
