@@ -276,5 +276,25 @@ test("B264: the push server's registration follows an update handed to iOS") {
     check(plain?["counted"] == nil && plain?["known"] as? [String] == [], "counted stays absent")
 }
 
+// B675: a source far past the old 8 MB cap, read from a file, only the watched apps kept. The path comes from
+// BIG_SOURCE (native/test_updates.py generates it); without it this part is skipped.
+test("a big source read from a file, watched apps only") {
+    guard let path = ProcessInfo.processInfo.environment["BIG_SOURCE"] else { print("skip big source (no BIG_SOURCE)"); return }
+    let url = URL(fileURLWithPath: path)
+    let size = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+    check(size > 20 << 20, "the generated source is over 20 MB (\(size))")
+    let o = UpdateCheck.offers(file: url, ios: "17.4", watching: ["com.watched.app", "com.ignored.app", "com.dup.app"])
+    check(o["com.watched.app"]?.version == "2.0", "watched app's newer version found: \(String(describing: o["com.watched.app"]))")
+    check(o["com.ignored.app"]?.version == "5.0", "listed ignored app also read (the page filters it)")
+    check(o["com.other.app"] == nil && o.count <= 3, "apps not watched are not kept: \(o.count)")
+    check(UpdateCheck.offers(file: url, ios: "17.4", watching: ["com.missing"]).isEmpty, "nothing watched, nothing kept")
+    check(UpdateCheck.offers(file: URL(fileURLWithPath: "/nonexistent/x.json"), ios: nil, watching: ["a"]).isEmpty, "no file")
+    // the watch list (the page leaves out Ignored Upgrades) alone decides who is alerted: the ignored app is not in it
+    let u = UpdateCheck.updates([UpdateCheck.Watched(id: "com.watched.app", name: "Watched", version: "1.0", source: "s")], offers: ["s": o])
+    check(u.map(\.version) == ["2.0"], "only the watched app is alerted: \(u)")
+    var ru = rusage(); getrusage(0, &ru) // RUSAGE_SELF
+    print("peak-rss-kb \(ru.ru_maxrss)")
+}
+
 print(failures == 0 ? "all passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

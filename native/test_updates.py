@@ -45,6 +45,7 @@ class SwiftUpdates(unittest.TestCase):
                             "-o", binary], capture_output=True, text=True, env=env, timeout=600)
         cls.build_error = None if r.returncode == 0 else (r.stdout + r.stderr)[-4000:]
         cls.out = None if cls.build_error else subprocess.run([binary], capture_output=True, text=True, timeout=120)
+        cls.binary = binary
 
     @classmethod
     def tearDownClass(cls):
@@ -55,6 +56,32 @@ class SwiftUpdates(unittest.TestCase):
         self.assertEqual(self.out.returncode, 0, self.out.stdout + self.out.stderr)
         self.assertIn("ok   notification text", self.out.stdout)
         self.assertIn("all passed", self.out.stdout)
+
+
+    def test_big_source(self):
+        # B675: a 20+ MB AltStore source (fastsign.dev's repo.json is 19 MB) holding a watched app's newer version;
+        # read from a file, only the watched apps kept, peak memory far under the file's size.
+        import json
+        self.assertIsNone(self.build_error, self.build_error)
+        apps = []
+        blurb = "x" * 2000
+        for i in range(10000):
+            apps.append({"name": "Filler %d" % i, "bundleIdentifier": "com.other.app%d" % i, "localizedDescription": blurb,
+                         "versions": [{"version": "1.0", "downloadURL": "https://e.x/%d.ipa" % i, "size": 1}]})
+        apps.insert(5000, {"name": "Watched \"{[", "bundleIdentifier": "com.watched.app", "localizedDescription": "a } ] \\\" b",
+                           "versions": [{"version": "2.0"}, {"version": "1.0"}]})
+        apps.insert(7000, {"name": "Ignored", "bundleIdentifier": "com.ignored.app", "version": "5.0"})
+        path = os.path.join(self.tmp, "big.json")
+        with open(path, "w") as f:
+            json.dump({"name": "Big", "apps": apps, "news": [{"title": "}"}]}, f)
+        self.assertGreater(os.path.getsize(path), 20 << 20)
+        r = subprocess.run([self.binary], capture_output=True, text=True, timeout=120, env=dict(os.environ, BIG_SOURCE=path))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("ok   a big source read from a file, watched apps only", r.stdout)
+        peak = [l for l in r.stdout.splitlines() if l.startswith("peak-rss-kb")]
+        print("big source: %d MB file, %s" % (os.path.getsize(path) >> 20, peak))
+        self.assertTrue(peak)
+        self.assertLess(int(peak[0].split()[1]), 80 * 1024)  # whole process, incl. Foundation, under 80 MB
 
 
 class Wiring(unittest.TestCase):
@@ -76,6 +103,17 @@ class Wiring(unittest.TestCase):
         self.assertIn("com.ryha.ifizbox.updates", p["BGTaskSchedulerPermittedIdentifiers"])
         self.assertIn("fetch", p["UIBackgroundModes"])
         self.assertIn("audio", p["UIBackgroundModes"])  # F14's keep-alive stays
+
+    def test_big_sources_to_a_file_with_etag(self):
+        # B675: downloaded to a file and scanned (no Data of the body), up to 64 MB unpacked; If-None-Match with the
+        # stored ETag, and a 304 reuses the stored offers (only while they cover every app watched now).
+        self.assertIn("session.downloadTask(with: req)", self.src)
+        self.assertNotIn("session.dataTask", self.src)
+        self.assertIn("UpdateCheck.offers(file: location, ios: ios, watching: wanted)", self.src)
+        self.assertIn("maxBytes = 64 << 20", self.src)
+        self.assertIn('forHTTPHeaderField: "If-None-Match"', self.src)
+        self.assertIn("status == 304, let had", self.src)
+        self.assertIn("isSuperset(of: wanted)", self.src)
 
     def test_notification(self):
         self.assertIn("UpdateCheck.title(found.count)", self.src)

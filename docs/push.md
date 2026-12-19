@@ -79,6 +79,14 @@ Checking for Updates shows no Push switch at all (update alerts then come from t
 - **The server has no APNs key** (or no push database). A self-hosted Worker needs its own key from the team that
   owns its iFizBox's App ID: worker/README.md.
 
+## Sources the push server can't read
+
+The server fetches each followed source from a Cloudflare Worker, and some hosts refuse those: fastsign.dev answers
+403 to Cloudflare Workers, so a push never covers apps whose source is there. The app's own background check covers them instead: it downloads each followed
+source to a file (up to 64 MB unpacked; fastsign.dev's repo.json is 19 MB, 0.9 MB on the wire), scans it for the
+followed apps only and alerts from there. It sends `If-None-Match` and, on a 304, reuses the offers last found for
+that source. Its runs are iOS's to schedule, about every 4 hours at best, so these alerts are later than a push.
+
 The app's own entitlements (`native/entitlements-sideload.plist`) carry no `aps-environment`: signers use the
 profile's, and one that kept a binary's `aps-environment` under a profile without Push would make iOS refuse the
 install.
