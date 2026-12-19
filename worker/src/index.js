@@ -67,6 +67,7 @@ import { NAME, GITHUB_REPO, DOMAIN } from "../../web/app/brand.js";
 import { githubApi, githubApiTarget } from "./github.js"; // F304
 import { blockedHost, REFUSED_CODE } from "./ssrf.js"; // B190
 import { appCard } from "./appmeta.js"; // F491
+import { addCard } from "./addmeta.js"; // B679
 import { aasa, isAasaPath } from "./aasa.js"; // F492
 import { limited } from "./limits.js"; // F312
 import { tweakIndex, isTweakIndexPath, tweakIndexFile, isTweakIndexFilePath, scheduled as tweakIndexScheduled } from "./tweakindex.js"; // F344
@@ -965,6 +966,7 @@ export default {
     // keeps an old file). /add?url=… and other app routes fall back to index.html (single-page application).
     // Only /sign and /sign/... are the server's: /signing-client.js and /signing-worker.js are the website's files.
     if (env.ASSETS && u.pathname === "/app" && req.method === "GET") return appCard(await env.ASSETS.fetch(req), u, { fetcher: env.FETCH ?? globalThis.fetch, assets: env.ASSETS }); // F491: link preview (src/appmeta.js)
+    if (env.ASSETS && u.pathname === "/add" && req.method === "GET") return addCard(await env.ASSETS.fetch(req), u, { fetcher: env.FETCH ?? globalThis.fetch, assets: env.ASSETS }); // B679: link preview (src/addmeta.js)
     if (env.ASSETS && !/^\/sign(\/|$)/.test(u.pathname)) return env.ASSETS.fetch(req);
     return fail("not_found", `Nothing here. This is ${NAME}'s install server (github.com/${GITHUB_REPO}).`, 404);
   },
