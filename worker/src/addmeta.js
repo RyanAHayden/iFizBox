@@ -100,10 +100,11 @@ async function readAddSource(src, fetcher) {
 // { title, description, image } for an /add?url= link, or null when there is no usable url=.
 export async function addMeta(u, { fetcher = globalThis.fetch, assets = null } = {}) {
   const src = httpUrl(u.searchParams.get("url") ?? "");
-  if (!src || blockedHost(src.hostname)) return null;
+  if (!src) return null;
   const host = src.hostname.replace(/^www\./, ""), k = src.href, hit = cache.get(k);
   let found;
-  if (hit && Date.now() - hit.at < (hit.found ? ADD_TTL_MS : 30000)) found = hit.found;
+  if (blockedHost(src.hostname)) found = null; // never fetched: the card is titled with the host
+  else if (hit && Date.now() - hit.at < (hit.found ? ADD_TTL_MS : 30000)) found = hit.found;
   else {
     const own = assets && [DOMAIN, `www.${DOMAIN}`, u.hostname].includes(src.hostname);
     try { found = await readAddSource(src, own ? (href, init) => assets.fetch(new Request(href, init)) : fetcher); } catch { found = null; }

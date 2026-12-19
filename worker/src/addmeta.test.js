@@ -53,11 +53,12 @@ test("403: the link's host is the title, the page is the normal image", async ()
   assert.match(out, /og:image:width/);
 });
 
-test("private hosts are never fetched; the page is unchanged", async () => {
+test("private hosts are never fetched; the card is titled with the host", async () => {
   const f = fetcherOf({});
   for (const h of ["http://127.0.0.1/a.json", "http://localhost/a.json", "http://10.0.0.1/a.json"]) {
     const u = link(h);
-    assert.equal(await (await addCard(page(), u, { fetcher: f })).text(), html);
+    const out = await (await addCard(page(), u, { fetcher: f })).text();
+    assert.match(out, new RegExp(`<meta property="og:title" content="${new URL(h).hostname.replace(/\./g, "\\.")}">`));
   }
   assert.equal(f.calls.length, 0);
 });
