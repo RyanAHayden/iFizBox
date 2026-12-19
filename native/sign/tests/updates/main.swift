@@ -292,8 +292,10 @@ test("a big source read from a file, watched apps only") {
     // the watch list (the page leaves out Ignored Upgrades) alone decides who is alerted: the ignored app is not in it
     let u = UpdateCheck.updates([UpdateCheck.Watched(id: "com.watched.app", name: "Watched", version: "1.0", source: "s")], offers: ["s": o])
     check(u.map(\.version) == ["2.0"], "only the watched app is alerted: \(u)")
-    var ru = rusage(); getrusage(0, &ru) // RUSAGE_SELF
-    print("peak-rss-kb \(ru.ru_maxrss)")
+    // VmHWM, this process's own peak: ru_maxrss outlives exec on Linux, so it can be the size of the Python that ran us
+    let status = try String(contentsOfFile: "/proc/self/status", encoding: .utf8)
+    let hwm = status.split(separator: "\n").first { $0.hasPrefix("VmHWM:") }?.split(whereSeparator: { " \t".contains($0) })
+    print("peak-rss-kb \(hwm?[1] ?? "unknown")")
 }
 
 print(failures == 0 ? "all passed" : "\(failures) failed")
