@@ -147,3 +147,7 @@ keychain, put it on the search list (`security list-keychains -d user -s tmp.key
   tap -- X Y` (X and Y, 0..65535), which taps without WebDriverAgent and needs the disk image mounted. Confirm the
   passcode is off by Settings showing "Turn Passcode On"; lockdown's PasswordProtected reads false while unlocked even
   with one, so it proves nothing. Leave none on.
+- **WDA stops launching with "could not get pid from response"** when its development certificate is revoked. `ios syslog`
+  during `ios launch com.ryha.wda.xctrunner` shows amfid "identity used to sign the executable is no longer valid".
+  Compare Apple's certificate list (App Store Connect API `/v1/certificates`), make a new development certificate and
+  profile, re-sign WDA.ipa with the rig's zsign and `ios install` it.
