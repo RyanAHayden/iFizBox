@@ -25,3 +25,7 @@ Home Screen shots (in `ref/15/screens/`): `t207-home-on-sepia.png` (switch on) a
 - The switch alone does not change the icon already on the Home Screen. The Home Screen icon updates when an icon is
   picked (iOS shows its "You have changed the icon" alert). Switching with the default icon set (not an alternate)
   changed nothing on the Home Screen, since the default icon cannot be swapped.
+
+## Custom Install with the pairing broken, then Use the Signing Server
+
+Not finished. WebDriverAgent starts again. Custom Install of a small test app (look through a Tailscale-served link, pairing broken by Unpair This Device in Developer Mode) stops at "Sign In Needed": this copy has no free Apple ID signed in, and that check comes before any This iPhone failure, so no Use the Signing Server offer appears. What the look kept did hold: the log says "Using the IPA downloaded for the look-first sheet". Next: sign the spare free Apple ID in (Use a Free Apple ID > Set Up, 2FA code alert), or use a paid certificate, then repeat; re-pair with Pair with iFizBox in Developer Mode afterwards.
