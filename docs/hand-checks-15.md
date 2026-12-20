@@ -48,6 +48,8 @@ Run on the iPhone 15 Pro with the Lite IPA. Test app: a 49 KB app with an ID of 
 
 Put back after both runs: the app's original free Apple ID certificate restored via `signing.import` (serial 587B8DA0E58229C0CABEF2EA4B3CB8A4, from the export taken before the Ad Hoc run), pairing re-done (Paired, code typed in Settings > Privacy & Security > Developer Mode > Pair with iFizBox), test app removed, servers stopped. Screens are in `ref/15/screens/t216-*.png`.
 
+Launching a test app on the 15 Pro: the empty test app (no scene delegate) starts and then crashes at once on iOS 27 (SIGTRAP, the system requires scene lifecycle adoption), which looks like a signing failure but is not. A test app with a scene delegate and a UIApplicationSceneManifest in its Info.plist (a plain green view, built with clang + ld64.lld against the iPhoneOS SDK) signed by `tools/ui-15.sh install` with the team's Ad Hoc profile launched with `ios launch`, stayed running, and showed its green screen (`ref/15/screens/t217-launch2.png`); the test app was then removed. This used the tool's own signing, not a Signing Server install, so the app that a Signing Server install produced was not launched.
+
 ## Time of Day automation with a passcode set
 
 Run on the iPhone 15 Pro (iOS 27) with a six-digit passcode on. The target was the standalone Lite app (`ifizbox://`),
