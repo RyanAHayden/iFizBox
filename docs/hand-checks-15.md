@@ -29,3 +29,19 @@ Home Screen shots (in `ref/15/screens/`): `t207-home-on-sepia.png` (switch on) a
 ## Custom Install with the pairing broken, then Use the Signing Server
 
 Not finished. WebDriverAgent starts again. Custom Install of a small test app (look through a Tailscale-served link, pairing broken by Unpair This Device in Developer Mode) stops at "Sign In Needed": this copy has no free Apple ID signed in, and that check comes before any This iPhone failure, so no Use the Signing Server offer appears. What the look kept did hold: the log says "Using the IPA downloaded for the look-first sheet". Next: sign the spare free Apple ID in (Use a Free Apple ID > Set Up, 2FA code alert), or use a paid certificate, then repeat; re-pair with Pair with iFizBox in Developer Mode afterwards.
+
+## Time of Day automation with a passcode set
+
+Run on the iPhone 15 Pro (iOS 27) with a six-digit passcode on. The target was the standalone Lite app (`ifizbox://`),
+because LiveContainer cannot launch (its free-account profile has expired, "Unable to launch ... profile has not been
+explicitly trusted"). Automation: "Open URL ifizbox://t206-passcode, every day at 2:30 PM", Run Immediately on, Notify off.
+Lite was force-quit first (`ios kill`), the screen locked 10 minutes before.
+
+- At 2:30 the screen woke to Enter Passcode, so the automation fired while locked. Lite was not in the running list.
+  The Open URL action did not open the app over the passcode screen.
+- After typing the passcode, Lite was in front, running (not before). The URL is handled once the phone is unlocked.
+- So with a passcode, "run immediately" does not open an app while locked; it opens at the next unlock. Without a
+  passcode (earlier check) it opened apps while locked.
+
+Cleaned up: passcode turned off ("Turn Passcode On" is back), the shortcut deleted. WDA was started before the passcode
+and never restarted. Not run: a guest started inside LiveContainer by the automation (the host cannot launch).
