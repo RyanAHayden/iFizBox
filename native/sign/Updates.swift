@@ -103,6 +103,7 @@ enum UpdateCheck {
     // objects when it drains), and only those whose bundle ID is in `watching` are kept. Same rules as offers(_:ios:).
     // Measured on the iOS 27.2 simulator (arm64 Darwin build, 21.6 MB source, 10002 apps, 2 watched): phys_footprint
     // 11.0 MB before, 11.6 MB peak during this call; parsing the whole file with offers(_:ios:) peaks at 39.3 MB.
+    // On an iPhone 15 Pro (iOS 27, 22.2 MB source, 10002 apps, 1 watched): 2.2 MB before, 2.4 MB peak; the whole-file parse 32.2 MB.
     static func offers(file: URL, ios: String?, watching: Set<String>) -> [String: Offer] {
         guard let data = try? Data(contentsOf: file, options: .alwaysMapped) else { return [:] }
         var kept = [Any]()
