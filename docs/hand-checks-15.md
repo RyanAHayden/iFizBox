@@ -28,7 +28,12 @@ Home Screen shots (in `ref/15/screens/`): `t207-home-on-sepia.png` (switch on) a
 
 ## Custom Install with the pairing broken, then Use the Signing Server
 
-Not finished. WebDriverAgent starts again. Custom Install of a small test app (look through a Tailscale-served link, pairing broken by Unpair This Device in Developer Mode) stops at "Sign In Needed": this copy has no free Apple ID signed in, and that check comes before any This iPhone failure, so no Use the Signing Server offer appears. What the look kept did hold: the log says "Using the IPA downloaded for the look-first sheet". Next: sign the spare free Apple ID in (Use a Free Apple ID > Set Up, 2FA code alert), or use a paid certificate, then repeat; re-pair with Pair with iFizBox in Developer Mode afterwards.
+Run on the iPhone 15 Pro with the Lite IPA. Test app: a 49 KB app with an ID of its own (not iFizBox's), served over Tailscale. Custom Install shows the look, then pairing was broken with Unpair This Device (iOS Settings > Privacy & Security > Developer Mode > iFizBox). Shots are in `ref/15/screens/t214-*.png`.
+
+- Free Apple ID signed in (Certificate > Use a Free Apple ID > Sign In Again; no 2FA code was asked, the saved certificate was reused): Install fails with "Pair Again", and the alert offers OK, Fix and **Use the Signing Server**. Tapping it signs the app, then stops with "Free Apple ID Can't Install" (iOS doesn't install a free-ID app from the Signing Server, and This iPhone needs Network Extensions). That refusal is the documented rule, not a fault.
+- Paid development certificate (wildcard `com.ryha.*`, imported with the bridge's `signing.import`): the same "Pair Again" alert with **Use the Signing Server**; tapping it hands iOS the install link, and iOS asks "sign.ifizbox.com would like to install T214 Tiny". Install was tapped; the app showed on the Home Screen with the cloud (downloading) icon and stayed there for 5 minutes, and never appeared in the installed list. So the hand-off works; the install itself did not finish. Not known whether a Development profile can finish an install from the Signing Server at all (a stuck "R118 Test" icon from an older run sits beside it).
+
+Put back: the app's original free Apple ID certificate (same serial), pairing re-done (Paired), test app removed, servers stopped.
 
 ## Time of Day automation with a passcode set
 
