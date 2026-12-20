@@ -13,3 +13,15 @@ The renew check is still open. LiveContainer (the host) can't launch: its free-a
 guest runs to open the renew link. Renewing needs the host reinstalled with a Free Apple ID signed in within the
 running app (the 2FA code comes from the phone). Then open `ifizbox://renew-host` and compare the expiry in Signed
 Apps before and after.
+
+## LITE Sash switch (Theme > App Icon)
+
+Run on the iPhone 15 Pro with the Lite IPA built from this branch (`native/build.sh ipa`, installed with `ui-15.sh install`).
+Home Screen shots (in `ref/15/screens/`): `t207-home-on-sepia.png` (switch on) and `t207-home-off.png` (switch off).
+
+- Switch on: the picker's icons wear the LITE sash, and the Home Screen icon wears it.
+- Switch off: the footer reads "Your icons have no sash.", the picker's icons lose the sash, and the Home Screen icon is
+  Sepia with no sash (after the icon is picked again; see below).
+- The switch alone does not change the icon already on the Home Screen. The Home Screen icon updates when an icon is
+  picked (iOS shows its "You have changed the icon" alert). Switching with the default icon set (not an alternate)
+  changed nothing on the Home Screen, since the default icon cannot be swapped.
