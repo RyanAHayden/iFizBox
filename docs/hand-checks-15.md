@@ -2,17 +2,29 @@
 
 ## Renew LiveContainer link moves the expiry
 
-Not run yet. WebDriverAgent (`com.ryha.wda.xctrunner`) starts again: `ui-15.sh up` launches it. iOS had refused it
-with amfid 0xe8008018, "The identity used to sign the executable is no longer valid", because the development
-certificate WDA.ipa was signed with had been revoked. wda.log showed "could not get pid from response". Developer
-Mode, app trust and the disk image were fine. The fix is a new Apple Development certificate and a wildcard
-`com.ryha.*` development profile for this phone; WDA is re-signed with the rig's zsign and installed. The signing
-files are in the rig's `wda-sign/` folder.
+Checked on the iPhone 15 Pro (iOS 27). Screens are in `ref/15/screens/t213-*.png`.
 
-The renew check is still open. LiveContainer (the host) can't launch: its free-account profile has expired, so no
-guest runs to open the renew link. Renewing needs the host reinstalled with a Free Apple ID signed in within the
-running app (the 2FA code comes from the phone). Then open `ifizbox://renew-host` and compare the expiry in Signed
-Apps before and after.
+LiveContainer (the host, 3.8.0) is installed from Custom Install, with the IPA served over Tailscale, and is trusted
+in Settings > General > VPN & Device Management. A Free Apple ID signed in again with the saved certificate, and the
+host launches and still holds the iFizBox guest.
+
+- The guest needs the free certificate handed to LiveContainer (`livecontainer://certificate`, p12 and password
+  exported with the bridge's `signing.export`). Without it the guest shows "code signature is invalid".
+- The guest keeps its own identity and Signed Apps list. Its saved certificate is replaced with the standalone app's
+  (`signing.import` and its freeid entry), so nothing gets revoked. Signing in inside the guest asks for 2FA, the code
+  shows on the phone; if gsa.apple.com answers HTTP 503, wait a minute and try again.
+- A renew needs LocalDevVPN connected, the Free Apple ID signed in inside the running guest, and a valid pairing for
+  the guest. A pairing made by the standalone app (same name, iFizBox) replaces the guest's and the renew stops with
+  "Pair Again". Pair again from the guest: Settings > Privacy & Security > Developer Mode > Pair with iFizBox, code typed.
+- Opening `livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app&open-url=aWZpemJveDovL3JlbmV3LWhvc3Q=`
+  (the base64 of `ifizbox://renew-host`) from the running guest re-signs and reinstalls LiveContainer. In the guest's
+  Signed Apps its expiry moves from 2026-12-18T23:48:36Z to 2026-12-27T20:25:25Z (signed 2026-12-20T20:25:25Z).
+- Not covered: a link launched from a Shortcuts automation with no Free Apple ID session in the guest. A cold launch
+  has none; the guest stops with "Renew needs your Free Apple ID signed in" and opens the Free Apple ID group. The
+  device's real profile expiry is not read; only the guest's Signed Apps record is.
+
+Left as: LocalDevVPN off, test servers stopped, the standalone app paired (the guest's pairing is lost until it is
+paired again from the guest), LiveContainer installed and trusted, and both hold the standalone app's free certificate.
 
 ## LITE Sash switch (Theme > App Icon)
 
