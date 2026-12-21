@@ -56,6 +56,9 @@
 #include <unistd.h>
 
 static NSSet<NSString *> *groups;
+// B660: the first one in the original signature's order, for an app that asks for a nil group (iSH takes its group's
+// name from its own signed entitlements, which have none here, and then fails making a folder in the nil container).
+static NSString *firstGroup;
 // The original named keychain groups: strip kSecAttrAccessGroup from every call (passwords are pinned instead once isolated).
 static BOOL keychainStrip;
 static NSString *target;
@@ -202,6 +205,7 @@ static BOOL extensionReady; // the app has put a copy out at least once
 static NSString *extensionFolder(NSString *group);
 
 static NSURL *fixContainer(id self, SEL cmd, NSString *group) {
+    if (!group) group = firstGroup; // B660
     if (![group isKindOfClass:[NSString class]] || ![groups containsObject:group]) return origContainer(self, cmd, group);
     if (target) {
         NSURL *u = origContainer(self, cmd, target);
@@ -953,6 +957,7 @@ __attribute__((constructor)) static void groupfixInit(void) {
         NSDictionary *c = [NSDictionary dictionaryWithContentsOfFile:[dir stringByAppendingPathComponent:@"ifizbox-groupfix.plist"]];
         NSArray *g = [c[@"groups"] isKindOfClass:[NSArray class]] ? c[@"groups"] : @[];
         groups = [NSSet setWithArray:g];
+        firstGroup = g.firstObject; // B660
         NSString *t = c[@"target"];
         target = [t isKindOfClass:[NSString class]] && t.length ? t : nil;
         // B425

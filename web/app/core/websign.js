@@ -260,7 +260,7 @@ export const isZip = (b) => b?.length >= 4 && b[0] === 0x50 && b[1] === 0x4b;
 // 3: no default data protection from the profile that the app didn't ask for (B413), as SignerStamp 3.
 export const WEB_REACHES = { 1: "all", 2: "all", 3: "all" };
 export const WEB_SIGNER_VERSION = Math.max(...Object.keys(WEB_REACHES).map(Number));
-export const WEB_GROUPFIX_REVISION = 1;
+export const WEB_GROUPFIX_REVISION = 2;
 export async function groupFixHash(bytes) {
   if (!bytes?.length) return null;
   try {

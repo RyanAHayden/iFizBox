@@ -29,7 +29,8 @@ struct SignerStamp: Codable, Equatable {
     enum Reach: String { case all, groupFix }
 
     // 1: the dylib of 0.31.0 (hash 496d0525dc08812d); older ones have no revision.
-    static let groupFixRevision = 1
+    // 2: an app asking for a nil app group gets its first one's folder, not nothing (B660: iSH closed at launch).
+    static let groupFixRevision = 2
 
     var version: Int
     var groupFix: String?

@@ -149,8 +149,9 @@ test("B458: a website record lists only for a marked change, and leaves the list
   await recordInstall(store, { id: "kept", version: "1", expires: far, signer: { version: 3, groupFix: "496d0525dc08812d" } }, 1);
   await recordInstall(store, { id: "other", version: "1", expires: far, signer: { version: 3, groupFix: "0000" } }, 1);
   await recordInstall(store, { id: "rebuilt", version: "1", expires: far, signer: webSignerStamp("cccc") }, 1);
-  assert.deepEqual(await ids(store), ["other"]);
+  // B660: the dylib is at revision 2, so an app with revision 1's ("kept") is listed too
+  assert.deepEqual(await ids(store), ["kept", "other"]);
   noteSiteSignature("other", { expires: far, signer: webSignerStamp("dddd") }, 2);
   await recordInstall(store, { id: "other", version: "1" }, 3);
-  assert.deepEqual(await ids(store), []);
+  assert.deepEqual(await ids(store), ["kept"]);
 });
