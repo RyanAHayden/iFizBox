@@ -183,3 +183,24 @@ test("two runs ending together make one alert", async () => {
   await Promise.all([offerEmptyRemoval(s.deps), offerEmptyRemoval(s.deps)]);
   assert.equal(s.asked.length, 1);
 });
+
+test("real catalog: Newest Copy Only, other filters, hidden sections and a hidden-by-apps source are not empty", async () => {
+  const stanza = (id, version, arch, extra = "") =>
+    `Package: ${id}\nName: ${id}\nVersion: ${version}\nArchitecture: ${arch}\nSection: Tweaks\nDepends: mobilesubstrate\n${extra}\n`;
+  const older = apt(1), newer = apt(2), otherApps = apt(3), jb = apt(4);
+  const c = createCatalog();
+  c.setDevice({ ios: "17.0", jailbreak: "none" });
+  // Works in an app the user doesn't have: the list hides such a source (tweakHidden), yet it is not empty.
+  c.setTweakKnown({ worked: ["com.x.app", "com.x.other"] });
+  const put = (s, text) => c.load(s.key, text, s.uri, "iphoneos-arm64", { tweaks: true });
+  put(older, stanza("com.x.app", "1", "iphoneos-arm64", "Tag: cydia::commercial\n"));
+  put(newer, stanza("com.x.app", "2", "iphoneos-arm64"));
+  put(otherApps, stanza("com.x.other", "1", "iphoneos-arm64"));
+  put(jb, stanza("com.x.system", "1", "iphoneos-arm"));
+  c.setFilters({ "*": { dupes: true }, [older.key]: { paid: true } }, { lite: true });
+  c.setHidden(["Tweaks"]);
+  const s = listSetup([older, newer, otherApps, jb], { answer: 0 });
+  s.deps.cat = { ensure: async () => {}, status: () => ({ error: null }), liteUsable: async (k) => c.liteUsable(k) };
+  assert.equal(await offerEmptyRemoval(s.deps), "kept");
+  assert.equal(s.asked[0].title, "Repo 4"); // only the jailbreak one, hidden or not
+});
