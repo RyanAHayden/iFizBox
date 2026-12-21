@@ -12,7 +12,8 @@ import { showAlert } from "../nav/alert.js";
 import { KEYS } from "../core/storagekeys.js";
 import { showShareFor } from "./handoff.js";
 import { showMenu, longPress, copyText, nativeHasUrl } from "../nav/menu.js";
-import { format } from "../router.js";
+import { format, parse } from "../router.js";
+import { offerEmptyRemoval } from "./emptysources.js"; // F598
 import { getBackend } from "../backend.js";
 import { displayName, sourceIcons, sourceSubtitle, sourcesFor, sourceFilter, loadNeverLoaded } from "../core/sources.js";
 import { tweakSourcesFor, tweakSourcesOn } from "../core/sources.js"; // F302
@@ -348,6 +349,23 @@ function settle() {
   if (state.busy) return;
   for (const f of [...settledListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
 }
+
+// F598: once a run ends with the list on screen, Lite offers to remove the sources that have nothing usable
+// (screens/emptysources.js). Every Sources visit ends a run (load), with or without anything to fetch.
+const listShowing = () => {
+  if (state.busy || state.loading.size || !globalThis.location || globalThis.document?.querySelector?.(".alert-scrim")) return false;
+  const route = parse(globalThis.location.hash);
+  return route.tab === "sources" && !route.path.length;
+};
+onSettled(() => {
+  offerEmptyRemoval({
+    still: listShowing,
+    removed: (keys) => {
+      state.sources = (state.sources ?? []).filter((s) => !keys.includes(s.key));
+      drawAll();
+    },
+  }).catch(() => {});
+});
 
 // Called with no arguments each time a landed source's packages are in the catalog (after ctx.loadData), for a
 // Refresh, a retry or loadNew alike: Search runs its query again. Returns unsubscribe.

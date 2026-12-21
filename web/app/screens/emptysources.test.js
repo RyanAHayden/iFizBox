@@ -1,8 +1,9 @@
 // F597: which added sources offer their removal (screens/emptysources.js), and the catalog's count behind it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { offerRemoval } from "./emptysources.js";
+import { offerRemoval, offerEmptyRemoval, emptyListAlert } from "./emptysources.js";
 import { createCatalog } from "../core/catalog.js";
+import { SELF_APT_URI } from "../core/essential.js";
 
 const KEY = "deb:https://jb.example/:./";
 const source = { key: KEY, uri: "https://jb.example/", name: "JB Repo" };
@@ -81,4 +82,104 @@ test("liteUsable: jailbreak tweaks count 0; other filters and hidden sections ta
   c.setHidden(["Tweaks"]);
   assert.equal(c.sections(KEY).total, 0);
   assert.equal(c.liteUsable(KEY), 1);
+});
+
+// ---- F598: the sources already in the list ------------------------------------------------------------------
+
+const apt = (n, extra = {}) => ({ key: `deb:https://r${n}.example/:./`, uri: `https://r${n}.example/`, name: `Repo ${n}`, ...extra });
+const app = (n, extra = {}) => ({ key: `alt:https://a${n}.example/apps.json`, kind: "altstore",
+  uri: `https://a${n}.example/apps.json`, name: `Apps ${n}`, updated: 1, count: 0, error: null, ...extra });
+
+function listSetup(list, { usable = {}, statuses = {}, off = [], answer = 1, mode = "sideload", device = "none", online = true } = {}) {
+  const asked = [], removed = [], told = [], stored = new Map();
+  let records = [...list];
+  const deps = {
+    mode,
+    online: () => online,
+    removed: (k) => told.push(...k),
+    cat: { ensure: async () => {}, status: (k) => (k in statuses ? statuses[k] : { error: null }), liteUsable: async (k) => usable[k] ?? 0 },
+    backend: { sources: async () => records, removeSource: async (k) => { removed.push(k); records = records.filter((s) => s.key !== k); } },
+    prefs: { deviceType: () => device, sourceFilters: { isOn: (k) => !off.includes(k) } },
+    alert: async (opts) => { asked.push(opts); return { index: answer }; },
+    storage: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) },
+  };
+  return { deps, asked, removed, told };
+}
+
+test("several at once: one alert names three and counts the rest, Remove takes them all", async () => {
+  const list = [apt(1), app(1), apt(2), app(2), apt(3)];
+  const s = listSetup(list);
+  assert.equal(await offerEmptyRemoval(s.deps), "removed");
+  assert.equal(s.asked.length, 1);
+  assert.equal(s.asked[0].message, "Nothing in Repo 1, Apps 1, Repo 2 and 2 more works in Lite.");
+  assert.deepEqual(s.asked[0].buttons, ["Keep", "Remove"]);
+  assert.deepEqual(s.removed, list.map((x) => x.key));
+  assert.deepEqual(s.told, s.removed);
+});
+
+test("the alert's words for one and two sources", () => {
+  assert.equal(emptyListAlert([apt(1)]).title, "Repo 1");
+  assert.equal(emptyListAlert([apt(1), apt(2)]).message, "Nothing in Repo 1 and Repo 2 works in Lite.");
+});
+
+test("Keep removes nothing, is not asked again, and a source found empty later is offered then", async () => {
+  const list = [apt(1), app(1)];
+  const s = listSetup(list, { answer: 0 });
+  assert.equal(await offerEmptyRemoval(s.deps), "kept");
+  assert.equal(await offerEmptyRemoval(s.deps), null);
+  assert.equal(await offerRemoval(list[0], s.deps), null);
+  assert.equal(s.asked.length, 1);
+  assert.deepEqual(s.removed, []);
+  list.push(app(2));
+  s.deps.backend.sources = async () => list;
+  assert.equal(await offerEmptyRemoval(s.deps), "kept");
+  assert.equal(s.asked[1].title, "Apps 2");
+});
+
+test("Keep in Add Source's offer is shared with the list's", async () => {
+  const s = listSetup([apt(1)], { answer: 0 });
+  assert.equal(await offerRemoval(apt(1), s.deps), "kept");
+  assert.equal(await offerEmptyRemoval(s.deps), null);
+  assert.equal(s.asked.length, 1);
+});
+
+for (const [name, record, opts] of [
+  ["a Tweak Source with something usable", apt(1), { usable: { [apt(1).key]: 2 } }],
+  ["an app source with apps", app(1, { count: 4 }), {}],
+  ["a refresh that failed", apt(1, { error: "Not Responding" }), {}],
+  ["an app source that failed", app(1, { error: "HTTP 404" }), {}],
+  ["the catalog load failed", apt(1), { statuses: { [apt(1).key]: { error: "HTTP 500" } } }],
+  ["an app source whose catalog load failed", app(1), { statuses: { [app(1).key]: { error: "HTTP 500" } } }],
+  ["a Tweak Source still loading", apt(1), { statuses: { [apt(1).key]: null } }],
+  ["an app source never loaded", app(1, { updated: null, count: null }), {}],
+  ["an encrypted source", app(1, { count: null, unsupported: "encrypted" }), {}],
+  ["offline", apt(1), { online: false }],
+  ["App Tweaks Only off", apt(1), { off: [apt(1).key] }],
+  ["a GitHub releases source", { key: "deb:https://github.com/o/r:./", uri: "https://github.com/o/r", github: { user: "o", repo: "r" } }, {}],
+  ["a built-in source", app(1, { builtin: true }), {}],
+  ["iFizBox's own tweak repo", apt(1, { uri: SELF_APT_URI }), {}],
+  ["the jailbreak build", apt(1), { mode: "jailbreak", device: "rootless" }],
+  ["the jailbreak build, app source", app(1), { mode: "jailbreak", device: "rootless" }],
+  ["the website", app(1), { mode: "site" }],
+]) {
+  test(`the list offers nothing: ${name}`, async () => {
+    const s = listSetup([record], opts);
+    assert.equal(await offerEmptyRemoval(s.deps), null);
+    assert.equal(s.asked.length, 0);
+    assert.deepEqual(s.removed, []);
+  });
+}
+
+test("not asked once the list is left or a load starts while it judges", async () => {
+  const s = listSetup([apt(1)]);
+  let shown = true;
+  s.deps.cat.ensure = async () => { shown = false; };
+  assert.equal(await offerEmptyRemoval({ ...s.deps, still: () => shown }), null);
+  assert.equal(s.asked.length, 0);
+});
+
+test("two runs ending together make one alert", async () => {
+  const s = listSetup([apt(1)]);
+  await Promise.all([offerEmptyRemoval(s.deps), offerEmptyRemoval(s.deps)]);
+  assert.equal(s.asked.length, 1);
 });
