@@ -93,6 +93,22 @@ test("findApp: the source named, else any that has it", async () => {
   assert.equal(await findApp("a", KEY, async () => { throw new Error("offline"); }), null);
 });
 
+test("B685: a free Apple ID's suffixed bundle ID: the source that lists the app's own ID gives the page", async () => {
+  const own = "app.ish.iSH";
+  const rec = { id: `${own}.ABCDE12345`, name: "iSH", key: KEY, signed: { bundleId: `${own}.ABCDE12345`, originalBundleId: own } };
+  const entry = { key: KEY, stanza: { version: "1.3.2", ipa: { name: "iSH" } } };
+  const askOwn = async (id, name, key) => (id === own && key === KEY ? entry : null);
+  const ask = async (id) => (id === own ? entry : null);
+  assert.equal(await findApp(rec.id, KEY, ask, rec, askOwn), entry);
+  assert.equal(await findApp(rec.id, null, ask, rec, askOwn), entry); // its source gone: any that lists it
+  assert.equal(await findApp(rec.id, null, ask, { ...rec, name: "Other" }, askOwn), null); // B562: never another app
+  const log = [];
+  const route = { tab: "installed", path: [`package:${rec.id}@${KEY}`] };
+  await renderInstalledApp(stub(), route, null, drawer(log, { row: async () => rec,
+    find: (id, key, _, r) => findApp(id, key, ask, r, askOwn) }));
+  assert.deepEqual(log, [["source", "1.3.2"]]);
+});
+
 test("the record's sections: Open, Re-sign, Save Signed IPA and Remove once settled; none while loading", () => {
   const r = { ...REC, signed: { bundleId: REC.id, expires: "2026-11-25T00:00:00Z" } };
   const ipa = { file: "F.ipa" };

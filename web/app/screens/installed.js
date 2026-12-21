@@ -1435,6 +1435,14 @@ async function installedRow(id) {
 // The app in the source `key` names, else on any source (as candidates(): the source may be gone); null when none has it.
 // B562: with the app's `record`, never another app under its bundle ID: on another source, one by the record's name.
 export async function findApp(id, key, ask = catalog.package, record = null, askOwn = catalog.appPackage) {
+  const found = await lookUpApp(id, key, ask, record, askOwn);
+  // B685: a free Apple ID suffixes the installed bundle ID (app.ish.iSH.TEAMID), which no source lists: the signed
+  // record's original one is what a source has.
+  const original = record?.signed?.originalBundleId;
+  return found || !original || original === id ? found : lookUpApp(original, key, ask, record, askOwn);
+}
+
+async function lookUpApp(id, key, ask, record, askOwn) {
   const own = key ? await (record?.name ? askOwn(id, record.name, key) : ask(id, key)).catch(() => null) : null;
   if (own?.key && own.stanza?.version) return own;
   const any = await ask(id, ALL).catch(() => null);
