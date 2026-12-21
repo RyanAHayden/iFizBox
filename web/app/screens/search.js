@@ -12,6 +12,7 @@
 // Recent (F100, from Zebra): with the field empty, a grouped Recent table of the last five queries (saved on
 // Search or when a result is opened; core/settings.js recentSearches) with Clear in its header; a tap runs one again.
 import * as browse from "./browse.js";
+import { appIndex } from "./appindex-feed.js";
 import { catalog } from "../catalog.js";
 import { compatFilterOn } from "../device.js";
 import { settings } from "../settings-store.js";
@@ -102,7 +103,7 @@ export function render(body, route, ctx) {
   // The shared bar (nav/searchbar.js): its Cancel empties the field and puts the keyboard away; Search saves the
   // query to Recent.
   const bar = searchBar({ placeholder: searchPlaceholder(), ariaLabel: "Search packages: name, description or author",
-    value: state.query, delay: 120, className: "has-scope", onQuery: () => run(),
+    value: state.query, delay: 120, className: "has-scope", onQuery: () => { appIndex().clearFailed(); run(); }, // T224: a new search retries icons that failed before
     onSubmit: (q) => settings.recentSearches.add(q),
     onFocus: () => drop?.close() }); // typing a search puts the Filter panel away
   const input = bar.input;
