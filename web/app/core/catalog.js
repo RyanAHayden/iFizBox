@@ -1362,7 +1362,15 @@ export function createCatalog() {
     return findUpgrades(installedPkgs, (id) => { const e = all.get(id); return e ? slim(e.row) : null; }, holds, opts);
   }
 
-  return { load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
+  // F597: how many of a source's tweaks Lite can use with App Tweaks Only on, whatever the other switches, hidden
+  // sections and authors, blocks and Works on My Phone leave out.
+  function liteUsable(key) {
+    let n = 0;
+    for (const { row: r } of entries(key).values()) if (listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r)) n++;
+    return n;
+  }
+
+  return { liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
     categories, browse, noSectionBundles, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
     setInstalled, installed, upgrades, setDevice, setIpaInfo, setFilters, setTweakVerdicts, setTweakKnown, shows,
     deps, aptProblems, queueInfo, runInfo };
@@ -1383,7 +1391,8 @@ export function runCatalog(catalog, op, args = []) {
     setTweakVerdicts: catalog.setTweakVerdicts, setTweakKnown: catalog.setTweakKnown, shows: catalog.shows,
     categories: catalog.categories, browse: catalog.browse, noSectionBundles: catalog.noSectionBundles, popular: catalog.popular, free: catalog.free, featured: catalog.featured,
     collection: catalog.collection, refine: catalog.refine, roulette: catalog.roulette, depictionUrls: catalog.depictionUrls, storeCandidates: catalog.storeCandidates,
-    deps: catalog.deps, aptProblems: catalog.aptProblems, queueInfo: catalog.queueInfo, runInfo: catalog.runInfo }[op];
+    deps: catalog.deps, aptProblems: catalog.aptProblems, queueInfo: catalog.queueInfo, runInfo: catalog.runInfo,
+    liteUsable: catalog.liteUsable }[op];
   if (!f) throw new Error(`unknown catalog op ${op}`);
   return f(...args);
 }

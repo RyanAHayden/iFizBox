@@ -826,6 +826,7 @@ export const catalog = {
   onPartial: (f) => { partialListeners.add(f); return () => partialListeners.delete(f); },
   peekAppPackage: (id, name, key) => Promise.resolve().then(() => getParser().catalog("appPackage", [id, name, key])).catch(() => null),
   shows: (id, key) => ask("shows", [id, key]), // B391: a source's featured banners
+  liteUsable: (key) => ask("liteUsable", [key]), // F597 (screens/emptysources.js)
   has: (names) => ask("has", [names]),
   aptProblems: (output) => ask("aptProblems", [output]), // N4: apt's refusal in F18's words (Confirm sheet)
   queueInfo: (ids) => ask("queueInfo", [ids]), // N4: { id: { name, restart } } for the install queue

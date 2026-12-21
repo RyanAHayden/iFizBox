@@ -47,6 +47,7 @@ import { createSwitch } from "../nav/switch.js";
 import { NAME } from "../brand.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { confirmUnknownSource, markTrusted } from "./safety.js"; // F291
+import { offerRemoval } from "./emptysources.js"; // F597
 import * as findMore from "./findmore.js"; // F305: #/sources/manage/find(/<slug>), Find More Sources
 import { nativeBridge } from "../native.js";
 import { ALL_SOURCES, filtersFor } from "../core/sourcefilters.js"; // F382
@@ -517,9 +518,22 @@ export async function addSource(ctx, prefill = null, edit = null, { pasteSubmits
   // B306: an add from a link (incoming.js: another app's source link, ifizbox://add) brings only a HUD, no screen's
   // ctx: the Sources tab loads the new source with its own (sources.js), under the reload bar and the badge.
   changed(ctx.fromLink ? undefined : ctx);
+  redrawList();
+  // F597: once it has loaded, a source with nothing Lite can use offers its own removal. Not for Edit Source.
+  if (!edit) offerRemoval(saved, { removed: (key) => sourceRemoved(ctx, key) }).catch(() => {});
+  return saved;
+}
+
+function redrawList() {
   const body = document.querySelector(".page.is-top .manage-list")?.closest(".page-body");
   if (body) renderSources(body);
-  return saved;
+}
+function sourceRemoved(ctx, key) {
+  changed(ctx.fromLink ? undefined : ctx);
+  redrawList();
+  // its own page is up: nothing left to show there
+  const route = parse(location.hash);
+  if (route.tab === "sources" && route.path[0] === key) ctx.go?.({ tab: "sources", path: [] });
 }
 
 // B273: Add Source on a source the list has already (any spelling of its URL, or the same app source identifier).

@@ -56,6 +56,7 @@ export const KEYS = Object.freeze({
   hiddenTweakSources: "ifizbox.hiddenTweakSources",
   ipaHashes: "ifizbox.ipaHashes",
   jailbreakName: "ifizbox.jailbreakName",
+  keptEmptySources: "ifizbox.keptEmptySources",
   lastVersion: "ifizbox.lastVersion",
   myIpas: "ifizbox.myIpas",
   notIphoneDismissed: "ifizbox.notIphoneDismissed",
