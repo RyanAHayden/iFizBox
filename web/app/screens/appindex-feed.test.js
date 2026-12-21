@@ -50,3 +50,17 @@ test("F584: feedAll files records, every source's apps and the store's answers i
   iconFailed("https://x/one.png");
   assert.deepEqual(iconUrls("com.a.one"), ["https://x/store.png"]);
 });
+
+test("B687: feedAll stores each merged row's icon and every source's copy of an app", async () => {
+  const { feedAll, appIndex } = await import("./appindex-feed.js");
+  const copy = (key, icon) => ({ key, id: "com.two.src", stanza: { name: "Two", iconUrl: icon }, row: {} });
+  await feedAll({
+    records: [],
+    rows: [{ kind: "ipa", id: "com.two.src", key: "a", icon: "https://x/a.png", section: "Apps" }],
+    pkgsOf: async () => [copy("a", "https://x/a.png"), copy("b", "https://x/b.png")],
+    store: async () => ({}),
+  });
+  assert.deepEqual(appIndex().icons("com.two.src").sort(), ["https://x/a.png", "https://x/b.png"]);
+  await feedAll({ records: [], rows: [{ kind: "ipa", id: "com.one.row", key: "a", icon: "https://x/row.png" }], store: async () => ({}) });
+  assert.equal(appIndex().icon("com.one.row"), "https://x/row.png");
+});
