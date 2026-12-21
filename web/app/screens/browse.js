@@ -665,7 +665,7 @@ export function rowMenuItems(item, { queue = false, installed = null, newest = n
 export function packageShareItems(item, source, { origin = siteOrigin(globalThis.location), mode = detectMode(),
   jailbroken = settings.jailbroken(), managers = null } = {}) {
   if (!item?.id) return [];
-  const items = [{ kind: "copy", label: "Copy Link", text: origin + "/" + format({ tab: "search", path: [token("package", item.id)] }) }];
+  const items = [{ kind: "copy", label: "Copy Link", text: origin + "/" + format({ tab: "search", path: [token("package", item.shareId ?? item.id)] }) }]; // B684: shareId
   const apt = source && formatOf(source) === "apt" && item.kind !== "ipa";
   const pick = mode === "site" && jailbroken ? () => true : mode === "jailbreak" && managers ? (app) => managers.has(app) : null;
   if (apt && pick) {
