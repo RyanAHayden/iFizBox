@@ -24,6 +24,8 @@ import { placeholder, el, segments, note } from "../nav/ui.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
 import { pullToRefresh } from "../nav/pullrefresh.js";
 import * as browse from "./browse.js";
+import * as installedTab from "./installed.js"; // B684
+import { format } from "../router.js"; // B684
 import { catalog } from "../catalog.js";
 import { getBackend } from "../backend.js";
 import { dayTitle, filterGroups, filterRows, defaultScope } from "../core/changes.js";
@@ -185,7 +187,20 @@ export function recountBadge() {
   return badge();
 }
 
+// ---- B684: a Needs Re-sign row's page --------------------------------------------------------------------------
+// The row's id is the installed bundle ID, which a free Apple ID suffixes (app.ish.iSH.TEAMID) and no source lists, so
+// it opens Installed's app page ("app:<id>"), not a package page. resignFind: what no source has under that ID is
+// looked for under the signed record's original one (findApp keeps it to the record's own app).
+export const resignHref = (item, route) => format({ tab: route.tab, path: [...route.path, `app:${item.id}`] });
+export const isResignPage = (route) => route.path.length === 1 && route.path[0].startsWith("app:");
+export async function resignFind(id, key, ask, record, find = installedTab.findApp) {
+  const own = await find(id, key, ask, record);
+  const original = record?.signed?.originalBundleId;
+  return own || !original || original === id ? own : find(original, key, ask, record);
+}
+
 export function nav(route, ctx) {
+  if (isResignPage(route)) return installedTab.nav(route);
   if (route.path.length) return browse.nav(route);
   // B176: pushed on Home (What's New, Check for Changes) Back takes the left: Refresh goes to the right end.
   const info = { title: "Changes", style: "plain", left: { label: "Refresh", onClick: () => refresh(ctx), pushed: "right", ref: (b) => bindRunCancel(b) } };
@@ -221,8 +236,13 @@ export async function resignNow(upgrades, { mode = detectMode(), native = native
   } else if (mode !== "sideload" || typeof native?.call !== "function") return [];
   else try { installed = await signedAppsNamed(native); } catch { return []; } // B150: a source app keeps its source name
   const skip = new Set((upgrades?.available ?? []).map((r) => r?.id).filter(Boolean));
-  return needsResign(installed, { now, window: resignWindow(get), skip });
+  return needsResign(installed, { now, window: resignWindow(get), skip }).map((r) => withShareId(r, installed));
 }
+// B684: a row under a suffixed ID shares the app's own (browse.js packageShareItems): a source lists that one.
+const withShareId = (row, installed) => {
+  const own = installed?.apps?.find((a) => a?.bundleId === row.id)?.originalBundleId;
+  return own && own !== row.id ? { ...row, shareId: own } : row;
+};
 
 // Upgrade (N) in the sideload app: the re-signs first, then the upgrades (an app in both is the upgrade's). -> jobs.
 export async function queueAll(available = [], resign = [], { add = null, pkgOf } = {}) {
@@ -368,6 +388,10 @@ function drawUpgradeButton(view, n) {
 }
 
 export function render(body, route, ctx, page = handleOf(body)) {
+  if (isResignPage(route)) { // B684
+    installedTab.renderInstalledApp(body, route, ctx, { find: resignFind });
+    return;
+  }
   if (route.path.length) {
     browse.render(body, route, ctx, page);
     return;
@@ -439,7 +463,8 @@ export function emptyText({ query = "", scope = "all" } = {}) {
   return "No changes in the last 7 days. New and updated packages show here after a refresh.";
 }
 
-function decorate(row, item) {
+export function decorate(row, item, route) {
+  if (item.change === "resign") row._.a.href = resignHref(item, route); // B684
   row.dataset.change = item.change;
   if (item.sig) row.dataset.sig = item.sig; else delete row.dataset.sig; // F91: the pill's colour (packages.css)
 }
@@ -616,7 +641,7 @@ function draw(view) {
   view.headRows = pending ? items.length : null;
   if (!view.list) {
     const results = view.results ?? body;
-    view.list = browse.packageList(results, view.route, items, { letters: false, decorate, removeSwipe: true, noTv: true }); // B525; B531: no tvOS pill in Changes
+    view.list = browse.packageList(results, view.route, items, { letters: false, decorate: (row, item) => decorate(row, item, view.route), removeSwipe: true, noTv: true }); // B525; B531: no tvOS pill in Changes
     // B534: a Remove from List takes the row from every scope (All too) until it is installed again
     view.list.onForgot = (item) => { if (item?.id) forgotten.add(item.id); };
     // B532: a row Changes lists as installed (its record) swipes to Remove even when iOS's own app list doesn't show it
