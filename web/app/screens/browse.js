@@ -1132,7 +1132,7 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
   let rows = [];      // the list as it comes
   let refined = null; // its rows by the filters and sort, or null before the first load
   let turn = 0, loads = 0, list = null, index = null;
-  const bar = searchBar({ ariaLabel: label, delay: 120, className: "has-scope", onQuery: () => { if (refined) draw(true); },
+  const bar = searchBar({ ariaLabel: label, delay: 120, className: "has-scope", onQuery: () => { appIndex().clearFailed(); if (refined) draw(true); }, // T224: a new search retries icons that failed before
     onFocus: () => scope.close() });
   const scope = listScope({ order, withSegments: !oneKind, rows: () => rows, changed: () => { if (refined) refine(true); } });
   const none = note();
