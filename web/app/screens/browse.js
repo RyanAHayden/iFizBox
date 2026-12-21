@@ -108,7 +108,7 @@ import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, foote
   detailsFooter, MORE_INFO_LABEL, installsLine } from "./details.js"; // F350
 import { rowIcon } from "../icons/rowicons.js";
 import { appInfoNodes } from "./altstore.js"; // F350: an app's More Information
-import { appIndex, iconUrls, startIndex } from "./appindex-feed.js"; // F582: the one app index holds the failed icons (B648)
+import { appIndex, iconUrls, startIndex, feedIds } from "./appindex-feed.js"; // F582: the one app index holds the failed icons (B648)
 import { loadStyle } from "../nav/motion.js"; // F352: Add Tweaks' price button (myipas.css)
 
 
@@ -490,7 +490,7 @@ function bindRow(row, item, route) {
   const src = iconSrc(item);
   // Icons only load once scrolling stops (idle), unless this one already loaded: a fling starts no fetches.
   if (src && iconOk.has(item.icon)) {
-    if (r.img.dataset.url !== item.icon) { r.img.dataset.url = item.icon; showRowIcon(r, src); }
+    if (r.img.dataset.url !== item.icon) { r.img.dataset.url = item.icon; showRowIcon(row, item, src); }
     r.img.classList.add("loaded");
     r.art.classList.add("own");
   } else {
@@ -540,18 +540,21 @@ appQueue.subscribe(() => { // B71a
   for (const row of document.querySelectorAll(".pkg-row[data-id]")) markQueued(row);
 });
 
-function loadIcon(row, item) {
+const iconBundle = (item) => item.bundle ?? (item.kind === "ipa" ? String(item.id).replace(/~.*$/, "") : null);
+
+// `tried` (B686): the pictures that just failed for this row, so the retry ends even after the index forgets them.
+function loadIcon(row, item, tried = new Set()) {
   let url = item.icon;
-  let src = iconSrc(item);
+  let src = tried.has(url) ? null : iconSrc(item);
   if (!src) { // F585: the row's own picture is missing or failed: the index's other pictures for the app, in turn
-    const bundle = item.bundle ?? (item.kind === "ipa" ? String(item.id).replace(/~.*$/, "") : null);
-    url = bundle ? iconUrls(bundle).find((u) => /^(https?:|data:)/i.test(u)) : null;
+    const bundle = iconBundle(item);
+    url = bundle ? iconUrls(bundle).find((u) => /^(https?:|data:)/i.test(u) && !tried.has(u)) : null;
     src = url ? mediaUrl(url) : null;
   }
   if (!src) return loadLocalIcon(row, item);
   if (row._.img.dataset.url === url) return;
   row._.img.dataset.url = url;
-  showRowIcon(row._, src);
+  showRowIcon(row, item, src, tried);
 }
 
 // F567: a file:/// Icon (an installed app's own): the jailbreak shell reads it; elsewhere the section icon stays.
@@ -561,16 +564,30 @@ function loadLocalIcon(row, item) {
   localIconSrc(local).then((src) => {
     if (!src || row._item !== item || row._.img.dataset.url === item.icon) return; // gone, recycled, or already shown
     row._.img.dataset.url = item.icon;
-    showRowIcon(row._, src);
+    showRowIcon(row, item, src);
   });
 }
 
+// B686: nothing left to try may only mean the index hasn't heard of the other sources' copies yet (the list's rows are
+// one per app): ask them and the App Store for this app, then try once more.
+async function retryIcon(row, item, tried) {
+  loadIcon(row, item, tried);
+  const bundle = iconBundle(item);
+  if (!bundle || row._.img.dataset.url) return;
+  await feedIds([bundle]).catch(() => {});
+  if (row._item === item && !row._.img.dataset.url) loadIcon(row, item, tried);
+}
+
 // F566: the row's own picture, hidden until decoded, then faded in (icon-fade.js); one shown before appears at once.
-function showRowIcon(r, src) {
+function showRowIcon(row, item, src, tried = new Set()) {
+  const r = row._;
   const url = r.img.dataset.url;
   showIcon(r.img, src, {
     onShow: () => { iconOk.add(url); r.art.classList.add("own"); },
-    onFail: () => { appIndex().markFailed(url); r.img.removeAttribute("src"); delete r.img.dataset.url; r.badge.classList.contains("section") && (r.badge.hidden = true); },
+    onFail: () => {
+      appIndex().markFailed(url); r.img.removeAttribute("src"); delete r.img.dataset.url; r.badge.classList.contains("section") && (r.badge.hidden = true);
+      if (row._item === item) retryIcon(row, item, tried.add(url)); // B686: the next picture now, not at the next scroll
+    },
   });
 }
 
