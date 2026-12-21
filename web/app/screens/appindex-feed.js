@@ -65,7 +65,9 @@ export async function withSignedIcons(rows, { installed, native = nativeBridge()
 // F584: at start, everything the page already has goes in: install records, every added source's apps (their
 // sections, so a category is known without a second lookup) and, for the ids asked, the App Store's answers.
 let started = null;
-export function feedAll({ records = null, rows = null, ids = [], store = storeInfo } = {}) {
+// B687: a merged row has no stanza, only `icon`: it is kept as the entry's iconUrl, and every source's copy of each app
+// is fed too (`pkgsOf`, the catalog's by default when the rows are the catalog's own).
+export function feedAll({ records = null, rows = null, ids = [], store = storeInfo, pkgsOf = rows ? null : catalogPkgs } = {}) {
   return (async () => {
     let recs = records;
     if (!recs) try { recs = await (await appStore()).all(); } catch { recs = []; }
@@ -73,7 +75,14 @@ export function feedAll({ records = null, rows = null, ids = [], store = storeIn
     let list = rows;
     if (!list) try { await catalog.ensure(); list = await catalog.list(ALL, ALL); } catch { list = []; }
     index.addEntries((list ?? []).filter((r) => r?.kind === "ipa" && (r.bundle ?? r.id))
-      .map((r) => ({ ...r, bundle: r.bundle ?? r.id, key: `${r.key ?? ""}:${r.id}`, stanza: r.stanza ?? {} })));
+      .map((r) => ({ ...r, bundle: r.bundle ?? r.id, key: `${r.key ?? ""}:${r.id}`, stanza: r.stanza ?? (r.icon ? { iconUrl: r.icon } : {}) })));
+    if (pkgsOf) {
+      const apps = [...new Set((list ?? []).filter((r) => r?.kind === "ipa" && r.id).map((r) => r.id))];
+      await Promise.all(apps.map(async (id) => {
+        const got = await Promise.resolve(pkgsOf(id)).catch(() => []);
+        index.addEntries(got.map((p) => ({ ...p, bundle: id, id: p.id ?? id })));
+      }));
+    }
     const want = [...new Set([...(ids ?? []), ...(recs ?? []).map((r) => r?.id)].filter(Boolean))];
     if (want.length) try { index.addStore(await store(want.map((i) => String(i).toLowerCase()))); } catch { /* no answer */ }
     return index;
