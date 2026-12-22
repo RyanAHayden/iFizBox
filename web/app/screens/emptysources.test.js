@@ -90,14 +90,15 @@ const apt = (n, extra = {}) => ({ key: `deb:https://r${n}.example/:./`, uri: `ht
 const app = (n, extra = {}) => ({ key: `alt:https://a${n}.example/apps.json`, kind: "altstore",
   uri: `https://a${n}.example/apps.json`, name: `Apps ${n}`, updated: 1, count: 0, error: null, ...extra });
 
-function listSetup(list, { usable = {}, statuses = {}, off = [], answer = 1, mode = "sideload", device = "none", online = true } = {}) {
+function listSetup(list, { usable = {}, statuses = {}, listed = {}, older = {}, off = [], answer = 1, mode = "sideload", device = "none", online = true } = {}) {
   const asked = [], removed = [], told = [], stored = new Map();
   let records = [...list];
   const deps = {
     mode,
     online: () => online,
     removed: (k) => told.push(...k),
-    cat: { ensure: async () => {}, status: (k) => (k in statuses ? statuses[k] : { error: null }), liteUsable: async (k) => usable[k] ?? 0 },
+    cat: { ensure: async () => {}, status: (k) => (k in statuses ? statuses[k] : { error: null }), liteUsable: async (k) => usable[k] ?? 0,
+      sections: async (k) => ({ total: listed[k] ?? list.find((x) => x.key === k)?.count ?? 0, ...(older[k] ? { older: older[k] } : {}) }) },
     backend: { sources: async () => records, removeSource: async (k) => { removed.push(k); records = records.filter((s) => s.key !== k); } },
     prefs: { deviceType: () => device, sourceFilters: { isOn: (k) => !off.includes(k) } },
     alert: async (opts) => { asked.push(opts); return { index: answer }; },
@@ -155,7 +156,6 @@ for (const [name, record, opts] of [
   ["an encrypted source", app(1, { count: null, unsupported: "encrypted" }), {}],
   ["offline", apt(1), { online: false }],
   ["App Tweaks Only off", apt(1), { off: [apt(1).key] }],
-  ["a GitHub releases source", { key: "deb:https://github.com/o/r:./", uri: "https://github.com/o/r", github: { user: "o", repo: "r" } }, {}],
   ["a built-in source", app(1, { builtin: true }), {}],
   ["iFizBox's own tweak repo", apt(1, { uri: SELF_APT_URI }), {}],
   ["the jailbreak build", apt(1), { mode: "jailbreak", device: "rootless" }],
@@ -203,4 +203,27 @@ test("real catalog: Newest Copy Only, other filters, hidden sections and a hidde
   s.deps.cat = { ensure: async () => {}, status: () => ({ error: null }), liteUsable: async (k) => c.liteUsable(k) };
   assert.equal(await offerEmptyRemoval(s.deps), "kept");
   assert.equal(s.asked[0].title, "Repo 4"); // only the jailbreak one, hidden or not
+});
+
+// ---- B700: GitHub sources, and an app source whose page lists nothing though its file has apps -----------------
+
+const ghTweak = (extra = {}) => ({ key: "deb:https://github.com/o/r:./", uri: "https://github.com/o/r", name: "Fouad's Repo", github: { user: "o", repo: "r" }, ...extra });
+
+test("B700: a GitHub Tweak Source with nothing usable is offered", async () => {
+  const s = listSetup([ghTweak()], { answer: 0 });
+  assert.equal(await offerEmptyRemoval(s.deps), "kept");
+  assert.equal(s.asked[0].title, "Fouad's Repo");
+});
+
+test("B700: a GitHub app source whose file has apps but whose page lists none is offered", async () => {
+  const gh = app(1, { uri: "https://raw.githubusercontent.com/o/r/main/apps.json", count: 7 });
+  const s = listSetup([gh], { answer: 0, listed: { [gh.key]: 0 } });
+  assert.equal(await offerEmptyRemoval(s.deps), "kept");
+  assert.equal(s.asked[0].title, "Apps 1");
+});
+
+test("B700: an app source the page lists apps for, or Newest Copy Only emptied, is not offered", async () => {
+  const a = app(1, { count: 7 }), b = app(2, { count: 7 });
+  const s = listSetup([a, b], { listed: { [a.key]: 3 }, older: { [b.key]: 4 } });
+  assert.equal(await offerEmptyRemoval(s.deps), null);
 });

@@ -57,8 +57,8 @@ const isApp = (s) => isAltKey(s.key);
 // What the record alone says: added by the user, loaded fine, and for an app source a file that lists no apps.
 // iFizBox's own APT repo counts as built in here too, though only the jailbreak build marks it so.
 const mayBeEmpty = (s, prefs) => Boolean(s?.key) && !isBuiltin(s) && s.uri !== SELF_APT_URI && !s.error && !s.unsupported && (isApp(s)
-  ? s.updated != null && s.count === 0
-  : !isGithubSource(s) && prefs.sourceFilters.isOn(s.key, "appTweaks"));
+  ? s.updated != null // B700: the file's count is not what the page lists (the catalog is asked below)
+  : prefs.sourceFilters.isOn(s.key, "appTweaks")); // B700: GitHub Tweak Sources too
 
 export async function offerEmptyRemoval({ still = () => true, removed = () => {}, backend = getBackend(), cat = catalog,
   prefs = settings, mode = detectMode(), alert = showAlert, storage = globalThis.localStorage,
@@ -77,7 +77,12 @@ export async function offerEmptyRemoval({ still = () => true, removed = () => {}
       const status = cat.status(s.key);
       if (status?.error) continue;
       // liteUsable counts every tweak whatever hides them (filters, Newest Copy Only), so only a truly empty one is 0.
-      if (isApp(s) || (status && !(await cat.liteUsable(s.key)))) found.add(s.key);
+      if (isApp(s)) {
+        // B700: what the Sources badge shows is the catalog's count (not the file's); not loaded yet: the file's.
+        if (!status) { if (s.count === 0) found.add(s.key); continue; }
+        const { total, older } = await cat.sections(s.key);
+        if (total === 0 && !older) found.add(s.key); // Newest Copy Only leaving none is not an empty source
+      } else if (status && !(await cat.liteUsable(s.key))) found.add(s.key);
     }
     if (!found.size) return null;
     // Read again: one may have been removed, failed a refresh or been asked about meanwhile.
