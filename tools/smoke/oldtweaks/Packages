@@ -1,0 +1,23 @@
+Package: com.old.tweakone
+Name: Old Tweak One
+Version: 1.0
+Architecture: iphoneos-arm64
+Depends: firmware (>= 8.0)
+Section: Tweaks
+Description: Made for iOS 8
+Author: Old <old@example.com>
+Filename: debs/one.deb
+Size: 100
+MD5sum: 00000000000000000000000000000001
+
+Package: com.old.tweaktwo
+Name: Old Tweak Two
+Version: 1.0
+Architecture: iphoneos-arm64
+Depends: firmware (>= 9.0)
+Section: Tweaks
+Description: Made for iOS 9
+Author: Old <old@example.com>
+Filename: debs/two.deb
+Size: 100
+MD5sum: 00000000000000000000000000000002
