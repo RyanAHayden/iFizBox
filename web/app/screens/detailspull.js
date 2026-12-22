@@ -36,3 +36,31 @@ export function pagePull(body, key, id, draw, ctx = null) {
     });
   } catch { return null; }
 }
+
+// F607: pull to refresh on one source's own page (the AltStore source page, the APT repo's sections page). The pull
+// refetches that source alone (sources.js retrySource: its row on Sources spins, the error badge counts) and
+// `redraw()` draws the page again from the new list. -> true when the page was redrawn. A refresh already running
+// leaves the page; a source that did not answer redraws it from the old list.
+export async function refreshSourcePage(body, key, redraw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)) } = {}) {
+  if (key == null || !(await retry(key))) return false;
+  if (!body.isConnected) return false;
+  const keep = [...body.children].filter((c) => c.className === "pull-clip"); // the pull area stays on its page
+  body.replaceChildren(...keep);
+  await redraw();
+  return true;
+}
+
+// Attaches the pull to a source's page `body`; `redraw()` draws the page into it again.
+export function sourcePull(body, key, redraw, ctx = null) {
+  let busy = false;
+  try {
+    return pullToRefresh(body, {
+      busy: () => busy, settings,
+      onRefresh: async () => {
+        busy = true;
+        try { if (await refreshSourcePage(body, key, redraw, { retry: (k) => loadLazy("sources").then((m) => m.retrySource(ctx, k)) })) settings.lastRefresh?.set(); }
+        finally { busy = false; }
+      },
+    });
+  } catch { return null; }
+}

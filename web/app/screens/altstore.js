@@ -6,6 +6,7 @@
 //   a package page whose stanza is an app (kind "ipa") -> renderApp
 // Styles: altstore.css. Every remote image goes through mediaUrl (http ones through the proxy on the site).
 import { grouped, placeholder, el, note } from "../nav/ui.js";
+import { sourcePull } from "./detailspull.js"; // F607
 import { shownSection } from "../core/altparse.js";
 import { format } from "../router.js";
 import { catalog, ALL } from "../catalog.js";
@@ -138,6 +139,8 @@ export async function renderAltSource(body, route, key, ctx = null) {
   // B177: a source whose refresh failed: the whole error and what to do, at the top; drawn again after Refresh
   const failedGroup = (source, status) => sourceErrorGroup(source, { status, ctx,
     onChange: () => { if (body.isConnected) { body.replaceChildren(); renderAltSource(body, route, key, ctx); } } });
+  // F607: pulling the page down refetches this source alone and draws the page again
+  sourcePull(body, key, () => renderAltSource(body, route, key, ctx), ctx);
   body.append(placeholder("page"));
   // B571: the page from the sources loaded so far, drawn again as more land (not after the slowest source)
   const read = async () => {
