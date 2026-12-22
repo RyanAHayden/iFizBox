@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="sxwn-bezel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#dadada"/>
+      <stop offset="38%" stop-color="#f2f2f2"/>
+      <stop offset="72%" stop-color="#d4d4d4"/>
+      <stop offset="100%" stop-color="#b4b4b4"/>
+    </linearGradient>
+    <linearGradient id="sxwn-chin" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#efefef"/>
+      <stop offset="52%" stop-color="#e3e3e3"/>
+      <stop offset="100%" stop-color="#b8b8b8"/>
+    </linearGradient>
+    <linearGradient id="sxwn-screen" x1="0.08" y1="0" x2="0.88" y2="1">
+      <stop offset="0%" stop-color="#a8a8a8"/>
+      <stop offset="28%" stop-color="#7e7e7e"/>
+      <stop offset="62%" stop-color="#545454"/>
+      <stop offset="100%" stop-color="#3c3c3c"/>
+    </linearGradient>
+    <linearGradient id="sxwn-sheen" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sxwn-red-l" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0%" stop-color="#ff6e50"/>
+      <stop offset="34%" stop-color="#f4341a"/>
+      <stop offset="76%" stop-color="#de1808"/>
+      <stop offset="100%" stop-color="#f54228"/>
+    </linearGradient>
+    <linearGradient id="sxwn-red-r" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#e8432b"/>
+      <stop offset="48%" stop-color="#e01706"/>
+      <stop offset="100%" stop-color="#cd0d00"/>
+    </linearGradient>
+    <linearGradient id="sxwn-neck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020202"/>
+      <stop offset="50%" stop-color="#1d1d1d"/>
+      <stop offset="100%" stop-color="#3f3f3f"/>
+    </linearGradient>
+    <linearGradient id="sxwn-foot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c2c2c2"/>
+      <stop offset="30%" stop-color="#e2e2e2"/>
+      <stop offset="60%" stop-color="#bcbcbc"/>
+      <stop offset="84%" stop-color="#f8f8f8"/>
+      <stop offset="100%" stop-color="#a2a2a2"/>
+    </linearGradient>
+    <radialGradient id="sxwn-foot-glow" cx="50%" cy="38%" r="54%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="62%" stop-color="#ededed" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="sxwn-sclip">
+      <rect x="6.8" y="4.8" width="50.4" height="33.4"/>
+    </clipPath>
+    <filter id="sxwn-xsh" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="0.9"/>
+      <feOffset dx="0.4" dy="0.9"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.68"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Soft white/silver floor reflection under stand -->
+  <ellipse cx="32.0" cy="56.8" rx="17.2" ry="3.8" fill="url(#sxwn-foot-glow)"/>
+
+  <!-- Stand metallic disc/ring base centered at SVG x=32 -->
+  <ellipse cx="32.0" cy="52.8" rx="17.4" ry="3.8" fill="url(#sxwn-foot)" stroke="#9a9a9a" stroke-width="0.6"/>
+  <ellipse cx="32.0" cy="51.9" rx="11.2" ry="2.1" fill="#363636"/>
+  <path d="M16.5,54.1 C22.0,56.2 42.0,56.2 47.5,54.1" fill="none" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" opacity="0.92"/>
+
+  <!-- Monitor neck -->
+  <path d="M26.8,43.5 L37.2,43.5 L37.6,52.4 C34.8,53.4 29.2,53.4 26.4,52.4 Z" fill="url(#sxwn-neck)"/>
+
+  <!-- Monitor outer casing (exact pixel bbox x=[4..59], y=[1..43] -> SVG [4..60], [1.2..44.0]) -->
+  <rect x="4.0" y="1.2" width="56.0" height="42.8" rx="0.8" fill="url(#sxwn-bezel)"/>
+  <rect x="4.6" y="2.0" width="54.8" height="1.5" fill="#ffffff" opacity="0.58"/>
+  <rect x="6.0" y="38.8" width="52.0" height="5.0" fill="url(#sxwn-chin)"/>
+  <rect x="4.2" y="1.4" width="55.6" height="42.4" rx="0.7" fill="none" stroke="#bdbdbd" stroke-width="0.6"/>
+
+  <!-- Inner screen recess -->
+  <rect x="6.8" y="4.8" width="50.4" height="33.4" fill="url(#sxwn-screen)"/>
+
+  <!-- Clipped screen content: X11 Red X + soft glass sheen -->
+  <g clip-path="url(#sxwn-sclip)">
+    <path d="M6.8,4.8 L57.2,4.8 L57.2,17 C42,21 24,25 6.8,27 Z" fill="url(#sxwn-sheen)"/>
+
+    <!-- X11 Logo matched to exact pixel mask (x=[17..45], y=[7..36] -> SVG [17.3..46.0], [7.2..36.6]) -->
+    <g filter="url(#sxwn-xsh)">
+      <!-- Left/top-thick piece -->
+      <path d="M17.4,7.2 L25.4,7.2 L33.8,20.3 L20.8,36.6 L17.4,36.6 L30.0,21.3 Z" fill="url(#sxwn-red-l)"/>
+      <!-- Right/bottom-thick piece -->
+      <path d="M42.8,7.2 L46.0,7.2 L33.7,22.0 L46.0,36.6 L38.3,36.6 L29.8,23.2 Z" fill="url(#sxwn-red-r)"/>
+      <!-- Glossy coral highlight along top-left faces -->
+      <path d="M18.3,7.8 L24.9,7.8 L32.9,20.3 L31.6,21.6 L23.8,8.7 L18.7,8.7 Z" fill="#ffa185" opacity="0.68"/>
+      <path d="M33.5,22.3 L45.2,36.0 L43.7,36.0 L32.7,22.9 Z" fill="#ff795c" opacity="0.55"/>
+    </g>
+
+    <rect x="6.8" y="4.8" width="50.4" height="33.4" fill="none" stroke="#282828" stroke-width="1.0" opacity="0.42"/>
+  </g>
+  <line x1="6.8" y1="38.5" x2="57.2" y2="38.5" stroke="#b0b0b0" stroke-width="1.2" opacity="0.85"/>
+</svg>
