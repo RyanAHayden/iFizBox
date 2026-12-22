@@ -35,7 +35,8 @@ Opens the route at 390x844, 3x, with the fake bridge and does the steps in the o
 Exit 1 if a step found nothing or the page threw.
 
 `--serve FILE` serves FILE at `/fx/<its name>`; `{{days:N}}` in it becomes the ISO date N days ago. `/slow/<name>`
-answers the same file after 8 s once `/slowon` was fetched, to hold a refresh open. `--eval-file FILE` is `--eval`
+answers the same file after 8 s once `/slowon` was fetched, to hold a refresh open. `/hang/<name>` answers it until
+`/hangon` was fetched, then never (a source that hangs). `--cpu N` slows the page's main thread N times (a phone's pace). `--eval-file FILE` is `--eval`
 with the JS read from a file. In sideload and jailbreak mode the fake bridge answers `net.fetch` for URLs on the
 page's own origin (others get 404), so a source served with `--serve` can be added and refreshed.
 
