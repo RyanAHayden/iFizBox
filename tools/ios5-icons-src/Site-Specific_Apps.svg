@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <filter id="sssa-shd-blur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.3"/>
+    </filter>
+    <filter id="sssa-glow-blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.8"/>
+    </filter>
+
+    <!-- White card bezel -->
+    <linearGradient id="sssa-bezel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8f8f8"/>
+      <stop offset="48%" stop-color="#eaeaea"/>
+      <stop offset="85%" stop-color="#dfdfdf"/>
+      <stop offset="100%" stop-color="#d2d2d2"/>
+    </linearGradient>
+
+    <!-- Inner green screen -->
+    <linearGradient id="sssa-screen" x1="8%" y1="15%" x2="92%" y2="88%">
+      <stop offset="0%" stop-color="#177306"/>
+      <stop offset="38%" stop-color="#22860e"/>
+      <stop offset="68%" stop-color="#60b848"/>
+      <stop offset="100%" stop-color="#8ed47b"/>
+    </linearGradient>
+
+    <!-- Bright radiant glow cast onto green screen under orb -->
+    <radialGradient id="sssa-scr-glow" cx="56%" cy="48%" r="54%">
+      <stop offset="0%" stop-color="#e4ffaa" stop-opacity="0.95"/>
+      <stop offset="48%" stop-color="#84da50" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#1e7c0a" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Orb clip -->
+    <clipPath id="sssa-orb-clip">
+      <circle cx="35.0" cy="21.8" r="19.3"/>
+    </clipPath>
+
+    <!-- Luminous pastel lime-green orb with rich emerald right/bottom rim -->
+    <radialGradient id="sssa-orb-base" cx="50%" cy="48%" r="54%" fx="52%" fy="46%">
+      <stop offset="0%" stop-color="#f2ffce"/>
+      <stop offset="32%" stop-color="#c2f672"/>
+      <stop offset="60%" stop-color="#64d622"/>
+      <stop offset="84%" stop-color="#1da402"/>
+      <stop offset="100%" stop-color="#0d8200"/>
+    </radialGradient>
+
+    <!-- Wide luminous milky-white-mint upper hemisphere -->
+    <linearGradient id="sssa-orb-top" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="46%" stop-color="#effcee" stop-opacity="0.9"/>
+      <stop offset="78%" stop-color="#cef4c4" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#96e676" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Radiant pale lime-white center-right core -->
+    <radialGradient id="sssa-orb-core" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#fbfff2" stop-opacity="0.98"/>
+      <stop offset="42%" stop-color="#e8ffc2" stop-opacity="0.9"/>
+      <stop offset="74%" stop-color="#b0f45c" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#48c410" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Bright yellow-lime lower-center caustic glow -->
+    <radialGradient id="sssa-orb-neon" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#c8ff56" stop-opacity="0.94"/>
+      <stop offset="56%" stop-color="#7ce030" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#22a404" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Bottom pale-mint bounce reflection -->
+    <radialGradient id="sssa-orb-bot" cx="50%" cy="58%" r="54%">
+      <stop offset="0%" stop-color="#dff8d4" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#a8e498" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#38bc10" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Card drop shadow -->
+  <path d="M5.4,25.4 L47.8,15.6 C49.2,15.3 50.5,16.1 50.8,17.5 L59.0,47.4 C59.3,48.8 58.4,50.0 57.0,50.4 L13.8,60.6 C12.4,61.0 11.1,60.1 10.8,58.7 L3.8,28.0 C3.5,26.6 4.2,25.7 5.4,25.4 Z" fill="#000000" opacity="0.2" filter="url(#sssa-shd-blur)"/>
+
+  <!-- Tilted perspective white-bezeled card (tightened corners: BL 11.4,59.0, BR 58.2,47.8) -->
+  <g>
+    <path d="M5.4,24.0 L47.0,14.6 C48.4,14.3 49.7,15.1 50.0,16.5 L58.2,46.4 C58.5,47.8 57.6,49.0 56.2,49.4 L13.4,59.2 C12.0,59.5 10.7,58.7 10.4,57.3 L3.8,26.6 C3.5,25.2 4.2,24.3 5.4,24.0 Z" fill="url(#sssa-bezel)" stroke="#cfcfcf" stroke-width="0.6"/>
+    <path d="M6.2,24.9 L46.4,15.7 C47.5,15.5 48.5,16.1 48.8,17.2 L56.8,46.0 C57.1,47.1 56.4,48.1 55.3,48.4 L13.8,58.0 C12.7,58.3 11.7,57.6 11.4,56.5 L5.0,27.0 C4.7,25.9 5.3,25.1 6.2,24.9 Z" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.88"/>
+
+    <!-- Recessed green screen -->
+    <path d="M9.8,27.8 L44.8,19.8 L52.0,44.8 L15.2,53.8 Z" fill="url(#sssa-screen)"/>
+    <polyline points="15.2,53.8 9.8,27.8 44.8,19.8" fill="none" stroke="#0f4e04" stroke-width="1.2" opacity="0.56"/>
+    <polyline points="15.2,53.8 52.0,44.8 44.8,19.8" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.72"/>
+    <ellipse cx="35.0" cy="39.4" rx="16.5" ry="11.6" fill="url(#sssa-scr-glow)" transform="rotate(-14 35.0 39.4)"/>
+  </g>
+
+  <!-- Soft green contact shadow under orb -->
+  <ellipse cx="35.5" cy="40.8" rx="13.5" ry="4.0" fill="#208806" opacity="0.28" filter="url(#sssa-glow-blur)" transform="rotate(-14 35.5 40.8)"/>
+
+  <!-- Large translucent luminous green orb -->
+  <g>
+    <circle cx="35.0" cy="21.8" r="19.3" fill="url(#sssa-orb-base)"/>
+
+    <g clip-path="url(#sssa-orb-clip)">
+      <!-- Subtle dark emerald crescent near lower-left and far right edge -->
+      <path d="M15.4,24.0 C16.0,33.5 22.8,39.8 31.5,41.0 C23.5,37.8 19.6,31.8 20.2,24.5 Z" fill="#0c8600" opacity="0.58" filter="url(#sssa-glow-blur)"/>
+      <path d="M54.2,17.0 C54.5,27.0 49.5,35.5 41.5,39.8 C47.5,35.2 50.5,28.5 50.0,19.5 Z" fill="#0d8c00" opacity="0.52" filter="url(#sssa-glow-blur)"/>
+      <circle cx="35.0" cy="21.8" r="18.7" fill="none" stroke="#119000" stroke-width="1.8" opacity="0.48"/>
+
+      <!-- Wide luminous milky-white-mint upper glass dome -->
+      <ellipse cx="34.8" cy="12.6" rx="16.6" ry="11.2" fill="url(#sssa-orb-top)"/>
+
+      <!-- Bright lime-white middle-left to right glow -->
+      <ellipse cx="28.0" cy="20.0" rx="9.8" ry="7.0" fill="#d8fca4" opacity="0.62" filter="url(#sssa-glow-blur)"/>
+      <ellipse cx="38.2" cy="22.0" rx="11.2" ry="9.0" fill="url(#sssa-orb-core)"/>
+
+      <!-- Luminous yellow-lime lower-center caustic glow -->
+      <ellipse cx="35.0" cy="31.2" rx="11.6" ry="7.0" fill="url(#sssa-orb-neon)"/>
+
+      <!-- Soft glossy inner bubble ring around (36.5, 29.0) -->
+      <circle cx="36.5" cy="29.0" r="6.4" fill="none" stroke="#f0ffca" stroke-width="2.0" opacity="0.58" filter="url(#sssa-glow-blur)"/>
+
+      <!-- Crisp bright top-dome specular crescent -->
+      <ellipse cx="34.8" cy="7.8" rx="11.4" ry="5.0" fill="#ffffff" opacity="0.82"/>
+      <path d="M22.4,10.8 C25.2,4.8 30.8,3.2 35.4,3.3 C40.4,3.4 45.2,5.6 47.2,10.8 C43.6,8.2 39.2,7.0 34.8,7.0 C30.2,7.0 25.8,8.2 22.4,10.8 Z" fill="#ffffff" opacity="0.84"/>
+
+      <!-- Left bright rim highlight -->
+      <path d="M17.2,21.5 C16.8,15.5 19.6,10.2 23.8,7.2 C21.2,11.2 20.0,16.2 20.6,21.8 Z" fill="#d2fcb8" opacity="0.72"/>
+
+      <!-- Bottom-center pale-mint bounce reflection -->
+      <ellipse cx="36.0" cy="37.2" rx="12.2" ry="4.8" fill="url(#sssa-orb-bot)"/>
+    </g>
+
+    <circle cx="35.0" cy="21.8" r="19.2" fill="none" stroke="#1ea408" stroke-width="0.55" opacity="0.65"/>
+    <circle cx="35.0" cy="21.8" r="18.7" fill="none" stroke="#d4fac6" stroke-width="0.6" opacity="0.55"/>
+  </g>
+</svg>

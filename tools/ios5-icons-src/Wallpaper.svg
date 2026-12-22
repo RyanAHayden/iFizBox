@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="swlp-card" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#fdfdfe"/>
+      <stop offset="68%" stop-color="#f3f4f6"/>
+      <stop offset="100%" stop-color="#e5e6ea"/>
+    </linearGradient>
+    <linearGradient id="swlp-sw-hi" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.06"/>
+    </linearGradient>
+    <clipPath id="swlp-back-clip">
+      <rect x="-21.7" y="-22.75" width="43.4" height="45.5" rx="1.2" transform="translate(39.4, 27.9) rotate(-4.4)"/>
+    </clipPath>
+    <filter id="swlp-sh" x="-12%" y="-12%" width="128%" height="128%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.0"/>
+      <feOffset dx="0.8" dy="0.8"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.26"/></feComponentTransfer>
+      <feMerge><feMergeNode/></feMerge>
+    </filter>
+    <!-- Exact 43.4 x 45.5 swatch card -->
+    <g id="swlp-sheet">
+      <rect x="-21.7" y="-22.75" width="43.4" height="45.5" rx="1.2" fill="url(#swlp-card)" stroke="#d6d8dc" stroke-width="0.5"/>
+      <!-- Row 1 -->
+      <rect x="-19.1" y="-19.9" width="11.2" height="11.6" rx="1.5" fill="#facd6c"/>
+      <rect x="-5.6" y="-19.9" width="11.2" height="11.6" rx="1.5" fill="#fa6b6c"/>
+      <rect x="7.9" y="-19.9" width="11.2" height="11.6" rx="1.5" fill="#bfc6ff"/>
+      <!-- Row 2 -->
+      <rect x="-19.1" y="-5.8" width="11.2" height="11.6" rx="1.5" fill="#848cdd"/>
+      <rect x="-5.6" y="-5.8" width="11.2" height="11.6" rx="1.5" fill="#94d490"/>
+      <rect x="7.9" y="-5.8" width="11.2" height="11.6" rx="1.5" fill="#fac1ff"/>
+      <!-- Row 3 -->
+      <rect x="-19.1" y="8.3" width="11.2" height="11.6" rx="1.5" fill="#fbacf2"/>
+      <rect x="-5.6" y="8.3" width="11.2" height="11.6" rx="1.5" fill="#f491c3"/>
+      <rect x="7.9" y="8.3" width="11.2" height="11.6" rx="1.5" fill="#ffe873"/>
+      <rect x="-19.1" y="-19.9" width="38.2" height="39.8" rx="1.5" fill="url(#swlp-sw-hi)"/>
+    </g>
+  </defs>
+
+  <!-- Back swatch card -->
+  <g transform="translate(39.4, 27.9) rotate(-4.4)">
+    <use href="#swlp-sheet"/>
+  </g>
+
+  <!-- Shadow cast by front card onto back card -->
+  <g clip-path="url(#swlp-back-clip)">
+    <rect x="-21.7" y="-22.75" width="43.4" height="45.5" rx="1.2" fill="#000000" filter="url(#swlp-sh)" transform="translate(30.4, 33.0) rotate(-30.8)"/>
+  </g>
+
+  <!-- Front swatch card -->
+  <g transform="translate(30.4, 33.0) rotate(-30.8)">
+    <use href="#swlp-sheet"/>
+  </g>
+</svg>
