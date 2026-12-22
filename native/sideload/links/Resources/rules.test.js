@@ -29,7 +29,10 @@ test("X, Instagram, Reddit, Spotify, TikTok", () => {
   assert.equal(to("https://twitter.com/jack", map), "twitter://user?screen_name=jack");
   assert.equal(to("https://x.com/home", map), "twitter://");
   assert.equal(to("https://www.instagram.com/natgeo/", map), "instagram://user?username=natgeo");
-  assert.equal(to("https://www.instagram.com/p/ABC123/", map), "instagram://www.instagram.com/p/ABC123/");
+  assert.equal(to("https://www.instagram.com/p/CuE2WNQs6vH/", map), "instagram://media?id=3135870261135649735");
+  assert.equal(to("https://www.instagram.com/reel/CuE2WNQs6vH/?igsh=x", map), "instagram://media?id=3135870261135649735");
+  assert.equal(to("https://www.instagram.com/tv/CuE2WNQs6vH", map), "instagram://media?id=3135870261135649735");
+  assert.equal(to("https://www.instagram.com/explore/tags/cats/", map), "instagram://www.instagram.com/explore/tags/cats/");
   assert.equal(to("https://www.reddit.com/r/jailbreak/comments/x/y/", map), "reddit:///r/jailbreak/comments/x/y/");
   assert.equal(to("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=1", map), "spotify:track:4uLU6hMCjMI75M1A2tKUQC");
   assert.equal(to("https://www.tiktok.com/@a/video/7212345678901234567", map), "snssdk1233://aweme/detail/7212345678901234567");

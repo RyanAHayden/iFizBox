@@ -9,7 +9,16 @@
     return domain === host;
   };
 
-  const ytID = /^[A-Za-z0-9_-]{6,20}$/;
+  // An Instagram post code (base 64, A-Z a-z 0-9 - _) as its decimal media ID; null when it is too long to be one.
+  const igAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const igMediaID = (code) => {
+    if (code.length > 11) return null;
+    let n = 0n;
+    for (const c of code) n = n * 64n + BigInt(igAlphabet.indexOf(c));
+    return n.toString();
+  };
+
+  const ytID =/^[A-Za-z0-9_-]{6,20}$/;
   // host family -> (url, schemes) => link or undefined (undefined: use the generic form)
   const known = [
     { hosts: ["youtube.com", "youtu.be"], rule: (u, has) => {
@@ -38,6 +47,11 @@
       if (!has("instagram")) return undefined;
       const parts = u.pathname.split("/").filter(Boolean);
       if (parts.length === 1 && /^[\w.]{1,30}$/.test(parts[0])) return `instagram://user?username=${parts[0]}`;
+      // Posts, reels and IGTV: the code is the post's numeric ID in base 64; instagram://media?id= opens the post.
+      if (["p", "reel", "reels", "tv"].includes(parts[0]) && /^[A-Za-z0-9_-]{6,40}$/.test(parts[1] ?? "")) {
+        const id = igMediaID(parts[1]);
+        if (id) return `instagram://media?id=${id}`;
+      }
       return undefined;
     } },
     { hosts: ["reddit.com"], rule: (u, has) => (has("reddit") ? `reddit://${u.pathname}${u.search}` : undefined) },
