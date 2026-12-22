@@ -59,8 +59,8 @@ class Links(unittest.TestCase):
 
     def test_badges(self):
         """B697a: the map carries each app's display name and a small PNG data URL icon for the Open banner."""
-        mp = os.path.join(HERE, "App", "LinkMap.swift")
-        self.assertTrue(os.path.exists(mp), "App/LinkMap.swift missing")
+        mp = os.path.join(HERE, "App", "LinkBadge.swift")
+        self.assertTrue(os.path.exists(mp), "App/LinkBadge.swift missing")
         src = read(mp)
         for need in ('"name"', '"icon"', "data:image/png;base64,", "LinkBadge.json"):
             self.assertIn(need, src + read(HERE, "App", "LinksBridge.swift"))
