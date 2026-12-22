@@ -4,9 +4,15 @@ import Foundation
 import UIKit
 
 enum LinksSettings {
+    // B702: iOS 18+ moved Safari under Settings > Apps, where "SAFARI" only reaches the Apps list; its bundle ID reaches Safari's page.
+    // iOS 15-17 keep the old root pane.
+    static func safariSettingsURL(major: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion) -> String {
+        major >= 18 ? "App-prefs:com.apple.mobilesafari&path=WEB_EXTENSIONS" : "App-prefs:SAFARI&path=WEB_EXTENSIONS"
+    }
+
     static func open(_ c: Bridge.Call) {
         // Safari > Extensions; iOS may refuse a third-party app's prefs: link, then the app's own page
-        guard let safari = URL(string: "App-prefs:SAFARI&path=WEB_EXTENSIONS") else { return }
+        guard let safari = URL(string: safariSettingsURL()) else { return }
         UIApplication.shared.open(safari, options: [:]) { ok in
             if ok { return c.reply(["opened": "safari"], nil) }
             guard let app = URL(string: UIApplication.openSettingsURLString) else { return c.reply(nil, "no settings link") }
