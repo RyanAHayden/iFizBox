@@ -23,6 +23,7 @@ export const KEYS = Object.freeze({
   appHolds: "ifizbox.appHolds",
   autoMarked: "ifizbox.autoMarked",
   blockedPackages: "ifizbox.blockedPackages",
+  linksAsked: "ifizbox.linksAsked", // F603: bundle IDs already asked about Open Links
   blockHolds: "ifizbox.blockHolds",
   hiddenAuthors: "ifizbox.hiddenAuthors",
   hiddenSections: "ifizbox.hiddenSections",
