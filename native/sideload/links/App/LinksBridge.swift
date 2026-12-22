@@ -34,7 +34,7 @@ enum LinksBridge {
         refresh()
         b.on("links.status") { c in
             queue.async {
-                var out: [String: Any] = ["available": available, "apps": available ? LinkMap.status(current()) : [:]]
+                var out: [String: Any] = ["available": available, "apps": available ? LinkMap.status(current()) : [:], "banner": LinksMapFile.bannerOn]
                 if let t = UserDefaults(suiteName: group)?.object(forKey: seenKey) as? Double {
                     out["seen"] = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: t))
                 }
@@ -42,6 +42,14 @@ enum LinksBridge {
             }
         }
         b.on("links.openSettings") { c in DispatchQueue.main.async { LinksSettings.open(c) } }
+        // F604: the Open banner on or off; linkmap.json is written again with it
+        b.on("links.setBanner") { c in
+            queue.async {
+                LinksMapFile.bannerOn = (c.params["on"] as? Bool) ?? true
+                write(current())
+                Apt.reply(c, ["banner": LinksMapFile.bannerOn], nil)
+            }
+        }
     }
 
     // linkmap.json written again, off the main thread (Sideload.saveRecords calls it)

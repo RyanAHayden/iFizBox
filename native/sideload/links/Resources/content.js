@@ -14,7 +14,7 @@
   try { if (sessionStorage.getItem(tried) === here) skipped = true; } catch { return; }
   try { if (document.referrer && new URL(document.referrer).hostname === location.hostname) skipped = true; } catch {}
   browser.runtime.sendMessage({ type: "map" }).then((map) => {
-    globalThis.ifizboxBanner.run(map, true);
+    if (map?.banner !== false) globalThis.ifizboxBanner.run(map, true); // F604: the app's switch turns the banner off
     if (skipped) return;
     const to = globalThis.ifizboxLinkTarget(here, map);
     if (!to) return;

@@ -55,3 +55,14 @@ test("a page no app claims: left alone (banner.js draws nothing for it)", async 
   const r = await visit(href);
   assert.equal(r.loc.href, href);
 });
+
+// F604: the app's Open banner switch (banner: false in the map) turns the banner off; the automatic open stays
+test("banner off in the map: no banner, the app still opens", async () => {
+  const saved = map.banner;
+  map.banner = false;
+  try {
+    const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    assert.equal(r.calls.length, 0);
+    assert.equal(r.loc.href, "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  } finally { if (saved === undefined) delete map.banner; else map.banner = saved; }
+});

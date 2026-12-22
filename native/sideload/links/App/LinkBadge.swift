@@ -10,7 +10,7 @@ enum LinkBadge {
     static let iconSize: CGFloat = 60
 
     // linkmap.json with {"name": ..., "icon": "data:image/png;base64,..."} added to each app that has them
-    static func json(_ map: [String: AppLinks], names: [String: String], icons: [String: Data]) -> Data {
+    static func json(_ map: [String: AppLinks], names: [String: String], icons: [String: Data], banner: Bool = true) -> Data {
         var apps = [String: [String: Any]]()
         for (id, l) in map {
             var a: [String: Any] = ["domains": l.domains, "schemes": l.schemes]
@@ -18,7 +18,9 @@ enum LinkBadge {
             if let png = icons[id], !png.isEmpty { a["icon"] = "data:image/png;base64," + png.base64EncodedString() }
             apps[id] = a
         }
-        return (try? JSONSerialization.data(withJSONObject: ["apps": apps], options: [.sortedKeys])) ?? LinkMap.json(map)
+        var top: [String: Any] = ["apps": apps]
+        if !banner { top["banner"] = false } // F604: absent means on
+        return (try? JSONSerialization.data(withJSONObject: top, options: [.sortedKeys])) ?? LinkMap.json(map)
     }
 
     // B703: the icon for `bundleID`'s banner, as ~60 px PNG: the one the signer kept from the app's own icon file, else the
