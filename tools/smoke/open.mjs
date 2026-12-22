@@ -30,7 +30,7 @@ import { join, normalize, extname, resolve, dirname, basename } from "node:path"
 const argv = process.argv.slice(2);
 const steps = [];
 const answers = {};
-let slowOn = false, iconsOff = false, realnet = false, ios = "18.1"; // --realnet: net.fetch of other origins really goes out (B653)
+let cpu = 1, slowOn = false, hangOn = false, iconsOff = false, realnet = false, ios = "18.1"; // --realnet: net.fetch of other origins really goes out (B653)
 const serve = []; // --serve FILE: the file at /fx/<its name>, "{{days:N}}" in it = N days ago (an ISO date)
 let route = null, out = "smoke-open.png", mode = "jailbreak", dir = "web/app";
 for (let i = 0; i < argv.length; i++) {
@@ -42,6 +42,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--eval-file") steps.push({ eval: readFileSync(argv[++i], "utf8") });
   else if (a === "--serve") serve.push(argv[++i]);
   else if (a === "--realnet") realnet = true;
+  else if (a === "--cpu") cpu = Number(argv[++i]); // the page's main thread this many times slower (a phone's pace)
   else if (a === "--ios") ios = argv[++i]; // the iOS version the page's user agent says, e.g. 27.0 (B653)
   else if (a === "--edge-back") steps.push({ edge: true });
   else if (["--tap", "--text", "--swipe", "--wait", "--shot", "--eval"].includes(a)) steps.push({ [a.slice(2)]: argv[++i] });
@@ -76,6 +77,9 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "image/png" }).end(await readFile(join(ROOT, "icons/icon-192.png")));
     return;
   }
+  // /hang/<name>: the same file as /fx/<name> until /hangon was asked, then no answer ever (a source that hangs)
+  if (url.pathname === "/hangon") { hangOn = true; res.writeHead(200).end("on"); return; }
+  if (url.pathname.startsWith("/hang/")) { if (hangOn) return; url.pathname = "/fx/" + url.pathname.slice(6); }
   if (url.pathname.startsWith("/slow/")) { if (slowOn) await new Promise((r) => setTimeout(r, 8000)); url.pathname = "/fx/" + url.pathname.slice(6); }
   const fx = url.pathname.startsWith("/fx/") && serve.find((f) => basename(f) === url.pathname.slice(4));
   if (fx) {
@@ -140,6 +144,7 @@ await send("Page.enable");
 await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
 await send("Emulation.setUserAgentOverride", { userAgent: `Mozilla/5.0 (iPhone; CPU iPhone OS ${Number(ios.split(".")[0]) >= 26 ? "18_6" : ios.replace(".", "_")} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${ios} Mobile/15E148 Safari/604.1`, platform: "iPhone" });
+if (cpu > 1) await send("Emulation.setCPUThrottlingRate", { rate: cpu });
 await send("Page.addScriptToEvaluateOnNewDocument", { source: BRIDGE });
 await send("Page.navigate", { url: base + route });
 

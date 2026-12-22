@@ -15,10 +15,11 @@ const index = createAppIndex(); // one per page load: icon failures (B648) and a
 globalThis.addEventListener?.("online", () => index.clearFailed()); // B648: the network is back: retry at once
 export const appIndex = () => index;
 
-async function catalogPkgs(id) {
-  const first = await catalog.package(id, ALL);
+// `from`: catalog (waits for a load under way) or catalog.partial (B694: what the worker has now).
+export async function catalogPkgs(id, from = catalog) {
+  const first = await from.package(id, ALL);
   if (!first?.stanza) return [];
-  const others = await Promise.all((first.others ?? []).filter((o) => o.key !== first.key).map((o) => catalog.package(id, o.key).catch(() => null)));
+  const others = await Promise.all((first.others ?? []).filter((o) => o.key !== first.key).map((o) => from.package(id, o.key).catch(() => null)));
   return [first, ...others.filter((p) => p?.stanza)];
 }
 

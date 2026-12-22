@@ -26,7 +26,7 @@ import { ALL, freshLists } from "./core/catalog.js";
 import { openSeenStore, recordRefresh, dayGroups, ownPicks } from "./core/changes.js";
 import { withEntries } from "./core/altstore.js";
 import { looksLikeStatus, apps } from "./core/installed.js";
-import { isAltKey } from "./core/altstore.js";
+import { isAltKey, takeRefreshedText } from "./core/altstore.js";
 import { allSaved } from "./core/ipainfo.js";
 import { hiddenAltApps } from "./core/appoffer.js";
 import { detectMode } from "./core/settings.js";
@@ -118,6 +118,8 @@ async function recordSeen(now) {
 
 // F9: an AltStore source's JSON, cached like a Packages text (reused while newer than the source's refresh).
 async function altText(source) {
+  const fresh = takeRefreshedText(source.uri); // B694: the refresh just read it
+  if (fresh != null) return fresh;
   const db = await indexCache();
   const cacheKey = `altstore:${source.uri}`;
   try {

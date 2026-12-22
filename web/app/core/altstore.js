@@ -174,6 +174,17 @@ const unreadable = (format, input) => {
   } catch { return null; }
 };
 
+// B694: the JSON a refresh just read, by URL, for the catalog's load right after it (catalog.js altText), which fetched
+// it a second time: a big source (fastsign.dev's is 24 MB) held "Loading Data" for a whole second download. Taken once.
+const refreshed = new Map(); // uri -> { text, at }
+const REFRESHED_MS = 10 * 60 * 1000;
+export function takeRefreshedText(uri, now = Date.now()) {
+  const hit = refreshed.get(uri);
+  refreshed.delete(uri);
+  for (const [u, v] of refreshed) if (now - v.at > REFRESHED_MS) refreshed.delete(u); // never asked for: not kept
+  return hit && now - hit.at <= REFRESHED_MS ? hit.text : null;
+}
+
 export async function refreshAltSource(backend, source) {
   try {
     const text = await backend.text(source.uri);
@@ -182,6 +193,7 @@ export async function refreshAltSource(backend, source) {
     if (reason) return { updated: Date.now(), error: null, count: null, unsupported: reason };
     const parsed = parseSource(source.format, text);
     const { key, kind, uri, ...fields } = altRecord(source.uri, parsed);
+    if (typeof text === "string") refreshed.set(source.uri, { text, at: Date.now() });
     if (source.format) fields.format = source.format;
     // A source that was unsupported and now reads (GBox dropped the encryption) loses the mark.
     if (source.unsupported) fields.unsupported = null;
