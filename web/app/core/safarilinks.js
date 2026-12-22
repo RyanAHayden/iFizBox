@@ -18,3 +18,17 @@ export async function linksStatus(native) {
 }
 
 export const openLinkSettings = (native) => native.call("links.openSettings");
+
+// F602: the Set Up page. iOS doesn't say whether a Safari extension is on, so the one proof is that Safari asked for the
+// map (links.status's `seen`): the first two steps are done together, like This iPhone's Allow step.
+export const LINKS_TITLE = "Open Links in Apps";
+export const LINKS_SETUP_FOOTER = "Once is enough. Safari asks the extension each time you open a link.";
+export const LINKS_ON_FOOTER = "It's on. Links to your re-signed apps open in them.";
+export const linksOn = (st) => Boolean(st?.available && st.seen);
+export function linksSteps(st) {
+  const done = linksOn(st);
+  return [
+    { key: "turnOn", label: "1. Turn On in Safari", subtitle: "Settings > Apps > Safari > Extensions", done, next: !done },
+    { key: "allow", label: "2. Allow on Every Website", subtitle: "Choose Allow, so it sees the links you open", done, next: !done },
+  ];
+}

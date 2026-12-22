@@ -9,6 +9,8 @@ import { detectMode } from "../core/settings.js";
 import { nativeBridge, hasNativeCall } from "../native.js";
 import { slideChange } from "../nav/slide.js";
 import { NAME } from "../brand.js";
+import { linksOn } from "../core/safarilinks.js";
+import { linksRoute } from "./safarilinks.js";
 
 // The group for the app's first known bundle ID in links.status's answer, or null (not available, or not an app it knows).
 export function openLinksSection(ids, status, native) {
@@ -17,7 +19,8 @@ export function openLinksSection(ids, status, native) {
   if (!domains) return null;
   return {
     header: "Open Links in This App",
-    rows: [{ label: "Turn On in Safari", onClick: () => native.call("links.openSettings").catch(() => {}) }],
+    // F602: the Set Up page (Settings > Installation & Signing) has the steps; this row opens it
+    rows: [{ label: "Set Up Safari Extension", detail: linksOn(status) ? "On" : "Off", href: linksRoute() }],
     footer: `Turn on the ${NAME} extension in Safari's settings, and ${domains[0]} links open here.`,
   };
 }
