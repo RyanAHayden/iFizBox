@@ -40,6 +40,8 @@ final class IPASigner {
     static var extensionProfile: ((String, Profile, Data) -> Profile?)?
     // F600a: once an app is signed, its bundle ID as signed and the original's links (LinksBridge keeps them).
     static var signedLinks: ((String, AppLinks) -> Void)?
+    // B703: and its icon file (a PNG, maybe Apple's CgBI form), for the Open banner (LinkBadge keeps it).
+    static var signedIcon: ((String, Data) -> Void)?
     let identity: SigningIdentity
     var time = Date()
     var maxMachO: UInt64 = 1 << 31   // a single binary held in memory while it's signed
@@ -528,7 +530,12 @@ final class IPASigner {
             if stop() { throw SignJob.cancelledError }
         }
         out.close()
-        if oldID != SignOptions.selfBundleID { IPASigner.signedLinks?(newID, links) } // F600a
+        if oldID != SignOptions.selfBundleID {
+            IPASigner.signedLinks?(newID, links) // F600a
+            // B703: the app's own icon file, kept for the Open banner (UIKit has no icon to give for another app)
+            let iconFile = Inspect.icon(main.plist, appDir: appDir, names: Set(files.keys))
+            if let path = iconFile, let png = try? contents(path, files, zip), png.count <= 4 << 20 { IPASigner.signedIcon?(newID, png) }
+        }
         return SignedApp(bundleID: newID, originalBundleID: oldID,
                          name: main.plist["CFBundleDisplayName"] as? String ?? main.plist["CFBundleName"] as? String ?? "",
                          version: main.plist["CFBundleShortVersionString"] as? String ?? main.plist["CFBundleVersion"] as? String ?? "",
