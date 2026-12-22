@@ -87,5 +87,40 @@
     if (document.body) go(); else document.addEventListener("DOMContentLoaded", go, { once: true });
   }
 
-  root.ifizboxBanner = { plan, show, run };
+  // B711: the first automatic open per app asks first, in an iOS 6 style alert: Open / Stay in Safari. `m` is the
+  // rules.js match; answer("open" | "stay") is called once, and the alert goes.
+  const askCss = `
+    :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center;
+      justify-content: center; background: rgba(0,0,0,.4); font: 13px/1.25 Helvetica, -apple-system, sans-serif; }
+    .a { width: 270px; border-radius: 10px; overflow: hidden; color: #fff; text-align: center;
+      background: linear-gradient(#5a6b8c, #2b3a5c); border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,.7); }
+    .a h1 { margin: 0; padding: 16px 12px 4px; font-size: 18px; text-shadow: 0 -1px 0 rgba(0,0,0,.6); }
+    .a p { margin: 0; padding: 0 12px 16px; }
+    .r { display: flex; gap: 8px; padding: 0 10px 10px; }
+    .r button { all: unset; flex: 1; box-sizing: border-box; height: 42px; line-height: 42px; border-radius: 8px;
+      font-size: 17px; font-weight: bold; background: linear-gradient(#fdfdfd, #bcc0c8); color: #000; cursor: pointer; }
+    .r .go { background: linear-gradient(#6a8fd8, #1f4ea0); color: #fff; }`;
+  function ask(m, answer) {
+    let host = null;
+    const done = (v) => { host?.remove(); answer(v); };
+    const go = () => {
+      const name = typeof m.app?.name === "string" && m.app.name ? m.app.name : "the app";
+      host = document.createElement("ifizbox-open-ask");
+      const sh = host.attachShadow({ mode: "closed" });
+      const st = document.createElement("style"); st.textContent = askCss;
+      const a = document.createElement("div"); a.className = "a";
+      const h = document.createElement("h1"); h.textContent = "Open in \u201c" + name + "\u201d?";
+      const p = document.createElement("p"); p.textContent = "Your choice is remembered for this app.";
+      const r = document.createElement("div"); r.className = "r";
+      const stay = document.createElement("button"); stay.textContent = "Stay in Safari";
+      const open = document.createElement("button"); open.className = "go"; open.textContent = "Open";
+      stay.addEventListener("click", () => done("stay"));
+      open.addEventListener("click", () => done("open"));
+      r.append(stay, open); a.append(h, p, r); sh.append(st, a);
+      document.documentElement.append(host);
+    };
+    if (document.body) go(); else document.addEventListener("DOMContentLoaded", go, { once: true });
+  }
+
+  root.ifizboxBanner = { plan, show, run, ask };
 })(globalThis);

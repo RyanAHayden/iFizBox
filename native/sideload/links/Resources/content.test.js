@@ -11,34 +11,76 @@ const src = (f) => fs.readFileSync(new URL(f, here), "utf8");
 const map = { apps: { "com.google.ios.youtube": { domains: ["www.youtube.com", "m.youtube.com"], schemes: ["youtube"] } } };
 
 // Runs rules.js and content.js on `href`; returns {calls: the banner.run calls, loc}.
-async function visit(href, { referrer = "", store = {} } = {}) {
+async function visit(href, { referrer = "", store = {}, local = {} } = {}) {
   const calls = [];
+  const asks = [];
   const loc = { href, hostname: new URL(href).hostname };
   const sandbox = {
     URL, setTimeout,
     location: loc,
     document: { referrer },
     sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
-    browser: { runtime: { sendMessage: async () => map } },
+    browser: {
+      runtime: { sendMessage: async () => map },
+      storage: { local: {
+        get: async (k) => (k in local ? { [k]: local[k] } : {}),
+        set: async (o) => { Object.assign(local, o); },
+      } },
+    },
   };
   sandbox.window = sandbox; sandbox.top = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(src("rules.js"), sandbox);
-  sandbox.ifizboxBanner = { run: (...a) => calls.push(a) };
+  sandbox.ifizboxBanner = { run: (...a) => calls.push(a), ask: (p, answer) => asks.push({ p, answer }) };
   vm.runInContext(src("content.js"), sandbox);
   await new Promise((r) => setTimeout(r, 20));
-  return { calls, loc };
+  return { calls, loc, asks, local };
 }
 
-test("first visit to a mapped page: the app opens and the banner is drawn for the way back", async () => {
+const YT = "com.google.ios.youtube";
+const key = "ifizbox.links.answer." + YT;
+
+// B711: the first automatic open per app asks first; the answer is kept per bundle ID
+test("first time for an app: asks, does not open", async () => {
   const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(r.loc.href, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(r.asks.length, 1);
+  assert.equal(r.asks[0].p.id, YT);
+  assert.equal(r.calls.length, 1);
+});
+
+test("asked, then Open: opens and remembers", async () => {
+  const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await r.asks[0].answer("open");
   assert.equal(r.loc.href, "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(r.local[key], "open");
+});
+
+test("asked, then Stay in Safari: stays and remembers", async () => {
+  const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await r.asks[0].answer("stay");
+  assert.equal(r.loc.href, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(r.local[key], "stay");
+});
+
+test("remembered Open: opens straight away, no ask", async () => {
+  const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ", { local: { [key]: "open" } });
+  assert.equal(r.loc.href, "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(r.asks.length, 0);
+  assert.equal(r.calls.length, 1);
+});
+
+test("remembered Stay: banner only, no open, no ask", async () => {
+  const href = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+  const r = await visit(href, { local: { [key]: "stay" } });
+  assert.equal(r.loc.href, href);
+  assert.equal(r.asks.length, 0);
   assert.equal(r.calls.length, 1);
 });
 
 test("a page the open already ran on: the banner, and no second open", async () => {
   const href = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-  const r = await visit(href, { store: { "ifizbox.links.tried": href } });
+  const r = await visit(href, { store: { "ifizbox.links.tried": href }, local: { [key]: "open" } });
   assert.equal(r.loc.href, href);
   assert.equal(r.calls.length, 1);
 });
@@ -61,7 +103,7 @@ test("banner off in the map: no banner, the app still opens", async () => {
   const saved = map.banner;
   map.banner = false;
   try {
-    const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    const r = await visit("https://www.youtube.com/watch?v=dQw4w9WgXcQ", { local: { [key]: "open" } });
     assert.equal(r.calls.length, 0);
     assert.equal(r.loc.href, "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ");
   } finally { if (saved === undefined) delete map.banner; else map.banner = saved; }

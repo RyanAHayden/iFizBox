@@ -16,9 +16,20 @@
   browser.runtime.sendMessage({ type: "map" }).then((map) => {
     if (map?.banner !== false) globalThis.ifizboxBanner.run(map, true); // F604: the app's switch turns the banner off
     if (skipped) return;
-    const to = globalThis.ifizboxLinkTarget(here, map);
-    if (!to) return;
-    try { sessionStorage.setItem(tried, here); } catch { return; }
-    location.href = to;
+    const m = globalThis.ifizboxLinkMatch(here, map);
+    if (!m) return;
+    // B711: the first automatic open per app asks (banner.js ask); the answer is kept per bundle ID
+    const key = "ifizbox.links.answer." + m.id;
+    const open = () => { try { sessionStorage.setItem(tried, here); } catch { return; } location.href = m.target; };
+    return browser.storage.local.get(key).then((s) => {
+      const a = s?.[key];
+      if (a === "open") return open();
+      if (a === "stay") return;
+      globalThis.ifizboxBanner.ask(m, (answer) => {
+        const set = browser.storage.local.set({ [key]: answer });
+        if (answer === "open") open();
+        return set;
+      });
+    });
   }).catch((e) => { try { sessionStorage.setItem("ifizbox.links.error", String(e?.message ?? e)); } catch {} });
 })();
