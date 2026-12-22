@@ -2,9 +2,10 @@
 // build only). Its bridge calls:
 //   links.status        {available, apps: {"<bundle id>": ["domain", ...]}, seen?}: available false in the jailbreak
 //                       app or a build without the extension; seen: when Safari last asked for the map (ISO 8601)
+//   links.setBanner     {on}: the Open banner on or off (links.status's banner, default true)
 //   links.openSettings  Settings, Safari's extensions page where iOS opens it, else the app's own: {opened: "safari"|"app"}
 
-const NONE = { available: false, apps: {} };
+const NONE = { available: false, apps: {}, banner: true };
 
 // The status, or NONE without a bridge or when the call fails.
 export async function linksStatus(native) {
@@ -24,6 +25,11 @@ export const openLinkSettings = (native) => native.call("links.openSettings");
 export const LINKS_TITLE = "Open Links in Apps";
 export const LINKS_SETUP_FOOTER = "Once is enough. Safari asks the extension each time you open a link.";
 export const LINKS_ON_FOOTER = "It's on. Links to your re-signed apps open in them.";
+// F604: the Open banner switch: its group, footer and bridge call (links.setBanner {on}); the banner is on by default
+export const BANNER_LABEL = "Open Banner";
+export const BANNER_FOOTER = "Adds an Open button to the site. Off, links still open the app on the first tap.";
+export const bannerOn = (st) => st?.banner !== false;
+export const setBanner = (native, on) => native.call("links.setBanner", { on: Boolean(on) });
 export const linksOn = (st) => Boolean(st?.available && st.seen);
 export function linksSteps(st) {
   const done = linksOn(st);

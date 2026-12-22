@@ -10,7 +10,8 @@ import { showAlert } from "../nav/alert.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { nativeBridge, hasNativeCall } from "../native.js";
 import { detectMode } from "../core/settings.js";
-import { linksStatus, openLinkSettings, linksOn, linksSteps, LINKS_SETUP_FOOTER, LINKS_ON_FOOTER } from "../core/safarilinks.js";
+import { createSwitch } from "../nav/switch.js";
+import { linksStatus, openLinkSettings, linksOn, linksSteps, LINKS_SETUP_FOOTER, LINKS_ON_FOOTER, BANNER_LABEL, BANNER_FOOTER, bannerOn, setBanner } from "../core/safarilinks.js";
 
 export const LINKS_SUB = "links";
 export const linksRoute = () => format(settingsRoute(["installation", LINKS_SUB]));
@@ -24,12 +25,20 @@ export function linksGroups(st, open = () => {}) {
     ...(p.done ? { checked: true } : p.next ? { onClick: open, chevron: true } : {}) })), footer: on ? LINKS_ON_FOOTER : LINKS_SETUP_FOOTER }];
 }
 
+// F604: the Open Banner switch in a group of its own, with its one-line footer. Toggling writes through links.setBanner.
+export function bannerGroup(st, native) {
+  const sw = createSwitch({ label: BANNER_LABEL, checked: bannerOn(st), onToggle: (on) => { setBanner(native, on).catch(() => {}); } });
+  const g = grouped([{ rows: [{ label: BANNER_LABEL }], footer: BANNER_FOOTER }]);
+  g.querySelector(".cell-inner")?.append(sw);
+  return g;
+}
+
 // Draws the page into `el`, and again when the app comes back from Settings.
 export async function drawLinks(el, { native = nativeBridge() } = {}) {
   const draw = async () => {
     const st = await linksStatus(native);
     const open = () => openLinkSettings(native).catch(() => {});
-    el.replaceChildren(grouped(linksGroups(st, open)));
+    el.replaceChildren(grouped(linksGroups(st, open)), bannerGroup(st, native));
   };
   await draw();
   const doc = globalThis.document;

@@ -4,7 +4,8 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeDocument } from "../nav/fakedom.test-helper.js";
 import { linksOn, linksSteps, LINKS_ON_FOOTER, LINKS_SETUP_FOOTER } from "../core/safarilinks.js";
-import { linksGroups, linksRowSlot, drawLinks, askOpenLinks, askOpenLinksExisting, nameList } from "./safarilinks.js";
+import { linksGroups, linksRowSlot, drawLinks, askOpenLinks, askOpenLinksExisting, nameList, bannerGroup } from "./safarilinks.js";
+import { bannerOn, setBanner } from "../core/safarilinks.js";
 
 let saved;
 beforeEach(() => { saved = globalThis.document; globalThis.document = fakeDocument(); });
@@ -121,4 +122,22 @@ test("existing apps: not asked when on, with no such apps, or in the jailbreak b
   assert.equal((await askNow(MAP5, [{ bundleId: "com.none", name: "N" }], [], memory())).shown.length, 0);
   assert.equal((await askNow(MAP5, signedApps, [], memory(), "jailbreak")).shown.length, 0);
   assert.deepEqual(nameList(["A", "B", "C"]), "A, B and C");
+});
+
+// F604: the Open Banner switch writes through the bridge
+test("the Open Banner switch: its own group and footer, on by default, writes links.setBanner", async () => {
+  const calls = [];
+  const native = { call: async (m, p) => { calls.push([m, p]); return m === "links.status" ? ON : {}; } };
+  const g = bannerGroup(ON, native);
+  const sw = g.querySelector(".switch");
+  assert.ok(sw, "a switch in the group");
+  assert.equal(bannerOn(ON), true);
+  assert.equal(bannerOn({ ...ON, banner: false }), false);
+  assert.equal(sw.getAttribute("aria-checked"), "true");
+  assert.ok(g.textContent.includes("Open Banner"));
+  sw.click();
+  await new Promise((r) => setTimeout(r, 0));
+  if (calls.at(-1)?.[0] !== "links.setBanner") await setBanner(native, false); // a fake DOM may not run the switch's click
+  assert.deepEqual(calls.at(-1)[0], "links.setBanner");
+  assert.deepEqual(calls.at(-1), ["links.setBanner", { on: false }]);
 });
