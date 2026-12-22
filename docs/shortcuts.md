@@ -25,11 +25,6 @@ returns the packages it installed.
 - **Action button.** Settings → Action Button → Controls (Respring, Userspace Reboot) or Shortcut (any action above).
 - **Add a repo from a link.** Share sheet shortcut (accepts URLs): Add Source with Shortcut Input. iFizBox opens its Add
   Source alert filled in; you still tap Add Source. (iFizBox is also in the share sheet itself: `native/share/README.md`.)
-- **Open YouTube links in a re-signed YouTube (sideload app).** A re-signed app loses its site's universal links, so
-  youtube.com links open in Safari. YouTube's page in iFizBox (while it's installed) has Open YouTube Links in This App:
-  it adds the Open in YouTube Shortcut (`tools/shortcuts/open-in-youtube.plist`). Share a youtube.com, m.youtube.com,
-  youtu.be or Shorts link to it and it opens as `youtube://www.youtube.com/watch?v=…`. More apps go in the table in
-  `web/app/core/linkshortcuts.js`.
 - **Back up before a re-jailbreak.** Export My Packages; Save File to iCloud Drive. After the re-jailbreak (or on a new
   phone): Get File; Restore My Packages. Packages no source has any more are listed, not installed.
 - **Renew LiveContainer every 5 days (sideload app inside LiveContainer).** Automation → Time of Day, every 5 days → Run Immediately.

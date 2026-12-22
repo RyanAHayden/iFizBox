@@ -233,6 +233,7 @@ html[data-tabbar="float"] .tab[data-tab="search"] {
 .page-body.grouped { padding-bottom: calc(var(--tab-h) + 20px); } /* clear the fixed tab bar, then the table's own 20px; the last hint must scroll into view */
 .group { margin: var(--group-margin); }
 .group + .group { margin-top: var(--group-gap); }
+.group + .links-slot > .group, .links-slot + .group { margin-top: var(--group-gap); } /* the Open Links group's slot between groups */
 .group-header { margin: var(--group-head-margin); }
 .group:first-child > .group-header { margin-top: var(--group-first-head); }
 .group-footer { overflow-wrap: anywhere; margin: var(--group-foot-margin); } /* a long URL wraps instead of running off the screen */
