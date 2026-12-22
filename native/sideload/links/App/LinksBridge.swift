@@ -11,7 +11,9 @@ import Foundation
 import UIKit
 
 enum LinksBridge {
-    static let group = "group.com.ryha.ifizbox" // WidgetShare.group's, the extension's too
+    // B693: the brand's App Group, or the one the user's signer gave instead (LinkMap.group; the extension picks the same)
+    static let group = LinkMap.group(OwnKeychain.entitlement("com.apple.security.application-groups") as? [String] ?? [],
+                                     preferred: "group.com.ryha.ifizbox")
     static let seenKey = "ifizbox.links.seen"   // the extension's last request (seconds since 1970), App Group defaults
     static var keptURL: URL { SignStore.dir.appendingPathComponent("links.json") }
     private static let queue = DispatchQueue(label: "ifizbox.links")
@@ -57,11 +59,12 @@ enum LinksBridge {
     }
 
     // The installed apps' map; an app with nothing kept is read from its kept IPA once (an empty entry when there is none).
+    // B693: known apps (LinkMap.known) map without anything kept.
     private static func current(_ given: [String: AppLinks]? = nil) -> [String: AppLinks] {
         var k = given ?? kept()
-        let installed = Sideload.records().map(\.bundleID).filter { Workspace.isInstalled($0) != false }
+        let installed = Sideload.records().filter { Workspace.isInstalled($0.bundleID) != false }.map { (id: $0.bundleID, original: $0.originalBundleID) }
         var added = false
-        for id in installed where k[id] == nil {
+        for id in installed.map(\.id) where k[id] == nil {
             k[id] = OriginalIPA.url(id).flatMap { FileManager.default.fileExists(atPath: $0.path) ? try? Inspect.ipa($0).links : nil } ?? AppLinks()
             added = true
         }

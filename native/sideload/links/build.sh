@@ -25,7 +25,7 @@ if [ ! -f "$obj/$exe" ] || [ "$here/Extension/SafariWebExtensionHandler.swift" -
   # A Safari web extension starts in Foundation's NSExtensionMain, as Xcode links it.
   clang -target "$target" -isysroot "$SDK" -fuse-ld=lld --ld-path="$LLD" -fapplication-extension "$obj/$exe.o" \
     "$obj/availability.o" -L "$SDK/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -Wl,-dead_strip -Wl,-adhoc_codesign \
-    -Wl,-e,_NSExtensionMain -framework Foundation -o "$obj/$exe"
+    -Wl,-e,_NSExtensionMain -framework Foundation -framework Security -o "$obj/$exe"
 fi
 cp "$obj/$exe" "$appex/$exe"
 sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$BUILD/" -e "s/@MIN@/$min/" -e "s/\$(BRAND_NAME)/$BRAND_NAME/g" "$here/Info.plist" > "$appex/Info.plist"
