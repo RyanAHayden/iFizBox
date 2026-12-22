@@ -40,6 +40,7 @@ export const NOTICES = {
   "no-pairing": "Renew skipped: pair this iPhone in Settings first.",
   "no-route": "Renew skipped: finish setting up This iPhone in Installation & Signing first.",
   "no-session": `Renew needs your Free Apple ID signed in: sign in, then open the ${NAME} link again.`,
+  "no-profile": "Renew skipped: no fresh Free Apple ID profile could be made for this team. Check the Free Apple ID in Installation & Signing.",
   failed: `Renew didn't finish: open ${NAME} again to check.`,
 };
 
@@ -55,11 +56,14 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   if (!before) return say("no-host");
   const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
   // B665: no Free Apple ID session = no fresh profile handed in, and the shell would sign under the old one (the expiry stays)
-  if ((await hand(native)) === false) {
+  const handed = await hand(native);
+  if (handed === false) {
     say("no-session");
     try { await (openSignIn ?? (async () => (await import("./signing/freeappid.js")).openFreeGroup()))(); } catch { /* the notice stands */ }
     return "no-session";
   }
+  // B689: only true means a fresh profile went in (none pinned, another team, or a non-session error all stop too)
+  if (handed !== true) return say("no-profile");
   try { store()?.setItem(PENDING_KEY, JSON.stringify({ bundleId: before.bundleId, before: before.expires ?? "", at: Date.now() })); } catch { /* no storage */ }
   const h = hud("Renewing");
   // started, never awaited to its end: the host (and this guest) goes down with the install

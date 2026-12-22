@@ -177,7 +177,7 @@ export async function handFreeProfiles(native, { session = null } = {}) {
     s = await (session ?? liveSession)();
     if (!s) return false; // B665: no sign-in to get a fresh profile with
     const held = s && await pinnedProfile(native);
-    if (!held || s.teamId !== held.team) return;
+    if (!held || s.teamId !== held.team) return "no-profile"; // B689: not true, so a renewal does not sign under the old profile
     const apps = (await native.call("signing.installed", {}))?.apps ?? [];
     const { appIds } = await s.portal.listAppIds(held.team);
     for (const p of await otherProfiles({ portal: s.portal, teamId: held.team, appIds, apps })) {
@@ -186,6 +186,7 @@ export async function handFreeProfiles(native, { session = null } = {}) {
     return true;
   } catch (e) {
     if (e?.kind === "session") { s?.end?.(); return false; }
+    return "error";
   }
 }
 
