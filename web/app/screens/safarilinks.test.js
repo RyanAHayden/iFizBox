@@ -4,7 +4,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeDocument } from "../nav/fakedom.test-helper.js";
 import { linksOn, linksSteps, LINKS_ON_FOOTER, LINKS_SETUP_FOOTER } from "../core/safarilinks.js";
-import { linksGroups, linksRowSlot, drawLinks } from "./safarilinks.js";
+import { linksGroups, linksRowSlot, drawLinks, askOpenLinks } from "./safarilinks.js";
 
 let saved;
 beforeEach(() => { saved = globalThis.document; globalThis.document = fakeDocument(); });
@@ -46,4 +46,40 @@ test("the page draws from links.status", async () => {
   const el = document.createElement("div");
   await drawLinks(el, { native: bridge(ON) });
   assert.ok(el.children.length > 0);
+});
+
+// F603: the question after an install
+const MAP = { available: true, apps: { "com.x.app": ["x.com"], "com.y.app": [] } };
+const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+const rows = [{ id: "com.x.app", name: "X", state: "installed" }, { id: "com.y.app", name: "Y", state: "installed" }, { id: "com.z.app", name: "Z", state: "installed" }, { id: "com.x.app", name: "X", state: "failed" }];
+const ask = (st, answers, storage, mode = "sideload") => {
+  const shown = [], gone = [];
+  const alert = async (o) => { shown.push(o); return { index: answers.shift() ?? 0 }; };
+  return askOpenLinks(rows, { mode, native: bridge(st), storage, alert, open: (r) => gone.push(r) }).then((r) => ({ r, shown, gone }));
+};
+
+test("asks once for an app the extension can open, Set Up opens the page", async () => {
+  const storage = memory();
+  const a = await ask(MAP, [1], storage);
+  assert.deepEqual(a.r, ["com.x.app"]);
+  assert.equal(a.shown.length, 1);
+  assert.equal(a.shown[0].title, "Open X Links in X?");
+  assert.deepEqual(a.shown[0].buttons, ["Not Now", "Set Up"]);
+  assert.equal(a.shown[0].colors[1], "green");
+  assert.equal(a.gone.length, 1);
+  const b = await ask(MAP, [1], storage);
+  assert.deepEqual(b.r, []);
+});
+
+test("Not Now is remembered for that app", async () => {
+  const storage = memory();
+  const a = await ask(MAP, [0], storage);
+  assert.equal(a.gone.length, 0);
+  assert.deepEqual((await ask(MAP, [1], storage)).r, []);
+});
+
+test("not asked when the extension is on, absent, or in the jailbreak build", async () => {
+  assert.deepEqual((await ask({ ...MAP, seen: "2026-12-21T10:00:00Z" }, [], memory())).r, []);
+  assert.deepEqual((await ask({ available: false, apps: {} }, [], memory())).r, []);
+  assert.deepEqual((await ask(MAP, [], memory(), "jailbreak")).r, []);
 });

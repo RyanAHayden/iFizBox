@@ -31,6 +31,7 @@ import { el, barButton } from "../nav/ui.js";
 import { openProgress, openOn, rowBar } from "../nav/progress.js";
 import { showAlert } from "../nav/alert.js";
 import { runStrip } from "./runstrip.js";
+import { askLinksLater } from "./safarilinks-ask.js"; // F603
 import { classify, chooseFinish, selfLevels } from "../core/progress.js";
 import { runRows, neededBy, createInstallRun, rowStatus, summaryLine, runStatus, runPercent, ended } from "../core/installrun.js";
 import { MODES, runTitle, CONFFILE_TITLE, CONFFILE_BUTTONS, conffileMessage, conffileAnswer, conffileLine } from "../core/queue.js";
@@ -381,6 +382,7 @@ export async function runQueue({ jobs, plan }, deps) {
     if (!first) first = result;
     latest = result;
     onEnd(result);
+    if (apps) askLinksLater(apps.rows); // F603
     if (wasCancel) {
       // Cancel: back to Confirm with what finished cleared, and a footer that says so
       dropStrip();

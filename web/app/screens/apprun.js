@@ -42,6 +42,7 @@ import { el, barButton } from "../nav/ui.js";
 import { openProgress, openOn, rowBar, RETURN_LABEL, CLOSING_LABEL, WAITING_LABEL, UPDATING_TITLE, NOT_YET_TITLE, TRY_AGAIN_LABEL, CLOSE_GRACE, CLOSE_BY_HAND,
   RESTART_BY_HAND } from "../nav/progress.js";
 import { runStrip } from "./runstrip.js"; // F430
+import { askLinksLater } from "./safarilinks-ask.js"; // F603
 import { fitFileNames } from "../core/midtrunc.js";
 import { ipaStep } from "../core/ipainstall.js"; // B400
 import { appRows, createAppRun, rowStatus, helperRow, summaryLine, runStatus, runPercent, ended, isSelf, DIDNT_DOWNLOAD, barOf } from "../core/apprun.js";
@@ -568,6 +569,7 @@ export async function runAppRun(jobs, deps) {
     const result = { ok: !bad.length, stopped: wasCancel, rows, installed: installed.length };
     if (!first) first = result;
     latest = result;
+    askLinksLater(rows); // F603
     if (wasCancel) {
       // Cancel: back to the app Confirm with what finished cleared, and a footer that says so
       await page.close();

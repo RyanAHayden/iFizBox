@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { grouped, el } from "../nav/ui.js";
 import { format, settingsRoute } from "../router.js";
+import { go } from "../nav/go.js";
+import { showAlert } from "../nav/alert.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { nativeBridge, hasNativeCall } from "../native.js";
 import { detectMode } from "../core/settings.js";
@@ -35,6 +37,37 @@ export async function drawLinks(el, { native = nativeBridge() } = {}) {
     doc.addEventListener("visibilitychange", again);
     globalThis.addEventListener?.("focus", again);
   }
+}
+
+// F603: after an install, once per app: offers the Set Up page for an app whose site the extension can open in it (an
+// applinks domain in links.status's map) while Safari has never asked for the map. Nothing in the jailbreak build, without
+// the extension or when it's on. Every answer is remembered per app (storage key ifizbox.linksAsked, a list of bundle IDs),
+// so Not Now doesn't ask again; the Set Up page in Settings and on the app's page stay.
+export const LINKS_ASKED_KEY = "ifizbox.linksAsked";
+const askedList = (storage) => { try { const v = JSON.parse(storage?.getItem(LINKS_ASKED_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+export async function askOpenLinks(rows, { mode = detectMode(), native = nativeBridge(), storage = globalThis.localStorage, alert = showAlert,
+  open = go } = {}) {
+  if (mode !== "sideload" || !hasNativeCall(native)) return [];
+  const st = await linksStatus(native);
+  if (!st.available || linksOn(st)) return [];
+  const asked = new Set(askedList(storage));
+  const todo = [];
+  for (const r of rows ?? []) {
+    const id = r.bundleId ?? r.id;
+    if (r.state !== "installed" || r.mode === "remove" || !id || asked.has(id) || todo.some((t) => t.id === id)) continue;
+    if (Array.isArray(st.apps?.[id]) && st.apps[id].length) todo.push({ id, name: r.name || id });
+  }
+  const shown = [];
+  for (const { id, name } of todo) {
+    // the extension turns on while the alerts wait: the first answer of Set Up ends the asking
+    asked.add(id);
+    try { storage?.setItem(LINKS_ASKED_KEY, JSON.stringify([...asked])); } catch { /* no storage: asked again next time */ }
+    shown.push(id);
+    const { index } = await alert({ title: `Open ${name} Links in ${name}?`, message: "This needs a Safari extension. Set it up once, and links to the app's website open in the app.",
+      buttons: ["Not Now", "Set Up"], cancel: 0, colors: { 1: "green" } }); // green is the recommended button (bold in the shell's alert)
+    if (index === 1) { open(linksRoute()); break; }
+  }
+  return shown;
 }
 
 // The row under Installation & Signing: Open Links in Apps, its detail On / Off. Empty (no group) outside the sideload
