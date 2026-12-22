@@ -255,3 +255,23 @@ test("the .deb check: a real app tweak beside a framework of its own still goes 
   assert.equal(info.ok, true, info.why);
   assert.equal(info.library, false);
 });
+
+// B695: a UIKit/Foundation filter names no app; a dylib that uses SpringBoard classes is jailbreak-only.
+test("the .deb check: an any-app filter with SpringBoard classes in the dylib is system-only", () => {
+  const mk = (body) => inspectTweakDeb(deb([["./Library/MobileSubstrate/DynamicLibraries/P.dylib", body],
+    ["./Library/MobileSubstrate/DynamicLibraries/P.plist", xmlFilter(["com.apple.UIKit"])]]));
+  for (const body of ["\0SBIconController\0x", "\0CSCoverSheetViewController\0", "\0SBApplication\0"]) {
+    const sb = mk(body);
+    assert.equal(sb.ok, false, body);
+    assert.equal(sb.systemOnly, true);
+    assert.equal(sb.anyApp, false);
+    assert.match(sb.why, /SpringBoard/);
+  }
+  for (const body of ["\0UIView\0CSSearchableItem\0", "\0XSBIconView", "plain", "\0SBX\0"]) {
+    assert.equal(mk(body).anyApp, true, body);
+  }
+  // a filter that names SpringBoard along with UIKit and a real app is left alone
+  const both = inspectTweakDeb(deb([["./Library/MobileSubstrate/DynamicLibraries/P.dylib", "\0SBIconController\0"],
+    ["./Library/MobileSubstrate/DynamicLibraries/P.plist", xmlFilter(["com.apple.UIKit", "com.x.app"])]]));
+  assert.equal(both.ok, true);
+});

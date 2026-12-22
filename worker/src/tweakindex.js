@@ -26,6 +26,7 @@ import { repoLayout, resolveFilename } from "../../web/app/core/apt.js";
 import { inspectTweakDeb } from "../../web/app/core/tweaks.js";
 import { decompress, UnpackError } from "../../web/app/core/unpack.js";
 import { INDEX_PATH, sourceFromQuery, indexSource, indexTweaks, indexEntry, paidEntry, isPaidStanza } from "../../web/app/core/tweakindex.js";
+import { INSPECT_V } from "../../web/app/core/tweakfields.js";
 import { FILE_PATH, FILE_NAME, packIndexFile, parseIndexFile } from "../../web/app/core/tweakindexfile.js"; // F398
 import { blockedHost } from "./ssrf.js";
 
@@ -50,11 +51,20 @@ const SCHEMA = [
 ];
 const ready = new WeakMap();
 function schema(db) {
-  if (!ready.has(db)) ready.set(db, db.batch(SCHEMA.map((s) => db.prepare(s))).catch((e) => { ready.delete(db); throw e; }));
+  if (!ready.has(db)) ready.set(db, db.batch(SCHEMA.map((s) => db.prepare(s))).then(() => recheckOld(db)).catch((e) => { ready.delete(db); throw e; }));
   return ready.get(db);
 }
 
 const now = () => Math.floor(Date.now() / 1000);
+
+// B695: verdicts made under older rules (no "iv":N, in entry JSON) are checked again, once per Worker start.
+const rechecked = new WeakMap();
+function recheckOld(db) {
+  if (!rechecked.has(db)) rechecked.set(db, db.prepare(
+    "UPDATE tweak_entries SET entry = NULL, tries = 0 WHERE deb IS NOT NULL AND entry IS NOT NULL AND entry NOT LIKE ?")
+    .bind(`%"iv":${INSPECT_V},%`).run().catch((e) => { rechecked.delete(db); throw e; }));
+  return rechecked.get(db);
+}
 
 // A response's body, at most `max` bytes, or throws.
 async function readCapped(r, max) {

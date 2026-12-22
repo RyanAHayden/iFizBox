@@ -20,7 +20,7 @@ const SRC = { key: "repo-a", uri: "https://index-test.example/", dist: "./", com
 const entries = [
   { package: "com.i.yt", version: "1.0", ok: true, bundles: ["com.google.ios.youtube"], anyApp: false },
   { package: "com.i.sb", version: "2.0", ok: false, why: "It's for iOS itself", bundles: [], anyApp: false, systemOnly: true },
-  { package: "com.i.any", version: "1.1", ok: true, bundles: [], anyApp: true },
+  { iv: 3, package: "com.i.any", version: "1.1", ok: true, bundles: [], anyApp: true },
   { package: "com.i.ig", version: "3.0", ok: true, bundles: ["com.burbn.instagram"], paid: true, unverified: true },
 ];
 const rows = [
@@ -144,7 +144,7 @@ test("B391: with no verdict, free or paid, Add Tweaks lists what mentions the ap
 test("B391 tweaksKnown: the user's apps, the tweaks in them, and what this phone found to work", async () => {
   const s = storage();
   s.setItem("ifizbox.tweakInfo", JSON.stringify({
-    "com.k.bought@2": { v: 2, ok: true, bundles: [], anyApp: true }, "com.k.no@1": { v: 2, ok: false, why: "daemon" },
+    "com.k.bought@2": { v: 3, ok: true, bundles: [], anyApp: true }, "com.k.no@1": { v: 2, ok: false, why: "daemon" },
   }));
   const store = memStore();
   await saveTweaks("com.k.app", [{ name: "com.k.kept_1.0.deb", data: new Uint8Array([1]) }], { store });
