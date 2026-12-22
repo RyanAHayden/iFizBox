@@ -27,7 +27,7 @@
       font: 13px/1.25 -apple-system, "Helvetica Neue", sans-serif; }
     .x { all: unset; box-sizing: border-box; width: 28px; height: 28px; text-align: center; line-height: 26px;
       font-size: 22px; color: #8e8e93; cursor: pointer; }
-    .icon { width: 40px; height: 40px; border-radius: 9px; background: #d1d1d6 center/cover; flex: none; }
+    .icon { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; flex: none; }
     .t { flex: 1; min-width: 0; } .t b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .t span { color: #8e8e93; }
     .open { all: unset; box-sizing: border-box; padding: 5px 14px; border-radius: 14px; background: #007aff; color: #fff;
@@ -41,14 +41,18 @@
     const st = doc.createElement("style"); st.textContent = css;
     const bar = doc.createElement("div"); bar.className = "bar";
     const x = doc.createElement("button"); x.className = "x"; x.textContent = "\u00d7"; x.setAttribute("aria-label", "Close");
-    const ic = doc.createElement("div"); ic.className = "icon";
-    if (p.icon) ic.style.backgroundImage = `url("${p.icon}")`;
+    // B707: no icon, no placeholder: an <img> only when there is a picture, taken out again if it can't be drawn
+    let ic = null;
+    if (p.icon) {
+      ic = doc.createElement("img"); ic.className = "icon"; ic.setAttribute("alt", ""); ic.src = p.icon;
+      ic.addEventListener("error", () => ic.remove());
+    }
     const t = doc.createElement("div"); t.className = "t";
     const b = doc.createElement("b"); b.textContent = p.name;
     const sub = doc.createElement("span"); sub.textContent = "Open in the app";
     t.append(b, sub);
     const open = doc.createElement("button"); open.className = "open"; open.textContent = "Open";
-    bar.append(x, ic, t, open); sh.append(st, bar);
+    bar.append(...[x, ic, t, open].filter(Boolean)); sh.append(st, bar);
     open.addEventListener("click", () => { root.location.href = p.target; });
     const moved = [];
     const remove = () => {

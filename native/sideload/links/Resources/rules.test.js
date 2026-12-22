@@ -79,3 +79,31 @@ test("banner: not when the open ran, was closed, or the page is not mapped", () 
   assert.equal(plan("https://www.google.com/", map, { skipped: true }), null);
   assert.equal(plan("https://noscheme.dev/a", map, { skipped: true }), null);
 });
+
+// B707: with no icon the banner draws none (no grey square); a picture the page refuses is taken out again.
+function fakeDoc() {
+  const mk = (tag) => { const e = { tag, className: "", style: {}, children: [], listeners: {}, attrs: {},
+    append(...c) { this.children.push(...c); }, setAttribute(k, v) { this.attrs[k] = v; },
+    addEventListener(t, f) { this.listeners[t] = f; }, remove() {}, getBoundingClientRect() { return { height: 0 }; },
+    attachShadow() { const s = mk("shadow"); this.shadow = s; return s; } }; return e; };
+  const doc = mk("doc"); doc.documentElement = mk("html"); doc.documentElement.insertBefore = () => {};
+  doc.body = mk("body"); doc.querySelectorAll = () => [];
+  doc.createElement = (t) => { const e = mk(t); if (t === "ifizbox-open-banner") doc.lastHost = e; return e; };
+  return doc;
+}
+const find = (e, cls) => e.className === cls ? e : (e.children || []).map((c) => find(c, cls)).find(Boolean);
+
+test("banner: no icon element without an icon; an icon the page refuses is removed", () => {
+  const show = globalThis.ifizboxBanner.show;
+  const d1 = fakeDoc();
+  show(d1, { name: "A", icon: null, target: "a://" }, () => {});
+  assert.equal(find(find0(d1), "icon"), undefined);
+  const d2 = fakeDoc();
+  show(d2, { name: "A", icon: "data:image/png;base64,AA", target: "a://" }, () => {});
+  const ic = find(find0(d2), "icon");
+  assert.ok(ic);
+  let removed = false; ic.remove = () => { removed = true; };
+  ic.listeners.error();
+  assert.ok(removed);
+});
+function find0(doc) { return doc.lastHost.shadow; }
