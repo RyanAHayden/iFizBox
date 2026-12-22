@@ -1368,5 +1368,23 @@ test("F552: HostBundle finds the host's .app and writes its record") {
     check(!OriginalIPA.keeps(source: HostBundle.url, bundleID: id, originalBundleID: id, own: nil), "no IPA kept")
 }
 
+// F600a: the Safari extension's map: applinks: domains and URL schemes from the original app, installed apps only.
+test("F600a: LinkMap reads an app's links and maps the installed ones") {
+    let ents: [String: Any] = ["com.apple.developer.associated-domains": ["applinks:www.youtube.com", "webcredentials:youtube.com",
+                                                                       "applinks:youtu.be?mode=developer", "applinks:WWW.youtube.com"]]
+    let info: [String: Any] = ["CFBundleURLTypes": [["CFBundleURLSchemes": ["YouTube", "vnd.youtube"]],
+                                                    ["CFBundleURLSchemes": ["ifizbox-com.google.ios.youtube", "https"]]]]
+    let l = LinkMap.links(entitlements: ents, info: info)
+    check(l.domains == ["www.youtube.com", "youtu.be"], "domains: \(l.domains)")
+    check(l.schemes == ["youtube", "vnd.youtube"], "schemes: \(l.schemes)")
+    check(!LinkMap.links(entitlements: nil, info: info).usable, "no domains: not usable")
+    let m = LinkMap.map(installed: ["com.google.ios.youtube", "com.ryha.ifizbox", "gone"],
+                        kept: ["com.google.ios.youtube": l, "com.ryha.ifizbox": l], own: ["com.ryha.ifizbox"])
+    check(Array(m.keys) == ["com.google.ios.youtube"], "map: \(m.keys)")
+    check(LinkMap.status(m) == ["com.google.ios.youtube": ["www.youtube.com", "youtu.be"]], "status")
+    let j = try JSONSerialization.jsonObject(with: LinkMap.json(m)) as? [String: Any]
+    check(((j?["apps"] as? [String: Any])?["com.google.ios.youtube"] as? [String: Any])?["schemes"] as? [String] == ["youtube", "vnd.youtube"], "json")
+}
+
 print(failures == 0 ? "all passed" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

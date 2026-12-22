@@ -28,6 +28,7 @@ struct AppDetails {
     let iconPath: String?              // the largest loose icon PNG in the app, if any (may be Apple's CgBI PNG)
     let size: UInt64                   // unpacked bytes
     var checksAppID = false            // B662b: its executable has Inspect.appIDCheckMarkers (it refuses another app's App ID)
+    var links = AppLinks()             // F600a: its applinks: domains and URL schemes (LinkMap)
 
     var json: [String: Any] {
         ["name": name, "bundleId": bundleID, "version": version, "minimumOS": minimumOS, "size": size,
@@ -103,7 +104,7 @@ enum Inspect {
                               name: p["CFBundleDisplayName"] as? String ?? p["CFBundleName"] as? String ?? String(rel[1].split(separator: ".")[0]),
                               point: point))
         }
-        return AppDetails(
+        var d = AppDetails(
             name: pl["CFBundleDisplayName"] as? String ?? pl["CFBundleName"] as? String ?? exe,
             bundleID: id,
             version: pl["CFBundleShortVersionString"] as? String ?? pl["CFBundleVersion"] as? String ?? "",
@@ -112,6 +113,8 @@ enum Inspect {
             extensions: exts.sorted { $0.path < $1.path },
             iconPath: icon(pl, appDir: appDir, names: Set(zip.entries.map(\.name))),
             size: zip.entries.reduce(0) { $0 + $1.size }, checksAppID: checks)
+        d.links = LinkMap.links(entitlements: ents, info: pl)
+        return d
     }
 
     // B662b: apps built on the "hotd0g" helper (Facet, Regitela and others: the Wallet folder "lease") talk to Siri

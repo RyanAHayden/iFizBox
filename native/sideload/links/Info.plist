@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- F600a: the Safari web extension (sideload build only; build.sh fills in the version, build and minimum iOS). Its
+     web half (manifest.json and the scripts) sits beside the executable, as Xcode copies a Safari extension's
+     resources. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key><string>$(BRAND_NAME)Links</string>
+	<key>CFBundleIdentifier</key><string>com.ryha.ifizbox.links</string>
+	<key>CFBundleName</key><string>$(BRAND_NAME)Links</string>
+	<key>CFBundleDisplayName</key><string>$(BRAND_NAME)</string>
+	<key>CFBundlePackageType</key><string>XPC!</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@BUILD@</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+	<key>DTPlatformName</key><string>iphoneos</string>
+	<key>MinimumOSVersion</key><string>@MIN@</string>
+	<key>UIDeviceFamily</key><array><integer>1</integer></array>
+	<key>NSExtension</key><dict>
+		<key>NSExtensionPointIdentifier</key><string>com.apple.Safari.web-extension</string>
+		<key>NSExtensionPrincipalClass</key><string>$(BRAND_NAME)Links.SafariWebExtensionHandler</string>
+	</dict>
+</dict>
+</plist>

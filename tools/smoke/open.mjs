@@ -16,7 +16,8 @@
 //   --mode             jailbreak (default: ifizboxNative, jailbreak rootless), sideload (mode "sideload", no
 //                      jailbreak), site (no bridge: the website)
 //
-// The fake bridge answers every native call null. GET /apple/status answers {"on": true} (as the Worker does with
+// The fake bridge answers every native call null but links.status and links.openSettings (in sideload mode: the
+// Safari extension on, with YouTube's domains; else unavailable) and net.fetch (below). GET /apple/status answers {"on": true} (as the Worker does with
 // its Apple relay on), so the free Apple ID pages are reachable; every other /apple/ and /api/ path answers 404.
 // Exit 0 done, 1 a step found nothing or the page threw, 2 Chromium didn't start. CHROMIUM=<path> picks the browser.
 import { spawn } from "node:child_process";
@@ -131,6 +132,8 @@ const ev = async (expr) => {
 const BRIDGE = mode === "site" ? `try { localStorage.setItem("ifizbox.firstVisit", "later"); } catch {}`
   : `window.ifizboxNative = { jailbreak: ${mode === "jailbreak" ? '"rootless"' : "null"}, mode: ${JSON.stringify(mode)}, call: async (m, p) => { const a = (${JSON.stringify(answers)})[m]; if (a !== undefined) return a;
     if (m === "net.fetch") { const own = new URL(p.url).origin === location.origin; if (!own && !${realnet}) return { status: 404, headers: {}, body: "" }; const r = await fetch(own ? p.url : "/__net?u=" + encodeURIComponent(p.url)); const b = new Uint8Array(await r.arrayBuffer()); let s = ""; for (const c of b) s += String.fromCharCode(c); return { status: r.status, headers: {}, body: btoa(s) }; }
+    if (m === "links.status") return ${mode === "sideload"} ? { available: true, apps: { "com.google.ios.youtube": ["www.youtube.com", "m.youtube.com", "youtube.com", "youtu.be"] }, seen: new Date().toISOString() } : { available: false, apps: {} };
+    if (m === "links.openSettings") return ${mode === "sideload"} ? { opened: "safari" } : null;
     return null; } };`;
 
 await send("Page.enable");

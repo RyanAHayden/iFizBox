@@ -38,6 +38,8 @@ final class IPASigner {
     // F463: under such a profile, the profile for an extension's own App ID (FreeAppID.extensionIDs; that ID, the app's
     // profile, the certificate DER), or nil, which leaves the extension out; nil closure: all are left out.
     static var extensionProfile: ((String, Profile, Data) -> Profile?)?
+    // F600a: once an app is signed, its bundle ID as signed and the original's links (LinksBridge keeps them).
+    static var signedLinks: ((String, AppLinks) -> Void)?
     let identity: SigningIdentity
     var time = Date()
     var maxMachO: UInt64 = 1 << 31   // a single binary held in memory while it's signed
@@ -354,10 +356,13 @@ final class IPASigner {
         let signedBefore = files[appDir + GroupFix.configPath] != nil // B413: before the fix goes in below
         // F515: the app's own keychain groups (LiveContainer's shared ones) move under the profile's team
         var ownKeychain: [String] = []
+        var original: [String: Any]? = nil // F600a: its applinks: domains too (LinkMap)
         if let exe = main.plist["CFBundleExecutable"] as? String, files[appDir + exe] != nil,
            let o = Inspect.entitlements(try contents(appDir + exe, files, zip)) {
             ownKeychain = (o["keychain-access-groups"] as? [Any] ?? []).compactMap { $0 as? String }
+            original = o
         }
+        let links = LinkMap.links(entitlements: original, info: main.plist)
         let appEnts = profile.entitlements(for: entID, keptID: keep ? newID : nil)
         log(Profile.keychainLine(appEnts))
         let keptOwn = profile.entitlements(for: entID, keptID: keep ? newID : nil, ownGroups: ownKeychain)["keychain-access-groups"] as? [String] ?? []
@@ -523,6 +528,7 @@ final class IPASigner {
             if stop() { throw SignJob.cancelledError }
         }
         out.close()
+        if oldID != SignOptions.selfBundleID { IPASigner.signedLinks?(newID, links) } // F600a
         return SignedApp(bundleID: newID, originalBundleID: oldID,
                          name: main.plist["CFBundleDisplayName"] as? String ?? main.plist["CFBundleName"] as? String ?? "",
                          version: main.plist["CFBundleShortVersionString"] as? String ?? main.plist["CFBundleVersion"] as? String ?? "",

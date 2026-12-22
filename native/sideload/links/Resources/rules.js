@@ -1,0 +1,87 @@
+// F600a: which app link a page's URL becomes, for content.js (and rules.test.js under node). `map` is linkmap.json:
+// {apps: {"<bundle id>": {domains: [...], schemes: [...]}}}. An app claims a host when one of its applinks: domains is
+// the host ("*.example.com" claims example.com and its subdomains). Known sites get their app's own link form; any
+// other page becomes scheme://host/path?query, a site's front page scheme:// alone. null: leave the page alone.
+// SPDX-License-Identifier: GPL-3.0-or-later
+(function (root) {
+  const claims = (domain, host) => {
+    if (domain.startsWith("*.")) { const base = domain.slice(2); return host === base || host.endsWith("." + base); }
+    return domain === host;
+  };
+
+  const ytID = /^[A-Za-z0-9_-]{6,20}$/;
+  // host family -> (url, schemes) => link or undefined (undefined: use the generic form)
+  const known = [
+    { hosts: ["youtube.com", "youtu.be"], rule: (u, has) => {
+      if (!has("youtube")) return undefined;
+      const parts = u.pathname.split("/").filter(Boolean);
+      let id = null;
+      if (u.hostname.endsWith("youtu.be")) id = parts[0];
+      else if (parts[0] === "watch") id = u.searchParams.get("v");
+      else if (["shorts", "live", "embed", "v"].includes(parts[0])) id = parts[1];
+      if (id && ytID.test(id)) {
+        const t = u.searchParams.get("t");
+        return `youtube://www.youtube.com/watch?v=${id}${t ? "&t=" + encodeURIComponent(t) : ""}`;
+      }
+      return `youtube://www.youtube.com${u.pathname}${u.search}`;
+    } },
+    { hosts: ["x.com", "twitter.com"], rule: (u, has) => {
+      if (!has("twitter")) return undefined;
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (parts[1] === "status" && /^\d+$/.test(parts[2] ?? "")) return `twitter://status?id=${parts[2]}`;
+      if (parts.length === 1 && /^\w{1,15}$/.test(parts[0]) && !["home", "explore", "search", "i"].includes(parts[0])) {
+        return `twitter://user?screen_name=${parts[0]}`;
+      }
+      return "twitter://";
+    } },
+    { hosts: ["instagram.com"], rule: (u, has) => {
+      if (!has("instagram")) return undefined;
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (parts.length === 1 && /^[\w.]{1,30}$/.test(parts[0])) return `instagram://user?username=${parts[0]}`;
+      return undefined;
+    } },
+    { hosts: ["reddit.com"], rule: (u, has) => (has("reddit") ? `reddit://${u.pathname}${u.search}` : undefined) },
+    { hosts: ["spotify.com"], rule: (u, has) => {
+      if (!has("spotify")) return undefined;
+      const parts = u.pathname.split("/").filter(Boolean).filter((p) => !/^intl-/.test(p));
+      if (["track", "album", "artist", "playlist", "show", "episode"].includes(parts[0]) && /^\w+$/.test(parts[1] ?? "")) {
+        return `spotify:${parts[0]}:${parts[1]}`;
+      }
+      return "spotify://";
+    } },
+    { hosts: ["tiktok.com"], rule: (u, has) => {
+      const m = u.pathname.match(/\/video\/(\d+)/);
+      if (m && has("snssdk1233")) return `snssdk1233://aweme/detail/${m[1]}`;
+      return undefined;
+    } },
+  ];
+
+  // The scheme for the generic form: one named like the site (youtube for youtube.com), else the first without a dot
+  // (com.googleusercontent.apps.… and other sign-in callbacks have dots), else none.
+  const pick = (schemes, host) => {
+    const labels = host.split(".");
+    return schemes.find((s) => labels.includes(s)) ?? schemes.find((s) => /^[a-z][a-z0-9+-]*$/.test(s)) ?? null;
+  };
+
+  function target(href, map) {
+    let u;
+    try { u = new URL(href); } catch { return null; }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.toLowerCase();
+    for (const app of Object.values(map?.apps ?? {})) {
+      const domains = app?.domains ?? [], schemes = app?.schemes ?? [];
+      if (!schemes.length || !domains.some((d) => claims(String(d).toLowerCase(), host))) continue;
+      const has = (s) => schemes.includes(s);
+      const family = known.find((k) => k.hosts.some((h) => host === h || host.endsWith("." + h)));
+      const special = family?.rule(u, has);
+      if (special) return special;
+      const s = pick(schemes, host);
+      if (!s) continue;
+      if (u.pathname === "/" && !u.search) return `${s}://`;
+      return `${s}://${host}${u.pathname}${u.search}`;
+    }
+    return null;
+  }
+
+  root.ifizboxLinkTarget = target;
+})(globalThis);

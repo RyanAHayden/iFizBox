@@ -80,7 +80,7 @@ sideload/idevice/build.sh # F15: build/idevice/{lib/libidevice_ffi.a,include}, o
   -emit-const-values-path "$out/$BRAND_NAME.swiftconstvalues" \
   -Xfrontend -const-gather-protocols-file -Xfrontend intents/protocols.json \
   -module-name "$BRAND_NAME" -c Sources/*.swift sign/*.swift intents/*.swift intents/App/*.swift share/*.swift share/App/*.swift \
-  sideload/idevice/*.swift sideload/vpn/App/*.swift -o "$out/$BRAND_NAME.o"
+  sideload/idevice/*.swift sideload/vpn/App/*.swift sideload/links/App/*.swift -o "$out/$BRAND_NAME.o"
 clang -target "$target" -isysroot "$sdk" -O2 -c Sources/availability.c -o "$out/availability.o"
 clang -target "$target" -isysroot "$sdk" -O2 -c Sources/mode.c -o "$out/mode.o"
 # The app's half of the root helper (ifizbox_helper_spawn), and the helper itself (N2's native/helper/).
@@ -183,6 +183,9 @@ bundle() {
   # F372: the built-in VPN's packet tunnel, the IPA's only (This iPhone installs; the jailbreak app has its helper)
   [ -z "$overlay" ] || SWIFTC=$swiftc SDK=$sdk RD=$rd LLD=$lld OUT=$out VERSION=$version BUILD=$build LDID=$ldid \
     RCODESIGN=$rcodesign sideload/vpn/build.sh "$app"
+  # F600a: the Safari extension that opens re-signed apps' site links in them, the IPA's only
+  [ -z "$overlay" ] || SWIFTC=$swiftc SDK=$sdk RD=$rd LLD=$lld OUT=$out VERSION=$version BUILD=$build LDID=$ldid \
+    RCODESIGN=$rcodesign sideload/links/build.sh "$app"
   [ -z "$overlay" ] || python3 mkipa.py plist "$app/Info.plist" "$overlay" "$app/Info.plist"
   printf 'APPL????' > "$app/PkgInfo"
 }

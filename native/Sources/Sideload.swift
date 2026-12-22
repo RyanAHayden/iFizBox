@@ -1494,6 +1494,7 @@ enum Sideload {
         // F343: an install's staged IPA replaces the kept one once its record is written; it goes with the record
         for bid in OriginalIPA.dropped(old: before, new: list) { OriginalIPA.remove(bid) }
         for r in list { if let s = r.sha256 { OriginalIPA.commit(r.bundleID, sha256: s) } }
+        LinksBridge.refresh() // F600a: the Safari extension's map follows the installed apps
     }
 
     // ---- F343: the IPA each app was signed from, kept for Re-sign (native/sign/OriginalIPA.swift)

@@ -9,6 +9,7 @@ The IPA is the same Swift shell as the .deb, without the root helper and with si
 signed (or unsigned past lld's ad hoc signature): the user signs it with their own tool (Feather, AltStore,
 SideStore, TrollStore), as with Feather's own IPA (docs/sideload.md, "What I2 needs").
 """
+import json
 import os
 import plistlib
 import struct
@@ -207,6 +208,7 @@ def check(path):
 
     problems += intents_problems(files)
     problems += vpn_problems(files)
+    problems += links_problems(files)
 
     if APP + "bridge.js" not in files:
         problems.append("bridge.js missing (ifizboxNative and the mode come from it)")
@@ -282,6 +284,37 @@ def vpn_problems(files):
             ents = {}
         if "packet-tunnel-provider" not in (ents.get(NE) or []):
             problems.append("%s lacks the %s packet-tunnel-provider entitlement" % (what, NE))
+    return problems
+
+
+# F600a: the Safari extension (native/sideload/links): a web extension whose manifest's scripts are all there, with the
+# App Group it reads linkmap.json from.
+LINKS = APP + "PlugIns/%sLinks.appex/" % NAME
+
+
+def links_problems(files):
+    exe, info, manifest = (files.get(LINKS + n) for n in (NAME + "Links", "Info.plist", "manifest.json"))
+    if not exe or not info or not manifest:
+        return ["no Safari extension (PlugIns/%sLinks.appex with its manifest.json)" % NAME]
+    problems = []
+    try:
+        point = plistlib.loads(info[1]).get("NSExtension", {}).get("NSExtensionPointIdentifier")
+        m = json.loads(manifest[1])
+    except (plistlib.InvalidFileException, ValueError) as e:
+        return ["the Safari extension: %s" % e]
+    if point != "com.apple.Safari.web-extension":
+        problems.append("the Safari extension is a %s, not a Safari web extension" % point)
+    scripts = [m.get("background", {}).get("service_worker")] + [j for c in m.get("content_scripts", []) for j in c.get("js", [])]
+    scripts += list(m.get("icons", {}).values())
+    for s in scripts:
+        if not s or LINKS + s not in files:
+            problems.append("the Safari extension's manifest names %s, which isn't in it" % s)
+    try:
+        ents = macho_entitlements(exe[1]) or {}
+    except (ValueError, struct.error):
+        ents = {}
+    if "group.com.ryha.ifizbox" not in (ents.get("com.apple.security.application-groups") or []):
+        problems.append("the Safari extension lacks its App Group")
     return problems
 
 

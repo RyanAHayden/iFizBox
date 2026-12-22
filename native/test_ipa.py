@@ -53,7 +53,29 @@ class Ipa(unittest.TestCase):
         self.write("PlugIns/iFizBoxWidget.appex/iFizBoxWidget", signed_macho({"get-task-allow": True}), 0o755)
         self.write("PlugIns/iFizBoxWidget.appex/Info.plist", plist())
         self.vpn()
+        self.links()
         self.ipa = os.path.join(self.tmp, "iFizBox.ipa")
+
+    def links(self, point="com.apple.Safari.web-extension", ents={"com.apple.security.application-groups": ["group.com.ryha.ifizbox"]}):
+        import json
+        d = "PlugIns/iFizBoxLinks.appex/"
+        self.write(d + "iFizBoxLinks", signed_macho(ents), 0o755)
+        self.write(d + "Info.plist", plistlib.dumps({"NSExtension": {"NSExtensionPointIdentifier": point}}))
+        self.write(d + "manifest.json", json.dumps({"background": {"service_worker": "background.js"},
+                                                    "content_scripts": [{"js": ["rules.js", "content.js"]}]}).encode())
+        for f in ("background.js", "rules.js", "content.js"):
+            self.write(d + f, b"x")
+
+    def test_links_extension_checked(self):
+        # F600a: the Safari extension, its manifest's scripts and its App Group
+        os.remove(os.path.join(self.app, "PlugIns/iFizBoxLinks.appex/content.js"))
+        self.assertTrue(any("names content.js" in p for p in self.problems()))
+        self.links(ents={"get-task-allow": True})
+        self.assertTrue(any("lacks its App Group" in p for p in self.problems()))
+        self.links(point="com.apple.share-services")
+        self.assertTrue(any("not a Safari web extension" in p for p in self.problems()))
+        shutil.rmtree(os.path.join(self.app, "PlugIns/iFizBoxLinks.appex"))
+        self.assertTrue(any("no Safari extension" in p for p in self.problems()))
 
     def vpn(self, ents=APP_ENTS, point="com.apple.networkextension.packet-tunnel"):
         self.write("PlugIns/iFizBoxVPN.appex/iFizBoxVPN", signed_macho(ents), 0o755)

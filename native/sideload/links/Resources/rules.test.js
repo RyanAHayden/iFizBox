@@ -1,0 +1,52 @@
+// F600a: rules.js, the page URL -> app link table (run by ../test_links.py).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import "./rules.js";
+
+const to = globalThis.ifizboxLinkTarget;
+const map = { apps: {
+  "com.google.ios.youtube": { domains: ["www.youtube.com", "m.youtube.com", "youtube.com", "youtu.be"], schemes: ["youtube", "vnd.youtube"] },
+  "com.atebits.Tweetie2": { domains: ["x.com", "twitter.com", "mobile.twitter.com"], schemes: ["twitter", "com.googleusercontent.apps.1"] },
+  "com.burbn.instagram": { domains: ["*.instagram.com"], schemes: ["fb124024574287414", "instagram"] },
+  "com.reddit.Reddit": { domains: ["www.reddit.com", "reddit.com"], schemes: ["reddit"] },
+  "com.spotify.client": { domains: ["open.spotify.com"], schemes: ["spotify"] },
+  "com.zhiliaoapp.musically": { domains: ["www.tiktok.com"], schemes: ["snssdk1233", "tiktok"] },
+  "dev.example.app": { domains: ["*.example.com"], schemes: ["com.example.auth", "example"] },
+  "dev.noscheme": { domains: ["noscheme.dev"], schemes: ["dev.noscheme.callback"] },
+} };
+
+test("YouTube: videos by ID, from every host", () => {
+  for (const u of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://m.youtube.com/watch?v=dQw4w9WgXcQ&feature=share",
+    "https://youtu.be/dQw4w9WgXcQ", "https://youtube.com/shorts/dQw4w9WgXcQ"]) {
+    assert.equal(to(u, map), "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ", u);
+  }
+  assert.equal(to("https://youtu.be/dQw4w9WgXcQ?t=42", map), "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42");
+  assert.equal(to("https://www.youtube.com/@channel", map), "youtube://www.youtube.com/@channel");
+});
+
+test("X, Instagram, Reddit, Spotify, TikTok", () => {
+  assert.equal(to("https://x.com/jack/status/20", map), "twitter://status?id=20");
+  assert.equal(to("https://twitter.com/jack", map), "twitter://user?screen_name=jack");
+  assert.equal(to("https://x.com/home", map), "twitter://");
+  assert.equal(to("https://www.instagram.com/natgeo/", map), "instagram://user?username=natgeo");
+  assert.equal(to("https://www.instagram.com/p/ABC123/", map), "instagram://www.instagram.com/p/ABC123/");
+  assert.equal(to("https://www.reddit.com/r/jailbreak/comments/x/y/", map), "reddit:///r/jailbreak/comments/x/y/");
+  assert.equal(to("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=1", map), "spotify:track:4uLU6hMCjMI75M1A2tKUQC");
+  assert.equal(to("https://www.tiktok.com/@a/video/7212345678901234567", map), "snssdk1233://aweme/detail/7212345678901234567");
+  assert.equal(to("https://www.tiktok.com/@a", map), "tiktok://www.tiktok.com/@a");
+});
+
+test("any other app: scheme://host/path?query, its front page scheme:// alone", () => {
+  assert.equal(to("https://shop.example.com/item/9?c=1", map), "example://shop.example.com/item/9?c=1");
+  assert.equal(to("https://example.com/", map), "example://");
+});
+
+test("left alone: hosts no app claims, apps without a usable scheme, other protocols", () => {
+  assert.equal(to("https://www.google.com/search?q=x", map), null);
+  assert.equal(to("https://notyoutube.com/watch?v=dQw4w9WgXcQ", map), null);
+  assert.equal(to("https://noscheme.dev/a", map), null);
+  assert.equal(to("ftp://youtube.com/x", map), null);
+  assert.equal(to("https://www.youtube.com/watch?v=1", { apps: {} }), null);
+  assert.equal(to("not a url", map), null);
+  assert.equal(to("https://youtu.be/x", null), null);
+});

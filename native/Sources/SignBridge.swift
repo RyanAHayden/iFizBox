@@ -72,6 +72,7 @@ enum SignBridge {
         IDeviceBridge.register(b) // F15: idevice.*, the "no server" install route (native/sideload/idevice/)
         KeptRoute.register(b) // route.keep / route.kept: Install Apps With, kept in the Keychain (native/sideload/idevice/)
         LocalVPNBridge.register(b) // vpn.*, the built-in VPN for that route (native/sideload/vpn/)
+        LinksBridge.register(b) // F600a: links.*, the Safari extension's map (native/sideload/links/)
     }
 
     static func status() -> [String: Any] {

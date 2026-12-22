@@ -29,7 +29,9 @@ Chromium didn't start.
 Opens the route at 390x844, 3x, with the fake bridge and does the steps in the order given: `--tap CSS` and `--text T`
 (real mouse events), `--swipe CSS[:left|:right]` (a touch drag across the element), `--edge-back`, `--wait MS`,
 `--shot FILE`, `--eval JS`, `--answer METHOD=JSON` (what the fake bridge answers for a native call, default null).
-`--mode` is `jailbreak` (default), `sideload` or `site`. `GET /apple/status` answers `{"on":true}`. The last shot is `--out`.
+`--mode` is `jailbreak` (default), `sideload` or `site`. `GET /apple/status` answers `{"on":true}`. In sideload mode
+`links.status` answers the Safari extension on with YouTube's domains (`{available: true, apps: {...}, seen}`) and
+`links.openSettings` `{opened: "safari"}`; in jailbreak mode `links.status` is `{available: false, apps: {}}`. The last shot is `--out`.
 Exit 1 if a step found nothing or the page threw.
 
 `--serve FILE` serves FILE at `/fx/<its name>`; `{{days:N}}` in it becomes the ISO date N days ago. `/slow/<name>`
