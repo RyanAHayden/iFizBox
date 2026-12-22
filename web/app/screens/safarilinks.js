@@ -26,9 +26,9 @@ export function linksGroups(st, open = () => {}) {
 }
 
 // F604: the Open Banner switch in a group of its own, with its one-line footer. Toggling writes through links.setBanner.
-export function bannerGroup(st, native) {
-  const sw = createSwitch({ label: BANNER_LABEL, checked: bannerOn(st), onToggle: (on) => { setBanner(native, on).catch(() => {}); } });
-  const g = grouped([{ rows: [{ label: BANNER_LABEL }], footer: BANNER_FOOTER }]);
+export function bannerGroup(st, native, { label = BANNER_LABEL, footer = BANNER_FOOTER } = {}) {
+  const sw = createSwitch({ label, checked: bannerOn(st), onToggle: (on) => { setBanner(native, on).catch(() => {}); } });
+  const g = grouped([{ rows: [{ label }], footer }]);
   g.querySelector(".cell-inner")?.append(sw);
   return g;
 }
@@ -115,16 +115,20 @@ export async function askOpenLinksExisting({ mode = detectMode(), native = nativ
 
 // The row under Installation & Signing: Open Links in Apps, its detail On / Off. Empty (no group) outside the sideload
 // app or without the extension. slot.refresh() reads again.
+// F609: with the extension, the Open banner switch sits in its own group right under it (same setting as the page's).
+export const SETTINGS_BANNER_LABEL = "Open in App Banners";
+export const SETTINGS_BANNER_FOOTER = "Off, no banner on any site; links still open the app on the first tap.";
 export function linksRowSlot({ mode = detectMode(), native = nativeBridge() } = {}) {
   const slot = el("div", "links-row-slot");
   let key = null;
   slot.refresh = async () => {
     if (mode !== "sideload" || !hasNativeCall(native)) return;
     const st = await linksStatus(native);
-    const next = st.available ? (linksOn(st) ? "On" : "Off") : null;
+    const next = st.available ? `${linksOn(st) ? "On" : "Off"}/${bannerOn(st)}` : null;
     if (next === key) return;
     key = next;
-    slot.replaceChildren(...(next ? [grouped([{ rows: [{ label: "Open Links in Apps", detail: next, href: linksRoute(), icon: rowIcon("otherLinks") }] }])] : []));
+    slot.replaceChildren(...(next ? [grouped([{ rows: [{ label: "Open Links in Apps", detail: next.split("/")[0], href: linksRoute(), icon: rowIcon("otherLinks") }] }]),
+      bannerGroup(st, native, { label: SETTINGS_BANNER_LABEL, footer: SETTINGS_BANNER_FOOTER })] : []));
   };
   slot.ready = slot.refresh();
   return slot;

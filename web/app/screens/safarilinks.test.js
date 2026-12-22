@@ -36,7 +36,7 @@ test("groups: off has openers and the setup footer, on has checks and the on foo
 });
 
 test("the row slot: On / Off, nothing without the extension or outside sideload", async () => {
-  for (const [st, mode, want] of [[OFF, "sideload", 1], [ON, "sideload", 1], [{ available: false, apps: {} }, "sideload", 0], [OFF, "jailbreak", 0]]) {
+  for (const [st, mode, want] of [[OFF, "sideload", 2], [ON, "sideload", 2], [{ available: false, apps: {} }, "sideload", 0], [OFF, "jailbreak", 0]]) {
     const s = linksRowSlot({ mode, native: bridge(st) });
     await s.ready;
     assert.equal(s.children.length, want, mode);
@@ -140,4 +140,20 @@ test("the Open Banner switch: its own group and footer, on by default, writes li
   if (calls.at(-1)?.[0] !== "links.setBanner") await setBanner(native, false); // a fake DOM may not run the switch's click
   assert.deepEqual(calls.at(-1)[0], "links.setBanner");
   assert.deepEqual(calls.at(-1), ["links.setBanner", { on: false }]);
+});
+
+test("F609: the Settings banner switch shares the page's setting and writes links.setBanner", async () => {
+  const calls = [];
+  let st = { ...ON, banner: false };
+  const native = { call: async (m, p) => { calls.push([m, p]); return m === "links.status" ? st : {}; } };
+  const s = linksRowSlot({ mode: "sideload", native });
+  await s.ready;
+  assert.ok(s.textContent.includes("Open in App Banners"));
+  const sw = s.querySelector(".switch");
+  assert.equal(sw.getAttribute("aria-checked"), "false"); // off in Settings when links.status says banner false
+  const page = document.createElement("div");
+  await drawLinks(page, { native });
+  assert.equal(page.querySelector(".switch").getAttribute("aria-checked"), "false"); // and on the page
+  await setBanner(native, true);
+  assert.deepEqual(calls.at(-1), ["links.setBanner", { on: true }]);
 });
