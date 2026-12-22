@@ -25,5 +25,15 @@ node --test \
   web/app/native-controls.test.js >"$out" 2>&1 || { grep -E "^not ok|^# fail|Error|error:" "$out" | head -30; echo "check-fast: a web guard test failed"; fail=1; }
 rm -f "$out"
 
+# T235: tweak verdicts (INFO_V, INSPECT_V in web/app/screens/tweaks.js): a task that bumps a version runs the tweak tests too.
+out=$(mktemp)
+node --test \
+  web/app/screens/tweaks*.test.js \
+  web/app/screens/tweakrow.test.js \
+  web/app/core/tweaks*.test.js \
+  web/app/core/tweakindex*.test.js \
+  web/app/websign-tweaks.test.js >"$out" 2>&1 || { grep -E "^not ok|^# fail|Error|error:" "$out" | head -30; echo "check-fast: a tweak-verdict test failed"; fail=1; }
+rm -f "$out"
+
 if [ "$fail" != 0 ]; then echo "check-fast: FAILED"; exit 1; fi
 echo "check-fast: ok"
