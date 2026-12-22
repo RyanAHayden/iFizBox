@@ -63,25 +63,29 @@
     return schemes.find((s) => labels.includes(s)) ?? schemes.find((s) => /^[a-z][a-z0-9+-]*$/.test(s)) ?? null;
   };
 
-  function target(href, map) {
+  // The app a page belongs to and its link: {id, app, target}, or null.
+  function match(href, map) {
     let u;
     try { u = new URL(href); } catch { return null; }
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
     const host = u.hostname.toLowerCase();
-    for (const app of Object.values(map?.apps ?? {})) {
+    for (const [id, app] of Object.entries(map?.apps ?? {})) {
       const domains = app?.domains ?? [], schemes = app?.schemes ?? [];
       if (!schemes.length || !domains.some((d) => claims(String(d).toLowerCase(), host))) continue;
       const has = (s) => schemes.includes(s);
       const family = known.find((k) => k.hosts.some((h) => host === h || host.endsWith("." + h)));
       const special = family?.rule(u, has);
-      if (special) return special;
+      if (special) return { id, app, target: special };
       const s = pick(schemes, host);
       if (!s) continue;
-      if (u.pathname === "/" && !u.search) return `${s}://`;
-      return `${s}://${host}${u.pathname}${u.search}`;
+      if (u.pathname === "/" && !u.search) return { id, app, target: `${s}://` };
+      return { id, app, target: `${s}://${host}${u.pathname}${u.search}` };
     }
     return null;
   }
 
+  const target = (href, map) => match(href, map)?.target ?? null;
+
+  root.ifizboxLinkMatch = match;
   root.ifizboxLinkTarget = target;
 })(globalThis);
