@@ -596,6 +596,8 @@ html[data-theme="dark"] .switch.is-held .sw-knob { background: var(--dk-sw-knob-
 .scroll-indicator {
   border-radius: 3px; background: var(--scroll-thumb); box-shadow: var(--scroll-thumb-ring); opacity: 0;
 }
+/* B705: UIScrollerIndicatorWhite on a dark scroller (the console, the dark theme): white at 50%, no ring. */
+.scroll-indicator.white { --scroll-thumb: rgba(255,255,255,.5); --scroll-thumb-ring: 0 0 0 0 transparent; }
 .scroll-indicator.on { opacity: 1; } /* never takes touches: a hold on it grabs (nav/scroller.js) */
 /* ==== } look-only ==== */
 

@@ -13,6 +13,7 @@
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   padding: calc(var(--nav-h) + 14px) max(12px, env(safe-area-inset-right)) 14px max(12px, env(safe-area-inset-left));
 }
+.scroll-indicator.in-sheet { z-index: 26; } /* B705: over the sheet (z 25) whose log it follows (nav/scroller.js) */
 .progress-out { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; cursor: text; }
 /* B93: a line added or updated re-lays out only the log, not the page around it */
 .progress-out { contain: layout style; }

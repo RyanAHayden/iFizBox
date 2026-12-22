@@ -6,6 +6,13 @@
 import { haptic } from "./haptic.js";
 import { installSlides } from "./slide.js";
 
+// B705: iOS 6 draws UIScrollerIndicatorWhite (white at 50%, no ring) on a dark scroller and Default (black at 50%) on a
+// light one. Dark: the console / install progress page (.console) and every page while the dark theme is on.
+export function indicatorTone(el, root = globalThis.document?.documentElement) {
+  if (el?.closest?.(".console")) return "white";
+  return root?.getAttribute?.("data-theme") === "dark" ? "white" : "default";
+}
+
 export function initScroller(screens) {
   installSlides(); // every page's content slides when it changes size (nav/slide.js), started with the scrollers
   const sb = document.createElement("div");
@@ -24,14 +31,17 @@ export function initScroller(screens) {
   // layout every frame of a fling.
   let bars = null;     // { top, track }
   let sizes = null;    // { h, th } for the current body
+  let sheetTop = NaN;  // where the sheet of the current body was when the bars were measured
   const measureBars = () => {
     // A page scrolls between the nav bar and the tab bar; another scroller (data-scroller: Search's Filter panel)
     // within its own box.
     const own = body && !body.classList.contains("page-body") ? body.getBoundingClientRect() : null;
-    const top0 = own ? own.top : navbar ? navbar.getBoundingClientRect().bottom : screens.getBoundingClientRect().top;
+    // A sheet's scroller (the install progress log) runs behind the sheet's own bar: the track starts under it.
+    const sheetBar = own ? body.closest(".sheet")?.querySelector(":scope > .navbar")?.getBoundingClientRect().bottom : 0;
+    const top0 = own ? Math.max(own.top, sheetBar || 0) : navbar ? navbar.getBoundingClientRect().bottom : screens.getBoundingClientRect().top;
     const barTop = tabbar ? tabbar.getBoundingClientRect().top : screens.getBoundingClientRect().bottom;
     // B125: a pinned page's results scroller runs under the tab bar; its indicator still stops at the bar.
-    const bottom0 = own ? (tabbar && own.bottom > barTop ? barTop : own.bottom) : barTop;
+    const bottom0 = own ? (tabbar && !sheetBar && own.bottom > barTop ? barTop : own.bottom) : barTop;
     bars = { top: top0 + 3, track: bottom0 - top0 - 6 };
   };
   const measureBody = () => {
@@ -56,12 +66,18 @@ export function initScroller(screens) {
   let bounceOver = 0; // how far a thrown indicator's bounce has carried the content past the end (bounce below)
   const place = () => {
     if (!body || !body.isConnected) return false;
+    // A sheet slides in from the bottom: the bars measured while it moves are wrong once it stops, so a scroller in a
+    // sheet measures again whenever the sheet has moved (one rect read; the progress log, not a list of rows).
+    const sheet = body.closest(".sheet");
+    if (sheet) { const t = sheet.getBoundingClientRect().top; if (t !== sheetTop) { sheetTop = t; bars = null; sizes = null; } }
     const m = geom();
     const top = body.scrollTop;
     const over = bounceOver || (top < 0 ? -top : top > m.h ? top - m.h : 0);
     const base = m.h <= 1 ? m.track : m.th;
     const th = Math.max(7, base - over);
     const y = m.h <= 1 ? (top > 0 ? 1 : 0) : Math.min(Math.max(top / m.h, 0), 1);
+    sb.classList.toggle("white", indicatorTone(body) === "white");
+    sb.classList.toggle("in-sheet", !!body.closest(".sheet"));
     sb.style.height = th + "px";
     sb.style.transform = `translateY(${m.top + (m.track - th) * y}px)`;
     return true;

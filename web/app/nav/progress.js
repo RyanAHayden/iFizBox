@@ -126,6 +126,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
   close.hidden = true;
 
   const scroll = el("div", "progress-scroll");
+  scroll.setAttribute("data-scroller", ""); // B705: the white iOS 6 indicator (nav/scroller.js), not the native black one
   const out = el("div", "progress-out");
   out.setAttribute("role", "log");
   out.setAttribute("aria-live", "polite");
