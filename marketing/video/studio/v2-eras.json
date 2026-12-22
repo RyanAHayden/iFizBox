@@ -1,0 +1,57 @@
+{
+  "id": "v2-eras",
+  "title": "iOS 6 → 7 → 13 → 26 on iPhone 18 Pro",
+  "theme": "dark",
+  "fps": 60,
+  "outroDuration": 2.7,
+  "showIsland": true,
+  "endCard": {
+    "sub": "Cydia's look. Modern iOS. Four eras.",
+    "badge": "Free & Open Source · GPL-3.0"
+  },
+  "clips": {
+    "browse": { "file": "../../../ref/sim/videos/v2-part1-browse.mp4" },
+    "themes": { "file": "../../../ref/sim/videos/v2-part2-themes.mp4" }
+  },
+  "segments": [
+    { "clip": "browse", "from": 0.6, "to": 9.4, "speed": 1.0 },
+    { "clip": "themes", "from": 1.6, "to": 5.9, "speed": 1.0 },
+    { "clip": "themes", "from": 11.9, "to": 20.6, "speed": 1.0 },
+    { "clip": "themes", "from": 23.9, "to": 27.6, "speed": 1.0 }
+  ],
+  "captions": [
+    { "from": 0.0, "to": 3.4, "eyebrow": "REAL iOS 27.2", "title": "Cydia's iOS 6 look at 120 Hz", "sub": "Glossy bars, pinstripes, real live repos" },
+    { "from": 3.4, "to": 8.8, "eyebrow": "REAL SOURCES", "title": "Apps & games in one catalog", "sub": "FIZL0 · Provenance · Known Safe labels" },
+    { "from": 8.8, "to": 13.3, "eyebrow": "DARK THEMES", "title": "iOS 6 Gunmetal Dark", "sub": "Built-in themes that follow iOS" },
+    { "from": 13.3, "to": 16.6, "eyebrow": "FOUR iOS ERAS", "title": "Switch live to iOS 7", "sub": "Flat chrome + true OLED Black" },
+    { "from": 16.6, "to": 19.8, "eyebrow": "FOUR iOS ERAS", "title": "Or modern iOS 13", "sub": "Rounded cards, native feel" },
+    { "from": 19.8, "to": 25.5, "eyebrow": "LIQUID GLASS", "title": "Full iOS 26 era + matching icon", "sub": "Floating glass tab bar on real iOS 27.2" }
+  ],
+  "bullets": [
+    { "at": 0.0, "text": "Classic iOS 6 Cydia UI at 120 Hz" },
+    { "at": 3.4, "text": "Real AltStore & APT sources (FIZL0, Provenance)" },
+    { "at": 8.8, "text": "Gunmetal & OLED Black dark themes" },
+    { "at": 13.3, "text": "Switch live: iOS 6 · iOS 7 · iOS 13 · iOS 26" },
+    { "at": 19.8, "text": "Auto-matching era app icons (GPL-3.0)" }
+  ],
+  "zooms": [],
+  "audio": {
+    "style": "upbeat",
+    "seed": 42,
+    "musicGain": 0.66,
+    "autoBadge": true,
+    "cues": [
+      { "t": 1.60, "kind": "tap" },
+      { "t": 3.50, "kind": "tap" },
+      { "t": 5.80, "kind": "tap" },
+      { "t": 9.20, "kind": "tap" },
+      { "t": 11.60, "kind": "switch", "pitch": 1.00 },
+      { "t": 13.70, "kind": "switch", "pitch": 1.08 },
+      { "t": 16.90, "kind": "switch", "pitch": 1.16 },
+      { "t": 20.00, "kind": "switch", "pitch": 1.24 },
+      { "t": 22.20, "kind": "tap" },
+      { "t": 23.70, "kind": "tap" },
+      { "t": 24.10, "kind": "switch", "pitch": 1.32 }
+    ]
+  }
+}

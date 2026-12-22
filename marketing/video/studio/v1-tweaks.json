@@ -1,0 +1,54 @@
+{
+  "id": "v1-tweaks",
+  "title": "Cydia Tweaks on a Non-Jailbroken iPhone",
+  "theme": "dark",
+  "fps": 60,
+  "outroDuration": 2.7,
+  "showIsland": true,
+  "endCard": {
+    "sub": "Tweaks in sideloaded apps. No jailbreak.",
+    "badge": "Free & Open Source · GPL-3.0"
+  },
+  "clips": {
+    "tweaks": { "file": "../../../ref/sim/videos/v1-tweaks-raw.mp4" },
+    "queue": { "file": "../../../ref/sim/videos/v1-part2-queue.mp4" }
+  },
+  "segments": [
+    { "clip": "tweaks", "from": 0.3, "to": 21.3, "speed": 1.0 },
+    { "clip": "queue", "from": 1.2, "to": 5.7, "speed": 1.0 }
+  ],
+  "captions": [
+    { "from": 0.0, "to": 2.3, "eyebrow": "NO JAILBREAK NEEDED", "title": "App & tweak repos together", "sub": "AltStore, FIZL0, Provenance & Havoc in one tab" },
+    { "from": 2.3, "to": 6.4, "eyebrow": "REAL APT REPOS", "title": "Browse Havoc right on stock iOS", "sub": "Verified HTTPS & Signed Releases via Canister" },
+    { "from": 6.4, "to": 10.4, "eyebrow": "PICK ANY APP", "title": "Open an app from any source", "sub": "FIZL0 · openMX — or bring your own IPA" },
+    { "from": 10.4, "to": 14.0, "eyebrow": "INJECT TWEAKS", "title": "Pick tweaks straight from Havoc", "sub": "Browse repos, search Canister, or import .deb/.dylib" },
+    { "from": 14.0, "to": 18.8, "eyebrow": "ELLEKIT BUNDLED", "title": "One tap queues tweaks with the app", "sub": "Paid Havoc tweaks work too — kept on re-sign" },
+    { "from": 18.8, "to": 25.5, "eyebrow": "CYDIA-STYLE QUEUE", "title": "Signed & injected on your iPhone", "sub": "openMX queued with Speedster & Neatmenu" }
+  ],
+  "bullets": [
+    { "at": 0.0, "text": "AltStore sources + APT tweak repos in one catalog" },
+    { "at": 2.3, "text": "Real Havoc repo with Canister safety checks" },
+    { "at": 6.4, "text": "Pick any app (FIZL0, AltStore, or your own IPA)" },
+    { "at": 10.4, "text": "Inject real APT tweaks — ElleKit auto-bundled" },
+    { "at": 18.8, "text": "Tweaks stay attached when you re-sign or update" }
+  ],
+  "zooms": [],
+  "audio": {
+    "style": "showcase",
+    "seed": 77,
+    "musicGain": 0.66,
+    "autoBadge": true,
+    "cues": [
+      { "t": 2.10, "kind": "tap" },
+      { "t": 4.90, "kind": "tap" },
+      { "t": 6.50, "kind": "tap" },
+      { "t": 8.60, "kind": "tap" },
+      { "t": 10.30, "kind": "tap" },
+      { "t": 13.30, "kind": "switch", "pitch": 1.08 },
+      { "t": 15.90, "kind": "switch", "pitch": 1.18 },
+      { "t": 18.80, "kind": "tap" },
+      { "t": 21.30, "kind": "tap" },
+      { "t": 22.80, "kind": "switch", "pitch": 1.28 }
+    ]
+  }
+}

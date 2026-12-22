@@ -19,7 +19,7 @@ export const bridgeSource = (mode) => `(() => {
     dpkgStatus: () => call("apt.dpkgStatus") };
 })();`;
 
-const TYPES = { json: "application/json", svg: "image/svg+xml", png: "image/png" };
+const TYPES = { json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 
 export async function createShell({ raster, state, mode, name, bundleId, version, vsleep, wall }) {
   const b64 = (x) => Buffer.from(x).toString("base64");
@@ -36,9 +36,10 @@ export async function createShell({ raster, state, mode, name, bundleId, version
     if (/^\/repo\/\w+Icon(@\dx)?\.png$/.test(u.pathname)) return { status: 200, type: "image/png", body: await readFile(new URL("../../web/app/icons/icon-180.png", import.meta.url)) };
     const own = /\/(icons\/[\w-]+\.png)$/.exec(u.pathname);
     if (own && !u.hostname.endsWith(".example")) { try { return { status: 200, type: "image/png", body: await readFile(new URL("../../web/app/" + own[1], import.meta.url)) }; } catch {} }
+    const pathname = decodeURIComponent(u.pathname);
     for (const top of shell.world ? [`www-${shell.world}`, "www"] : ["www"]) {
-      for (const p of [u.pathname, u.pathname + ".svg", ...(u.pathname.endsWith("/") ? [u.pathname + "apps.json"] : []), ...(u.pathname === "/" || u.pathname === "" ? ["/apps.json"] : [])]) {
-        try { const body = await readFile(join(state, top, u.hostname, p)); return { status: 200, type: TYPES[p.split(".").pop()] ?? "text/plain", body }; } catch {}
+      for (const p of [pathname, pathname + ".svg", ...(pathname.endsWith("/") ? [pathname + "apps.json"] : []), ...(pathname === "/" || pathname === "" ? ["/apps.json"] : [])]) {
+        try { const body = await readFile(join(state, top, u.hostname, p)); return { status: 200, type: TYPES[p.split(".").pop().toLowerCase()] ?? "text/plain", body }; } catch {}
       }
     }
     return { status: 404, type: "text/plain", body: Buffer.from("") };
@@ -111,7 +112,7 @@ export async function createShell({ raster, state, mode, name, bundleId, version
     async "net.icon"({ url }) {
       const r = await shell.get(url);
       if (r.status !== 200) throw "not_found: HTTP 404";
-      return { type: "image/png", body: r.type === "image/png" ? b64(r.body) : await raster(r.body.toString("utf8")) };
+      return { type: r.type === "image/svg+xml" ? "image/png" : r.type, body: r.type === "image/svg+xml" ? await raster(r.body.toString("utf8")) : b64(r.body) };
     },
     "app.info": () => ({ version, build: "", ios: mode === "jailbreak" ? "16.5" : "26.0", jailbreak: mode === "jailbreak" ? "rootless" : null, mode,
       machine: mode === "jailbreak" ? "iPhone14,7" : "iPhone17,1", cf: 2000, markers: [] }),
@@ -131,22 +132,26 @@ export async function createShell({ raster, state, mode, name, bundleId, version
     "signing.installed": async () => (aging(), { apps: await Promise.all([...signed.values()].map(async (a) => ({ ...a, expires: await inDays(a.expires) }))) }),
     "signing.checkCertificate": () => ({ status: "good" }),
     "signing.remind": () => ({ ok: true }),
-    async "signing.prepare"({ url, record, tweaks }, emit) {
+    async "signing.prepare"({ url, record, tweaks, listed, credit, tag }, emit) {
       if (record) { // a Re-sign from the phone's record: the same app, a fresh signature, the tweaks it now has
         const a = signed.get(record);
         await steps(emit, "signing", 700);
         prepared.set("t-" + record, { ...a, expires: days(), tweaks: tweaks?.names ?? a.tweaks });
         return { token: "t-" + record, bundleId: a.bundleId, name: a.name, version: a.version, expires: await inDays(days()) };
       }
-      const [, slug, v] = /\/([a-z]+)-([\d.]+)\.ipa/.exec(url ?? "") ?? [];
-      const total = v === "2.4.0" ? 18_900_000 : 18_400_000; // make_state.py's sizes
-      for (let t = 0; t <= 1200; t += 100) { emit?.({ phase: "downloading", progress: t / 1200, bytes: Math.round(total * t / 1200), total, rate: 10_200_000 }); await vsleep(100); }
+      const m = /\/([a-z]+)-([\d.]+)\.ipa/.exec(url ?? "");
+      const slug = m?.[1], v = m?.[2] ?? listed?.version ?? "1.0";
+      const total = m ? (v === "2.4.0" ? 18_900_000 : 18_400_000) : (listed?.size ?? 20_000_000);
+      const rate = m ? 10_200_000 : Math.round(total / 1.2);
+      for (let t = 0; t <= 1200; t += 100) { emit?.({ phase: "downloading", progress: t / 1200, bytes: Math.round(total * t / 1200), total, rate }); await vsleep(100); }
       await steps(emit, "signing", 700);
-      const id = `example.demo.${slug}`, name = NAMES[slug] ?? slug;
-      prepared.set("t-" + slug, { name, bundleId: id, version: v, expires: days(), ...(tweaks?.names ? { tweaks: tweaks.names } : {}) });
-      return { token: "t-" + slug, bundleId: id, name, version: v, expires: await inDays(days()) };
+      const id = m ? `example.demo.${slug}` : (tag?.split("#")[0] || "example.demo.app");
+      const name = m ? (NAMES[slug] ?? slug) : (credit?.name || id.split(".").pop());
+      const tok = "t-" + (slug ?? id);
+      prepared.set(tok, { name, bundleId: id, version: v, expires: days(), ...(tweaks?.names ? { tweaks: tweaks.names } : {}) });
+      return { token: tok, bundleId: id, name, version: v, expires: await inDays(days()) };
     },
-    "idevice.status": () => ({ paired: "rp", vpn: { available: true, tested: true } }),
+    "idevice.status": () => ({ paired: "rp", vpn: { available: true, tested: true, via: "builtin" } }),
     "idevice.pairing": () => ({ paired: "rp" }),
     "idevice.verify": () => ({ ok: true, paired: "rp" }),
     async "signing.open"({ token }, emit) {

@@ -1,0 +1,142 @@
+<!doctype html>
+<!--
+  The local sideloading preview for X/Twitter (Lite build, This iPhone + built-in VPN, real AltStore source,
+  installing Delta 1.7.1 locally, then pulling an update to Delta 2.0.1 in Changes): one unbroken recording
+  (rec/promo-local.mp4, shots-promo-local.json) at real time (1x, no speed-up, no jump cuts). The phone is on screen
+  from the first frame so autoplay hooks immediately, captions switch cleanly per beat, and it closes on the end card.
+  Same engine, ground, status bar and phone as promo.html; render.mjs --page promo-local.
+
+    promo-local.html?h=1350   1350 (4:5) or 1920 (9:16); the width is 1080
+    window.DURATION           the length in seconds
+    window.render(t)          draws time t (a promise: the recording's frame is decoded)
+    window.ready              a promise: the marks and images are loaded
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Local sideloading preview</title>
+<style>
+  html, body { margin: 0; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--text); }
+  #stage { position: relative; width: 1080px; overflow: hidden; }
+  .ground { position: absolute; inset: 0; background: var(--grouped-ground); zoom: 3; }
+  .abs { position: absolute; left: 0; top: 0; }
+  .phone { position: absolute; left: 0; top: 0; background: #1d1e20; transform-origin: 0 0; }
+  .screen { position: absolute; overflow: hidden; background: #000; }
+  .screen img { position: absolute; left: 0; top: 0; width: 402px; height: 874px; }
+  .sb { position: absolute; left: 0; top: 0; width: 402px; height: 62px; color: #fff; font-size: 17px; font-weight: 600; }
+  .sb.dark { color: #111; }
+  .sb b { position: absolute; left: 40px; top: 22px; font-weight: 600; }
+  .sb i { position: absolute; bottom: 21px; width: 3px; border-radius: 1px; background: currentColor; }
+  .sb u { position: absolute; right: 36px; top: 25px; width: 23px; height: 11px; border: 1.4px solid currentColor; border-radius: 4px; box-sizing: border-box; }
+  .sb u::after { content: ""; position: absolute; inset: 1.4px 6px 1.4px 1.4px; background: currentColor; border-radius: 1.5px; }
+  #band { position: absolute; left: 0; top: 0; width: 1080px; overflow: hidden; }
+  .cap { position: absolute; left: 0; width: 1080px; text-align: center; font-size: 62px; line-height: 1.1; font-weight: 700; letter-spacing: -1px; text-shadow: var(--emboss); }
+  #end { width: 1080px; text-align: center; text-shadow: var(--emboss); }
+  #end img { width: 230px; height: 230px; border-radius: 51px; }
+  #end .name { font-size: 92px; font-weight: 700; letter-spacing: -2px; margin-top: 26px; }
+  #end .sub { font-size: 52px; font-weight: 500; color: var(--head); margin-top: 18px; }
+  #end .url { font-size: 68px; font-weight: 500; margin-top: 44px; }
+  #end .lic { font-size: 46px; color: var(--head); margin-top: 16px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import { NAME, DOMAIN } from "../../web/app/brand.js";
+
+const W = 1080, H = Number(new URLSearchParams(location.search).get("h") || 1350), TALL = H > 1500;
+const stage = document.getElementById("stage");
+stage.style.height = H + "px";
+const ios6 = await (await fetch("../../web/app/ios6.css")).text();
+for (const n of ["--pin-dark", "--pin-light", "--grouped-ground", "--text", "--head", "--emboss"]) {
+  const m = ios6.match(new RegExp(`${n}:\\s*([^;]+);`));
+  if (!m) throw new Error(`no ${n} in ios6.css`);
+  document.documentElement.style.setProperty(n, m[1]);
+}
+const mk = (cls, html = "", parent = stage) => { const e = document.createElement("div"); e.className = cls; e.innerHTML = html; parent.append(e); return e; };
+mk("ground");
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const smooth = (x) => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); };
+const fade = (t, a, b, d = 0.22) => Math.min(smooth((t - a) / d), smooth((b - t) / d));
+const frame = (x) => Math.round(x * 60) / 60;
+
+const rec = await (await fetch("/rec/promo-local.json")).json();
+const at = (mark) => { const m = rec.marks.find((x) => x.name === mark); if (!m) throw new Error(`no mark ${mark} in promo-local`); return frame(m.t); };
+const tapAfter = (mark, n = 0) => {
+  const hit = rec.touches.filter((x) => x.t > at(mark) && !x.key)[n];
+  return hit ? frame(hit.t) : at(mark);
+};
+
+// ---- 1x real-time playback from frame 1 to "done", then the phone slides out and the end card rises
+const START = at("install-signing"), LAST = at("done");
+const T = (src) => src - START;
+const OUTRO = T(LAST) + 0.35;
+window.DURATION = Math.ceil((OUTRO + 2.4) * 60) / 60;
+
+// ---- the phone: a screen 402 points wide, scaled to fit under the caption band
+const PAD = 15, pw = 402 + 2 * PAD, ph = 874 + 2 * PAD;
+const el = mk("phone");
+el.style.width = pw + "px"; el.style.height = ph + "px"; el.style.borderRadius = "66px";
+const screen = mk("screen", "<img>", el);
+Object.assign(screen.style, { left: PAD + "px", top: PAD + "px", width: "402px", height: "874px", borderRadius: "52px" });
+const sb = mk("sb", `<b>12:30</b>${[5, 7, 9, 12].map((h, n) => `<i style="right:${82 - n * 5}px;height:${h}px;bottom:25px"></i>`).join("")}<u></u>`, screen);
+const img = screen.querySelector("img");
+let shown = 0;
+async function show(s) {
+  const n = Math.min(rec.frames, Math.max(1, Math.floor(s * rec.fps + 1e-6) + 1));
+  const look = rec.looks.filter((l) => l.t <= s + 1e-6).at(-1) ?? rec.looks[0];
+  sb.classList.toggle("dark", look.style !== "ios6" && look.theme !== "dark");
+  if (n === shown) return;
+  shown = n;
+  img.src = `/frames/promo-local/${String(n).padStart(5, "0")}.jpg`;
+  await img.decode();
+}
+
+// ---- captions: crisp one-liners synced to each screen transition
+const BAND = TALL ? 260 : 160, CAPY = TALL ? 122 : 48;
+const band = mk("", `<div class="ground"></div>`); band.id = "band"; band.style.height = BAND + "px";
+const words = [];
+const say = (a, b, text) => { const e = mk("cap", text); e.style.top = CAPY + "px"; words.push({ e, a, b }); };
+const tIphone = T(at("picked-iphone"));
+const tHow = T(at("this-iphone"));
+const tSources = T(at("how-it-works"));
+const tAltStore = T(at("source-added"));
+const tConfirm = T(at("app"));
+const tRun = T(at("confirm"));
+const tInstalled = T(at("installed")) - 1.1;
+const tChanges = T(at("installed")) + 0.8;
+const tUpdateFound = T(at("update-found")) - 1.1;
+const tUpdating = T(at("confirm-update"));
+const tDone = T(LAST) - 1.4;
+
+say(-1, tIphone, "Sideload locally on your iPhone");
+say(tIphone, tHow, "Built-in VPN. No server needed.");
+say(tHow, tSources, "Works completely offline");
+say(tSources, tAltStore, "Add any real AltStore source");
+say(tAltStore, tConfirm, "Pick an app to sideload");
+say(tConfirm, tRun, "One tap — no install popups");
+say(tRun, tInstalled, "Signed & installed on-device");
+say(tInstalled, tChanges, "Installed. Ready to open.");
+say(tChanges, tUpdateFound, "Pull to check for updates");
+say(tUpdateFound, tUpdating, "Updates, one tap");
+say(tUpdating, tDone, "Updated locally on iPhone");
+say(tDone, OUTRO, "Up to date. No computer needed.");
+
+const end = mk("abs", `<img src="../../web/app/icons/icon-glossy-228.png"><div class="name">${NAME}</div><div class="sub">Local sideloading on iPhone</div><div class="url">${DOMAIN}</div><div class="lic">Free, GPL-3.0</div>`);
+end.id = "end";
+
+const s = (H - BAND - 34) / ph, px = (W - pw * s) / 2, py = BAND + 8;
+
+window.render = async (t) => {
+  const out = smooth((t - OUTRO) / 0.6), e = smooth((t - OUTRO - 0.35) / 0.5);
+  el.style.transform = `translate(${px.toFixed(2)}px, ${(py + out * (H + 40)).toFixed(2)}px) scale(${s.toFixed(5)})`;
+  for (const w of words) w.e.style.opacity = w.a <= 0 && t < w.b ? Math.min(1, smooth((w.b - t) / 0.22)) : fade(t, w.a, w.b);
+  end.style.opacity = e;
+  end.style.transform = `translateY(${(H / 2 - 360 + (1 - e) * 24).toFixed(2)}px)`;
+  if (t < OUTRO + 0.7) await show(Math.min(START + Math.max(0, t), LAST));
+};
+window.ready = Promise.all([...end.querySelectorAll("img")].map((i) => i.decode())).then(() => document.fonts.ready).then(() => window.render(0)).then(() => true);
+</script>
+</body>
+</html>
