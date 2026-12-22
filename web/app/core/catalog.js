@@ -1366,7 +1366,7 @@ export function createCatalog() {
   // sections and authors, blocks and Works on My Phone leave out.
   function liteUsable(key) {
     let n = 0;
-    for (const { row: r } of entries(key).values()) if (listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r)) n++;
+    for (const { row: r } of entries(key).values()) if (listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r) && !filteredOut(r) && !misfit(r)) n++; // B704: what the badge counts (Source Filters, Works on My Phone)
     return n;
   }
 

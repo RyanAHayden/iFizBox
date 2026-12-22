@@ -69,7 +69,7 @@ test("it waits for the load to end before judging", async () => {
   assert.equal(await done, "removed");
 });
 
-test("liteUsable: jailbreak tweaks count 0; other filters and hidden sections take nothing off", () => {
+test("liteUsable: jailbreak tweaks count 0; hidden sections take nothing off, Source Filters do (B704)", () => {
   const stanza = (id, arch, depends) => `Package: ${id}\nName: ${id}\nVersion: 1\nArchitecture: ${arch}\nSection: Tweaks\nDepends: ${depends}\n`;
   const c = createCatalog();
   c.setDevice({ ios: "17.0", jailbreak: "none" });
@@ -81,7 +81,10 @@ test("liteUsable: jailbreak tweaks count 0; other filters and hidden sections ta
   c.setFilters({ [KEY]: { unknown: true } }, { lite: true });
   c.setHidden(["Tweaks"]);
   assert.equal(c.sections(KEY).total, 0);
-  assert.equal(c.liteUsable(KEY), 1);
+  assert.equal(c.liteUsable(KEY), 0); // B704: Hide Unknown emptied it, as the badge says
+  c.setFilters({}, { lite: true });
+  c.setFilters({ [KEY]: { unknown: false, old: false } }, { lite: true });
+  assert.equal(c.liteUsable(KEY), 1); // hidden sections still take nothing off
 });
 
 // ---- F598: the sources already in the list ------------------------------------------------------------------
@@ -202,7 +205,8 @@ test("real catalog: Newest Copy Only, other filters, hidden sections and a hidde
   const s = listSetup([older, newer, otherApps, jb], { answer: 0 });
   s.deps.cat = { ensure: async () => {}, status: () => ({ error: null }), liteUsable: async (k) => c.liteUsable(k) };
   assert.equal(await offerEmptyRemoval(s.deps), "kept");
-  assert.equal(s.asked[0].title, "Repo 4"); // only the jailbreak one, hidden or not
+  // the jailbreak one, hidden or not, and (B704) the one Hide Paid emptied: its badge shows 0 too
+  assert.match(s.asked[0].message, /Repo 1.*Repo 4|Repo 4.*Repo 1/);
 });
 
 // ---- B700: GitHub sources, and an app source whose page lists nothing though its file has apps -----------------
@@ -226,4 +230,20 @@ test("B700: an app source the page lists apps for, or Newest Copy Only emptied, 
   const a = app(1, { count: 7 }), b = app(2, { count: 7 });
   const s = listSetup([a, b], { listed: { [a.key]: 3 }, older: { [b.key]: 4 } });
   assert.equal(await offerEmptyRemoval(s.deps), null);
+});
+
+// B704: a Tweak Source whose tweaks can't run on this phone (Works on My Phone) shows 0 and "jailbreak source", so it is offered.
+test("B704: a Tweak Source showing 0 because Works on My Phone drops its tweaks is offered", async () => {
+  const stanza = (id) => `Package: ${id}\nName: ${id}\nVersion: 1\nArchitecture: iphoneos-arm64\nSection: Tweaks\nDepends: firmware (>= 8.0), firmware (<< 14.0)\n`;
+  const jb = apt(9);
+  const c = createCatalog();
+  c.setDevice({ ios: "17.0", jailbreak: "none" });
+  c.setTweakKnown({ worked: ["com.x.old"] });
+  c.load(jb.key, stanza("com.x.old"), jb.uri, "iphoneos-arm64", { tweaks: true });
+  c.setFilters({}, { lite: true });
+  assert.equal(c.sections(jb.key).total, 0); // what the Sources badge shows
+  const s = listSetup([jb], { answer: 0 });
+  s.deps.cat = { ensure: async () => {}, status: () => ({ error: null }), liteUsable: async (k) => c.liteUsable(k) };
+  assert.equal(await offerEmptyRemoval(s.deps), "kept");
+  assert.equal(s.asked[0].title, "Repo 9");
 });
