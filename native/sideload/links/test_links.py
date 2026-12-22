@@ -28,7 +28,8 @@ def read(*p):
 class Links(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not on PATH")
     def test_rules(self):
-        r = subprocess.run(["node", "--test", os.path.join(HERE, "Resources", "rules.test.js")],
+        r = subprocess.run(["node", "--test", os.path.join(HERE, "Resources", "rules.test.js"),
+                            os.path.join(HERE, "Resources", "content.test.js")],
                            capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-2000:])
 
