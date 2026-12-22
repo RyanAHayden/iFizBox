@@ -8,6 +8,7 @@
 //   --text TEXT        a tap on the last visible a/button/.cell holding TEXT
 //   --swipe CSS[:left|:right]   a finger drag across the element (a row swipe; default left), in touch events
 //   --edge-back        a finger from the left edge (the swipe back)
+//   --pull PX[:FILE]   a finger down PX points from the page top (pull to refresh), shot to FILE while held, then lifted
 //   --wait MS          sleep
 //   --shot FILE        save a shot now (steps run in the order given; the last shot is --out)
 //   --answer METHOD=JSON   what the fake bridge answers for that native call (default null), e.g. to give a page rows
@@ -48,6 +49,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--cpu") cpu = Number(argv[++i]); // the page's main thread this many times slower (a phone's pace)
   else if (a === "--ios") ios = argv[++i]; // the iOS version the page's user agent says, e.g. 27.0 (B653)
   else if (a === "--edge-back") steps.push({ edge: true });
+  else if (a === "--pull") steps.push({ pull: argv[++i] }); // F608: PX[:SHOTFILE] a finger down PX points at the page top, shot while held, then lifted
   else if (["--tap", "--text", "--swipe", "--wait", "--shot", "--eval"].includes(a)) steps.push({ [a.slice(2)]: argv[++i] });
   else if (!route && !a.startsWith("--")) route = a;
   else { console.error(`open: unknown argument ${a}`); process.exit(2); }
@@ -203,6 +205,15 @@ try {
       if (m[2] === "right") await drag(at[0] - half, at[1], at[0] + half); else await drag(at[0] + half, at[1], at[0] - half);
       await sleep(300);
       await settle();
+    }
+    else if ("pull" in s) { // F608: finger down at the top of the page, dragged down PX, shot while held, lifted
+      const [px, file] = s.pull.split(":");
+      await touch("touchStart", 195, 200);
+      for (let y = 200 + 8; y <= 200 + Number(px); y += 8) { await sleep(16); await touch("touchMove", 195, y); }
+      await sleep(300);
+      if (file) await shot(file);
+      await touch("touchEnd", 195, 200 + Number(px));
+      await sleep(300);
     }
     else if (s.edge) { await drag(4, 420, 280); await settle(); }
     else if ("wait" in s) await sleep(Number(s.wait));
