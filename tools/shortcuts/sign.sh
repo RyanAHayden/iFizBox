@@ -3,14 +3,15 @@
 # Shortcut sheet. `shortcuts sign --mode anyone` needs macOS 12+ with an Apple Account signed in to iCloud; it works
 # over plain ssh.
 #   tools/shortcuts/sign.sh [HOST [KEY]]   HOST: the Mac to sign on (default mba); "local" on a Mac itself
-#                                          KEY: only that one, cellular-installs or restore-vpn (default both)
-# Each name must match its shortcutName (CellularShortcut, RestoreShortcut): Shortcuts names an imported Shortcut after
+#                                          KEY: only that one, cellular-installs, restore-vpn or open-in-youtube
+#                                          (default all)
+# Each name must match its shortcutName (CellularShortcut, RestoreShortcut) or file (core/linkshortcuts.js): Shortcuts names an imported Shortcut after
 # its file, and the app runs it by that name.
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
 host=${1:-mba}
 only=${2:-}
-case $only in ''|cellular-installs|restore-vpn) ;; *) echo "no Shortcut $only" >&2; exit 2 ;; esac
+case $only in ''|cellular-installs|restore-vpn|open-in-youtube) ;; *) echo "no Shortcut $only" >&2; exit 2 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 out=$here/../../web/app/shortcuts
 tmp=$(mktemp -d)
@@ -38,4 +39,6 @@ sign() {
 key=cellular-installs name="Cellular Installs"
 sign
 key=restore-vpn name="Restore My VPN"
+sign
+key=open-in-youtube name="Open in YouTube"
 sign
