@@ -74,7 +74,11 @@ enum LinksBridge {
 
     private static func write(_ map: [String: AppLinks]) {
         guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return }
-        try? LinkMap.json(map).write(to: dir.appendingPathComponent(LinkMap.file), options: .atomic)
+        // B697a: each app's display name (its record's) and a small icon, for the extension's Open banner
+        let names = Dictionary(Sideload.records().map { ($0.bundleID, $0.name) }, uniquingKeysWith: { a, _ in a })
+        var icons = [String: Data]()
+        for id in map.keys { icons[id] = DispatchQueue.main.sync { LinkBadge.icon(id) } }
+        try? LinkBadge.json(map, names: names, icons: icons).write(to: dir.appendingPathComponent(LinkMap.file), options: .atomic)
     }
 
     private static func openSettings(_ c: Bridge.Call) {
