@@ -57,6 +57,18 @@ class Links(unittest.TestCase):
         self.assertIn('"linkmap.json"', read(HERE, "Extension", "SafariWebExtensionHandler.swift"))
         self.assertIn('static let file = "linkmap.json"', read(NATIVE, "sign", "LinkMap.swift"))
 
+    def test_badges(self):
+        """B697a: the map carries each app's display name and a small PNG data URL icon for the Open banner."""
+        mp = os.path.join(HERE, "App", "LinkMap.swift")
+        self.assertTrue(os.path.exists(mp), "App/LinkMap.swift missing")
+        src = read(mp)
+        for need in ('"name"', '"icon"', "data:image/png;base64,", "LinkBadge.json"):
+            self.assertIn(need, src + read(HERE, "App", "LinksBridge.swift"))
+        self.assertIn("LinkBadge.json", read(HERE, "App", "LinksBridge.swift"))
+        # the extension passes the map through, so the banner reads name and icon from it
+        self.assertIn("m.app?.name", read(HERE, "Resources", "banner.js"))
+        self.assertIn("m.app?.icon", read(HERE, "Resources", "banner.js"))
+
     def test_built(self):
         ipa = os.path.join(NATIVE, "build", brand.NAME + ".ipa")
         if not os.path.exists(ipa):
