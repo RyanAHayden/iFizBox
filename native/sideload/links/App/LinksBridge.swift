@@ -41,7 +41,7 @@ enum LinksBridge {
                 Apt.reply(c, out, nil)
             }
         }
-        b.on("links.openSettings") { c in DispatchQueue.main.async { openSettings(c) } }
+        b.on("links.openSettings") { c in DispatchQueue.main.async { LinksSettings.open(c) } }
     }
 
     // linkmap.json written again, off the main thread (Sideload.saveRecords calls it)
@@ -73,22 +73,6 @@ enum LinksBridge {
         return LinkMap.map(installed: installed, kept: k, own: [Bundle.main.bundleIdentifier ?? "", SignOptions.selfBundleID])
     }
 
-    private static func write(_ map: [String: AppLinks]) {
-        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return }
-        // B697a: each app's display name (its record's) and a small icon, for the extension's Open banner
-        let names = Dictionary(Sideload.records().map { ($0.bundleID, $0.name) }, uniquingKeysWith: { a, _ in a })
-        var icons = [String: Data]()
-        for id in map.keys { icons[id] = LinkBadge.icon(id) } // on `queue`, never the main thread
-        try? LinkBadge.json(map, names: names, icons: icons).write(to: dir.appendingPathComponent(LinkMap.file), options: .atomic)
-    }
-
-    private static func openSettings(_ c: Bridge.Call) {
-        // Safari > Extensions; iOS may refuse a third-party app's prefs: link, then the app's own page
-        guard let safari = URL(string: "App-prefs:SAFARI&path=WEB_EXTENSIONS") else { return }
-        UIApplication.shared.open(safari, options: [:]) { ok in
-            if ok { return c.reply(["opened": "safari"], nil) }
-            guard let app = URL(string: UIApplication.openSettingsURLString) else { return c.reply(nil, "no settings link") }
-            UIApplication.shared.open(app, options: [:]) { ok in c.reply(ok ? ["opened": "app"] : nil, ok ? nil : "Settings didn't open") }
-        }
-    }
+    // The map file itself is LinksMapFile (name, icon and options for the banner); the Settings button is LinksSettings.
+    private static func write(_ map: [String: AppLinks]) { LinksMapFile.write(map) }
 }

@@ -56,7 +56,7 @@ class Links(unittest.TestCase):
         self.assertIn("LinkBadge.keep(", read(HERE, "App", "LinksBridge.swift"))
         self.assertIn("LinksBridge.refresh()", read(NATIVE, "Sources", "Sideload.swift"))
         self.assertIn("LinksBridge.register(b)", read(NATIVE, "Sources", "SignBridge.swift"))
-        bridge = read(HERE, "App", "LinksBridge.swift")
+        bridge = read(HERE, "App", "LinksBridge.swift") + read(HERE, "App", "LinksSettings.swift") + read(HERE, "App", "LinksMapFile.swift")
         for need in ('b.on("links.status")', 'b.on("links.openSettings")', "LinkMap.file"):
             self.assertIn(need, bridge)
         self.assertIn('"linkmap.json"', read(HERE, "Extension", "SafariWebExtensionHandler.swift"))
@@ -68,8 +68,8 @@ class Links(unittest.TestCase):
         self.assertTrue(os.path.exists(mp), "App/LinkBadge.swift missing")
         src = read(mp)
         for need in ('"name"', '"icon"', "data:image/png;base64,", "LinkBadge.json"):
-            self.assertIn(need, src + read(HERE, "App", "LinksBridge.swift"))
-        self.assertIn("LinkBadge.json", read(HERE, "App", "LinksBridge.swift"))
+            self.assertIn(need, src + read(HERE, "App", "LinksMapFile.swift"))
+        self.assertIn("LinkBadge.json", read(HERE, "App", "LinksMapFile.swift"))
         # the extension passes the map through, so the banner reads name and icon from it
         self.assertIn("m.app?.name", read(HERE, "Resources", "banner.js"))
         self.assertIn("m.app?.icon", read(HERE, "Resources", "banner.js"))
