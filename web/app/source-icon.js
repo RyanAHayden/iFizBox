@@ -10,31 +10,53 @@ import { iconCache, openIconStore } from "./core/iconcache.js";
 // .alt-icon).
 export const ICON_SIDE = 180;
 
+// Whether any pixel of the canvas is not fully transparent.
+function hasInk(canvas) {
+  const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 3; i < data.length; i += 4) if (data[i] !== 0) return true;
+  return false;
+}
+
 // A downloaded icon bigger than ICON_SIDE as a PNG of that size (transparency kept), else null (kept as it is).
 // Throws when the browser can't decode or draw it. Halved step by step: one big step drops fine lines.
 export async function shrinkIcon(bytes, type) {
-  let pic = await createImageBitmap(new Blob([bytes], { type }));
-  const side = Math.max(pic.width, pic.height);
-  if (side <= ICON_SIDE) { pic.close(); return null; }
-  const w = Math.max(1, Math.round(pic.width * ICON_SIDE / side));
-  const h = Math.max(1, Math.round(pic.height * ICON_SIDE / side));
-  const draw = (from, width, height) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(from, 0, 0, width, height);
-    return canvas;
-  };
-  const bitmap = pic;
+  // B709: decoded through an <img>, never createImageBitmap: on iOS 15.8 (iPhone 7) a canvas drawing an ImageBitmap
+  // of a downloaded JPEG killed the web content process when the canvas was read back (toBlob/toDataURL), so the
+  // page went blank on the first Sources visit and on every launch after it. The blob: URL stays until the PNG is
+  // made: WebKit draws a decoded <img> from its URL again, and a revoked one drew nothing.
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   try {
-    while (pic.width >= 2 * w && pic.height >= 2 * h) pic = draw(pic, Math.ceil(pic.width / 2), Math.ceil(pic.height / 2));
-    const out = await new Promise((resolve) => draw(pic, w, h).toBlob(resolve, "image/png"));
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    let pic = img, picW = img.naturalWidth, picH = img.naturalHeight;
+    const side = Math.max(picW, picH);
+    if (side <= ICON_SIDE) return null;
+    const w = Math.max(1, Math.round(picW * ICON_SIDE / side));
+    const h = Math.max(1, Math.round(picH * ICON_SIDE / side));
+    const draw = (from, width, height) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(from, 0, 0, width, height);
+      return canvas;
+    };
+    while (picW >= 2 * w && picH >= 2 * h) {
+      picW = Math.ceil(picW / 2);
+      picH = Math.ceil(picH / 2);
+      pic = draw(pic, picW, picH);
+    }
+    const last = draw(pic, w, h);
+    // The same iPhone 7 draws that JPEG as nothing at all (a fully transparent canvas, whatever it is drawn from): a
+    // blank PNG would replace the icon, so with no ink at all the download is kept as it is.
+    if (!hasInk(last)) return null;
+    const out = await new Promise((resolve) => last.toBlob(resolve, "image/png"));
     if (!out) throw new Error("the canvas gave no PNG");
     return new Uint8Array(await out.arrayBuffer());
   } finally {
-    bitmap.close();
+    URL.revokeObjectURL(url);
   }
 }
 
