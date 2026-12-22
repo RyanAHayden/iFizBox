@@ -21,7 +21,7 @@ const bridge = (status = STATUS) => {
 test("the group: one row, a footer naming the extension and the app's first domain", () => {
   const s = openLinksSection([YT], STATUS, bridge());
   assert.equal(s.header, "Open Links in This App");
-  assert.deepEqual(s.rows.map((r) => r.label), ["Turn On in Safari"]);
+  assert.deepEqual(s.rows.map((r) => r.label), ["Set Up Safari Extension"]);
   assert.equal(s.footer, `Turn on the ${NAME} extension in Safari's settings, and youtube.com links open here.`);
   assert.doesNotMatch(s.footer, /is on|turned on\b/);
   // a free Apple ID's suffixed bundle ID, with the original after it
@@ -32,10 +32,11 @@ test("the group: one row, a footer naming the extension and the app's first doma
   assert.equal(openLinksSection([YT], { available: true, apps: { [YT]: [] } }, bridge()), null);
 });
 
-test("the row opens Settings", async () => {
-  const native = bridge();
-  await openLinksSection([YT], STATUS, native).rows[0].onClick();
-  assert.deepEqual(native.calls, [["links.openSettings", undefined]]);
+test("the row opens the Set Up page, its detail On once Safari asked", () => {
+  const off = openLinksSection([YT], STATUS, bridge()).rows[0];
+  assert.match(off.href, /installation\/links/);
+  assert.equal(off.detail, "Off");
+  assert.equal(openLinksSection([YT], { ...STATUS, seen: "2026-12-21T10:00:00Z" }, bridge()).rows[0].detail, "On");
 });
 
 test("the slot: only in the sideload app with a bridge, while the app is installed", async () => {

@@ -68,6 +68,8 @@ import { drawInstallation, PAGE as INSTALLATION, SUB_TITLES as INSTALLATION_TITL
 import { installationBlock } from "./installroute.js";
 import { ROUTE_KEY } from "../core/installroute.js";
 import { mainPage } from "./installroute.js";
+const LINKS_SUB = "links", LINKS_TITLE = "Open Links in Apps"; // F602: screens/safarilinks.js loads when needed (startup module limit)
+const safariLinks = () => import("./safarilinks.js");
 import { certificateDetail } from "../core/installroute.js";
 import { signedAppRows } from "../core/signing.js";
 import { onPageShow, patchDetails, cellsOf } from "../nav/pagestate.js";
@@ -147,6 +149,7 @@ export function nav(route) {
   if (first === "signing" && second === HELP) return { title: HELP_TITLE }; // F134: the walkthrough
   if (first === "signing" && second === UDID_PAGE) return { title: UDID_PAGE_TITLE }; // F316: Find UDID's steps
   if (first === "signing" && second === FREE_PAGE) return { title: FREE_PAGE_TITLE }; // F479
+  if (first === INSTALLATION && second === LINKS_SUB) return { title: LINKS_TITLE }; // F602
   if (first === INSTALLATION && INSTALLATION_TITLES[second]) return { title: INSTALLATION_TITLES[second] };
   const key = second ?? first;
   if (key && TITLES[key]) return { title: TITLES[key] };
@@ -196,6 +199,7 @@ function draw({ el, route }) {
   else if (first === "signing" && second === FREE_PAGE) drawFreePage(el); // F479
   else if (opensMerged([first, second], merged())) drawSigning(el); // F271: Installation & Signing
   else if (opensSigningSub([first, second], merged())) drawSigningSub(el, second); // F284
+  else if (first === INSTALLATION && second === LINKS_SUB && settings.isShown("installRoute")) safariLinks().then((m) => m.drawLinks(el)); // F602
   else if (first === INSTALLATION && settings.isShown("installRoute")) drawInstallation(el, second, { store: settings, server: () => serverSections(el, { footer: true }) }); // sideload
   else if (second && defOf(second)?.kind === "icon") el.replaceChildren(iconPage(second)); // F323
   else if (second) el.replaceChildren(listPage(second));
@@ -1657,8 +1661,10 @@ function drawMain(el) {
     });
     mainKept.set(el, m);
     el.replaceChildren(m.el);
+    safariLinks().then(({ linksRowSlot }) => { m.linksRow = linksRowSlot(); m.el.append(m.linksRow); }); // F602: Open Links in Apps, under the Signing rows
   }
   m.refresh();
+  m.linksRow?.refresh();
 }
 
 // B148: a Settings page shown again (Back to it) refreshes in place what it read from state when it was drawn. Rows
@@ -1671,7 +1677,8 @@ const patchEl = (el, rows) => patchDetails(cellsOf(el), rows);
 export function settingsShown(route, el, { main = (e) => mainKept.get(e), installation = refreshInstallation, certificate = refreshCertificate,
   isMerged = merged } = {}) {
   const [first, second] = pathOf(route);
-  if (opensMerged([first, second], isMerged())) return main(el)?.refresh();
+  if (opensMerged([first, second], isMerged())) { main(el)?.linksRow?.refresh(); return main(el)?.refresh(); } // F602
+  if (first === INSTALLATION && second === LINKS_SUB) return undefined; // F602: draws itself
   if (first === INSTALLATION && second && second !== "pair") return installation(el, second, { store: settings, patch: patchEl });
   if (opensSigningSub([first, second], isMerged()) && second === "certificate") return certificate(el);
   return undefined;
