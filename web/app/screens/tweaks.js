@@ -235,7 +235,8 @@ function infoStore(storage = globalThis.localStorage) {
   try { map = JSON.parse(storage?.getItem(INFO_KEY) ?? "{}") ?? {}; } catch { map = {}; }
   return {
     // B185: a refusal kept by an older build (no INFO_V) is checked again: its reason may be the old jargon
-    get: (k) => (map && typeof map[k] === "object" && map[k] && map[k].v === INFO_V ? map[k] : null),
+    // B695: only an older "any app" answer is checked again (it may be a SpringBoard tweak); other good answers stay
+    get: (k) => (map && typeof map[k] === "object" && map[k] && (map[k].v === INFO_V || (map[k].ok && !map[k].anyApp)) ? map[k] : null),
     keys: () => Object.keys(map ?? {}), // B377
     set(k, v) {
       map[k] = v;

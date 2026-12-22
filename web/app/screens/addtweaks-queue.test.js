@@ -98,7 +98,7 @@ test("ADD on an app already queued: its job takes the tweak, a Custom Install's 
 }));
 
 test("a failed check, or a paid tweak not bought, queues nothing", () => withDoc(async () => {
-  const s = setup({ info: { ok: false, v: 2, why: "No." } });
+  const s = setup({ info: { ok: false, v: 3, why: "No." } });
   await s.button(tweak("dev.x.One")).fire("click");
   assert.equal(s.queue.size, 0);
   assert.equal(s.seen.alerts[0].message, "No.");
