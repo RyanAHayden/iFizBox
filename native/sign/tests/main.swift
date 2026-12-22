@@ -1378,12 +1378,29 @@ test("F600a: LinkMap reads an app's links and maps the installed ones") {
     check(l.domains == ["www.youtube.com", "youtu.be"], "domains: \(l.domains)")
     check(l.schemes == ["youtube", "vnd.youtube"], "schemes: \(l.schemes)")
     check(!LinkMap.links(entitlements: nil, info: info).usable, "no domains: not usable")
-    let m = LinkMap.map(installed: ["com.google.ios.youtube", "com.ryha.ifizbox", "gone"],
+    let m = LinkMap.map(installed: [("com.google.ios.youtube", "com.google.ios.youtube"), ("com.ryha.ifizbox", "com.ryha.ifizbox"), ("gone", "gone")],
                         kept: ["com.google.ios.youtube": l, "com.ryha.ifizbox": l], own: ["com.ryha.ifizbox"])
     check(Array(m.keys) == ["com.google.ios.youtube"], "map: \(m.keys)")
-    check(LinkMap.status(m) == ["com.google.ios.youtube": ["www.youtube.com", "youtu.be"]], "status")
+    check(LinkMap.status(m) == ["com.google.ios.youtube": ["www.youtube.com", "youtu.be", "youtube.com", "m.youtube.com"]], "status: \(LinkMap.status(m))") // B693: + known
     let j = try JSONSerialization.jsonObject(with: LinkMap.json(m)) as? [String: Any]
     check(((j?["apps"] as? [String: Any])?["com.google.ios.youtube"] as? [String: Any])?["schemes"] as? [String] == ["youtube", "vnd.youtube"], "json")
+}
+
+// B693: a YouTube whose IPA had no applinks: domains (or kept nothing) still maps, under its installed or original ID;
+// the App Group is the signature's own when the brand's isn't in it.
+test("B693: LinkMap fills known apps' links and picks the signature's App Group") {
+    let m = LinkMap.map(installed: [("com.google.ios.youtube", "com.google.ios.youtube"), ("x.y.yt", "com.google.ios.youtube"),
+                                    ("org.example.none", "org.example.none")],
+                        kept: ["com.google.ios.youtube": AppLinks(domains: [], schemes: ["youtube", "vnd.youtube"])], own: [])
+    check(m.keys.sorted() == ["com.google.ios.youtube", "x.y.yt"], "map: \(m.keys.sorted())")
+    check(m["com.google.ios.youtube"]?.schemes == ["youtube", "vnd.youtube"], "kept schemes stay")
+    check(m["x.y.yt"]?.domains.contains("m.youtube.com") == true, "known domains: \(m["x.y.yt"]?.domains ?? [])")
+    let own = LinkMap.filled(AppLinks(domains: ["www.youtube.com", "music.youtube.com"], schemes: []), ids: ["com.google.ios.youtube"])
+    check(own.domains == ["www.youtube.com", "music.youtube.com", "youtube.com", "m.youtube.com", "youtu.be"], "kept first: \(own.domains)")
+    check(LinkMap.filled(nil, ids: ["org.example"]) == AppLinks(), "unknown app: nothing")
+    check(LinkMap.group(["group.a", "group.com.ryha.ifizbox"], preferred: "group.com.ryha.ifizbox") == "group.com.ryha.ifizbox", "brand's group")
+    check(LinkMap.group(["group.a", "group.b"], preferred: "group.com.ryha.ifizbox") == "group.a", "first group")
+    check(LinkMap.group([], preferred: "group.com.ryha.ifizbox") == "group.com.ryha.ifizbox", "none")
 }
 
 print(failures == 0 ? "all passed" : "\(failures) failure(s)")

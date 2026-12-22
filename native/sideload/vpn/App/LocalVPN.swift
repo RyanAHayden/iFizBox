@@ -838,7 +838,6 @@ enum LocalVPNBridge {
         LocalVPN.clearOldKeys()
         CellularShortcutBridge.register(b) // cellular.*
         RestoreShortcutBridge.register(b) // restore.*
-        LinkShortcutBridge.register(b) // linkshortcut.add (F599)
         CellularRun.register(b) // cellular.run, and the put-back after a killed app
         DispatchQueue.main.async { RestoreBack.watch(); IDevice.AppFront.watch() }
         LocalVPN.takeDownLeftOver() // B423: a killed app's
