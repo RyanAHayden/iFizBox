@@ -30,7 +30,7 @@ import { pagePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
-import { showIcon, showBigIcon } from "../icon-fade.js"; // F566, B628
+import { showIcon, showBigIcon, rememberTappedIcon } from "../icon-fade.js"; // F566, B628
 import { localIconSrc, localIconFor } from "./localicon.js"; // F567
 import { packageIcon, sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
 import { appBadgeItem, badgeCategories } from "./appbadge.js"; // B643
@@ -443,7 +443,7 @@ function createWideRow() {
   return row;
 }
 
-function createRow() {
+export function createRow() {
   const row = el("div", "pkg-row");
   const a = el("a", "cell-inner pkg");
   const { art, icon, img, badge } = createArt();
@@ -455,6 +455,8 @@ function createRow() {
   top.append(el("span", "pkg-name"), tvEl, compatEl, el("span", "pkg-version"));
   text.append(top, el("span", "pkg-desc"));
   a.append(art, text);
+  // B699: the page this row opens draws this picture in its loading skeleton (B691), as nav/ui.js grouped() rows do
+  a.addEventListener("click", () => { const s = img.currentSrc || img.src; if (s) rememberTappedIcon(s); });
   row.append(a);
   row._ = { a, art, icon, img, badge, tv: tvEl, name: top.firstChild, compat: compatEl, version: top.lastChild, desc: text.lastChild };
   return row;
