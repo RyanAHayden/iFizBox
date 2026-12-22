@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { grouped, el } from "../nav/ui.js";
 import { format, settingsRoute } from "../router.js";
+import { KEYS } from "../core/storagekeys.js";
 import { go } from "../nav/go.js";
 import { showAlert } from "../nav/alert.js";
 import { rowIcon } from "../icons/rowicons.js";
@@ -41,9 +42,9 @@ export async function drawLinks(el, { native = nativeBridge() } = {}) {
 
 // F603: after an install, once per app: offers the Set Up page for an app whose site the extension can open in it (an
 // applinks domain in links.status's map) while Safari has never asked for the map. Nothing in the jailbreak build, without
-// the extension or when it's on. Every answer is remembered per app (storage key ifizbox.linksAsked, a list of bundle IDs),
+// the extension or when it's on. Every answer is remembered per app (storage key KEYS.linksAsked, a list of bundle IDs),
 // so Not Now doesn't ask again; the Set Up page in Settings and on the app's page stay.
-export const LINKS_ASKED_KEY = "ifizbox.linksAsked";
+export const LINKS_ASKED_KEY = KEYS.linksAsked;
 const askedList = (storage) => { try { const v = JSON.parse(storage?.getItem(LINKS_ASKED_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 export async function askOpenLinks(rows, { mode = detectMode(), native = nativeBridge(), storage = globalThis.localStorage, alert = showAlert,
   open = go } = {}) {
