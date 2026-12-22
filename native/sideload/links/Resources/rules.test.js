@@ -24,6 +24,17 @@ test("YouTube: videos by ID, from every host", () => {
   assert.equal(to("https://www.youtube.com/@channel", map), "youtube://www.youtube.com/@channel");
 });
 
+test("Facebook: any page opens in the app through facewebmodal", () => {
+  const fb = { apps: { "com.facebook.Facebook": { domains: ["*.facebook.com", "fb.com", "*.fb.com"], schemes: ["fbapi", "fb", "facebook"] } } };
+  const enc = encodeURIComponent;
+  for (const u of ["https://www.facebook.com/marketplace/item/1234567890/", "https://m.facebook.com/story.php?story_fbid=1&id=2",
+    "https://facebook.com/groups/abc/posts/99"]) {
+    assert.equal(to(u, fb), `fb://facewebmodal/f?href=${enc(u)}`, u);
+  }
+  assert.equal(to("https://fb.com/zuck", fb), `fb://facewebmodal/f?href=${enc("https://fb.com/zuck")}`);
+  assert.equal(to("https://www.facebook.com/", fb), "fb://");
+});
+
 test("X, Instagram, Reddit, Spotify, TikTok", () => {
   assert.equal(to("https://x.com/jack/status/20", map), "twitter://status?id=20");
   assert.equal(to("https://twitter.com/jack", map), "twitter://user?screen_name=jack");

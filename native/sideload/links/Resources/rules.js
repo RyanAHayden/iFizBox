@@ -54,6 +54,12 @@
       }
       return undefined;
     } },
+    // Facebook ignores the path of fb://<host>/<path>; facewebmodal opens any Facebook page (Marketplace item, post) in the app.
+    { hosts: ["facebook.com", "fb.com"], rule: (u, has) => {
+      if (!has("fb")) return undefined;
+      if (u.pathname === "/" && !u.search) return "fb://";
+      return `fb://facewebmodal/f?href=${encodeURIComponent(u.href)}`;
+    } },
     { hosts: ["reddit.com"], rule: (u, has) => (has("reddit") ? `reddit://${u.pathname}${u.search}` : undefined) },
     { hosts: ["spotify.com"], rule: (u, has) => {
       if (!has("spotify")) return undefined;
