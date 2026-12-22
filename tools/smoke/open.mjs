@@ -19,6 +19,9 @@
 // The fake bridge answers every native call null but links.status and links.openSettings (in sideload mode: the
 // Safari extension on, with YouTube's domains; else unavailable) and net.fetch (below). GET /apple/status answers {"on": true} (as the Worker does with
 // its Apple relay on), so the free Apple ID pages are reachable; every other /apple/ and /api/ path answers 404.
+// To see the once-only "Open Links in Your Apps?" alert (sideload, ~4 s after launch), override both calls:
+//   --mode sideload --answer 'links.status={"available":true,"apps":{"com.google.ios.youtube":["www.youtube.com"]}}'
+//   --answer 'signing.installed={"apps":[{"bundleId":"com.google.ios.youtube","name":"YouTube"}]}' --wait 6000
 // Exit 0 done, 1 a step found nothing or the page threw, 2 Chromium didn't start. CHROMIUM=<path> picks the browser.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
