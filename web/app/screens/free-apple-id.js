@@ -865,8 +865,8 @@ function readyView(ctx, saved) {
       fix: { label: renewLabel, onClick: renew } }));
   }
   // F254i: the Developer Mode + Trust steps, a page of their own (the list's later steps open it)
-  const steps = nextSteps({ native: Boolean(ctx.native), installed: freeInstalled(ctx.store) });
-  const out = [...nextStepsGroups({ steps, body, native: Boolean(ctx.native),
+  const steps = nextSteps({ native: Boolean(ctx.native), installed: freeInstalled(ctx.store), signedIn: Boolean(flow.portal) }); // B690
+  const out = [...nextStepsGroups({ steps, body, native: Boolean(ctx.native), onSignIn: renew,
     onDevMode: () => { flow.view = "devmode"; ctx.redraw(); }, details: flow.details,
     onDetails: () => { flow.details = !flow.details; ctx.redraw(); } })];
   // an expired profile's fix stays on the page itself (the website's computer install block carries its own)

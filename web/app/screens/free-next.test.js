@@ -35,3 +35,23 @@ test("app: the Developer Mode step keeps the body", () => {
   const groups = nextStepsGroups({ steps: nextSteps({ native: true }), body, make: (s) => s });
   assert.ok(groups.includes(body[0])); // a failed import's Use for Signing stays reachable
 });
+
+// B690: saved Free Apple ID but no live session (page reloaded): nothing may claim "Signed in"; the page says sign in again
+test("no live session: Signed in and Certificate and profile are not ticked, the first step is Sign in again", () => {
+  for (const native of [false, true]) {
+    const steps = nextSteps({ native, signedIn: false });
+    assert.equal(steps[0].id, "signin");
+    assert.equal(steps[0].state, "current");
+    assert.equal(steps[0].title, "Sign in again");
+    assert.ok(!steps.some((s) => s.state === "done"));
+    assert.ok(!steps.some((s) => s.id === "certificate"));
+  }
+});
+
+test("no live session: the Sign in again row runs the sign-in action", () => {
+  const calls = [];
+  const groups = nextStepsGroups({ steps: nextSteps({ signedIn: false }), onSignIn: () => calls.push("in"), make: (s) => s });
+  const row = groups.flatMap((g) => g.flatMap((x) => x.rows)).find((r) => r.label.includes("Sign in again"));
+  row.onClick();
+  assert.deepEqual(calls, ["in"]);
+});

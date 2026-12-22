@@ -23,7 +23,15 @@ export const DEV_STEPS = [
 export const NEXT_HEADER = "Free Apple ID";
 export const NEXT_FOOTER_DEV = "Opens a few steps in Settings on the iPhone, once.";
 
-export function nextSteps({ native = false, installed = false } = {}) {
+export const SIGN_IN_AGAIN_STEP = { id: "signin", title: "Sign in again" };
+
+// B690: signedIn is false when only the saved Free Apple ID is here (no live Apple session, e.g. after a reload): the
+// ticks would be a claim the page can't back, and Refresh Profile needs the session, so the one open step is Sign in again.
+export function nextSteps({ native = false, installed = false, signedIn = true } = {}) {
+  if (!signedIn) {
+    const rest = native ? DEV_STEPS : [COMPUTER_STEP, ...DEV_STEPS];
+    return [{ ...SIGN_IN_AGAIN_STEP, state: "current" }, ...rest.map((s) => ({ ...s, state: "later" }))].map((s, i) => ({ ...s, n: i + 1 }));
+  }
   const list = [...DONE_STEPS.map((s) => ({ ...s, state: "done" }))];
   const rest = native ? DEV_STEPS : [COMPUTER_STEP, ...DEV_STEPS];
   let current = false;
@@ -39,7 +47,7 @@ export function nextSteps({ native = false, installed = false } = {}) {
 
 const label = (s) => `${s.n}. ${s.title}`;
 
-export function nextStepsGroups({ steps, body = [], onDevMode = () => {}, details = false, onDetails = () => {}, make = domGroup }) {
+export function nextStepsGroups({ steps, body = [], onDevMode = () => {}, onSignIn = () => {}, details = false, onDetails = () => {}, make = domGroup }) {
   const grouped = (specs) => make(specs); // `make` is the DOM builder; tests pass an identity
   const out = [];
   const done = steps.filter((s) => s.state === "done");
@@ -48,8 +56,9 @@ export function nextStepsGroups({ steps, body = [], onDevMode = () => {}, detail
   if (done.length) out.push(grouped([{ header: NEXT_HEADER, rows: done.map((s) => ({ label: `✓ ${s.title}`, cls: "free-done" })) }]));
   if (current) {
     const dev = current.id === "devmode";
+    const again = current.id === "signin"; // B690
     out.push(grouped([{ header: "Next Step", rows: [{ label: label(current), cls: "free-next-current",
-      ...(dev ? { onClick: onDevMode, chevron: true } : {}) }], footer: dev ? NEXT_FOOTER_DEV : null }]));
+      ...(dev ? { onClick: onDevMode, chevron: true } : again ? { onClick: onSignIn, chevron: true } : {}) }], footer: dev ? NEXT_FOOTER_DEV : null }]));
     out.push(...body); // the app's body is only a failed import's Use for Signing: it must stay reachable
   }
   if (later.length) {
