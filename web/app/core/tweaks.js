@@ -425,11 +425,14 @@ export function tweakKind(name) {
 
 // C32: the Packages-fields check lives in core/tweakfields.js (startup loads it without this file); its names are
 // re-exported here.
-export { TWEAK_ARCHES, HOOK_DEPS, LIBRARY_WHY, isLibraryStanza, injectableFromFields,
+export { INSPECT_V, TWEAK_ARCHES, HOOK_DEPS, LIBRARY_WHY, isLibraryStanza, injectableFromFields,
   countInjectable } from "./tweakfields.js";
 
 // Bundle IDs that mean "every app": a tweak filtered on UIKit or Foundation loads into anything.
 const ANY_APP = new Set(["com.apple.uikit", "com.apple.foundation", "com.apple.corefoundation"]);
+// B695: SpringBoard's own classes (SB*, and the lock screen's CS* ones). Not CoreSpotlight's CSSearchable*.
+const SPRINGBOARD_CLASS = /(?:^|[^A-Za-z0-9_])(?:SB[A-Z][a-z][A-Za-z0-9]{3,}|CS(?:CoverSheet|Lock|Main|Notification|QuickAction|ProudLock|PageView|TodayView|MediaControls|Adjunct|Teachable|FixedFooter|Dashboard|Component|Emergency)[A-Za-z0-9]*)/;
+const usesSpringBoard = (bytes) => SPRINGBOARD_CLASS.test(new TextDecoder("latin1").decode(bytes));
 const isSystem = (id) => /^com\.apple\./i.test(id) && !ANY_APP.has(id.toLowerCase());
 
 // The real check, on the .deb's bytes. Throws UnpackError when it isn't a readable .deb.
@@ -439,12 +442,12 @@ export function inspectTweakDeb(data) {
   const dataTar = members.find((m) => /^data\.tar(\.|$)/.test(m.name));
   if (!dataTar) fail("This .deb has no data.tar.");
   const entries = readTar(decompress(dataTar.name, dataTar.data, TWEAK_LIMIT));
-  const dylibs = [], plists = new Map(), bad = new Set(), other = new Set();
+  const dylibs = [], dylibData = new Map(), plists = new Map(), bad = new Set(), other = new Set();
   for (const e of entries) {
     if (e.type !== "file" && e.type !== "symlink") continue;
     const p = clean(e.path);
     let m;
-    if ((m = /^(?:Library\/MobileSubstrate\/DynamicLibraries|usr\/lib\/TweakInject)\/([^/]+)\.dylib$/.exec(p))) dylibs.push(m[1]);
+    if ((m = /^(?:Library\/MobileSubstrate\/DynamicLibraries|usr\/lib\/TweakInject)\/([^/]+)\.dylib$/.exec(p))) { dylibs.push(m[1]); dylibData.set(m[1], e.data); }
     else if ((m = /^(?:Library\/MobileSubstrate\/DynamicLibraries|usr\/lib\/TweakInject)\/([^/]+)\.plist$/.exec(p))) plists.set(m[1], e.data);
     else if (/^Applications\//.test(p)) bad.add("an app");
     else if (/^(System\/)?Library\/Launch(Daemons|Agents)\//.test(p)) bad.add("a daemon");
@@ -462,8 +465,10 @@ export function inspectTweakDeb(data) {
     f.executables.forEach((x) => executables.add(x));
   }
   const ids = [...bundles];
-  const anyApp = ids.some((b) => ANY_APP.has(b.toLowerCase()));
   const apps = ids.filter((b) => !isSystem(b) && !ANY_APP.has(b.toLowerCase()));
+  // B695: UIKit/Foundation in the filter names no app; a dylib built on SpringBoard classes only works there.
+  const anyApp = ids.some((b) => ANY_APP.has(b.toLowerCase()))
+    && (apps.length > 0 || ![...dylibData.values()].some((d) => d && usesSpringBoard(d)));
   const systemOnly = !anyApp && !apps.length;
   let why = null;
   if (!dylibs.length) why = other.has("library") ? LIBRARY_WHY

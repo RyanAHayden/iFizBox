@@ -222,7 +222,7 @@ export function tweaksGroup({ bundleId = "", store = tweakStore, alert = showAle
 
 export const INFO_KEY = KEYS.tweakInfo;
 const INFO_MAX = 400;
-const INFO_V = 2; // B185: libraries and plain reasons
+const INFO_V = 3; // B185: libraries and plain reasons; B695: SpringBoard-only tweaks behind a UIKit filter
 const debKey = (st) => `${st?.package ?? ""}@${st?.version ?? ""}`;
 // F304: a GitHub release's tweak may be a bare .dylib (core/github.js X-GitHub-Asset): kept and injected as it is.
 export const isDylibTweak = (st) => String(st?.["x-github-asset"] ?? "").trim().toLowerCase() === "dylib";
@@ -235,7 +235,7 @@ function infoStore(storage = globalThis.localStorage) {
   try { map = JSON.parse(storage?.getItem(INFO_KEY) ?? "{}") ?? {}; } catch { map = {}; }
   return {
     // B185: a refusal kept by an older build (no INFO_V) is checked again: its reason may be the old jargon
-    get: (k) => (map && typeof map[k] === "object" && map[k] && (map[k].ok || map[k].v === INFO_V) ? map[k] : null),
+    get: (k) => (map && typeof map[k] === "object" && map[k] && map[k].v === INFO_V ? map[k] : null),
     keys: () => Object.keys(map ?? {}), // B377
     set(k, v) {
       map[k] = v;

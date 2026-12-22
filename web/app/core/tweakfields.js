@@ -17,6 +17,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { parseControl, parseRelations } from "./apt.js";
 
+// B695: bumped when the .deb verdict rules change; the phone's cache and the Worker's index check a package again.
+export const INSPECT_V = 3;
 export const TWEAK_ARCHES = new Set(["iphoneos-arm64", "iphoneos-arm"]);
 // Depends a sideloaded app can do without: the hooking library (we bundle ElleKit), PreferenceLoader (its settings
 // pane can't show up outside Settings, the tweak still runs), and the firmware / cy+ feature pseudo-packages.

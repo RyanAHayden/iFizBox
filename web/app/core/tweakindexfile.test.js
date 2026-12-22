@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { packIndexFile, parseIndexFile, answerFromFile, createIndexFile, sourceId, FILE_URL, FILE_NAME, FILE_MAX, REFRESH_MS, RETRY_MS } from "./tweakindexfile.js";
 import { indexSource } from "./tweakindex.js";
+import { INSPECT_V } from "./tweakfields.js";
 import { memoryIpaStore } from "./myipas.js";
 import { createSettings, tweakIndexRefreshOn } from "./settings.js";
 import { tweakSourceVerdict } from "./sources.js";
@@ -13,7 +14,7 @@ import { memStorage } from "../fakes.test-helper.js";
 
 const A = { uri: "https://repo-a.example/", dist: "./" }, B = { uri: "https://repo-b.example/", dist: "stable", components: ["main"] };
 const yt = { package: "com.yt", version: "1:2.0~b1", ok: true, why: null, bundles: ["com.google.ios.youtube"], anyApp: false, systemOnly: false, dylibs: ["X"], needs: ["mobilesubstrate"] };
-const any = { package: "com.any", version: "1", ok: true, why: null, bundles: [], anyApp: true, systemOnly: false };
+const any = { iv: INSPECT_V, package: "com.any", version: "1", ok: true, why: null, bundles: [], anyApp: true, systemOnly: false };
 const sb = { package: "com.sb", version: "1", ok: false, why: "It's for iOS itself", bundles: ["com.apple.springboard"], anyApp: false, systemOnly: true };
 const lib = { package: "com.lib", version: "1", ok: false, why: "A library", bundles: [], anyApp: false, systemOnly: false, library: true };
 const paid = { package: "com.paid", version: "1", ok: true, bundles: ["com.burbn.instagram"], paid: true, unverified: true };
@@ -31,7 +32,8 @@ test("packed and read back: every free verdict under its own source, the paid on
   const a = answerFromFile(f, A);
   assert.equal(a.pending, 0);
   const { dylibs, needs, ...slim } = yt;
-  assert.deepEqual(a.tweaks, [slim, any, sb, lib, { ok: true, bundles: ["com.burbn.instagram"], anyApp: false, systemOnly: false, paid: true, unverified: true }]);
+  const { iv, ...anyOut } = any;
+  assert.deepEqual(a.tweaks, [slim, anyOut, sb, lib, { ok: true, bundles: ["com.burbn.instagram"], anyApp: false, systemOnly: false, paid: true, unverified: true }]);
   const b = answerFromFile(f, B);
   assert.equal(b.tweaks[0].ok, false, "com.any@1 in B is B's own verdict");
   assert.equal(b.pending, 1);
@@ -173,4 +175,16 @@ test("no request URL holds a source: one fixed address, whatever the sources", a
     const src = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     assert.ok(!/indexQuery|\/api\/tweaks\?|INDEX_URL/.test(src), `${file} asks the index about one source`);
   }
+});
+
+// B695: "any app" verdicts made under older rules (no iv) are not trusted: a UIKit filter named no app, so SpringBoard-only
+// tweaks got through. Everything else in an old file stays.
+test("an any-app verdict from before the SpringBoard check is dropped, in packing and in an old file", () => {
+  const old = { ...any, iv: undefined };
+  const f = pack([[A, yt], [A, old]]);
+  assert.deepEqual(answerFromFile(f, A).tweaks.map((t) => t.package), ["com.yt"]);
+  const legacy = JSON.parse(JSON.stringify(pack([[A, yt], [A, any]])));
+  delete legacy.iv;
+  assert.deepEqual(answerFromFile(legacy, A).tweaks.map((t) => t.package), ["com.yt"], "a file with no iv");
+  assert.deepEqual(answerFromFile(pack([[A, yt], [A, any]]), A).tweaks.map((t) => t.package), ["com.yt", "com.any"]);
 });

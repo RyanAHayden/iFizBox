@@ -28,6 +28,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { indexSource } from "./tweakindex.js";
+import { INSPECT_V } from "./tweakfields.js"; // B695
 import { sha256Hex } from "./sha256.js";
 import { DOMAIN } from "../brand.js";
 
@@ -54,6 +55,7 @@ export function packIndexFile(sources, entries, { max = FILE_MAX } = {}) {
     let e = null;
     try { e = JSON.parse(r.entry); } catch { continue; }
     if (!e?.package) continue;
+    if (e.anyApp && e.iv !== INSPECT_V && !e.paid && !e.unverified) continue; // B695: "any app" made under older rules, left out
     let list = bySource.get(r.source);
     if (!list) bySource.set(r.source, list = []);
     list.push(e);
@@ -91,7 +93,7 @@ export function packIndexFile(sources, entries, { max = FILE_MAX } = {}) {
     verdicts += n;
     at = Math.max(at, src.at);
   }
-  return verdicts ? { v: FILE_V, at, why, sources: out } : null;
+  return verdicts ? { v: FILE_V, iv: INSPECT_V, at, why, sources: out } : null;
 }
 
 function goodSource(s, whys) {
@@ -119,7 +121,9 @@ export function answerFromFile(file, source) {
   const id = src && sourceId(src.key);
   const s = id && Object.prototype.hasOwnProperty.call(file?.sources ?? {}, id) ? file.sources[id] : null;
   if (!s) return null;
-  const tweaks = Object.entries(s.t).map(([k, v]) => {
+  // B695: an "any app" verdict from a file made under older rules (no iv) is no verdict: the phone checks that .deb itself
+  const stale = file.iv !== INSPECT_V;
+  const tweaks = Object.entries(s.t).filter(([, v]) => !(stale && ((Array.isArray(v) ? v[0] : v) & ANY))).map(([k, v]) => {
     const [flags, w, ...bundles] = Array.isArray(v) ? v : [v, -1];
     const cut = k.lastIndexOf("@"); // a Debian version has no "@"
     return { package: k.slice(0, cut), version: k.slice(cut + 1), ok: Boolean(flags & OK), why: file.why[w] ?? null, bundles,

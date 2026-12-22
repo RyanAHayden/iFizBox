@@ -31,7 +31,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { parseControl, parseRelations, compareVersions } from "./apt.js";
-import { injectableFromFields, TWEAK_ARCHES, hintMatcher } from "./tweakfields.js";
+import { injectableFromFields, TWEAK_ARCHES, hintMatcher, INSPECT_V } from "./tweakfields.js";
 
 export const INDEX_PATH = "/api/tweaks";
 export const INDEX_ARCH = "iphoneos-arm64";
@@ -94,7 +94,7 @@ const strings = (v, max = 64) => (Array.isArray(v) ? v.filter((x) => typeof x ==
 
 export function indexEntry(st, info) {
   return {
-    package: String(st.package), version: String(st.version ?? ""),
+    iv: INSPECT_V, package: String(st.package), version: String(st.version ?? ""),
     ok: Boolean(info?.ok), why: info?.why ? String(info.why).slice(0, 300) : null,
     bundles: strings(info?.bundles), executables: strings(info?.executables), anyApp: Boolean(info?.anyApp),
     systemOnly: Boolean(info?.systemOnly), dylibs: strings(info?.dylibs, 32), needs: needsOf(st),
