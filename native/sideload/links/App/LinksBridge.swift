@@ -30,6 +30,7 @@ enum LinksBridge {
             return
         }
         IPASigner.signedLinks = { id, links in queue.async { var k = kept(); k[id] = links; save(k) } }
+        IPASigner.signedIcon = { id, png in queue.async { LinkBadge.keep(id, png: png); write(current()) } } // B703
         refresh()
         b.on("links.status") { c in
             queue.async {
@@ -77,7 +78,7 @@ enum LinksBridge {
         // B697a: each app's display name (its record's) and a small icon, for the extension's Open banner
         let names = Dictionary(Sideload.records().map { ($0.bundleID, $0.name) }, uniquingKeysWith: { a, _ in a })
         var icons = [String: Data]()
-        for id in map.keys { icons[id] = DispatchQueue.main.sync { LinkBadge.icon(id) } }
+        for id in map.keys { icons[id] = LinkBadge.icon(id) } // on `queue`, never the main thread
         try? LinkBadge.json(map, names: names, icons: icons).write(to: dir.appendingPathComponent(LinkMap.file), options: .atomic)
     }
 

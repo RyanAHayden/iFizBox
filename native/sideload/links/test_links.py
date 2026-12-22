@@ -50,6 +50,10 @@ class Links(unittest.TestCase):
         self.assertIn("sideload/links/App/*.swift", build)
         self.assertIn('[ -z "$overlay" ] || SWIFTC=$swiftc', build.split("sideload/links/build.sh")[0].rsplit("\n", 3)[-2])
         self.assertIn("IPASigner.signedLinks?(newID, links)", read(NATIVE, "sign", "IPASigner.swift"))
+        # B703: iOS gives a sideloaded app only a grey placeholder for another app's icon, so the signer hands the icon file over
+        self.assertIn("IPASigner.signedIcon?(newID, png)", read(NATIVE, "sign", "IPASigner.swift"))
+        self.assertIn("IPASigner.signedIcon =", read(HERE, "App", "LinksBridge.swift"))
+        self.assertIn("LinkBadge.keep(", read(HERE, "App", "LinksBridge.swift"))
         self.assertIn("LinksBridge.refresh()", read(NATIVE, "Sources", "Sideload.swift"))
         self.assertIn("LinksBridge.register(b)", read(NATIVE, "Sources", "SignBridge.swift"))
         bridge = read(HERE, "App", "LinksBridge.swift")
