@@ -64,6 +64,13 @@ export function bigIconInstant(img) {
   if (src && iconSeen(src)) { img.decoding = "sync"; img.loading = "eager"; }
 }
 
+// B691: the page a row opens shows a loading skeleton for a few frames; its big icon box would be a grey square. The
+// picture of the row just tapped (seen, so already loaded) goes in that box instead, so the first frame has the icon.
+let tapped = null;
+const TAP_MS = 2000;
+export function rememberTappedIcon(src, now = Date.now()) { tapped = src ? { src, at: now } : null; }
+export function tappedIcon(now = Date.now()) { return tapped && now - tapped.at < TAP_MS && iconSeen(tapped.src) ? tapped.src : null; }
+
 export function showBigIcon(img, src, o = {}) {
   if (startMode(src) === "instant") img.decoding = "sync";
   showIcon(img, src, o);

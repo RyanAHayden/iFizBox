@@ -47,6 +47,8 @@ function cell(row) {
       img.onerror = () => img.remove();
       img.src = row.icon.src;
       icon.append(img);
+      // B691: the page this row opens draws this picture in its loading skeleton (placeholder("page"))
+      if (row.href || row.onClick) inner.addEventListener("click", () => { import("../icon-fade.js").then((m) => m.rememberTappedIcon(img.currentSrc || row.icon.src)); });
     }
     inner.append(icon);
   }
@@ -107,7 +109,14 @@ export function placeholder(kind = "list", rows = kind === "list" ? 9 : 4) {
   wrap.setAttribute("aria-label", "Loading");
   if (kind === "page") {
     const head = el("div", "ph-head");
-    head.append(el("span", "ph-box ph-icon-lg"), el("span", "ph-lines"));
+    const big = el("span", "ph-box ph-icon-lg");
+    head.append(big, el("span", "ph-lines"));
+    import("../icon-fade.js").then((m) => { // B691: the tapped row's picture in place of the grey square
+      const src = m.tappedIcon();
+      if (!src) return;
+      const pic = el("img", "ph-icon-pic"); pic.alt = ""; pic.src = src;
+      big.classList.add("has-pic"); big.append(pic);
+    });
     head.lastChild.append(el("span", "ph-bar ph-w60"), el("span", "ph-bar ph-w40"), el("span", "ph-bar ph-w30"));
     wrap.append(head);
   }
