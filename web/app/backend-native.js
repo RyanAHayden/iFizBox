@@ -46,6 +46,7 @@
 // to the user. Counts, origin and refresh times of every source are kept in IndexedDB.
 import { freshUrl } from "./core/sources.js";
 import { BackendError } from "./backend-http.js";
+import { timedNet } from "./core/applog.js"; // F601: each source fetch in the app log
 import { verifySource, refreshSource, openSourceStore, sortSources, loadTweakSources } from "./core/sources.js";
 import { sourceCalls, loadInjectSources } from "./core/sources.js"; // F302
 import { countInjectable } from "./core/tweakfields.js"; // F302; C32: the small module, not core/tweaks.js
@@ -105,7 +106,7 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
   // job runner's keepAwake(true) to its keepAwake(false) (core/apprun.js); the shell's app.keepAwake
   // (native/Sources/KeepAwake.swift) sets iOS's idle timer. Counted, so overlapping jobs share it.
   const awake = createKeepAwake((on) => native.call("app.keepAwake", { on }));
-  const raw = (method, params, onEvent) => native.call(method, params, onEvent).catch((e) => { throw backendError(e); });
+  const raw = (method, params, onEvent) => timedNet(method, params, native.call(method, params, onEvent)).catch((e) => { throw backendError(e); });
   const call = (method, params, onEvent) => (longCall(method, params) ? awake.during(raw(method, params, onEvent)) : raw(method, params, onEvent));
 
   // A file in apt's lists directory for an index URL, or null when apt has none (not refreshed, or not a source).

@@ -76,6 +76,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         NativeAlerts.register(self) // F345b: ui.alert, the iOS 26 style's UIAlertController (NativeAlerts.swift)
         NativeMenus.register(self) // F345c: ui.actionSheet and ui.menu, its sheets and UIMenus (NativeMenus.swift)
         NativeSegments.register(self) // F345d: ui.segments, its pinned scope bar as a UISegmentedControl (NativeSegments.swift)
+        AppLog.register(self) // F601: app.log and app.shareLog, Share All Logs (AppLog.swift)
         NativeGlass.register(self) // F367/F369: ui.glass, the glass bars (a real UITabBar, glass bar buttons) on iOS 26+ (NativeGlass.swift)
         // F345c: {text}, a copy straight to UIPasteboard, for nav/menu.js copyText when WebKit refuses the write (a
         // native menu's Copy runs after the touch WebKit wants).
@@ -106,7 +107,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         guard let h = methods[method] else { return replyHandler(nil, "unknown method \(method)") }
         h(Call(id: (body["id"] as? NSNumber)?.intValue ?? 0, params: body["params"] as? [String: Any] ?? [:],
-               web: message.webView, reply: replyHandler))
+               web: message.webView, reply: AppLog.watch(method, replyHandler))) // F601: failures, slow calls, steps
     }
 }
 

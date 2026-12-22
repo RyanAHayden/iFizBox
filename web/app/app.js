@@ -8,6 +8,7 @@
 // Screens (screens/*.js) export `title`, `render(body, route, ctx, page)` (page: its nav item, nav/go.js pageHandle) and optionally `nav(route, ctx)` returning
 // { title, back (the back button's label above it; else the title), style: "grouped" | "plain", left: { label, onClick }, right: { label, onClick } | [several] } and `init(ctx)`,
 // run once at start (e.g. to set the tab's badge). ctx: { go, back, setBadge, showHUD }.
+import "./applog-start.js"; // F601: first, so the app log sees everything after it
 import { detectMode } from "./core/settings.js";
 import { KEYS } from "./core/storagekeys.js";
 import { TABS, BAR_TABS, createRouter, format, parent, mounted, parse, mountLink, lazyFor, LAZY_TABS, TAB_TITLES } from "./router.js";

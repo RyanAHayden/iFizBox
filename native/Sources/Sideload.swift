@@ -2169,7 +2169,7 @@ enum Handoff {
 // syslog live show none of it), os_log does, and %{public}@ keeps the text readable there, as IDevice.ilog.
 enum DeviceLog {
     private static let log = OSLog(subsystem: "ifizbox.sideload", category: "install")
-    static func say(_ s: String) { os_log("%{public}@", log: log, type: .default, s) }
+    static func say(_ s: String) { os_log("%{public}@", log: log, type: .default, s); AppLog.write(s) } // F601: and the app log
 }
 
 // B29: the install server's lines (each request iOS makes for the IPA, the bytes it got, a 404 after serving ended)

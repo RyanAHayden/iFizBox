@@ -13,6 +13,7 @@
 
 import { NAME } from "./brand.js";
 import { freshUrl } from "./core/sources.js";
+import { timedFetch } from "./core/applog.js";
 import { sourceCalls, sortSources, loadAppSources } from "./core/sources.js";
 import { withAltSources } from "./core/altstore.js";
 import { validatorCache } from "./core/health.js";
@@ -40,7 +41,8 @@ export function createHttpBackend({ base = "", fetchFn = globalThis.fetch.bind(g
   // the text kept here, so a Release that hasn't changed costs no transfer.
   const validators = validatorCache();
 
-  async function call(params, headers = null) {
+  const call = (params, headers = null) => timedFetch(params.url, proxied(params, headers)); // F601: the app log
+  async function proxied(params, headers) {
     let res;
     try {
       res = await (headers ? fetchFn(endpoint(params), { headers }) : fetchFn(endpoint(params)));

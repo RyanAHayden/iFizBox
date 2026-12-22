@@ -50,6 +50,9 @@ export function issueBody(info = {}, entry = null, { lines = Infinity, chars = I
     "**What happened:**",
     "",
     "",
+    // F601: the whole app log goes as a file; a URL can't carry it
+    `**All logs:** please attach the file from Settings > Console Logs > ${info.mode === "site" ? "Download" : "Share"} All Logs (drop it here).`,
+    "",
   ];
   if (!entry) return [...out, "_No Console Log yet._", ""].join("\n");
   const all = logLines(entry);

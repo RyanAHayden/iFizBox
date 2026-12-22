@@ -8,6 +8,7 @@ import UserNotifications
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        AppLog.launched() // F601: each launch in the app log (AppLog.swift)
         OpenRescue.start() // B334: a file from Files that UIKit drops (a refused File Provider bookmark) still opens
         application.applicationSupportsShakeToEdit = false // no "Undo Typing" alert on an accidental shake
         Notifications.shared.start() // F65: permission for N5's daemon, and notification taps (Notifications.swift)

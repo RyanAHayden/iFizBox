@@ -34,6 +34,7 @@ import { splitIgnoredVersions } from "./core/appupdates.js";
 import { isGithubSource, githubSourceText } from "./core/github.js"; // F304
 import { nativeBridge } from "./native.js";
 import { displayName } from "./core/sources.js"; // F456
+import { log as appLog, sourceLine } from "./core/applog.js"; // F601
 
 export { ALL };
 
@@ -206,6 +207,7 @@ async function loadSource(source, arch, sig, { tweaks = false, current = () => t
     loaded.set(source.key, { sig, count: loaded.get(source.key)?.count ?? 0, error: null });
     return;
   }
+  const t0 = Date.now(), at = (t1, e) => appLog(sourceLine({ url: source.uri || source.url || source.key, ms: t1 - t0, ...e })); // F601
   try {
     let got;
     if (isAltKey(source.key)) got = { text: await altText(source), root: null };
@@ -213,7 +215,9 @@ async function loadSource(source, arch, sig, { tweaks = false, current = () => t
     else got = empty ? { text: "", root: null } : isGithubSource(source) ? await githubSourceText(getBackend(), source)
       : tweaks ? await tweakPackagesText(source) : await packagesText(source, arch);
     if (!current()) return;
+    const t1 = Date.now();
     const count = await parseSource(source, arch, got, { tweaks });
+    at(t1, { bytes: got.text?.length, parseMs: Date.now() - t1, count });
     if (!current()) return;
     loaded.set(source.key, { sig, count, error: null });
     const db = await indexCache();
@@ -221,6 +225,7 @@ async function loadSource(source, arch, sig, { tweaks = false, current = () => t
     else if (!empty && isGithubSource(source)) db?.put(`github:${source.uri}`, { text: got.text, root: got.root }).catch(() => {});
     landed();
   } catch (e) {
+    at(Date.now(), { error: e });
     if (!current()) return;
     // Keep what the worker had (if anything) and say why on the source's Sections page.
     loaded.set(source.key, { sig, count: loaded.get(source.key)?.count ?? 0, error: e?.message || String(e) });
@@ -265,6 +270,7 @@ function giveUpOn(load, key, sig, current) {
     timer = setTimeout(() => {
       if (current()) {
         loaded.set(key, { sig, count: loaded.get(key)?.count ?? 0, error: "Not Responding" });
+        appLog(sourceLine({ url: key, ms: loadTimeout, error: "no answer yet: Not Responding, the load goes on without it" })); // F601
         load.then(async () => {
           if (current() && await recordSeen(Date.now())) for (const f of changeListeners) f();
         }).catch(() => {});
@@ -348,6 +354,7 @@ async function run() {
   if (added) for (const f of changeListeners) f();
   if (told) tell();
   if (reloaded) fireLoaded();
+  if (reloaded) appLog(`catalog loaded ${sources.length} sources in ${Date.now() - now} ms`); // F601
   return sources;
 }
 

@@ -216,6 +216,7 @@ test("F361 Settings: the Console row in both builds, and a running install on Co
   const later = [];
   const list = logsPage(undefined, () => {}, { logs, later: (f, ms) => later.push(ms) });
   assert.match(list.textContent, /Install Delta.*Running…/);
+  assert.match(list.textContent, /^(Share|Download) All Logs/); // F601: first on the page (Download on the website, as here)
   assert.deepEqual(later, [1000]); // drawn again while it runs
   const one = logsPage(run.id, () => {}, { logs, later: (f, ms) => later.push(ms) });
   assert.match(one.textContent, /Running…[\s\S]*Downloading/);

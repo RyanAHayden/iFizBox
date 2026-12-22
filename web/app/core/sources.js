@@ -15,6 +15,7 @@ import { releaseTime, fingerprint, healthFields, withTimeout, pool, REFRESH_TIME
 import { githubApiRepo, isGithubSource, refreshGithubSource } from "./github.js"; // F304
 import { githubTweakUri } from "./github.js"; // F344a
 import { idbRunner } from "./cache.js";
+import { timedSource } from "./applog.js"; // F601
 
 // F72: iFizBox's own repo names the oldest iFizBox that may run without upgrading first (core/essential.js).
 const MIN_FIELD = "x-ifizbox-minimum-version";
@@ -508,7 +509,12 @@ export function releaseDepiction(source, id) {
 // (`releaseHash`), for the same architecture, and that refresh counted the packages without an error, the count
 // stands and no Packages is fetched: an unchanged repo costs one request. `releaseDate` (its Date:) and
 // `releaseHash` are saved for the health line (core/health.js) and the next refresh.
-export async function refreshSource(backend, source, { arch = DEFAULT_ARCH, count = countInline } = {}) {
+// F601: each one is a line in the app log (core/applog.js): its URL, time, count or error.
+export function refreshSource(backend, source, opts) {
+  return timedSource(source?.uri || source?.url || source?.key, "refresh", () => refreshOne(backend, source, opts));
+}
+
+async function refreshOne(backend, source, { arch = DEFAULT_ARCH, count = countInline } = {}) {
   if (isGithubSource(source)) return refreshGithubSource(backend, source, { count }); // F304: its releases, no Release
   const layout = repoLayout(source, arch);
   const out = { updated: Date.now(), error: null };

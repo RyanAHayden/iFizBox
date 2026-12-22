@@ -54,6 +54,7 @@ import { createQueueHint } from "../nav/queuehint.js";
 import { showSheet } from "../nav/sheet.js";
 import { nativeBridge } from "../native.js";
 import { issueUrl, reportLog } from "../core/report-issue.js"; // F362
+import { allLogsText, fileName as logFileName, text as appLogText, ready as appLogReady } from "../core/applog.js"; // F601
 import { copyText } from "../nav/menu.js";
 import { detectMode } from "../core/settings.js";
 import { currentDevice } from "../device.js";
@@ -1193,7 +1194,7 @@ export function logsSection(mode, { logs = runLogs } = {}) {
   return grouped([{ header: "Console", rows: [{ label: "Console Logs", detail: list.length ? String(list.length) : "None", href: format(settingsRoute([LOGS])), icon: rowIcon("logs") }],
     footer: mode === "jailbreak" ? "The output of every install, upgrade and removal, kept on this iPhone."
       : "The output of every app signed, installed and re-signed, kept on this iPhone." },
-  reportGroup(null, { logs, footer: "Opens a new issue on GitHub with this iPhone's details and the newest failed log, else the newest one." })]);
+  reportGroup(null, { logs, footer: `Opens a new issue on GitHub with this iPhone's details and the newest failed log. Attach the file from Console Logs > ${SHARE_LABEL(mode)} to it.` })]);
 }
 
 // ---- F362: Report an Issue ---------------------------------------------------------------------------------
@@ -1242,6 +1243,43 @@ function reportGroup(id, { logs = runLogs, footer } = {}) {
     onClick: () => { reportIssue(id, { logs }); } }], footer };
 }
 
+// ---- F601: Share All Logs --------------------------------------------------------------------------------------
+// One .txt (core/applog.js allLogsText): this iPhone's details, the page's and the shell's app log merged by time
+// (app.log: native/Sources/AppLog.swift), then every Console Log. The app hands it to the share sheet
+// (app.shareLog); the website downloads it, in the tap's own turn (its log is in memory by then).
+export const SHARE_LABEL = (mode) => (mode === "site" ? "Download All Logs" : "Share All Logs");
+export async function shareAllLogs({ logs = runLogs, native = nativeBridge(), download = downloadText, now = Date.now() } = {}) {
+  const runs = logs.list().map((e) => ({ ...(logs.get(e.id) ?? e), status: runStatusText(e) }));
+  if (!native?.call) {
+    const info = reportReady ?? { mode: detectMode(), ios: currentDevice().ios, machine: globalThis.navigator?.userAgent };
+    const text = allLogsText({ info, web: appLogText(), runs, now });
+    download(logFileName(now), text);
+    return { text };
+  }
+  const info = await reportInfoNow(native);
+  await appLogReady();
+  const shell = (await native.call("app.log", {}).catch(() => null))?.text ?? "";
+  const text = allLogsText({ info, web: appLogText(), native: shell, runs, now });
+  const r = await native.call("app.shareLog", { name: logFileName(now), text }).catch((e) => ({ error: e }));
+  return { text, ...r };
+}
+
+function downloadText(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function shareGroup(mode = detectMode(), { logs = runLogs } = {}) {
+  reportInfoNow();
+  return { rows: [{ label: SHARE_LABEL(mode), cls: "share-logs", onClick: () => { shareAllLogs({ logs }); } }],
+    footer: mode === "site" ? "One text file with this device's details and what the website did, to attach to an issue."
+      : `One text file with this iPhone's details and everything ${NAME} did, to attach to an issue.` };
+}
+
 const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 // F361: while a run on the page is still going, the page draws again each LIVE_MS, so its lines come in as they're
@@ -1269,8 +1307,9 @@ export function logsPage(id, redraw = () => {}, { logs = runLogs, later = setTim
     return frag;
   }
   const list = logs.list();
-  if (!list.length) return grouped([{ rows: [{ label: "No Logs Yet" }], footer: "Each install, re-sign and queue run keeps its console output here." }]);
+  if (!list.length) return grouped([shareGroup(undefined, { logs }), { rows: [{ label: "No Logs Yet" }], footer: "Each install, re-sign and queue run keeps its console output here." }]);
   const frag = grouped([
+    shareGroup(undefined, { logs }), // F601
     { rows: list.map((e) => ({ label: e.title || "Run", subtitle: `${when(e.at)} · ${runStatusText(e)}`,
       href: format(settingsRoute([LOGS, e.id])) })), footer: "The newest 20 runs." },
     { rows: [{ label: "Clear Logs", onClick: async () => {
