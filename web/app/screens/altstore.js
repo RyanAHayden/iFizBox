@@ -520,6 +520,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   // F599: an app whose site links stopped opening in it once re-signed: its link Shortcut, while it's installed
   const linkSlot = linkShortcutSlot([app.bundleIdentifier, appBundleId(app, pkg.row?.id)]);
   tracking.onDraw = linkSlot.show;
+  if ("installed" in tracking) linkSlot.show(tracking.installed); // a draw that ended before onDraw was set
   details.append(linkSlot);
   // F210: and the same in one tap from the nav bar (sideload and site only, F242).
   let toggle = null;
