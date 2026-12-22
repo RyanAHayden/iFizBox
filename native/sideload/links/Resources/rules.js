@@ -48,8 +48,12 @@
       const parts = u.pathname.split("/").filter(Boolean);
       if (parts.length === 1 && /^[\w.]{1,30}$/.test(parts[0])) return `instagram://user?username=${parts[0]}`;
       // Posts, reels and IGTV: the code is the post's numeric ID in base 64; instagram://media?id= opens the post.
-      if (["p", "reel", "reels", "tv"].includes(parts[0]) && /^[A-Za-z0-9_-]{6,40}$/.test(parts[1] ?? "")) {
-        const id = igMediaID(parts[1]);
+      // Instagram also writes them as /<user>/p/<code>/. A /share/ link ("Copy link") has no code in it, only a token its
+      // site turns into a /p/ page by redirect; the generic form opens the app's home feed, so leave it (null).
+      if (parts[0] === "share") return null;
+      const at = ["p", "reel", "reels", "tv"].includes(parts[0]) ? 0 : ["p", "reel", "tv"].includes(parts[1]) ? 1 : -1;
+      if (at >= 0 && /^[A-Za-z0-9_-]{6,40}$/.test(parts[at + 1] ?? "")) {
+        const id = igMediaID(parts[at + 1]);
         if (id) return `instagram://media?id=${id}`;
       }
       return undefined;
@@ -95,6 +99,7 @@
       const has = (s) => schemes.includes(s);
       const family = known.find((k) => k.hosts.some((h) => host === h || host.endsWith("." + h)));
       const special = family?.rule(u, has);
+      if (special === null) return null;
       if (special) return { id, app, target: special };
       const s = pick(schemes, host);
       if (!s) continue;
