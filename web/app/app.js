@@ -762,6 +762,8 @@ if (nativeBridge()) {
       upgradeNotices.updated();
     }
   }).catch(() => {});
+  // F605: sideload app only: once, ask about the apps already installed (loaded after startup, never breaks it)
+  if (detectMode() === "sideload") setTimeout(() => import("./screens/safarilinks.js").then((m) => m.askOpenLinksExisting()).catch(() => {}), 4000);
   // Back in the foreground after a while: look again (an essential update can come out while iFizBox sits in the
   // background, and iOS rarely cold-launches it).
   let lastEssential = Date.now();

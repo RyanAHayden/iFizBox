@@ -24,6 +24,7 @@ export const KEYS = Object.freeze({
   autoMarked: "ifizbox.autoMarked",
   blockedPackages: "ifizbox.blockedPackages",
   linksAsked: "ifizbox.linksAsked", // F603: bundle IDs already asked about Open Links
+  linksAskedExisting: "ifizbox.linksAskedExisting", // F605: the one first-launch ask about apps already installed was made
   blockHolds: "ifizbox.blockHolds",
   hiddenAuthors: "ifizbox.hiddenAuthors",
   hiddenSections: "ifizbox.hiddenSections",

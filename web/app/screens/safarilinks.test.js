@@ -4,7 +4,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeDocument } from "../nav/fakedom.test-helper.js";
 import { linksOn, linksSteps, LINKS_ON_FOOTER, LINKS_SETUP_FOOTER } from "../core/safarilinks.js";
-import { linksGroups, linksRowSlot, drawLinks, askOpenLinks } from "./safarilinks.js";
+import { linksGroups, linksRowSlot, drawLinks, askOpenLinks, askOpenLinksExisting, nameList } from "./safarilinks.js";
 
 let saved;
 beforeEach(() => { saved = globalThis.document; globalThis.document = fakeDocument(); });
@@ -82,4 +82,43 @@ test("not asked when the extension is on, absent, or in the jailbreak build", as
   assert.deepEqual((await ask({ ...MAP, seen: "2026-12-21T10:00:00Z" }, [], memory())).r, []);
   assert.deepEqual((await ask({ available: false, apps: {} }, [], memory())).r, []);
   assert.deepEqual((await ask(MAP, [], memory(), "jailbreak")).r, []);
+});
+
+// F605: the one question on the first launch, about apps already installed
+const signedApps = ["YouTube", "Instagram", "Maps", "Mail", "Notes"].map((name) => ({ bundleId: `com.${name}`, name }));
+const MAP5 = { available: true, apps: Object.fromEntries([...signedApps.map((a) => [a.bundleId, ["x.com"]]), ["com.none", []]]) };
+const bridgeApps = (st, apps) => ({ call: async (m) => (m === "links.status" ? st : { apps }) });
+const askNow = (st, apps, answers, storage, mode = "sideload") => {
+  const shown = [], gone = [];
+  const alert = async (o) => { shown.push(o); return { index: answers.shift() ?? 0 }; };
+  return askOpenLinksExisting({ mode, native: bridgeApps(st, apps), storage, alert, open: (r) => gone.push(r) }).then((r) => ({ r, shown, gone }));
+};
+
+test("existing apps: asked once, names up to three, Set Up opens the page", async () => {
+  const storage = memory();
+  const a = await askNow(MAP5, signedApps, [1], storage);
+  assert.equal(a.shown.length, 1);
+  assert.equal(a.shown[0].title, "Open Links in Your Apps?");
+  assert.match(a.shown[0].message, /^YouTube, Instagram and 3 more /);
+  assert.deepEqual(a.shown[0].buttons, ["Not Now", "Set Up"]);
+  assert.equal(a.shown[0].colors[1], "green");
+  assert.equal(a.gone.length, 1);
+  assert.equal((await askNow(MAP5, signedApps, [1], storage)).shown.length, 0);
+});
+
+test("existing apps: Not Now is remembered, and F603 skips those apps", async () => {
+  const storage = memory();
+  const a = await askNow(MAP5, signedApps.slice(0, 2), [0], storage);
+  assert.equal(a.gone.length, 0);
+  assert.match(a.shown[0].message, /^YouTube and Instagram /);
+  assert.equal((await askNow(MAP5, signedApps, [1], storage)).shown.length, 0);
+  const rows2 = signedApps.slice(0, 2).map((x) => ({ id: x.bundleId, name: x.name, state: "installed" }));
+  assert.deepEqual(await askOpenLinks(rows2, { mode: "sideload", native: bridge(MAP5), storage, alert: async () => ({ index: 0 }), open() {} }), []);
+});
+
+test("existing apps: not asked when on, with no such apps, or in the jailbreak build", async () => {
+  assert.equal((await askNow({ ...MAP5, seen: "2026-12-21T10:00:00Z" }, signedApps, [], memory())).shown.length, 0);
+  assert.equal((await askNow(MAP5, [{ bundleId: "com.none", name: "N" }], [], memory())).shown.length, 0);
+  assert.equal((await askNow(MAP5, signedApps, [], memory(), "jailbreak")).shown.length, 0);
+  assert.deepEqual(nameList(["A", "B", "C"]), "A, B and C");
 });
