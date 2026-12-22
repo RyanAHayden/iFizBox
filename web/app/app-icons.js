@@ -46,12 +46,26 @@ export async function iconUrl(spec, text = (u) => getBackend().text(u)) {
 }
 
 // The image, drawn into a 114 px square PNG, so the cache is small and the page never shows a remote URL.
-async function toDataUrl(url) {
-  const blob = await (await getBackend().fetch(url)).blob();
-  const bitmap = await createImageBitmap(blob);
-  const canvas = Object.assign(document.createElement("canvas"), { width: SIZE, height: SIZE });
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, SIZE, SIZE);
-  return canvas.toDataURL("image/png");
+// Drawn through an <img>, not createImageBitmap (that path killed the iPhone 7's web content process). A canvas
+// with no ink gives null, so the download is kept as it is.
+export async function toDataUrl(url, backend = getBackend()) {
+  const blob = await (await backend.fetch(url)).blob();
+  const href = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    const loaded = new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error("no image")); });
+    img.src = href;
+    await loaded;
+    const canvas = Object.assign(document.createElement("canvas"), { width: SIZE, height: SIZE });
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, SIZE, SIZE);
+    const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
+    let ink = false;
+    for (let i = 3; i < px.length; i += 4) if (px[i]) { ink = true; break; }
+    return ink ? canvas.toDataURL("image/png") : null;
+  } finally {
+    URL.revokeObjectURL(href);
+  }
 }
 
 const loading = new Map(); // app -> its load under way
