@@ -5,6 +5,6 @@
   "version": "@VERSION@",
   "icons": { "120": "AppIcon60x60@2x.png", "180": "AppIcon60x60@3x.png" },
   "background": { "service_worker": "background.js" },
-  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["rules.js", "content.js"], "run_at": "document_start" }],
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["rules.js", "banner.js", "content.js"], "run_at": "document_start" }],
   "permissions": ["nativeMessaging"]
 }

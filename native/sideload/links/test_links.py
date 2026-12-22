@@ -39,7 +39,7 @@ class Links(unittest.TestCase):
         self.assertEqual(info["CFBundleIdentifier"], brand.BRAND["BRAND_BUNDLE_ID"] + ".links")
         m = json.loads(read(HERE, "Resources", "manifest.json"))
         self.assertIn("nativeMessaging", m["permissions"])
-        self.assertEqual(m["content_scripts"][0]["js"], ["rules.js", "content.js"])
+        self.assertEqual(m["content_scripts"][0]["js"], ["rules.js", "banner.js", "content.js"])
         self.assertEqual(m["content_scripts"][0]["run_at"], "document_start")
         with open(os.path.join(HERE, "entitlements.plist"), "rb") as f:
             self.assertEqual(plistlib.load(f)["com.apple.security.application-groups"], ["group.com.ryha.ifizbox"])
@@ -63,7 +63,7 @@ class Links(unittest.TestCase):
             self.skipTest("no IPA built")
         names = set(zipfile.ZipFile(ipa).namelist())
         d = "Payload/%s.app/PlugIns/%sLinks.appex/" % (brand.NAME, brand.NAME)
-        for f in ("manifest.json", "rules.js", "content.js", "background.js", "Info.plist", brand.NAME + "Links"):
+        for f in ("manifest.json", "rules.js", "banner.js", "content.js", "background.js", "Info.plist", brand.NAME + "Links"):
             self.assertIn(d + f, names)
         self.assertFalse(any(n.endswith(".test.js") for n in names if n.startswith(d)))
 

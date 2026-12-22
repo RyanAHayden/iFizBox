@@ -31,7 +31,7 @@ cp "$obj/$exe" "$appex/$exe"
 sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$BUILD/" -e "s/@MIN@/$min/" -e "s/\$(BRAND_NAME)/$BRAND_NAME/g" "$here/Info.plist" > "$appex/Info.plist"
 # The web half beside the executable (no tests); the manifest's icons are this build's app icon.
 sed -e "s/@VERSION@/$VERSION/" -e "s/\$(BRAND_NAME)/$BRAND_NAME/g" "$here/Resources/manifest.json" > "$appex/manifest.json"
-for f in rules.js content.js background.js; do cp "$here/Resources/$f" "$appex/$f"; done
+for f in rules.js banner.js content.js background.js; do cp "$here/Resources/$f" "$appex/$f"; done
 for x in @2x @3x; do cp "$app/AppIcon60x60$x.png" "$appex/"; done
 
 ents=$here/entitlements.plist

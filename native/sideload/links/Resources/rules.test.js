@@ -50,3 +50,32 @@ test("left alone: hosts no app claims, apps without a usable scheme, other proto
   assert.equal(to("not a url", map), null);
   assert.equal(to("https://youtu.be/x", null), null);
 });
+
+// B696: the Open banner (banner.js)
+import "./banner.js";
+const plan = globalThis.ifizboxBanner.plan;
+
+test("banner: shown on a mapped page the automatic open skipped, with the same target", () => {
+  const p = plan("https://www.youtube.com/watch?v=dQw4w9WgXcQ", map, { skipped: true });
+  assert.equal(p.target, "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(p.id, "com.google.ios.youtube");
+  assert.equal(p.name, "youtube.com");
+  assert.equal(p.icon, null);
+});
+
+test("banner: the app's own name and icon when the map has them; unsafe icons dropped", () => {
+  const m = { apps: { a: { domains: ["a.dev"], schemes: ["aa"], name: "A App", icon: "data:image/png;base64,AA" } } };
+  const p = plan("https://a.dev/x", m, { skipped: true });
+  assert.equal(p.name, "A App");
+  assert.equal(p.icon, "data:image/png;base64,AA");
+  m.apps.a.icon = "javascript:alert(1)";
+  assert.equal(plan("https://a.dev/x", m, { skipped: true }).icon, null);
+});
+
+test("banner: not when the open ran, was closed, or the page is not mapped", () => {
+  assert.equal(plan("https://www.youtube.com/", map, { skipped: false }), null);
+  assert.equal(plan("https://www.youtube.com/", map, {}), null);
+  assert.equal(plan("https://www.youtube.com/", map, { skipped: true, closed: true }), null);
+  assert.equal(plan("https://www.google.com/", map, { skipped: true }), null);
+  assert.equal(plan("https://noscheme.dev/a", map, { skipped: true }), null);
+});
