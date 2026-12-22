@@ -87,7 +87,7 @@ import { setAppIconBackground } from "../core/sectionicons.js"; // B595
 import { showAppBadge, badgeCells } from "./appbadge.js"; // F556, B643
 import { revealIcon, bigIconInstant } from "../icon-fade.js"; // F566
 import { iconUrls, iconFailed } from "./appindex-feed.js"; // F584
-import { linkShortcutSection, linkShortcutSlot } from "./linkshortcut.js"; // F599
+import { openLinksSlot } from "./openlinks.js"; // F600b
 
 function img(url, cls) {
   const src = mediaUrl(url);
@@ -272,7 +272,7 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
       try { records = await (await store()).all(); } catch { /* no store */ }
       ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key, app));
     }
-    box.installed = Boolean(rec || signed); // F599: what the link Shortcut's group follows
+    box.installed = Boolean(rec || signed); // F600b: what the Open Links group follows
     box.onDraw?.(box.installed);
     const sigRow = signatureRow(signed); // F91
     const versions = app.versions.map((x) => x.version).filter(Boolean);
@@ -517,8 +517,8 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   appPageBodies.set(app.bundleIdentifier, body); // B372: Modify's Mark as Not Installed holds its forget on this page
   const tracking = trackingSection(app, pkg, source, body);
   details.append(tracking);
-  // F599: an app whose site links stopped opening in it once re-signed: its link Shortcut, while it's installed
-  const linkSlot = linkShortcutSlot([app.bundleIdentifier, appBundleId(app, pkg.row?.id)]);
+  // F600b: an app whose site links stopped opening in it once re-signed: Open Links in This App, while it's installed
+  const linkSlot = openLinksSlot([app.bundleIdentifier, appBundleId(app, pkg.row?.id)]);
   tracking.onDraw = linkSlot.show;
   if ("installed" in tracking) linkSlot.show(tracking.installed); // a draw that ended before onDraw was set
   details.append(linkSlot);
@@ -621,8 +621,10 @@ export function renderRecordApp(body, r, { icon: src = null, sections, loading =
   if (bundleId !== r.id) info.push({ key: "originalId", label: "Original ID", detail: r.id, icon: "pkgBundle", cls: "store-info-long" });
   details.append(grouped([{ header: "Version", rows: detailRows(plan.version) },
     { header: "Information", rows: detailRows(info, { source: sections.sourceHref ? { href: sections.sourceHref } : {} }), footer: sections.infoFooter || null },
-    sections.installed, ...[linkShortcutSection([bundleId, r.signed?.originalBundleId, r.id])].filter(Boolean), // F599
-    ...(sections.actions ? [sections.actions] : []), ...(sections.remove ? [sections.remove] : [])]));
+    sections.installed]));
+  const linkSlot = openLinksSlot([bundleId, r.signed?.originalBundleId, r.id]); // F600b
+  linkSlot.show(true);
+  details.append(linkSlot, grouped([...(sections.actions ? [sections.actions] : []), ...(sections.remove ? [sections.remove] : [])]));
   details.append(footerGroup(detailsFooter(bundleId, sections.source || "")));
 }
 
