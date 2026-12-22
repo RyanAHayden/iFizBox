@@ -483,6 +483,9 @@ input.sign-pw-input:read-only { cursor: default; }
 .ph-list .cell-inner { min-height: 58px; }
 .ph-page .ph-head { display: flex; gap: 12px; align-items: center; margin: 10px 9px; padding: 12px; }
 .ph-icon-lg { width: 59px; height: 59px; flex: none; }
+/* B691: the tapped row's picture in the skeleton's icon box: no pulse, no grey */
+.ph-icon-lg.has-pic { position: relative; overflow: hidden; animation: none; background: none; }
+.ph-icon-pic { position: absolute; inset: 0; width: 100%; height: 100%; }
 @keyframes ph-pulse { from { opacity: 1; } to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .ph-box, .ph-bar { animation: none; } }
 .banner .banner-action {
