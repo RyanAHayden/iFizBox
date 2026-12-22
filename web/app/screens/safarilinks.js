@@ -71,6 +71,39 @@ export async function askOpenLinks(rows, { mode = detectMode(), native = nativeB
   return shown;
 }
 
+// F605: once ever, on the first launch of a build with the extension: one alert about the apps already installed (apps
+// signed by iFizBox whose site the extension can open), naming up to three. Set Up opens the page; Not Now is remembered.
+// Either way those apps join the asked list, so askOpenLinks doesn't ask about them again. Not asked when the extension is
+// on, in the jailbreak build, or with no such app (then it asks again at the next launch, till an app or the extension shows).
+export const nameList = (names) => names.length <= 3 ? (names.length < 3 ? names.join(" and ") : `${names[0]}, ${names[1]} and ${names[2]}`)
+  : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+export async function askOpenLinksExisting({ mode = detectMode(), native = nativeBridge(), storage = globalThis.localStorage, alert = showAlert,
+  open = go } = {}) {
+  if (mode !== "sideload" || !hasNativeCall(native)) return null;
+  try { if (storage?.getItem(KEYS.linksAskedExisting)) return null; } catch { return null; }
+  const st = await linksStatus(native);
+  if (!st.available || linksOn(st)) return null;
+  let signed = [];
+  try { signed = (await native.call("signing.installed", {}))?.apps ?? []; } catch { return null; }
+  const found = new Map();
+  for (const a of signed) {
+    const id = a?.bundleId;
+    if (id && !found.has(id) && Array.isArray(st.apps?.[id]) && st.apps[id].length) found.set(id, a.name || id);
+  }
+  if (!found.size) return null;
+  const asked = new Set(askedList(storage));
+  for (const id of found.keys()) asked.add(id);
+  try {
+    storage?.setItem(LINKS_ASKED_KEY, JSON.stringify([...asked]));
+    storage?.setItem(KEYS.linksAskedExisting, "1");
+  } catch { /* no storage: asked again next launch */ }
+  const names = [...found.values()];
+  const { index } = await alert({ title: "Open Links in Your Apps?", message: `${nameList(names)} can open their websites' links in the app. This needs a Safari extension. Set it up once.`,
+    buttons: ["Not Now", "Set Up"], cancel: 0, colors: { 1: "green" } });
+  if (index === 1) open(linksRoute());
+  return names;
+}
+
 // The row under Installation & Signing: Open Links in Apps, its detail On / Off. Empty (no group) outside the sideload
 // app or without the extension. slot.refresh() reads again.
 export function linksRowSlot({ mode = detectMode(), native = nativeBridge() } = {}) {
