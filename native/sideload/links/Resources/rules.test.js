@@ -35,6 +35,16 @@ test("Facebook: any page opens in the app through facewebmodal", () => {
   assert.equal(to("https://www.facebook.com/", fb), "fb://");
 });
 
+// B714: on the 15 Pro, instagram://media?id= opens the post, but instagram://www.instagram.com/share/<token> opens
+// the home feed. Share links ("Copy link") and /<user>/p/<code>/ links must not take the generic form.
+test("Instagram: user-prefixed post paths open the post, share links are left to their redirect", () => {
+  assert.equal(to("https://www.instagram.com/natgeo/p/CuE2WNQs6vH/", map), "instagram://media?id=3135870261135649735");
+  assert.equal(to("https://www.instagram.com/natgeo/reel/CuE2WNQs6vH/", map), "instagram://media?id=3135870261135649735");
+  assert.equal(to("https://www.instagram.com/share/NfSqYdQ08", map), null);
+  assert.equal(to("https://www.instagram.com/share/reel/BAhtMmoC9", map), null);
+  assert.equal(to("https://www.instagram.com/p/DhGY8GfyNUc/?fqnt=x", map), "instagram://media?id=4055038197754287388");
+});
+
 test("X, Instagram, Reddit, Spotify, TikTok", () => {
   assert.equal(to("https://x.com/jack/status/20", map), "twitter://status?id=20");
   assert.equal(to("https://twitter.com/jack", map), "twitter://user?screen_name=jack");
