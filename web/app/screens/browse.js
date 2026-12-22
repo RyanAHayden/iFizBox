@@ -26,7 +26,7 @@ import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL, storeInfo } from "../catalog.js";
 import { olderWatcher, olderLine } from "./storeage.js"; // F514
-import { pagePull } from "./detailspull.js"; // F499
+import { pagePull, sourcePull } from "./detailspull.js"; // F499
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
@@ -278,6 +278,7 @@ function renderSections(body, route, key, ctx = null) {
   for (const [k, p] of sectionPages) if (!p.body.isConnected) sectionPages.delete(k);
   const page = { body, route, key, editing: false, title: null, draw: 0, ctx };
   sectionPages.set(format(route), page);
+  if (key !== ALL) sourcePull(body, key, () => drawSections(page), ctx); // F607: pull refetches this repo alone
   return drawSections(page);
 }
 
