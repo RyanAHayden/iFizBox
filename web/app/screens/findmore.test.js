@@ -319,3 +319,14 @@ test("wiring: More Sources opens Find More (F327), Manage routes find/…, Searc
   assert.match(read("./search.js"), /tweakSourcesOn\(settings\.deviceType\(\), detectMode\(\)\)\) \? q : ""/);
   assert.match(read("./home.js"), /label: "Canister"/);
 });
+
+// F610: Other Sources rows show the package's icon over its section's icon, the letter only with neither.
+test("Other Sources rows: own icon over the section's icon, letter last", async () => {
+  const { canisterIcon } = await import("./extras.js");
+  const a = canisterIcon({ name: "Dislike", icon: "https://x.test/i.png", section: "Tweaks" });
+  assert.ok(a.src && /Tweaks/.test(a.color) && a.text === "");
+  const b = canisterIcon({ name: "Dislike", icon: null, section: "Tweaks" });
+  assert.ok(!b.src && /Tweaks/.test(b.color));
+  const c = canisterIcon({ name: "Dislike", icon: null, section: "" });
+  assert.ok(c.color && !c.src, "unknown.png stands in for a missing section");
+});

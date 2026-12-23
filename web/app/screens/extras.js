@@ -35,6 +35,7 @@ import { createFeaturedStore, MAX_BANNERS, bannersInCatalog } from "../core/feat
 import { createCanister, mapResults, priceFor, normalRepo, askable } from "../core/canister.js";
 import { loadInjectable } from "../core/canister.js"; // F305
 import { sourceWarning } from "../core/warnings.js"; // F305
+import { packageIcon } from "../core/sectionicons.js"; // F610
 import { tweakSourcesOn } from "../core/sources.js"; // F305
 import { detectMode } from "../core/settings.js"; // F305
 import { showActionSheet } from "../nav/actionsheet.js"; // F305
@@ -193,7 +194,7 @@ export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible
         label: r.name,
         subtitle: [r.repo.name, r.description].filter(Boolean).join(" · "),
         detail: r.price ?? (r.archOk ? null : "Other device"),
-        icon: { text: r.name.charAt(0).toUpperCase() },
+        icon: canisterIcon(r),
         onClick: () => offer(r, ctx),
       })),
       footer: "From sources you haven't added, found by Canister (canister.me). Add the source to install.",
@@ -203,6 +204,16 @@ export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible
 }
 
 const piracyRepo = (uri) => Boolean(sourceWarning(uri));
+
+// F610: an Other Sources row's icon, as Related rows do (screens/browse.js relatedRow): the package's own picture
+// over its section's icon (core/sectionicons.js packageIcon, else Cydia's unknown.png), which is the tile's
+// background until the picture loads and after it fails. Without a section icon the letter tile stays.
+export function canisterIcon(r) {
+  const { src, fallback } = packageIcon({ icon: r.icon, section: r.section });
+  if (!src && !fallback) return { text: r.name.charAt(0).toUpperCase() };
+  return { text: "", color: fallback ? `url("${fallback}") center / cover no-repeat` : undefined,
+    src: src ? mediaUrl(src) : undefined, cls: "store-related-icon" };
+}
 
 // F305: the sideload app's Other Sources · Canister: "Works in <apps>" when the tweak's .deb was checked here before
 // (screens/tweaks.js cachedTweakInfo), its repo's label (screens/findmore.js labelOf) and name.
@@ -216,7 +227,7 @@ async function tweakGroup(rows, ctx, label) {
       const info = cachedTweakInfo({ package: r.id, version: r.version });
       const works = info?.ok ? worksInText(info) : null;
       return { label: r.name, subtitle: [works ? `Works in ${works}` : null, r.repo.name].filter(Boolean).join(" · "),
-        icon: { text: r.name.charAt(0).toUpperCase() }, cls: "discovery-tweak", onClick: () => offerTweak(r, ctx) };
+        icon: canisterIcon(r), cls: "discovery-tweak", onClick: () => offerTweak(r, ctx) };
     }),
     footer: "Tweaks you can add to a sideloaded app, from repos you haven't added, found by Canister (canister.me).",
   }]);
