@@ -137,6 +137,9 @@ With a paid account's App Store Connect API key (**Apple Developer Account**, in
 in the app or Settings > Signing on the website), iFizBox makes each app's App ID and Ad Hoc profile itself and adds
 your iPhone to the account: [docs/signing.md](docs/signing.md#own-provisioning-profiles-app-store-connect-api-key).
 
+Re-signed apps lose their universal links, so the app adds a Safari extension that opens those sites' links in
+your re-signed apps (Settings > Open Links in Apps).
+
 Also on Feather, AltStore or SideStore: `https://ifizbox.com/repo/source.json`
 
 <br clear="right">
@@ -182,6 +185,10 @@ graph TD
   sign-ins (Chariz, Havoc: the sign-in only; payment details stay on each iPhone), **end-to-end encrypted** with a key made on your device. Lose the key and nobody can recover the data.
 
   <img src="docs/img/crop-account.png" alt="Settings > iFizBox Account: Create Account, Sign In With Key" width="33%">
+
+- **Link redirects in the sideload app.** Re-signed apps lose their universal links, so a Safari extension in the
+  sideload app opens those sites' links in your re-signed apps (YouTube, Instagram, X and more), with an Open banner
+  at the top of the page. Set it up in Settings > Open Links in Apps; the banners can be turned off there.
 
 - **Shortcuts, Siri and Spotlight:** Check for Updates, Add Source, Install All Updates, Respring and more
   ([docs/shortcuts.md](docs/shortcuts.md)).
