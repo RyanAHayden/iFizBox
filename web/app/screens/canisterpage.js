@@ -44,7 +44,8 @@ export function canisterPackage(r) {
   const sileo = r.sileoDepiction || null;
   const html = r.htmlDepiction || null;
   const stanza = { package: r.id, name: r.name, version: r.version, author: r.author || undefined, section: r.section || undefined,
-    description: r.description || undefined, tag: r.tag || undefined, architecture: r.arch || undefined, iconUrl: r.icon || undefined,
+    description: r.description || undefined,
+    tag: [r.tag, r.paid ? "cydia::commercial" : ""].filter(Boolean).join(", ") || undefined, // paid: the header says Paid architecture: r.arch || undefined, iconUrl: r.icon || undefined,
     ...(sileo ? { sileodepiction: sileo } : {}), ...(html ? { depiction: html } : {}) };
   const row = { id: r.id, name: r.name, short: r.description ?? "", version: r.version ?? "", section: sectionName(r.section),
     icon: r.icon ?? null, key, author: r.author ?? "", paid: r.paid === true };
