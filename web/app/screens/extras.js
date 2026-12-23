@@ -195,7 +195,7 @@ export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible
         subtitle: [r.repo.name, r.description].filter(Boolean).join(" · "),
         detail: r.price ?? (r.archOk ? null : "Other device"),
         icon: canisterIcon(r),
-        onClick: () => offer(r, ctx),
+        onClick: () => openPage(r),
       })),
       footer: "From sources you haven't added, found by Canister (canister.me). Add the source to install.",
     }]));
@@ -204,6 +204,12 @@ export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible
 }
 
 const piracyRepo = (uri) => Boolean(sourceWarning(uri));
+
+// F611: a row's tap pushes the package's page (screens/canisterpage.js); its nav button has the old sheet's actions.
+async function openPage(r) {
+  const { openCanisterPage } = await import("./canisterpage.js");
+  openCanisterPage(r);
+}
 
 // F610: an Other Sources row's icon, as Related rows do (screens/browse.js relatedRow): the package's own picture
 // over its section's icon (core/sectionicons.js packageIcon, else Cydia's unknown.png), which is the tile's
@@ -227,7 +233,7 @@ async function tweakGroup(rows, ctx, label) {
       const info = cachedTweakInfo({ package: r.id, version: r.version });
       const works = info?.ok ? worksInText(info) : null;
       return { label: r.name, subtitle: [works ? `Works in ${works}` : null, r.repo.name].filter(Boolean).join(" · "),
-        icon: canisterIcon(r), cls: "discovery-tweak", onClick: () => offerTweak(r, ctx) };
+        icon: canisterIcon(r), cls: "discovery-tweak", onClick: () => openPage(r) };
     }),
     footer: "Tweaks you can add to a sideloaded app, from repos you haven't added, found by Canister (canister.me).",
   }]);
@@ -337,31 +343,6 @@ export function offerButtons(r, { canQueue = false } = {}) {
 }
 
 const canQueue = (b) => typeof b?.queue === "function";
-
-async function offer(r, ctx) {
-  const backend = getBackend();
-  const buttons = offerButtons(r, { canQueue: canQueue(backend) });
-  const lines = [`${r.version}${r.author ? ` · ${r.author}` : ""}`, r.repo.uri];
-  if (!r.repo.flat) lines.push(`This source uses suite "${r.repo.dist}": add it from Sources > Edit.`);
-  if (!r.archOk) lines.push(`Built for ${r.arch}, not this device.`);
-  const { index } = await showAlert({ title: r.name, message: lines.join("\n"), buttons, cancel: 0 });
-  const pick = buttons[index];
-  if (pick === "Depiction") window.open(r.depiction, "_blank", "noopener");
-  if (pick === "Add Source & Install") {
-    const { catalog } = await import("../catalog.js"); // late: catalog.js pulls in the parse worker
-    await addSourceAndInstall(r, {
-      backend, catalog, showHUD: ctx?.showHUD ?? showHUD, showAlert,
-      go: navGo,
-    });
-    return;
-  }
-  if (pick !== "Add Source") return;
-  const hide = (ctx?.showHUD ?? showHUD)("Verifying URL");
-  let error = null;
-  try { await backend.addSource(r.repo.uri); } catch (e) { error = e; } finally { hide(); }
-  if (error) await showAlert({ title: error.title || "Verification Error", message: error.message, buttons: ["OK"] });
-  else await showAlert({ title: "Source Added", message: `${r.repo.name} is in your sources. Refresh Sources to list ${r.name}.`, buttons: ["OK"] });
-}
 
 // F99: Add Source & Install. Verify and add the source (the "Verifying URL" HUD), refresh that one source and load
 // it into the catalog ("Reloading Data"), then open the package page and queue the package, which brings up

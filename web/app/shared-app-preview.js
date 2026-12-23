@@ -9,7 +9,9 @@ const held = new Map(); // "<id>@<key>" -> the package, as catalog.package gives
 let adder = null; // (url) -> the saved record or null (Add Source's alert and add; app.js hands it in)
 
 export const setPreviewAdder = (fn) => { adder = fn; };
-export const previewOf = (id, key) => held.get(`${id}@${key}`) ?? null;
+// F611: a package from a source not added (Search > Other Sources), kept for its page; `pkg.preview.canister` is its row.
+export const holdPreview = (key, id, pkg) => { held.set(`${id}@${key}`, pkg); return pkg; };
+export const previewOf =(id, key) => held.get(`${id}@${key}`) ?? null;
 
 // Reads the source at `url` through `text(url)` -> the app's package, kept for its page, or null (no such app, or the
 // source did not answer): the caller then falls back to offering the source.

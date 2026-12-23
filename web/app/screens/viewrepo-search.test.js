@@ -9,6 +9,8 @@ import { fakeDocument, fakePage, tick } from "../nav/fakedom.test-helper.js";
 import { setNavigator } from "../nav/go.js";
 import { parse, mountLink, mounted } from "../router.js";
 import { discoveryGroup, VIEW_REPO } from "./extras.js";
+import { runCanisterAction } from "./canisterpage.js";
+import { mapResults } from "../core/canister.js";
 import { renderRepo, nav, isFind } from "./findmore.js";
 
 const dislike = JSON.parse(readFileSync(new URL("../core/fixtures/f305/package-dislike.json", import.meta.url), "utf8"));
@@ -36,15 +38,22 @@ test("Search > a tweak from a repo not added > View Repo: the sheet goes and the
   await g.search("dislike");
   const row = g.el.querySelectorAll(".cell").find((c) => c.textContent.includes("Keycap's Repo"));
   assert.ok(row, "Other Sources · Canister lists the tweak from Keycap's Repo");
-  const offered = row.querySelector(".cell-inner").click(); // the row's onClick: offerTweak with the real sheet
-  await tick();
+  // F611: the tap pushes the package's page (Search tab); the nav button's sheet has Add Source & Add to App and View Repo
+  row.querySelector(".cell-inner").click();
+  for (let i = 0; i < 5; i++) await tick();
+  assert.equal(went.length, 1);
+  assert.match(went[0], /^#\/search\/package%3A[^%]+%40cnstr-/, "the package's page is pushed on the Search tab");
+  assert.equal(document.body.querySelector(".action-sheet"), null, "no sheet opens on the row's tap");
+  const cr = mapResults(dislike, { have: [] }).find((x) => x.repo.name === "Keycap's Repo");
+  went.length = 0;
+  const offered = runCanisterAction(cr, null, { tweaks: true, kind: "unknown", backend: {} });
+  for (let i = 0; i < 5; i++) await tick();
   const sheet = document.body.querySelector(".action-sheet");
   assert.ok(sheet, "the tweak's sheet opens");
   const view = sheet.querySelectorAll(".action-button").find((b) => b.textContent === VIEW_REPO);
   assert.ok(view, "it offers View Repo");
   view.click();
-  // F610: the row's icon picture adds a listener of its own (it remembers the tapped icon), so one result per listener
-  assert.equal((await within(offered, "offerTweak"))[0], "view");
+  assert.equal(await within(offered, "runCanisterAction"), "view");
   for (let i = 0; i < 3; i++) await tick();
   assert.equal(document.body.querySelector(".action-scrim"), null, "the sheet is gone, nothing left over the screen");
   assert.deepEqual(went, ["#/sources/manage/find/keycap"]);

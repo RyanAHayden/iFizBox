@@ -27,6 +27,7 @@ import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL, storeInfo } from "../catalog.js";
 import { olderWatcher, olderLine } from "./storeage.js"; // F514
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
+import { canisterNotice, runCanisterAction } from "./canisterpage.js"; // F611
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
@@ -206,6 +207,9 @@ export function pageOf(route) {
 export const packageNav = (route) => ({ title: DETAILS_TITLE,
   right: { label: "Install", onClick: (e) => upgradeOrInstallTap(route, e.currentTarget).catch(() => {}),
     onHold: (b) => installHold(route, b).catch(() => {}) } });
+
+// F611: the nav button on a package from a source not added: its sheet (canisterpage.js), no install.
+const canisterTap = (page) => runCanisterAction(page.pkg.preview.canister, null).then(() => "options");
 
 // F504, B580: the blue Upgrade's tap queues the upgrade the normal way (Confirm opens); the hold stays quiet.
 export const upgradeOrInstallTap = (route, button, opts = {}) =>
@@ -1509,7 +1513,8 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   }
   const sourceOf = (k) => sources.find((s) => s.key === k);
   const source = sourceOf(pkg.key);
-  const sourceName = source ? displayName(source) : "";
+  const canister = pkg.preview?.canister ?? null; // F611: a package from a source not added, seen before adding it
+  const sourceName = source ? displayName(source) : (canister?.repo.name ?? "");
   const desc = description(st);
   const name = st.name || st.package;
   names.set(id, name);
@@ -1597,6 +1602,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   // F228: from a source on the piracy list: Source Warning at the top of Details.
   const piracy = piracyBanner(packageWarning({ key: pkg.key, source: source?.uri }));
   if (piracy) details.append(piracy);
+  if (canister) details.append(canisterNotice(canister)); // F611: in <repo>, which you haven't added
   // F375: an upgrade is out: What's New in it first, the installed version on the right.
   const upgradeNews = upgradeNewsSlot(st, inst, sileoJson);
   if (upgradeNews) details.append(upgradeNews);
@@ -1607,7 +1613,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   }) }]));
   // F302: a Tweak Source's tweak in the sideload app: Works In (its filter's apps, read from the .deb on first open,
   // cached) and Add to App…, in Install's place.
-  if (isSideloadTweak(st)) {
+  if (isSideloadTweak(st) && !canister) {
     // B296: a tweak that can't go into an app (or a library) loses the nav bar's Add to App, which only led to an
     // alert; every check tells it, the one after Sign In / Buy too. The first check's result always comes after
     // rememberPackage below has set the label (no await in between).
@@ -1617,7 +1623,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   }
   // F20: price; in the app Sign In, Buy, Install. B11: in the app its state also drives the nav bar button.
   // F308: a paid sideload tweak's Price, Sign In and Buy are in its Add to an App group (worksInGroup) instead.
-  const payBox = pkg.installedOnly || isSideloadTweak(st) ? null : paymentGroup(st, source, ctx, { onState: (s) => paidButton(body, s) });
+  const payBox = pkg.installedOnly || canister || isSideloadTweak(st) ? null : paymentGroup(st, source, ctx, { onState: (s) => paidButton(body, s) });
   if (payBox) details.append(payBox);
   const shownDeps = pageDepReport(depReport, st);
   if (shownDeps?.problems.length) details.append(depProblemsGroup(shownDeps, route, ctx));
@@ -1667,7 +1673,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
 
   // Information, each row with its tile.
   details.append(grouped([{ header: "Information", footer: fit.detail, rows: detailRows(plan.info, {
-    source: route.tab === "sources" && route.path[0] === pkg.key ? {} : { href: format({ tab: "sources", path: [pkg.key] }) },
+    source: canister || (route.tab === "sources" && route.path[0] === pkg.key) ? {} : { href: format({ tab: "sources", path: [pkg.key] }) },
     section: section ? { href: deeper(route, token("section", section)) } : {},
     depends: { href: relationsHref("depends") }, conflicts: { href: relationsHref("conflicts") },
   }) }]));
@@ -1704,7 +1710,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     else details.append(downloadGroup(st));
   }
   // F392: the jailbreak app's Install opens no sheet with Wish List (a tap queues, a hold queues quietly)
-  if (queueOf() && (!inst || wishlist().has(pid))) details.append(wishRow(pid));
+  if (queueOf() && !canister && (!inst || wishlist().has(pid))) details.append(wishRow(pid));
   details.append(blockGroup({ id: pid, name, author: headAuthor?.name ?? null, tile: "pkgBlock" })); // F226
   details.append(footerGroup(detailsFooter(st.package, pkg.installedOnly ? "" : sourceName, section)));
   rememberPackage(body, route, { id, key, pkg, source, history, payBox, depsHeld });
@@ -1892,7 +1898,7 @@ function rememberPackage(body, route, page) {
   for (const [k, p] of packagePages) if (!p.body.isConnected) packagePages.delete(k);
   packagePages.set(format(route), { body, route, key: pageOf(route).key, ...page });
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
-  setRightLabel(body, openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
+  setRightLabel(body, page.pkg.preview?.canister ? "Add Source" : openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
 }
 
 // B680b: an app page opened from a shared /app link in an iPhone browser: the nav button opens the installed app at
@@ -2052,6 +2058,7 @@ export async function installTap(route, button, { pages = packagePages, mode = d
   paidState = (box) => paidStateOf(box), options = packageActions, win = globalThis, storage = undefined, open = undefined } = {}) {
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
+  if (page.pkg.preview?.canister) return canisterTap(page); // F611: Add Source's sheet, as Other Sources' row had
   if (openInApp(page, { mode, win, storage, open })) return "opened"; // B680b: a shared link on an iPhone browser: the app, no Add Source
   if (!(await settlePreview(page.pkg))) return null; // F495: Add Source first, for a source not added yet
   if (installNoModify(page, { mode })) {
@@ -2084,6 +2091,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   const addTo = (jobs, job, sideload) => (!quietAdd && sideload ? addApp(job, { queue: jobs }) : jobs.add(job, quietOpt));
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
+  if (page.pkg.preview?.canister) return canisterTap(page); // F611
   if (openInApp(page, { mode, win, storage, open })) return "opened"; // B680b
   if (!(await settlePreview(page.pkg))) return null; // F495
   const { id, pkg } = page;

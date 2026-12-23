@@ -106,6 +106,7 @@ export function mapResults(json, { have = [], arch = null } = {}) {
       id, name: str(x.name, 120) || id, description: str(x.description, 300), author: person(x.author) || person(x.maintainer),
       version: str(x.version, 80), section: str(x.section, 80), tag: str(Array.isArray(x.tags) ? x.tags.join(", ") : (x.tags ?? x.tag), 300), price: isFree(price) ? null : price, paid: !isFree(price),
       icon, depiction: http(x.sileo_depiction) || http(x.native_depiction) || http(x.depiction),
+      sileoDepiction: http(x.sileo_depiction) || http(x.native_depiction), htmlDepiction: http(x.depiction), // F611
       arch: str(x.architecture, 40), archOk: !arch || !x.architecture || x.architecture === arch || x.architecture === "all",
       latest: x.latest_version !== false, repo,
     };
