@@ -1,0 +1,14 @@
+/* F539: sharing in iOS 5 (Theme > Style > iOS 5) is a plain action sheet, not iOS 6's icon grid (docs/research/ios5-vs-ios6.md G7):
+   nav/sharesheet.js reads --share-layout: action and hands the items to the action sheet, one G1 button per item (ios5-buttons.css),
+   the dark grey Cancel under them, the items' icons dropped (iOS 5 lists labels only). The sheet's panel runs #878a92 to #60656f
+   (iOS 6's is #8e959c to #60666f), its title white. Look only; the dark theme keeps iOS 6's black sheet. */
+
+html[data-style="ios5"] { --share-layout: action; }
+
+html[data-style="ios5"][data-theme="light"] .action-sheet { background: linear-gradient(#878a92, #60656f); background-origin: border-box; }
+html[data-style="ios5"][data-theme="light"] .action-title { color: #fff; text-shadow: 0 -1px 0 rgba(0,0,0,.5); }
+
+/* labels only: no tile beside them, the label centred as on every iOS 5 button */
+html[data-style="ios5"] .action-button.has-icon { display: block; padding: 0 12px; }
+html[data-style="ios5"] .action-button.has-icon .action-icon { display: none; }
+html[data-style="ios5"] .action-button.has-icon .action-label { display: block; }
