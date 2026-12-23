@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.6.0",
+          "date": "2026-12-23T00:43:59Z",
+          "localizedDescription": "Safari links open in your re-signed apps, like YouTube, once you turn on the Safari extension.\nAfter installing an app, Lite asks once if you want to set up Open Links in Apps for it.\nOpen in App Banners get a switch in Settings, and links can still open the app on the first tap.\nAdd Tweaks and your sources now skip jailbreak-only tweaks, and Lite offers to remove such sources.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.6.0/iFizBox.ipa",
+          "size": 37776592,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.5.2",
           "date": "2026-12-19T21:35:39Z",
           "localizedDescription": "Update alerts now cover installed apps from very large sources such as fastsign.dev.\nShared Add Source links show the source's name and icon.\nShared app links show the app's name and icon in Discord and Messages, even if previews are blocked.\nShared app links open the app's details page with Open in iFizBox, not the Add Source alert.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Swipe a row in Changes to remove it, as in Installed.\nApps for Apple TV now show a tvOS badge in their rows.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.10/iFizBox.ipa",
           "size": 32627903,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.9",
-          "date": "2026-11-30T04:51:37Z",
-          "localizedDescription": "Apple TV builds no longer pass as iPhone ones: Install picks the iPhone build.\nWhen a version has several IPAs, Install now asks which build you want.\n\"Share iFizBox link\" now includes the app's source, so the link can add it first.\nReviews and ratings work again: Rating sort, Report as Malicious and a steady page.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.9/iFizBox.ipa",
-          "size": 32625369,
           "minOSVersion": "15.0"
         }
       ]
