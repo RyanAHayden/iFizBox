@@ -18,9 +18,20 @@
   try { if (document.referrer && new URL(document.referrer).hostname === location.hostname) skipped = true; } catch {}
   browser.runtime.sendMessage({ type: "map" }).then((map) => {
     if (map?.banner !== false) globalThis.ifizboxBanner.run(map, true); // F604: the app's switch turns the banner off
-    if (skipped) return;
     const m = globalThis.ifizboxLinkMatch(here, map);
-    if (!m) return;
+    // B722: the page's own "Open <app>" button, top "Open" banner and App Store links lead to the App Store when the app
+    // is re-signed (no universal-link claim): a tap on one opens the app's link instead.
+    if (m) document.addEventListener("click", (ev) => {
+      const el = ev.target?.closest?.("a,button,[role=button]");
+      if (!el) return;
+      const text = String(el.textContent ?? "").trim();
+      const href = String(el.getAttribute?.("href") ?? "");
+      const store = /^https?:\/\/(apps|itunes)\.apple\.com\//i.test(href) || /^itms-apps?:/i.test(href);
+      if (!store && !/^open(\s+(in\s+)?(the\s+)?[^\s]+(\s+app)?)?$/i.test(text)) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      location.assign(m.target);
+    }, true);
+    if (skipped || !m) return;
     const open = () => {
       try { sessionStorage.setItem(tried, here); } catch { return; }
       location.assign(m.target);

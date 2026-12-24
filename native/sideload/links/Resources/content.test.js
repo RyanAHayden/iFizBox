@@ -11,7 +11,7 @@ const src = (f) => fs.readFileSync(new URL(f, here), "utf8");
 const map = { apps: { "com.google.ios.youtube": { domains: ["www.youtube.com", "m.youtube.com"], schemes: ["youtube"] } } };
 
 // Runs rules.js and content.js on `href`; returns {calls: the banner.run calls, loc}.
-async function visit(href, { referrer = "", store = {}, local = {}, loaded = true } = {}) {
+async function visit(href, { referrer = "", store = {}, local = {}, loaded = true, hold = {} } = {}) {
   const calls = [];
   const asks = [];
   const assigned = [];
@@ -23,7 +23,7 @@ async function visit(href, { referrer = "", store = {}, local = {}, loaded = tru
     setTimeout: (f, d) => { delays.push(d); f(); },
     addEventListener: (t, f) => { if (t === "load") listeners.push(f); },
     location: loc,
-    document: { referrer, readyState: loaded ? "complete" : "loading" },
+    document: { referrer, readyState: loaded ? "complete" : "loading", addEventListener: (t, f) => { (hold[t] ??= []).push(f); } },
     sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
     browser: {
       runtime: { sendMessage: async () => map },
@@ -92,4 +92,45 @@ test("banner off in the map: no banner, the app still opens", async () => {
     assert.equal(r.calls.length, 0);
     assert.deepEqual(r.assigned, [TARGET]);
   } finally { if (saved === undefined) delete map.banner; else map.banner = saved; }
+});
+
+// B722: the page's own "Open Instagram" button and top "Open" banner go to the App Store (a re-signed app has no
+// universal-link claim): a tap on one of them opens the app's link instead.
+const IG = { apps: { "com.burbn.instagram": { domains: ["www.instagram.com"], schemes: ["instagram"] } } };
+const REEL = "https://www.instagram.com/reel/DSg3yZ1jE1x/";
+function el({ text = "", href = "", tag = "button" } = {}) {
+  const e = { tag, textContent: text, getAttribute: (n) => (n === "href" ? href : null), href };
+  e.closest = () => e;
+  return e;
+}
+async function tap(target, { href = REEL, referrer = "" } = {}) {
+  const hold = {};
+  const saved = map.apps;
+  map.apps = IG.apps;
+  try {
+    const r = await visit(href, { referrer, store: { "ifizbox.links.tried": href }, hold });
+    const ev = { target, defaultPrevented: false, stopped: false, preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+    (hold.click ?? []).forEach((f) => f(ev));
+    return { ev, assigned: r.assigned };
+  } finally { map.apps = saved; }
+}
+const IGTARGET = "instagram://media?id=" ;
+
+test("page's Open Instagram button: opens the app link, not the page's own", async () => {
+  const r = await tap(el({ text: "Open Instagram" }));
+  assert.ok(r.ev.defaultPrevented && r.ev.stopped);
+  assert.equal(r.assigned.length, 1);
+  assert.ok(r.assigned[0].startsWith(IGTARGET), r.assigned[0]);
+});
+
+test("page's top Open banner and App Store links: the same", async () => {
+  assert.equal((await tap(el({ text: "Open" }))).assigned.length, 1);
+  const a = await tap(el({ tag: "a", href: "https://apps.apple.com/app/instagram/id389801252", text: "Get" }));
+  assert.equal(a.assigned.length, 1);
+});
+
+test("other taps are left alone", async () => {
+  const r = await tap(el({ text: "Log in" }));
+  assert.equal(r.ev.defaultPrevented, false);
+  assert.equal(r.assigned.length, 0);
 });
