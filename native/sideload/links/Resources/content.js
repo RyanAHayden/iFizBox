@@ -26,7 +26,8 @@
       if (!el) return;
       const text = String(el.textContent ?? "").trim();
       const href = String(el.getAttribute?.("href") ?? "");
-      const store = /^https?:\/\/(apps|itunes)\.apple\.com\//i.test(href) || /^itms-apps?:/i.test(href);
+      // B723: Instagram's real "Open app" link goes to applink.instagram.com (a universal link, which a re-signed app doesn't claim)
+      const store = /^https?:\/\/((apps|itunes)\.apple\.com|applink\.instagram\.com)\//i.test(href) || /^itms-apps?:/i.test(href);
       if (!store && !/^open(\s+(in\s+)?(the\s+)?[^\s]+(\s+app)?)?$/i.test(text)) return;
       ev.preventDefault(); ev.stopImmediatePropagation();
       location.assign(m.target);

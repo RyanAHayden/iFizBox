@@ -129,6 +129,15 @@ test("page's top Open banner and App Store links: the same", async () => {
   assert.equal(a.assigned.length, 1);
 });
 
+// B723: Instagram's real reel page (rendered on an iPhone user agent): a role=button div "Open Instagram" and a link
+// "Open app" to applink.instagram.com; a link to that host opens the app link whatever its text.
+test("Instagram's real markup: Open app link to applink.instagram.com, in any wording", async () => {
+  const href = "https://applink.instagram.com/reel/DSg3yZ1jE1x/?ig_mid=X&utm_source=igweb&fall_back_to_web=false";
+  assert.equal((await tap(el({ tag: "a", href, text: "Open app" }))).assigned.length, 1);
+  assert.equal((await tap(el({ tag: "a", href, text: "Use the app" }))).assigned.length, 1);
+  assert.equal((await tap(el({ text: "Open Instagram", tag: "div" }))).assigned.length, 1);
+});
+
 test("other taps are left alone", async () => {
   const r = await tap(el({ text: "Log in" }));
   assert.equal(r.ev.defaultPrevented, false);
