@@ -45,6 +45,13 @@ test("Instagram: user-prefixed post paths open the post, share links are left to
   assert.equal(to("https://www.instagram.com/p/DhGY8GfyNUc/?fqnt=x", map), "instagram://media?id=4055038197754287388");
 });
 
+// B719: a reel link with Instagram's tracking query opens the post by media ID (checked on the 15 Pro: the ID opens a public reel natively).
+test("Instagram: reel link with a tracking query and a code holding - and _", () => {
+  assert.equal(to("https://www.instagram.com/reel/CuE2WNQs6vH/?lqvp=abc%3D&igsh=x", map), "instagram://media?id=3135870261135649735");
+  assert.equal(to("https://www.instagram.com/reel/DhGY8GfyNUc/?lqvp=abc", map), "instagram://media?id=4055038197754287388");
+  assert.equal(to("https://www.instagram.com/reel/A-_AAAAAAAA/", map), "instagram://media?id=" + (62n * 64n ** 9n + 63n * 64n ** 8n).toString());
+});
+
 test("X, Instagram, Reddit, Spotify, TikTok", () => {
   assert.equal(to("https://x.com/jack/status/20", map), "twitter://status?id=20");
   assert.equal(to("https://twitter.com/jack", map), "twitter://user?screen_name=jack");
