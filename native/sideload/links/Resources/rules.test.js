@@ -138,3 +138,13 @@ test("banner: no icon element without an icon; an icon the page refuses is remov
   assert.ok(removed);
 });
 function find0(doc) { return doc.lastHost.shadow; }
+
+// B720: RyukGram (an Instagram tweak IPA, same bundle ID and the schemes of its Info.plist, instagram-reels among them)
+// gets the same reel link: instagram://media?id= opened a public reel in it on the 15 Pro, from a Safari reel link and
+// from a /share/ link (which Instagram turns into a /reel/ page, opened the same way).
+test("Instagram: RyukGram's own scheme list opens a reel by media ID", () => {
+  const ryuk = { apps: { "com.burbn.instagram": { domains: ["instagram.com", "www.instagram.com"],
+    schemes: ["instagram-secure-share", "instagram-reels", "instagram-notes-sharing", "instagram-stories", "fb124024574287414production", "instagram", "instagram-auth", "instagram-capture"] } } };
+  assert.equal(to("https://www.instagram.com/reel/DhGY8GfyNUc/?lqvp=abc", ryuk), "instagram://media?id=4055038197754287388");
+  assert.equal(to("https://www.instagram.com/share/reel/BAhtMmoC9", ryuk), null);
+});
