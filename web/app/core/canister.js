@@ -211,7 +211,7 @@ export function mapRepos(json, { have = [], blocked = () => false } = {}) {
 
 export function popularRepos(jsons, opts = {}) {
   const seen = new Map();
-  for (const j of jsons ?? []) for (const r of mapRepos(j, opts)) if (r.count && !seen.has(r.key)) seen.set(r.key, r);
+  for (const j of jsons ?? []) for (const r of mapRepos(j, opts)) if (r.count && !r.bootstrap && !seen.has(r.key)) seen.set(r.key, r);
   return [...seen.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
 }
 

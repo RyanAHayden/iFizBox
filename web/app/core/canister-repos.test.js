@@ -54,6 +54,13 @@ test("Popular: tiers 1 and 2, empty repos out, most packages first, added ones m
   assert.ok(!list.some((r) => r.slug === "zebra"), "Zebra's repo has 0 packages");
 });
 
+test("Popular leaves out bootstrap repos (Elucubratus, ElleKit); BigBoss stays", () => {
+  const list = popularRepos([rank1, rank2]);
+  assert.ok(list.some((r) => r.slug === "bigboss"), "BigBoss stays");
+  assert.ok(!list.some((r) => r.bootstrap), "no bootstrap repo");
+  assert.ok(!list.some((r) => r.slug === "elucubratus" || r.slug === "ellekit"));
+});
+
 test("piracy-listed repos are never offered", () => {
   const host = PIRACY_HOSTS[0];
   const json = { data: [{ id: "bad", slug: "bad", uri: `https://${host}/`, name: "Bad", package_count: 9, quality: 1 },
