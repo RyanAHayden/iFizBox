@@ -55,5 +55,14 @@ A page whose rows come from native data (Changes) is empty until it has rows. Th
 
 The hash hop sources, then changes, after seeding makes Changes draw the seeded rows.
 
+### Scroll icons recipe
+
+Icons in a long list must load while scrolling. `scroll-source.json` is a 500-app source with icons at `/fxicon/`; the
+seed adds it, and `scroll-real.js` scrolls the open list 120 px a frame and reports "rows with an icon / rows on screen":
+
+    node tools/smoke/open.mjs '#/sources' --mode sideload --serve tools/smoke/scroll-source.json --eval-file tools/smoke/scroll-seed.js --wait 2500 --eval "location.hash='#/sources/*'" --wait 1500 --text "Apps (No Section)" --wait 2500 --eval-file tools/smoke/scroll-real.js --eval '__scroll2()'
+
+Every frame should show most rows with an icon (all `0/..` is the bug).
+
 Pitfalls: a tab page stays in the DOM after you leave it, so `.page.is-top` and `--text` can match the other tab's
 stale controls. Use a specific selector such as `.pkg-row[data-id="..."]`, or an `--eval` click.
