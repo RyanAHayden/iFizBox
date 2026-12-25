@@ -564,6 +564,9 @@ Checked on the same phone with the host checks:
 - Home Screen Quick Actions of a guest reach the guest.
 - A guest's notifications get no permission prompt: the request fails with `UNErrorDomain` code 1 (notifications not allowed).
 
+RyukGram's in-app Installation check lists `ifizbox-groupfix` under Other tweaks ("can clash with RyukGram"). This is
+expected. The groupfix stays in, because it keeps app groups and the Keychain (sign-in) working after a re-sign.
+
 A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
 not. A guest gets no share sheet entry. LiveContainer itself still has to reach the phone by another route first: iOS 27
 refuses a free-profile app from itms-services.
