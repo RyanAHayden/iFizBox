@@ -421,11 +421,6 @@ export const CATEGORY_SUBTITLES = {
 
 // Tweak Roulette's wheels: type (what kind of package, with its section icon), vibe (for fun: no data says what's
 // "silly"), price (Spin always rests on Free; turned by hand, Paid picks a paid one). The apps builds spin app categories.
-// F580: the type wheel is built from the sources (roulettePool); this is what it shows until they are read.
-export const ROULETTE_TYPES = {
-  jailbreak: [{ label: "Tweaks", icon: "Tweaks" }, { label: "Themes", icon: "Themes" }, { label: "Utilities", icon: "Utilities" }],
-  apps: [{ label: "Games", icon: "Games" }, { label: "Utilities", icon: "Utilities" }, { label: "Social", icon: "Social" }],
-};
 export const ROULETTE_VIBES = ["Useful", "Pretty", "Silly", "Tiny", "Clever", "Hidden Gem"];
 export const ROULETTE_PRICES = ["Free", "Paid", "Free", "Free", "Paid", "Free"];
 const ROULETTE_PER = 150;
@@ -444,6 +439,7 @@ export function roulettePool(rows, { jailbroken = true, per = ROULETTE_PER, genr
   const by = new Map();
   for (const r of rows) {
     const name = browseSection(r, genres, known);
+    if (name === NO_SECTION) continue; // B730: no category, no type
     if (!jailbroken && JAILBREAK_CATEGORIES.has(name)) continue;
     if (!by.has(name)) by.set(name, []);
     by.get(name).push(r);

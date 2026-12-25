@@ -76,3 +76,9 @@ test("Browse's Roulette row: Spin for something new, then the day streak once th
   assert.equal(rouletteRow({ streak: 4 }).rows[0].subtitle, "Spin for something new · 4-day streak");
   assert.equal(rouletteTitle(false), "App Roulette", "the apps builds spin apps");
 });
+
+test("B730: the type wheel never draws a fixed list and follows the App Store genres as they arrive", () => {
+  const src = readFileSync(new URL("./roulette.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /ROULETTE_TYPES/);
+  assert.match(src, /onGenres/);
+});

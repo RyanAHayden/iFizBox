@@ -3,7 +3,7 @@
 // List (core/wishlist.js) and View (the package's page). No daily limit (user 2026-11-18: "don't limit the
 // spins"): Spin always works. A day streak counts the days in a row with at least one spin, kept on the device
 // beside the settings (localStorage["ifizbox.roulette"]). The apps builds spin app categories (core/catalog.js
-// ROULETTE_TYPES). A haptic tick as rows pass the band, where the native bridge has haptics. The wheels also turn
+// roulettePool). A haptic tick as rows pass the band, where the native bridge has haptics. The wheels also turn
 // by hand, like UIPickerView's (user 2026-11-18): drag one, it glides on and snaps to a row, and once they rest a
 // package of the type and price they show comes up (core/catalog.js choosePick).
 //
@@ -15,7 +15,7 @@ import { format } from "../router.js";
 import { catalog } from "../catalog.js";
 import { haptic } from "../nav/haptic.js";
 import { sectionIconUrl, UNKNOWN_ICON } from "../core/sectionicons.js";
-import { ROULETTE_TYPES, ROULETTE_VIBES, ROULETTE_PRICES, spinPick, choosePick } from "../core/catalog.js";
+import { ROULETTE_VIBES, ROULETTE_PRICES, spinPick, choosePick } from "../core/catalog.js";
 import { wishlist, iconBox, rememberNames, token, storeLabel } from "./browse.js";
 // The streak and Browse's row live in roulette-row.js, which browse.js imports (C38: no browse <-> roulette cycle).
 import { readSpins, saveSpins, recordSpin, currentStreak } from "./roulette-row.js";
@@ -49,8 +49,8 @@ const hasHaptics = () => Boolean(globalThis.ifizboxApp && globalThis.webkit?.mes
 
 export function render(body, route, { jailbroken = true, storage = globalThis.localStorage } = {}) {
   body.classList.add("roulette-page");
-  const types = ROULETTE_TYPES[jailbroken ? "jailbreak" : "apps"];
-  const lists = [types.map((t) => ({ label: t.label, icon: typeIcon(t) })),
+  // B730: the type wheel is only ever Browse's categories (the pool); until the sources are read it shows one blank row.
+  const lists = [[{ label: "…", icon: null }],
     ROULETTE_VIBES.map((label) => ({ label })), ROULETTE_PRICES.map((label) => ({ label }))];
 
   const stats = el("div", "roulette-stats");
@@ -87,14 +87,20 @@ export function render(body, route, { jailbroken = true, storage = globalThis.lo
 
   let pool = null;
   const loadPool = () => (pool ??= catalog.ensure().then(() => catalog.roulette()).catch(() => []));
-  // The worker knows the device for sure: where its types aren't the ones drawn, the type wheel takes the pool's.
-  loadPool().then((p) => {
+  const showTypes = (p) => {
     if (!p.length || p.map((t) => t.label).join() === lists[0].map((t) => t.label).join()) return;
     lists[0] = p.map((t) => ({ label: t.label, icon: typeIcon(t) }));
     fillReel(wheels[0].reel, lists[0]);
     wheels[0].len = lists[0].length;
     wheels[0].pos = wheels[0].len;
     place(wheels[0], false);
+  };
+  loadPool().then(showTypes);
+  // B730: App Store genres arrive after the first read: read the pool again, so the wheel follows Browse's categories.
+  const offGenres = catalog.onGenres?.(() => {
+    if (!body.isConnected) { offGenres?.(); return; }
+    pool = null;
+    loadPool().then((p) => { if (!spinning) showTypes(p); });
   });
   let spinning = false;
 

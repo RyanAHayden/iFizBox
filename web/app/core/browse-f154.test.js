@@ -122,7 +122,7 @@ test("roulettePool (F580): one type per Browse section with a free package, in B
   // a section with only paid packages is left out; an SVG-only App Store genre stays, with no Cydia icon name
   const odd = roulettePool([{ id: "p", name: "P", section: "Games", paid: true }, { id: "n", name: "N", section: "Apps (News)" },
     { id: "z", name: "Z", section: "Apps (No Section)" }], { jailbroken: false });
-  assert.deepEqual(odd.map((t) => t.label), ["News", "(No Section)"]);
+  assert.deepEqual(odd.map((t) => t.label), ["News"]);
   // Not Jailbroken: app categories, no tweak sections
   const n = loaded();
   n.setDevice({ ios: "16.5", jailbreak: "none" });
@@ -163,4 +163,16 @@ test("choosePick: the wheels turned by hand pick that type at that price, not th
   assert.equal(choosePick(pool, "Theme"), null, "none of that kind");
   assert.equal(choosePick(pool, "Nope"), null);
   assert.equal(choosePick(null, "Tweak"), null);
+});
+
+test("B730: the type wheel is Browse's categories only: no fixed list, no (No Section)", async () => {
+  const mod = await import("./catalog.js");
+  assert.equal(mod.ROULETTE_TYPES, undefined, "no hard-coded type list to fall back to");
+  const pool = roulettePool([{ id: "z", name: "Z", section: "Apps (No Section)" }, { id: "n", name: "N", section: "Apps (News)" },
+    { id: "g", name: "G", section: "Apps (Games)" }], { jailbroken: false });
+  assert.ok(!pool.some((t) => t.label === "(No Section)"), "(No Section) is not a type");
+  assert.deepEqual(pool.map((t) => t.label).sort(), ["Games", "News"]);
+  // an app with no source category but an App Store genre is in that genre
+  const withGenre = roulettePool([{ id: "z", name: "Z", section: "Apps (No Section)", bundle: "com.z" }], { jailbroken: false, genres: { "com.z": "Music" } });
+  assert.ok(withGenre.some((t) => t.label === "Multimedia" && t.rows.some((r) => r.id === "z")));
 });
