@@ -144,10 +144,26 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
   // Rows are placed in the scroll event itself, not a frame later: the browser sends one scroll event per frame,
   // and waiting for the next frame left the rows a frame behind, so dragging the scroll bar (thousands of px a
   // move) mostly showed the placeholder rows.
+  // B725: idle ran only after scrolling stopped, so icons never loaded mid-scroll. Now a row that is on screen gets its
+  // idle call during the scroll too, at most one pass per ~50 ms, once per row/item (settle still covers the rest).
+  let lastPass = 0;
+  const passed = new WeakMap();
+  function scrollPass() {
+    offset ??= listTop();
+    const top = scroller.scrollTop - offset;
+    for (const [i, n] of live) {
+      const item = items[i];
+      if (item.header != null || passed.get(n) === item) continue;
+      if (tops[i] + rowHeight > top && tops[i] < top + viewH) { passed.set(n, item); idle(n, item); }
+    }
+  }
+
   function onScroll() {
     if (frame) { cancelAnimationFrame(frame); frame = 0; }
     update();
     if (idle) {
+      const now = Date.now();
+      if (now - lastPass >= 50) { lastPass = now; scrollPass(); }
       clearTimeout(idleTimer);
       idleTimer = setTimeout(settle, 120);
     }
