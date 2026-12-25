@@ -511,6 +511,12 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
     if (res?.dismissed && res?.installed !== true) {
       // B85: iOS's prompt closed and iOS never asked for the IPA. B91: Cancel and a frozen server look the same, so
       // not "Cancelled": Failed, and its Try Again offers the same IPA again. The next app goes on.
+      // B728: a prompt that closes with no IPA request over an App Store copy iFizBox did not install: say that instead.
+      if (await storeBlocked(r, res.bundleId ?? r.bundleId)) {
+        if (ended(r)) return;
+        storeRow(r);
+        return;
+      }
       finishRow(r, "failed", { token: null, dismissed: true, error: DIDNT_DOWNLOAD, phase: null, fraction: 0 });
       log(r, "error", `${label(r)}: ${DIDNT_DOWNLOAD}`);
       pump();

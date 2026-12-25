@@ -819,3 +819,20 @@ test("B726: no App Store copy (false, no answer): no new text, nothing changes",
     assert.ok(!logs.some((l) => /App Store/.test(l.text)));
   }
 });
+
+test("B728: iOS's prompt closes with no IPA request and the App Store copy only shows then: the row says to delete it", async () => {
+  const ph = phone();
+  const rows = appRows([{ id: "spot", name: "spot", url: "https://x/spot.ipa" }]);
+  let asked = 0;
+  const run = createAppRun({ rows, sign: ph.sign, install: ph.install, discard: ph.discard, ahead: 1,
+    storeCopy: async ([id]) => ({ [id]: ++asked > 1 ? true : null }) });
+  const end = run.start();
+  await flush();
+  ph.signed("spot", { bundleId: "com.spotify.client" });
+  await flush();
+  ph.pending.install.get("spot").resolve({ installed: false, dismissed: true });
+  await end;
+  assert.equal(rows[0].state, "failed");
+  assert.ok(rows[0].error.startsWith("Delete the App Store version of spot, then Retry"), rows[0].error);
+  assert.equal(rows[0].dismissed, false);
+});
