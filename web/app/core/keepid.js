@@ -212,6 +212,11 @@ const checksIdText = (who, appId, keep) => keep
   ? `${who} runs only when it's signed for its own ID, which your profile's App ID (${appId}) isn't: turn Keep Bundle ID off or use a wildcard profile.`
   : `${who} runs only when it's signed for its own ID, which your profile's App ID (${appId}) isn't, so Keep Bundle ID is off for it.`;
 
+// F613: plain Install, where the shell started Keep Bundle ID off itself (install's answer: keptOff = the profile's App
+// ID): the same one line as Custom Install's, naming the app. Null when it didn't.
+export const keptOffLine = (result, name = "") => (typeof result?.keptOff === "string" && result.keptOff
+  ? checksIdText(appName(name || result.name), result.keptOff, false) : null);
+
 // Custom Install's Keep Bundle ID group (signing-sheet.js) for a signing.inspect answer: { notes, guide } with the
 // original-app note while the ID is kept (the old way installs a copy beside it, replacing nothing).
 export function sheetNotes(info, { keep = true, installed = false, ours = false, name = "" } = {}) {

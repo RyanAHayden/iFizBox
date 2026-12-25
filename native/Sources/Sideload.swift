@@ -325,6 +325,15 @@ enum Sideload {
         // The progress page's console (signing-client.js): what each step did, a line each.
         let log = { (s: String) in c.emitOnMain([["log": s]]) }
         let refuse = IPAHash.refuse(c.params) // F292
+        // F613: a plain Install (no keepBundleId in the params: Custom Install always sends its switch) of an app that checks
+        // its own App ID starts Keep Bundle ID off; the page says so from the answer's keptOff (the profile's App ID)
+        var keptOff: String? = nil
+        let plain = { (file: URL, o: SignOptions) -> SignOptions in
+            guard !o.keepChosen, o.keepBundleID, let d = try? Inspect.ipa(file), d.refusesKept(by: profile) else { return o }
+            var n = o; n.keepBundleID = false; keptOff = profile.appID
+            log("\(d.name) runs only under its own App ID, which this profile (\(profile.appID)) isn't: signing it with Keep Bundle ID off")
+            return n
+        }
         var ipaSha: String? = nil // F292: set (IPAHash.check) before signAndOpen, read once it answers
         let finish = { (r: Result<(SignedApp, SignedRecord), Error>) in
             released()
@@ -340,6 +349,7 @@ enum Sideload {
                 if let x = rec.expires { j["expires"] = ISO8601DateFormatter().string(from: x) }
                 j["device"] = PhoneID.check(profile).json // F236: "unknown" makes a missing app name the likely cause
                 if let s = ipaSha { j["sha256"] = s }
+                if let k = keptOff { j["keptOff"] = k } // F613
                 Apt.reply(c, j, nil)
             }
         }
@@ -386,7 +396,7 @@ enum Sideload {
                     catch { job.end(); released(); return Apt.reply(c, nil, SignBridge.text(error)) }
                 }
                 guard hashed(mine) else { return }
-                signAndOpen(mine, url: p.url, id: id, profile: profile, options: withOwnIcon(options, ownIcon, log: log), servers: servers, emit: emit, log: log, job: job, opened: finish, serving: released, step: step,
+                signAndOpen(mine, url: p.url, id: id, profile: profile, options: withOwnIcon(plain(mine, options), ownIcon, log: log), servers: servers, emit: emit, log: log, job: job, opened: finish, serving: released, step: step,
                             sha256: ipaSha) // F343
             }
             return
@@ -399,7 +409,7 @@ enum Sideload {
             case .failure(let e): finish(.failure(e))
             case .success(let file):
                 guard hashed(file) else { return }
-                signAndOpen(file, url: url.absoluteString, id: id, profile: profile, options: withOwnIcon(options, ownIcon, log: log), servers: servers, emit: emit, log: log, job: job, opened: finish, serving: released, step: step,
+                signAndOpen(file, url: url.absoluteString, id: id, profile: profile, options: withOwnIcon(plain(file, options), ownIcon, log: log), servers: servers, emit: emit, log: log, job: job, opened: finish, serving: released, step: step,
                             sha256: ipaSha) // F343
             }
         }

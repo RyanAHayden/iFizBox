@@ -183,6 +183,18 @@ test("sign with the user's edits") {
     explicit.options = try SignOptions(json: ["bundleId": "com.me.only", "keepBundleId": false])
     let e = try explicit.sign(fixtures.appendingPathComponent("edit.ipa"), to: work.appendingPathComponent("explicit.ipa"))
     check(e.bundleID == "com.me.only" && e.removed.sorted() == ["PlugIns/Share.appex", "PlugIns/Widget.appex"], "explicit \(e.bundleID) \(e.removed)")
+    // F613: an app that checks its own App ID starts Keep Bundle ID off under a profile for another App ID (AirBeep);
+    // an ordinary app, or the profile's own ID, keeps it
+    var airbeep = AppDetails(name: "AirBeep", bundleID: "com.linkpass888.AirBeep", version: "3", minimumOS: "15", executable: "AirBeep",
+                             entitlements: [:], permissions: [], extensions: [], iconPath: nil, size: 0)
+    airbeep.checksAppID = true
+    var ordinary = airbeep; ordinary.checksAppID = false
+    var ownID = AppDetails(name: "A", bundleID: explicit.profile.appID, version: "3", minimumOS: "15", executable: "A",
+                           entitlements: [:], permissions: [], extensions: [], iconPath: nil, size: 0)
+    ownID.checksAppID = true
+    check(airbeep.refusesKept(by: explicit.profile), "F613: AirBeep under another App ID starts off")
+    check(!ordinary.refusesKept(by: explicit.profile), "F613: an ordinary app keeps")
+    check(!ownID.refusesKept(by: explicit.profile), "F613: the profile's own ID keeps")
     // F237: kept (the default), the typed ID stays in Info.plist, the profile's App ID goes in the entitlements,
     // and the extensions stay, signed under the app's application-identifier
     explicit.options = try SignOptions(json: ["bundleId": "com.me.asked"])
