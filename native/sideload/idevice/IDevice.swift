@@ -973,6 +973,48 @@ enum IDevice {
         }
     }
 
+    /// B726: whether the installed copy of `bundleID` came from the App Store (installation_proxy Browse: its
+    /// SignerIdentity is Apple's own, or it carries iTunesMetadata); nil when iOS lists no such user app. iOS refuses
+    /// to install a copy over it with its own "Already Installed" alert. Blocking; call it on `queue`.
+    static func fromAppStore(_ bundleID: String) throws -> Bool? {
+        try watched("appstore") { (w: Watch) -> Bool? in
+            let s = try Session(watch: w)
+            let ip = try s.installationProxy()
+            defer { installation_proxy_client_free(ip) }
+            w.begin("asking installation_proxy who signed \(bundleID)", Limit.service)
+            let opts = plist_new_dict()
+            defer { plist_free(opts) } // browse copies it
+            plist_dict_set_item(opts, "ApplicationType", plist_new_string("User"))
+            let ids = plist_new_array()
+            plist_array_append_item(ids, plist_new_string(bundleID))
+            plist_dict_set_item(opts, "BundleIDs", ids)
+            let attrs = plist_new_array()
+            for a in ["CFBundleIdentifier", "SignerIdentity", "iTunesMetadata"] { plist_array_append_item(attrs, plist_new_string(a)) }
+            plist_dict_set_item(opts, "ReturnAttributes", attrs)
+            var list: UnsafeMutablePointer<plist_t?>?
+            var n = 0
+            try check(installation_proxy_browse(ip, opts, &list, &n), "appstore_failed")
+            defer { if let l = list { idevice_plist_array_free(l, UInt(n)) } }
+            func string(_ dict: plist_t?, _ key: String) -> String? {
+                guard let d = dict, plist_get_node_type(d) == PLIST_DICT, let v = plist_dict_get_item(d, key),
+                      plist_get_node_type(v) == PLIST_STRING else { return nil }
+                var p: UnsafeMutablePointer<CChar>?
+                plist_get_string_val(v, &p)
+                guard let c = p else { return nil }
+                defer { plist_mem_free(c) }
+                return String(cString: c)
+            }
+            guard let l = list else { return nil }
+            for i in 0..<n where string(l[i], "CFBundleIdentifier") == bundleID {
+                let signer = string(l[i], "SignerIdentity") ?? ""
+                let store = signer.hasPrefix("Apple iPhone OS Application Signing") || plist_dict_get_item(l[i], "iTunesMetadata") != nil
+                ilog("installed \(bundleID): signer \(signer.isEmpty ? "none" : signer), App Store \(store)")
+                return store
+            }
+            return nil
+        }
+    }
+
     // ---- Installing
 
     /// airplane: on cellular, waiting for Airplane Mode; offCellular: that wait is over; airplaneOff: connected after that wait, so it can go off.

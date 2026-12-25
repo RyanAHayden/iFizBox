@@ -185,6 +185,8 @@ export const coordinatorBusy = (text) => {
 };
 export const BUSY_ROW_KEPT = "the App Store version is installed. Delete it, then Retry";
 export const BUSY_ROW = `${BUSY_ROW_KEPT}, or tap to install it with its own bundle ID`;
+// B726: the same, said before iOS is asked, when installation_proxy shows the App Store's copy of the app
+export const storeCopyText = (name) => `Delete the App Store version of ${name || "the app"}, then Retry`;
 // The coordinator's bundle ID, as installd names it ("... already exists for com.atebits.Tweetie2 (creator ...").
 export function busyBundleId(text) {
   const m = /already exists for ([A-Za-z0-9.-]+)/.exec(String(text ?? ""));
@@ -249,7 +251,7 @@ export function installLaneStart(rows = [], { parallel = 1, local = () => false 
 }
 
 export function createAppRun({ rows, sign, install, discard = () => {}, reprompt = null, ahead = 2, parallel = 1, stallMs = APP_STALL,
-  later = setTimeout, clear = clearTimeout, onChange = () => {}, onLog = () => {}, local = () => false, replacing = () => false, onStart = () => {}, keepAwake = () => {} }) {
+  later = setTimeout, clear = clearTimeout, onChange = () => {}, onLog = () => {}, local = () => false, replacing = () => false, storeCopy = null, onStart = () => {}, keepAwake = () => {} }) {
   const awake = (on) => { try { Promise.resolve(keepAwake(on)).catch(() => {}); } catch { /* the screen may lock */ } }; // F287
   const flights = new Map(); // id -> { ctl: AbortController, timer, why }
   let running = false;
@@ -405,10 +407,33 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
     return f;
   };
 
+  // B726: the App Store's copy of the app is on the iPhone: iOS refuses ours over it with its own alert that iFizBox
+  // can't see, so the row ends with one line and the run goes on. Only a yes from storeCopy counts (no answer: as before).
+  const storeBlocked = async (r, id) => {
+    if (!storeCopy || !id || helperRow(r) || isSelf(r) || r.mode !== "install") return false;
+    let says = null;
+    try { says = (await storeCopy([id]))?.[id] ?? null; } catch { /* no answer */ }
+    return says === true;
+  };
+  const storeRow = (r) => {
+    const own = ownIdOk(r);
+    const why = storeCopyText(label(r)) + (own ? ", or tap to install it with its own bundle ID" : "");
+    finishRow(r, "failed", { error: why, busy: own, token: null });
+    log(r, "error", `${label(r)}: ${why}`);
+    pump();
+  };
+
   async function startSign(r) {
     const f = fly(r);
     set(r, { state: "downloading", phase: null, fraction: 0, error: null, progress: 0, bytes: 0, total: 0, rate: 0 });
     arm(r, f);
+    if (storeCopy && r.job?.bundleId && await storeBlocked(r, r.job.bundleId)) {
+      if (f.why || ended(r)) return;
+      if (f.timer != null) clear(f.timer);
+      flights.delete(r.id);
+      storeRow(r);
+      return;
+    }
     let res;
     try {
       res = await sign(r, { signal: f.ctl.signal, progress: progressOf(r, f) });
@@ -421,6 +446,12 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
     if (f.timer != null) clear(f.timer);
     flights.delete(r.id);
     if (!res?.token) { fail(r, "nothing was signed"); return; }
+    if (storeCopy && !r.job?.bundleId && await storeBlocked(r, res.bundleId ?? r.bundleId)) { // the IPA's own ID is known only now
+      try { discard({ ...r, token: res.token }); } catch { /* runs out */ }
+      if (ended(r)) return;
+      storeRow(r);
+      return;
+    }
     const stale = staleSelf(r, res);
     if (stale) { try { discard({ ...r, token: res.token }); } catch { /* runs out */ } fail(r, stale); return; }
     set(r, { state: "signed", phase: null, fraction: 1, token: res.token, bundleId: res.bundleId ?? r.bundleId,

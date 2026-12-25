@@ -141,6 +141,16 @@ enum Sideload {
                 Apt.reply(c, ["installed": out], nil)
             }
         }
+        // B726: which of these apps' installed copies came from the App Store ({ bundleId: true | false | null }): iOS
+        // refuses ours over one. null where iOS can't be asked (no pairing, no answer within 20 s).
+        b.on("apps.storeCopy") { c in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ids = (c.params["bundleIds"] as? [String] ?? []).prefix(16)
+                var out = [String: Any]()
+                for id in ids { out[id] = storeCopy(id).map { $0 as Any } ?? NSNull() }
+                Apt.reply(c, ["store": out], nil)
+            }
+        }
         PhoneID.register(b) // F236: device.udid, every build
         b.on("signing.resignAll") { c in resignAll(c) }
         b.on("signing.resign") { c in resignOne(c) }
@@ -1553,6 +1563,22 @@ enum Sideload {
         lock.lock(); defer { lock.unlock() }
         if let a = box.id { log?("\(bid) is installed under App ID \(a)") }
         return box.id
+    }
+
+    // B726: whether the installed copy of `bid` is the App Store's, through the pairing (applicationIsInstalled says
+    // false for everything on iOS 27, B229). nil when no such app is listed or iOS can't be asked: only true matters.
+    static func storeCopy(_ bid: String) -> Bool? {
+        guard IDevice.pairing() != nil else { return nil }
+        final class Box { var v: Bool? }
+        let box = Box(), lock = NSLock(), sem = DispatchSemaphore(value: 0)
+        IDevice.queue.async {
+            let v: Bool? = (try? IDevice.fromAppStore(bid)) ?? nil
+            lock.lock(); box.v = v; lock.unlock()
+            sem.signal()
+        }
+        guard sem.wait(timeout: .now() + 20) == .success else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        return box.v
     }
 
     // B136: the record is written when iOS is handed the link (serveChecked), before iOS installs anything. An install
