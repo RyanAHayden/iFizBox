@@ -119,6 +119,13 @@ export function phoneLanes(sc, { native, run = laneRunId() } = {}) {
       const n = native ?? nativeBridge();
       try { Promise.resolve(n?.call?.("signing.openApp", { bundleId: r.bundleId })).catch(() => {}); } catch { /* no bridge */ }
     },
+    // B726: which of these apps' installed copies are the App Store's ({ bundleId: true | false | null }); true: iOS
+    // refuses ours over it, so the run says so instead of signing. No answer (no pairing, an older shell): {}.
+    storeCopy: async (bundleIds) => {
+      const n = native ?? nativeBridge();
+      if (!n?.call) return {};
+      try { return (await n.call("apps.storeCopy", { bundleIds }))?.store ?? {}; } catch { return {}; }
+    },
     // B76: which of these apps iOS has now ({ bundleId: true | false | null }); apps.isInstalled works in both builds
     isInstalled: async (bundleIds) => {
       const n = native ?? nativeBridge();
@@ -419,6 +426,7 @@ export async function runAppRun(jobs, deps) {
   };
   const run = createAppRun({
     replacing,
+    ...(lanes.local && lanes.storeCopy ? { storeCopy: (ids) => (deps.storeCopy ?? lanes.storeCopy)(ids) } : {}), // B726
     rows,
     sign: (r, hooks) => lanes.sign(r, hooks, (text) => line("raw", text, r.id)),
     install: (r, hooks) => lanes.install(r, hooks, (text) => line("raw", text, r.id)),

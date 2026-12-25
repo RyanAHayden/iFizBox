@@ -776,3 +776,46 @@ test("B421/R91: a copying row at 100% says it waits for iOS (not Installing), on
   assert.equal(runStatus([own]).includes("closing"), false);
   assert.equal(rowStatus({ ...own, phase: "installing" }).includes("losing"), true);
 });
+
+// B726: the App Store's copy of the app is on the iPhone: iOS refuses ours over it, so the row says so and the run goes on
+const storeRun = (ids, says) => {
+  const ph = phone();
+  const rows = appRows(ids.map((id) => ({ id, name: id, url: `https://x/${id}.ipa` })));
+  const logs = [];
+  const run = createAppRun({ rows, sign: ph.sign, install: ph.install, discard: ph.discard, ahead: 1,
+    storeCopy: async ([id]) => ({ [id]: says[id] ?? null }), onLog: (l) => logs.push(l) });
+  return { ph, rows, logs, run };
+};
+
+test("B726: an App Store copy ends its row with one line, nothing is installed over it, the next app goes on", async () => {
+  const { ph, rows, logs, run } = storeRun(["spot", "other"], { "com.spotify.client": true });
+  const end = run.start();
+  await flush();
+  ph.signed("spot", { bundleId: "com.spotify.client" }); // the shell tells the IPA's own ID only after it signed it
+  await flush();
+  const spot = rows.find((r) => r.id === "spot");
+  assert.equal(spot.state, "failed");
+  assert.ok(spot.error.startsWith("Delete the App Store version of spot, then Retry"), spot.error);
+  assert.ok(!ph.events.includes("install:spot"));
+  assert.deepEqual(ph.discarded, ["spot"]);
+  assert.ok(logs.some((l) => l.kind === "error" && /Delete the App Store version/.test(l.text)));
+  ph.signed("other");
+  await flush();
+  ph.installed("other");
+  await end;
+  assert.equal(rows.find((r) => r.id === "other").state, "installed");
+});
+
+test("B726: no App Store copy (false, no answer): no new text, nothing changes", async () => {
+  for (const says of [false, null]) {
+    const { ph, rows, logs, run } = storeRun(["a"], { a: says });
+    const end = run.start();
+    await flush();
+    ph.signed("a");
+    await flush();
+    ph.installed("a");
+    await end;
+    assert.equal(rows[0].state, "installed");
+    assert.ok(!logs.some((l) => /App Store/.test(l.text)));
+  }
+});
