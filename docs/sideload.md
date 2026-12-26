@@ -382,7 +382,7 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   downloaded, signed or installed, a network there), the Restore My VPN Shortcut's back run opens once, under the start lock, so
   an install that starts meanwhile waits. Shortcuts shows for about 3-4 s and returns. Unasked, it runs only while the app
   stayed in front since ours took the other VPN's place: leaving the app or it being killed counts, but a Cellular Installs trip
-  to Shortcuts does not while that run goes on and the app is back within 60 s. Once it was left or killed with a run owed, the run is held: the page is told by the `restore.due`
+  to Shortcuts does not while that run goes on and the app is back within 60 s. Coming back while an install still has to finish (or an app is being downloaded or signed), or within 2 minutes of the queue's end (`RestoreDue.backWindow`), counts as never left, so the run goes unasked with no popup; leaving again sets it back to held unless the next return is again in that window. Our tunnel merely left up by a suspended app is no install, so a return hours later still asks, as does a killed app. With Don't Ask Again (`never`) set, a return does not count this way: after leaving, it neither asks nor runs. Outside that window, once it was left or killed with a run owed, the run is held: the page is told by the `restore.due`
   stream (`{due: true}`, only while the app is in front, online and nothing going on), and `restore.answer` `{answer}` decides.
   `on` runs it; `notNow` drops it; `never` drops it and is kept (UserDefaults `ifizbox.vpn.backNever`, `restoreNever` in `vpn`
   status), so a later return neither asks nor runs, while a run right after an install still goes on. Turning Restore My VPN off

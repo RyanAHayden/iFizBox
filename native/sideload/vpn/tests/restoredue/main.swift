@@ -64,6 +64,19 @@ check(step { $0.waiting = true } == .later, "cancelled, the next app of the queu
 check(RestoreDue.wakes(.later) && RestoreDue.wakes(.ask), "a wait for the next turn ends on a look")
 for s in [RestoreDue.Step.drop, .onReturn, .back] { check(!RestoreDue.wakes(s), "no wait to end: \(s)") }
 
+// B736a: a return during the queue or soon after it runs it unasked (test_restoreback.py drives the returns)
+func clears(busy: Bool = false, since: TimeInterval? = nil, never: Bool = false) -> Bool {
+    RestoreDue.returnClears(busy: busy, since: since, never: never)
+}
+check(clears(busy: true), "back mid-install")
+check(clears(busy: true, since: 600), "a new queue, long after the last")
+check(clears(since: 60), "1 min after the end")
+check(!clears(since: 120) && !clears(since: 600), "2 and 10 min after")
+check(!clears(), "killed: no queue since launch")
+check(!clears(since: 3600), "only our tunnel left up, hours after the queue")
+check(clears(since: 10) && !clears(since: 600), "left twice: the second return counts by its own time")
+check(!clears(since: -5), "the clock went back")
+check(!clears(busy: true, never: true) && !clears(since: 60, never: true), "never: left stays")
 check(RestoreDue.stillDue("busy", active: true), "busy")
 check(RestoreDue.stillDue("vpn_on", active: true), "a start came in between")
 check(RestoreDue.stillDue("not_opened", active: false), "left as it was about to open")

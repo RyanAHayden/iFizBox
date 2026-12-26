@@ -1,7 +1,7 @@
 // Restore My VPN, on: after the last install or check, once our tunnel is down, the Restore My VPN Shortcut's back run
 // sets the VPN ours took the place of, once per queue. With no other VPN up before, or none remembered, nothing runs.
-// Unasked only while the app stayed in front: once it was left or killed, the page is told (restore.due) and the back
-// run waits for the person's answer (restore.answer). RestoreDue has the rules, RestoreShortcutBridge opens the Shortcut
+// Unasked only while the app stayed in front, or was back during the queue or within 2 minutes of its end: else once it
+// was left or killed, the page is told (restore.due) and the back run waits for the person's answer (restore.answer). RestoreDue has the rules, RestoreShortcutBridge opens the Shortcut
 // and judges it by the other VPN being up, not by Set VPN's error.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
@@ -51,8 +51,23 @@ enum RestoreBack {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in
             if let t = wentAt, RestoreDue.leftOnTrip(Date().timeIntervalSince(t)) { setLeft(true) }
+            returned()
         }
     }
+    private static var endedAt: Date? // guarded by lock: when an install or a signing job last ended; nil since launch
+    /// An install or a signing job ended: the queue's end, unless another one ends later.
+    static func ended(at: Date = Date()) { lock.lock(); endedAt = at; lock.unlock() }
+    /// B736a: back during the queue or soon after it counts as never left (RestoreDue.returnClears), until left again.
+    private static func returned() {
+        lock.lock(); let since = endedAt.map { Date().timeIntervalSince($0) }; lock.unlock()
+        guard owed, held, RestoreDue.returnClears(busy: LocalVPN.busy(), since: since, never: never) else { return }
+        lock.lock(); left = false; returns += 1; lock.unlock()
+        tell(false)
+        log("back during the queue or soon after it: brought back unasked")
+    }
+    private static var returns = 0 // guarded by lock: returns that cleared left
+    /// Left, unless a return cleared it since `seen`: a look that read the app away may end after the person is back.
+    private static func setLeft(unlessBackSince seen: Int) { lock.lock(); if returns == seen { left = true }; lock.unlock() }
     private static var wentAt: Date? // on the main thread
     /// The person left; a Cellular Installs run still going on went to Shortcuts by itself.
     private static func away() -> Bool { !CellularShortcut.running }
@@ -104,6 +119,7 @@ enum RestoreBack {
 
     private static func turn() {
         if isClosing { return done() }
+        lock.lock(); let seen = returns; lock.unlock() // before now() reads where the app is
         let n = now()
         let step = owed && LocalVPN.restore ? RestoreDue.step(n) : .drop
         switch step {
@@ -117,7 +133,7 @@ enum RestoreBack {
             done()
             if !owed { tell(false) } else { DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + again) { look() } }
         case .onReturn:
-            if away() { setLeft(true) }
+            if away() { setLeft(unlessBackSince: seen) }
             say("the app was left: asks at its return")
             done()
             if IDevice.AppFront.now { look() } // it came back while this looked

@@ -371,6 +371,12 @@ enum LocalVPN {
         return n > 0 || SignJob.anyGoing
     }
 
+    /// B736a: an install still has to finish, or an app is being downloaded or signed. Our tunnel merely left up isn't.
+    static func busy() -> Bool {
+        lock.lock(); let n = installs; lock.unlock()
+        return n > 0 || waiting()
+    }
+
     /// Blocking: runs `f` with no start of ours going on or beginning. A start waits for it, and can be cancelled.
     static func withNoStart<T>(_ f: () -> T) -> T {
         startLock.lock(); defer { startLock.unlock() }
@@ -696,6 +702,7 @@ enum LocalVPN {
     /// so the back run starts as the finished button shows. The linger stays while another install is queued.
     static func installEnded(cancelled: Bool = false, finished: Bool = false) {
         lock.lock(); installs = max(0, installs - 1); lock.unlock()
+        RestoreBack.ended()
         stopLater(cancelled: cancelled || (finished && !othersQueued()))
     }
 
@@ -834,7 +841,7 @@ enum LocalVPN {
 enum LocalVPNBridge {
     static func register(_ b: Bridge) {
         LocalVPN.Path.start()
-        SignJob.onIdle = { RestoreBack.look() } // B494: the last app's job ended: a look it held runs now
+        SignJob.onIdle = { RestoreBack.ended(); RestoreBack.look() } // B494: the last app's job ended: a look it held runs now
         LocalVPN.clearOldKeys()
         CellularShortcutBridge.register(b) // cellular.*
         RestoreShortcutBridge.register(b) // restore.*
