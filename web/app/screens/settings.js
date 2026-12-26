@@ -1488,7 +1488,10 @@ async function removeDeviceCertificate() {
   const { index } = await showAlert({ title: "Remove Certificate?", message: "The certificate, its key and the profile are deleted from this iPhone's Keychain.",
     buttons: ["Cancel", "Remove"], cancel: 0 });
   if (index !== 1) return;
-  try { await removeFromDevice(); } catch (e) { await alertOK("Couldn't Remove", deviceError(e).message); }
+  try {
+    await removeFromDevice();
+    (await import("./free-apple-id.js")).endFreeSession(); // F614: the free Apple ID's sign-in goes with it
+  } catch (e) { await alertOK("Couldn't Remove", deviceError(e).message); }
   await clearIdentity();
   redrawAll();
 }
