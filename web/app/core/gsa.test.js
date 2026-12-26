@@ -379,10 +379,10 @@ const OLD_MAC = "<MacBookPro13,3> <Mac OS X;10.12.6;16G29> <com.apple.AuthKit/1 
 const NEW_MAC = "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
 const NEW_UA = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)";
 
-// refuse(server, claim, op) -> 503 | -23782 | another ec | undefined (Apple takes it).
+// refuse(server, claim, op, machine) -> 503 | -23782 | another ec | undefined (Apple takes it); machine: its identifier.
 function routed({ refuse = () => {}, infos = {}, saved = null, twoFactor = null } = {}) {
   const apple = fakeApple({ twoFactor }), tried = [], provisioned = [];
-  let store = saved, asking = null, inits = [];
+  let store = saved, asking = null, machine = null, inits = [];
   const ok = (o) => ({ status: 200, headers: {}, body: utf8(JSON.stringify(o)) });
   const transport = async (req) => {
     const u = new URL(req.url);
@@ -390,13 +390,13 @@ function routed({ refuse = () => {}, infos = {}, saved = null, twoFactor = null 
       const i = infos[u.host] ?? { client_info: OLD_MAC, user_agent: "" };
       return i === "down" ? { status: 502, headers: {}, body: new Uint8Array() } : ok(i);
     }
-    if (u.pathname === "/v3/get_headers") { asking = u.host; return ok({ result: "Headers", "X-Apple-I-MD": "md-value", "X-Apple-I-MD-M": "mdm" }); }
+    if (u.pathname === "/v3/get_headers") { asking = u.host; machine = JSON.parse(td.decode(req.body)).identifier; return ok({ result: "Headers", "X-Apple-I-MD": "md-value", "X-Apple-I-MD-M": "mdm" }); }
     if (u.pathname.includes("MidService")) return { status: 200, headers: {}, body: utf8(encodePlist({ Response: { spim: "S", ptm: "P", tk: "T" } })) };
     if (u.pathname === "/grandslam/GsService2" && req.method === "POST") {
       const r = decodePlist(req.body).Request;
       const claim = req.headers["X-MMe-Client-Info"] === NEW_MAC ? "mac" : "advertised";
       if (r.o === "init") { inits.push(req.headers); tried.push(`${asking[0]} ${claim}`); }
-      const no = refuse(asking[0], claim, r.o);
+      const no = refuse(asking[0], claim, r.o, machine);
       if (no === 503) return { status: 503, headers: {}, body: new Uint8Array() };
       if (no) return { status: 200, headers: {}, body: utf8(encodePlist({ Response: { Status: { ec: no, em: "refused" } } })) };
     }
@@ -568,4 +568,75 @@ test("sign-in: the code check signs in again with the same server and claim", as
   r.tried.length = 0;
   assert.equal((await s.verifyDeviceCode("123456")).step, "done");
   assert.deepEqual(r.tried, ["a mac"]);
+});
+
+// B738: since 2026-12-22 Apple refuses many newly made machines at SRP init with -29004, and the same one every time.
+const MISMATCH = -29004;
+// Refuses the first `n` machines it's asked by, for good.
+const refusing = (n, also = () => {}) => {
+  const seen = [];
+  return { seen, refuse: (server, claim, op, machine) => {
+    if (op !== "init") return;
+    if (!seen.includes(machine)) seen.push(machine);
+    return also(server) ?? (seen.indexOf(machine) < n ? MISMATCH : undefined);
+  } };
+};
+
+test("sign-in: a machine Apple refuses (-29004) is replaced by a new one, and the one it takes is kept", async () => {
+  const m = refusing(3), r = routed({ refuse: m.refuse });
+  assert.equal((await r.session().login(EMAIL, PASSWORD)).step, "done");
+  assert.equal(m.seen.length, 4);
+  assert.deepEqual(r.provisioned.map((p) => p.host), ["a", "a", "a", "a"]);
+  assert.equal(r.store.identifier, m.seen[3]);
+  assert.deepEqual(r.store.others, {}); // a refused machine isn't kept
+  // a saved machine that's refused is replaced the same way (Safari's, after a failed try)
+  const later = refusing(1), saved = routed({ saved: r.store, refuse: later.refuse });
+  assert.equal((await saved.session().login(EMAIL, PASSWORD)).step, "done");
+  assert.equal(later.seen[0], m.seen[3]);
+  assert.equal(saved.provisioned.length, 1);
+});
+
+test("sign-in: every machine refused stops after 20 new ones, with -29004's own alert", async () => {
+  const m = refusing(Infinity), r = routed({ refuse: m.refuse });
+  await assert.rejects(r.session().login(EMAIL, PASSWORD), (e) => {
+    const a = signInAlert(e);
+    assert.equal(e.code, MISMATCH);
+    assert.equal(a.kind, "machine-refused");
+    assert.equal(a.title, "Apple Refused the Sign-In");
+    assert.match(a.message, /before checking your password.*try again.*-29004/is);
+    assert.doesNotMatch(a.message, /environment mismatch|Step:/);
+    return true;
+  });
+  assert.equal(m.seen.length, 21);
+});
+
+test("sign-in: a server that stops making machines is passed over while replacing a refused one", async () => {
+  const infos = {}, m = refusing(1, () => { infos["a.example"] = "down"; }), r = routed({ infos, refuse: m.refuse });
+  assert.equal((await r.session().login(EMAIL, PASSWORD)).step, "done");
+  assert.deepEqual(r.provisioned.map((p) => p.host), ["a", "b"]);
+  assert.deepEqual(r.store.others, {});
+});
+
+test("sign-in: every request to Apple names the app, and the relay passes the name on", async () => {
+  const r = routed({ twoFactor: "device" });
+  const s = r.session();
+  await s.login(EMAIL, PASSWORD);
+  await s.requestDeviceCode();
+  // (the URL bag lookup isn't a sign-in request: provisioning asks it too, and it answers without a name)
+  const gsa = r.apple.seen.filter((q) => new URL(q.url).host === "gsa.apple.com" && !q.url.endsWith("/lookup"));
+  assert.ok(gsa.length >= 3); // init, complete, the code push
+  for (const q of gsa) assert.equal(q.headers["X-Apple-Client-App-Name"], "Xcode", q.url);
+  const bodies = [];
+  const t = async (req) => { if (req.method === "POST" && req.url.endsWith("/GsService2")) bodies.push(decodePlist(req.body).Request); return r.apple.transport(req); };
+  const anisette = anisetteV3({ transport: async (req) => (req.url.endsWith("/v3/client_info")
+    ? { status: 200, headers: {}, body: utf8(JSON.stringify({ client_info: OLD_MAC })) }
+    : { status: 200, headers: {}, body: utf8(JSON.stringify({ result: "Headers", "X-Apple-I-MD": "md-value" })) }),
+    servers: ["https://a.example"], storage: { load: () => ({ identifier: b64encode(new Uint8Array(16)), adi_pb: "PB", server: "https://a.example" }) } });
+  await new AppleIdSession({ transport: t, anisette }).login(EMAIL, PASSWORD);
+  assert.equal(bodies[0].cpd.capp, "Xcode");
+  const { appleRelay } = await import("../../../worker/src/apple-relay.js");
+  let sent;
+  await appleRelay(new Request("https://site.example/apple/gsa.apple.com/grandslam/GsService2", { method: "POST", body: "x",
+    headers: { "X-Apple-Client-App-Name": "Xcode" } }), { APPLE_RELAY: "1" }, { fetcher: async (url, init) => { sent = init.headers; return new Response("x"); } });
+  assert.equal(sent.get("X-Apple-Client-App-Name"), "Xcode");
 });

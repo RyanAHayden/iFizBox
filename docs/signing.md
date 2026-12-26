@@ -192,10 +192,12 @@ The setup makes the App ID and profile for the app itself (`BUNDLE_ID`, `brand.j
 the certificate in a plain bag, the key under PBES2 with PBKDF2-HMAC-SHA256 and AES-256-CBC, an HMAC-SHA256 MAC:
 OpenSSL 3's defaults) is kept in localStorage (`ifizbox.freeid`) for its year, with the last profile and the team.
 
+Every sign-in request names an app: `Xcode` (`capp` in the cpd and the `X-Apple-Client-App-Name` header, which the relay passes on). Apple answers a request that names none with -20970, as if the account didn't exist. Apple refuses many newly made anisette machines at SRP init with -29004, the same machine every time, while another may pass. So `gsa.js` drops a refused machine and provisions a new one, up to 20 per sign-in (the next server if one can't make one), before the password proof is sent, and not after a 2FA code. The accepted machine is kept. Sources (public projects): Sidelight's `docs/apple-changes.md`, Cartouche's decisions 245 and 248.
+
 Sign-in errors are iOS alerts worded by `gsa.js signInAlert`: Incorrect Password (-20101, -22406: the Apple ID
 stays, the password is cleared and focused), Incorrect Code (-21669: the code screen stays), This Apple ID Is Locked
 (-20209, -20283, -20751: a button opens iforgot.apple.com), -36607 (Apple refused this machine: wait 15 minutes; the
-page refuses to try again before then), Apple ID Not Found (-20970), else the step, the code and Apple's message.
+page refuses to try again before then), -29004 (Apple Refused the Sign-In: Apple turned it away before the password check; try again in a few minutes), Apple ID Not Found (-20970), else the step, the code and Apple's message.
 Setup errors (`freeroute.js setupError`): developer agreement not accepted (a button opens
 developer.apple.com/account), session ended, the 10-a-week App ID limit, no UDID yet, else the step and Apple's words.
 
