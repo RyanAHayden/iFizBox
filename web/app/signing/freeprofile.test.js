@@ -49,9 +49,13 @@ test("openPrepared: the shell's free_profile ends the row with the reason, not C
   assert.ok(!methods(native).includes("signing.status"), "other apps' rows read no status");
 });
 
-test("prepareOnDevice: iFizBox's own update on a free profile is signed with Keep Bundle IDs off; other apps as they were", async () => {
+test("prepareOnDevice: iFizBox's own update on a free profile is signed with Keep Bundle IDs off; other apps as they were", async (t) => {
+  // B740: a free profile's install is signed only for This iPhone
+  const had = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => "iphone", setItem: () => {}, removeItem: () => {} };
+  t.after(() => { globalThis.localStorage = had; });
   const run = async (job, free) => {
-    const native = fakeNative({ "signing.status": status(free), "signing.prepare": () => ({ token: "t" }) });
+    const native = fakeNative({ "signing.status": status(free), "signing.prepare": () => ({ token: "t" }), "idevice.status": { paired: true, vpn: { available: true } } });
     await prepareOnDevice(job, { tag: "x#1", native, ownIcon: async (p) => p });
     return native.calls.find((c) => c.method === "signing.prepare").params;
   };

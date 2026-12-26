@@ -1,7 +1,8 @@
 // B502a1: a free Apple ID's apps each get an App ID and profile of their own before the app queue signs them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { withOwnAppId, pinnedProfile, openFreeGroup, signInFirst, BEAT_MS, SHOW_TRIES, SIGN_IN_ASK, SIGN_IN_CANCELLED,SIGN_IN_ROW, SIGN_IN_TITLE } from "./freeappid.js";
+import { withOwnAppId, pinnedProfile, openFreeGroup, signInFirst, BEAT_MS, SHOW_TRIES, SIGN_IN_ASK, SIGN_IN_CANCELLED,SIGN_IN_ROW, SIGN_IN_TITLE, CHOOSE_THIS_IPHONE, PAIR_THIS_IPHONE } from "./freeappid.js";
+import { STORAGE_KEY } from "../core/installroute.js";
 import { freeIdPath } from "../screens/settings.js";
 import { prepareOnDevice } from "./queue.js";
 import { b64encode } from "../core/gsa.js";
@@ -10,10 +11,15 @@ const TEAM = "TEAM123456";
 const HELD = `com.setup.app.${TEAM}`;
 const status = (profile = {}) => ({ identity: { name: "C", profile: { team: TEAM, appId: HELD, free: true, wildcard: false, ...profile } } });
 
-function shell({ st = status(), apps = [], prepare = null } = {}) {
+// B740: a free profile installs only through This iPhone, so that is the tests' Install Apps With
+globalThis.localStorage = { getItem: (k) => (k === STORAGE_KEY ? "iphone" : null), setItem: () => {}, removeItem: () => {} };
+const READY = { paired: true, vpn: { available: true } };
+
+function shell({ st = status(), apps = [], prepare = null, phone = READY } = {}) {
   const calls = [];
   return { calls, call: async (m, p) => {
     calls.push([m, p]);
+    if (m === "idevice.status") return phone;
     if (m === "signing.status") return st;
     if (m === "signing.installed") return { apps };
     if (m === "signing.addProfile") return { appId: "x", expires: null };
@@ -232,6 +238,37 @@ test("Apple's refusal is the row's reason; an ended session is dropped", async (
   await assert.rejects(withOwnAppId({ id: "com.a" }, { url: "u" }, sign, { native: shell(),
     session: async () => (live ? { portal: gone, teamId: TEAM, end: () => { live = false; } } : null) }), { message: SIGN_IN_ROW });
   assert.equal(live, false);
+});
+
+// B740: one queued install with a free profile, `choice` being Install Apps With
+async function queued(t, choice, phone, job = {}) {
+  const had = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => choice };
+  t.after(() => { globalThis.localStorage = had; });
+  const n = shell({ phone }), asked = [];
+  const e = await prepareOnDevice({ id: "com.a", name: "A", url: "https://q.example/a.ipa", ...job },
+    { tag: "a#1", native: n, alert: async (o) => { asked.push(o.title); return { index: 0 }; } }).then(() => null, (x) => x);
+  return { e, asked, signed: n.calls.filter(([m]) => m === "signing.prepare").length };
+}
+
+test("B740: Signing Server and a free Apple ID: the queued install says so, asks for no sign-in and signs nothing", async (t) => {
+  const r = await queued(t, "server", READY);
+  assert.deepEqual([r.e?.code, r.e?.message, r.asked, r.signed], ["free_server", CHOOSE_THIS_IPHONE(), [], 0]);
+});
+
+test("B740: with no Network Extensions it says what works; This iPhone unpaired says pair", async (t) => {
+  let r = await queued(t, "server", { paired: false });
+  assert.deepEqual([r.e.code, r.asked, r.signed], ["free_profile", [], 0]);
+  assert.match(r.e.message, /Computer Install/);
+  r = await queued(t, "iphone", { paired: false, vpn: { available: true } });
+  assert.deepEqual([r.e.message, r.asked, r.signed], [PAIR_THIS_IPHONE(), [], 0]);
+});
+
+test("B740: This iPhone ready, or a Re-sign, goes on as before", async (t) => {
+  let r = await queued(t, "iphone", READY);
+  assert.deepEqual([r.e.message, r.asked], [SIGN_IN_CANCELLED, [SIGN_IN_TITLE]]);
+  r = await queued(t, "server", READY, { mode: "resign" });
+  assert.deepEqual([r.e, r.signed], [null, 1]);
 });
 
 test("prepareOnDevice: with no session the queue's row fails with the sign-in reason", async () => {
