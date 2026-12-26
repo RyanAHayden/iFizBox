@@ -59,8 +59,8 @@ export async function signAndInstall({ url, name = "", onInstalled = () => {}, b
   if (choice === "cancel") return false;
   // F81: one tap: Install signs and installs straight away. The look-first sheet (F68, signing-sheet.js) is the app
   // page's Custom Install row (signing-sheet.js customInstall).
-  if (choice === "copy") return installOnDevice({ url, name, onInstalled, params: { url, keepBundleId: false }, ...l });
-  return installOnDevice({ url, name, onInstalled, ...l });
+  if (choice === "copy") return installOnDevice({ url, name, onInstalled, bundleId, params: { url, keepBundleId: false }, ...l });
+  return installOnDevice({ url, name, onInstalled, bundleId, ...l });
 }
 
 // ---- F243: the original app on the phone, before a plain Install ---------------------------------------------

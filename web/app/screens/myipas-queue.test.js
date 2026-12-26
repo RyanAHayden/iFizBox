@@ -59,6 +59,7 @@ test("the run signs a library job from its file: signing.prepare {library, edits
   const seen = [];
   const r = await prepareOnDevice(libraryJob(ALPHA), { tag: "com.me.alpha#1", native, progress: (p, f) => seen.push([p, f]) });
   assert.equal(r.token, "t1");
+  if (calls[0].method === "signing.status") calls.shift(); // B735: a free Apple ID is looked for first
   assert.equal(calls[0].method, "signing.prepare");
   assert.equal(calls[0].params.library, "Alpha.ipa");
   assert.equal(calls[0].params.url, undefined);

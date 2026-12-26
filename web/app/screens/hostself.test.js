@@ -36,5 +36,5 @@ test("Re-sign: signing.resign sends host only for iFizBox's own record", async (
 test("Re-sign of a marked app (a url, no record): another app installs on the phone, unhosted", async () => {
   const s = sc();
   await resignApp({ id: "com.x.a", name: "A", url: "https://example.test/a.ipa", mode: "resign" }, { sc: s });
-  assert.deepEqual(s.calls, [{ url: "https://example.test/a.ipa", name: "A" }]);
+  assert.deepEqual(s.calls, [{ url: "https://example.test/a.ipa", name: "A", resign: true }]); // B735: never asks to sign in
 });

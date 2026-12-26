@@ -192,7 +192,8 @@ test("a stop sends signing.cancel with that app's tag and nothing else", async (
   for (let i = 0; i < 50 && !native.calls.length; i++) await new Promise((r) => setTimeout(r, 0));
   ctl.abort();
   await assert.rejects(p, (e) => e.code === "cancelled");
-  assert.deepEqual(sent(native), [["signing.prepare", { url: "u", tag: "a#1" }], ["signing.cancel", { tag: "a#1" }]]);
+  // B735: a free Apple ID is looked for before anything downloads
+  assert.deepEqual(sent(native).filter(([m]) => m !== "signing.status"), [["signing.prepare", { url: "u", tag: "a#1" }], ["signing.cancel", { tag: "a#1" }]]);
   assert.deepEqual(seen, [["downloading", 0.3]]);
   assert.deepEqual(logs, ["Downloading u"]);
   release({});

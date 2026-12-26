@@ -42,9 +42,9 @@ function page() {
     tap: () => { h.cancelled = true; for (const f of h.cancels) f(); } };
   return h;
 }
-async function run(opts, { native, p = portal(), session, alert, openGroup, h = page() } = {}) {
+async function run(opts, { native, p = portal(), session, alert, openGroup, signIn, h = page() } = {}) {
   forgetRoute();
-  const ok = await installOnDevice(opts, { native, hud: () => h, alert: alert ?? (async () => ({ index: 0 })), openGroup,
+  const ok = await installOnDevice(opts, { native, hud: () => h, alert: alert ?? (async () => ({ index: 0 })), openGroup, signIn,
     later: () => {}, follow: () => {}, session: session ?? (async () => ({ portal: p, teamId: TEAM })) });
   return { ok, p, h };
 }
@@ -113,15 +113,22 @@ test("an older shell without signing.inspect installs the url as before", async 
   assert.equal(sent(n, "signing.install")[0].url, "https://e.example/a.ipa");
 });
 
+// The app is installed under its own App ID already, so nothing is asked up front: the shell refuses (a lapsed profile)
+function lapsed() {
+  const n = shell({ install: () => { throw taken(); } }), call = n.call;
+  n.call = async (m, p) => (m === "signing.installed" ? { apps: [{ bundleId: `com.real.${TEAM}`, originalBundleId: "com.real" }] } : call(m, p));
+  return n;
+}
+
 test("app_id_taken with no session: only the queue's sign-in prompt, and Open closes the progress page for the Free Apple ID group", async () => {
-  const n = shell({ install: () => { throw taken(); } });
+  const n = lapsed();
   const asked = [], went = [];
   const alert = async (o) => { asked.push(o.title); return { index: 1 }; };
   const h = page(), nav = {};
   // the real openFreeGroup, with the page's path and its group stood in
   const openGroup = (deps) => openFreeGroup({ ...deps, nav, path: () => ["signing", "certificate"], wait: async () => {},
     show: () => { went.push([nav.hash, h.closed]); return true; } });
-  const { ok } = await run({ url: "https://e.example/a.ipa", name: "A" },
+  const { ok } = await run({ url: "https://e.example/a.ipa", name: "A", bundleId: "com.real" },
     { native: n, session: async () => null, alert, openGroup, h });
   await new Promise((r) => setImmediate(r));
   assert.equal(ok, false);
@@ -131,14 +138,77 @@ test("app_id_taken with no session: only the queue's sign-in prompt, and Open cl
 });
 
 test("Open leaves a progress page another job still runs on", async () => {
-  const n = shell({ install: () => { throw taken(); } });
+  const n = lapsed();
   const h = page();
   h.page.finished = false;
   const openGroup = (deps) => openFreeGroup({ ...deps, nav: {}, path: () => ["signing"], wait: async () => {}, show: () => true });
-  await run({ url: "https://e.example/a.ipa", name: "A" },
+  await run({ url: "https://e.example/a.ipa", name: "A", bundleId: "com.real" },
     { native: n, session: async () => null, alert: async () => ({ index: 1 }), openGroup, h });
   await new Promise((r) => setImmediate(r));
   assert.equal(h.closed, undefined);
+});
+
+// B735: with no live sign-in, ask before anything downloads; the same install goes on once signed in
+function signer(p = portal()) {
+  const s = { p, live: false, asked: [], opened: 0 };
+  s.session = async () => (s.live ? { portal: p, teamId: TEAM } : null);
+  s.alert = (n, index) => async (o) => { s.asked.push({ ...o, after: n.calls.map(([m]) => m) }); return { index }; };
+  s.signIn = async () => { s.opened += 1; s.live = true; return true; };
+  return s;
+}
+const COSTLY = ["signing.inspect", "signing.addProfile", "signing.install", "signing.prepare"];
+
+test("B735: no sign-in: asked before the download, and signing in goes on with the same install, once", async () => {
+  const n = shell(), s = signer();
+  const { ok } = await run({ url: "https://e.example/a.ipa", name: "A", bundleId: "com.real" },
+    { native: n, session: s.session, alert: s.alert(n, 1), signIn: s.signIn });
+  assert.equal(ok, true);
+  assert.deepEqual(s.asked.map((a) => a.title), [SIGN_IN_TITLE]);
+  assert.match(s.asked[0].message, /certificate is fine.*sign in.*new app/);
+  assert.deepEqual(s.asked[0].after.filter((m) => COSTLY.includes(m)), []);
+  assert.deepEqual(s.p.made, [`com.real.${TEAM}`]);
+  assert.deepEqual(order(n), ["signing.inspect", "signing.addProfile", "signing.install"]);
+  assert.equal(s.opened, 1);
+});
+
+test("B735: Cancel on the prompt, or on the sign-in itself: nothing is downloaded or installed", async () => {
+  for (const [index, signIn] of [[0, null], [1, async () => false]]) {
+    const n = shell(), s = signer(), h = page();
+    const { ok } = await run({ url: "https://e.example/a.ipa", name: "A", bundleId: "com.real" },
+      { native: n, h, session: s.session, alert: s.alert(n, index), signIn: signIn ?? s.signIn });
+    assert.equal(ok, false);
+    assert.equal(s.asked.length, 1);
+    assert.equal(s.opened, 0);
+    assert.deepEqual(order(n), []);
+    assert.equal(h.failure, null);
+  }
+});
+
+test("B735: nothing to ask: a paid certificate, an app with its App ID, the held app", async () => {
+  const cases = [
+    { free: false, bundleId: "com.real" },
+    { apps: [{ bundleId: `com.real.${TEAM}`, originalBundleId: "com.real" }], bundleId: "com.real" },
+    { apps: [{ bundleId: HELD, originalBundleId: "com.real" }], bundleId: "com.real" },
+    { bundleId: "com.setup.app" },
+  ];
+  for (const { free = true, apps = [], bundleId } of cases) {
+    const n = shell({ free }), s = signer(), call = n.call;
+    n.call = async (m, p) => (m === "signing.installed" ? { apps } : call(m, p));
+    await run({ url: "https://e.example/a.ipa", name: "A", bundleId }, { native: n, session: s.session, alert: s.alert(n, 0), signIn: s.signIn });
+    assert.deepEqual(s.asked, [], `${bundleId} ${free} ${apps.length}`);
+    assert.equal(sent(n, "signing.install").length, 1);
+  }
+});
+
+test("B735: a sign-in Apple has ended is asked for again before the download", async () => {
+  const n = shell(), s = signer(), stale = portal();
+  stale.listAppIds = async () => { throw Object.assign(new Error("expired"), { kind: "session" }); };
+  let ended = false;
+  const session = async () => (s.live ? { portal: s.p, teamId: TEAM } : ended ? null : { portal: stale, teamId: TEAM, end: () => { ended = true; } });
+  const { ok } = await run({ url: "https://e.example/a.ipa", name: "A", bundleId: "com.real" }, { native: n, session, alert: s.alert(n, 1), signIn: s.signIn });
+  assert.equal(ok, true);
+  assert.equal(ended, true);
+  assert.equal(s.asked.length, 1);
 });
 
 test("Cancel while the App ID is made: nothing is installed", async () => {

@@ -591,7 +591,7 @@ async function installApp(job) {
   const sc = await import("../signing-client.js");
   if (job.mode === "resign") return resignApp(job, { sc });
   if (job.options && sc.localSigning()) return installCustom(job, { sc });
-  if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", ...listedOf(job) });
+  if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", bundleId: job.bundleId || job.id, ...listedOf(job) });
   return sc.signAndInstall(siteInstallArgs(job));
 }
 
@@ -618,7 +618,7 @@ export async function installCustom(job, { sc, follow = null, now = Date.now(), 
   if (params.token) job.options.token = null;
   const after = follow ?? (async (result, h) => (await import("../signing-sheet.js")).followInstall(native, result?.bundleId || job.options.signsAs || "", h));
   return sc.installOnDevice({ url: job.url, name: job.options.name || job.name || "", params,
-    ...(params.token ? { bundleId: job.bundleId || job.id } : {}), // B502a1a: the look's token says no bundle ID of its own
+    bundleId: job.bundleId || job.id, // B502a1a: the look's token says no bundle ID of its own; B735: asked before a download
     after,...listedOf(job), ...(sc.isSelfIpa(job.url) ? { host: true } : {}) });
 }
 
@@ -631,7 +631,7 @@ export async function installCustom(job, { sc, follow = null, now = Date.now(), 
 export async function resignApp(job, { sc, native = nativeBridge(), hud = null, alert = showAlert, deps, stallOpts = null, session = null } = {}) {
   sc ??= await import("../signing-client.js");
   if (job.url) {
-    if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", ...listedOf(job) }, deps);
+    if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", resign: true, ...listedOf(job) }, deps);
     return sc.signAndInstall(siteInstallArgs(job));
   }
   const { resignLabel, deviceError, callWithStall } = await import("../core/signing.js");
