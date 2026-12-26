@@ -289,6 +289,8 @@ export function udidDetour(steps = {}, { udid = null, native = false, pending = 
 // B502a1: Apple's session while the page has one (memory only), for each app's own App ID (signing/freeappid.js)
 export const freeSession = () => (flow.portal && flow.team?.teamId ? { portal: flow.portal, teamId: flow.team.teamId } : null);
 export const endFreeSession = () => { flow.portal = null; flow.session = null; }; // Apple ended it: Ready says Sign In Again
+// B735: signed in and set up, the Keychain's identity too (signing/freesignin.js closes its sheet)
+export const freeSetupDone = () => Boolean(freeSession()) && !flow.running && (flow.view === "ready" || flow.view === "devmode");
 
 function anisetteStore(store) {
   return { load: () => readJson(store, ANISETTE_KEY), save: (s) => writeJson(store, ANISETTE_KEY, s) };
@@ -495,17 +497,19 @@ const redrawBlocks = () => {
 };
 
 // page: the flow's own page (settings.js drawFreePage); without it, the entry row.
-export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false } = {}) {
+export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false, signIn = false } = {}) {
   const box = el("div", "free-route");
   box.hidden = true;
   const ask = async (opts) => (alert ?? (await import("../nav/alert.js")).showAlert)(opts);
-  const ctx = { ask, store, onChange, native, page };
+  const ctx = { ask, store, onChange, native, page, signIn }; // B735: signIn: on a sheet, whose bar has Cancel
   const draw = () => render(box, ctx);
   blocks.add({ box, draw });
   ctx.redraw = redrawBlocks;
   if (page) {
     // as the row's tap did before: a saved Free Apple ID opens on Ready, unless a sign-in is going on
     if (loadFreeIdentity(store) && !flow.session) flow.view = "ready";
+    // B735: the sheet asks for a sign-in, saved Free Apple ID or not; a code or setup under way goes on
+    if (signIn && !flow.running && flow.view !== "code") flow.view = "signin";
     box.hidden = false;
     if (!native?.call && resumeKept(ctx)) return box;
     draw();
@@ -552,8 +556,9 @@ function signInView(ctx) {
   const wait = waitingUntil(ctx.store);
   const fields = table("Sign In With a Free Apple ID", email.li, pw.li);
   fields.append(el("p", "group-footer", FREE_FIELDS_FOOTER));
-  const out = [fields, ...(ctx.native ? [] : [hostSwitch(ctx, email.input)]), splitButtons(signInButtons({ busy: flow.busy, wait, app: Boolean(ctx.native), onSignIn: go,
-    onCancel: () => back() }))];
+  const buttons = signInButtons({ busy: flow.busy, wait, app: Boolean(ctx.native), onSignIn: go, onCancel: () => back() });
+  if (ctx.signIn) buttons.rows = buttons.rows.filter((r) => r.label !== "Cancel"); // B735
+  const out = [fields, ...(ctx.native ? [] : [hostSwitch(ctx, email.input)]), splitButtons(buttons)];
   // B369: no scroll of the focus's own (the group is at the top of its page)
   queueMicrotask(() => (flow.email ? pw.input : email.input).focus?.({ preventScroll: true }));
   return out;

@@ -1992,7 +1992,7 @@ export async function manageInstall(job, { verb, i, n, hud = null, sc = null, re
     resign ??= (await import("./queue.js")).resignApp;
     return resign(job, { sc, hud: h, deps: { hud: h } });
   }
-  if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", ...listedOf(job) }, { hud: h });
+  if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", bundleId: job.bundleId || job.id, ...listedOf(job) }, { hud: h });
   return sc.signAndInstall((await import("./queue.js")).siteInstallArgs(job)); // F262: with the app's bundle ID
 }
 

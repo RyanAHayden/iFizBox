@@ -108,8 +108,8 @@ function serverRetry(opts, deps) {
 // F400: `listed` ({ version, size }, core/appqueue.js listedOf): what the source lists for `url`; the shell uses an IPA
 // it kept from a failed install of that url only when it still matches
 // B502a1a: `bundleId`: the app's own ID when `params` holds a look's token (a free Apple ID's App ID is named after it)
-async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, params = null, after = null, host = false, server = false, listed = null, bundleId = null },
-  { native, hud = progressHUD, alert = showAlert, go = openRoute, later = setTimeout, follow = null, session = null, openGroup = null } = {}) {
+async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, params = null, after = null, host = false, server = false, listed = null, bundleId = null, resign = false },
+  { native, hud = progressHUD, alert = showAlert, go = openRoute, later = setTimeout, follow = null, session = null, openGroup = null, signIn = undefined } = {}) {
   forgetRoute();
   // F366: `server`: this install goes through the default Signing Server whatever Install Apps With says
   const route = server ? {} : await chooseRoute({ native, alert });
@@ -125,6 +125,12 @@ async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, par
   }
   const hosted = host; // F417: for the Signing Server instead
   if (route.route) host = false;
+  // B735: a free Apple ID with no sign-in: asked for now, before anything downloads; Cancel installs nothing
+  if (route.route && !self && !resign) {
+    const free = await import("./freeappid.js");
+    if (!(await free.signInFirst(bridge(native), { bundleId: params?.bundleId || bundleId, original: bundleId, alert,
+      session: session ?? free.liveSession, signIn }))) return false;
+  }
   const h = hud("Downloading");
   h.onCancel?.(() => stopNative(native));
   let lastHere = null;
@@ -156,7 +162,7 @@ async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, par
     let sending = params ?? { url };
     // B502a1a: only This iPhone installs a free profile's app (the shell answers free_profile on the server route)
     if (route.route) {
-      own = await untilCancel(h, ownAppId({ native, params: sending, listed, name, bundleId, self, h, alert, openGroup, session, onEvent }));
+      own = await untilCancel(h, ownAppId({ native, params: sending, listed, name, bundleId, resign, self, h, alert, openGroup, session, signIn, onEvent }));
       sending = own.params;
     }
     // manifestServer: the signing server hands iOS the manifest while iFizBox serves the IPA over plain HTTP at
@@ -254,12 +260,12 @@ async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, par
 // named after the IPA's own bundle ID, which signing.install only answers once it is installed, so with Apple's session
 // an IPA not looked at yet is looked at first (signing.inspect) and installed by that look's token.
 //   -> { params (signing.install's), install(send), asked(error): the prompt is already up for it }
-async function ownAppId({ native, params, listed, name, bundleId, self, h, alert, openGroup, session, onEvent }) {
+async function ownAppId({ native, params, listed, name, bundleId, resign, self, h, alert, openGroup, session, signIn, onEvent }) {
   const free = await import("./freeappid.js");
   const n = bridge(native);
   const live = session ?? free.liveSession;
   let sending = params;
-  const job = { id: self ? IFIZBOX_ID : bundleId, name };
+  const job = { id: self ? IFIZBOX_ID : bundleId, name, ...(resign ? { mode: "resign" } : {}) };
   // F463c: what signing.inspect needs of the install's edits to name the extensions' App IDs
   const choices = Object.fromEntries(["bundleId", "removeExtensions"].filter((k) => params[k]).map((k) => [k, params[k]]));
   if (!self && !params.token && params.url) {
@@ -289,7 +295,7 @@ async function ownAppId({ native, params, listed, name, bundleId, self, h, alert
     asked: (e) => e?.message === free.SIGN_IN_ROW,
     // The answer is wrapped: withOwnAppId signs again when it names another bundle ID, and an install is done once.
     install: async (send) => (await free.withOwnAppId(job, sending, async () => ({ result: await send() }), {
-      native: n, alert, session: live, log: (line) => h.page?.raw?.(line),
+      native: n, alert, session: live, signIn, log: (line) => h.page?.raw?.(line),
       // T89: the finished progress page covers the app (h.hide only completes it): closed, then the group's page.
       // A page another job still runs on stays: nothing would bring it back.
       go: () => (openGroup ?? free.openFreeGroup)({ runPage: () => h.page && { dismiss: () => (h.page.finished === false ? undefined : h.page.close?.()) } }),

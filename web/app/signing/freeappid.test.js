@@ -1,7 +1,7 @@
 // B502a1: a free Apple ID's apps each get an App ID and profile of their own before the app queue signs them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { withOwnAppId, pinnedProfile, openFreeGroup, SHOW_TRIES, SIGN_IN_ROW, SIGN_IN_TITLE } from "./freeappid.js";
+import { withOwnAppId, pinnedProfile, openFreeGroup, signInFirst, BEAT_MS, SHOW_TRIES, SIGN_IN_ASK, SIGN_IN_ROW, SIGN_IN_TITLE } from "./freeappid.js";
 import { freeIdPath } from "../screens/settings.js";
 import { prepareOnDevice } from "./queue.js";
 import { b64encode } from "../core/gsa.js";
@@ -134,11 +134,54 @@ test("F463c: a Re-sign hands in the recorded extensions' profiles before it sign
   assert.equal(before, 2);
 });
 
-test("no session: app_id_taken shows one sign-in prompt, and Open is taken", async () => {
+// Installed under their own App IDs already, so nothing is asked up front: the shell refuses (a lapsed profile)
+const OWN = ["com.a", "com.b"].map((id) => ({ bundleId: `${id}.${TEAM}`, originalBundleId: id }));
+
+test("B735: no session, a queued app: asked before signing.prepare; signed in, it signs once", async () => {
+  let live = false;
+  const p = portal(), n = shell(), asked = [];
+  const before = () => n.calls.map(([m]) => m).filter((m) => m === "signing.prepare" || m === "signing.addProfile");
+  await withOwnAppId({ id: "com.a" }, { url: "u" }, () => n.call("signing.prepare", { url: "u" }), { native: n,
+    session: async () => (live ? { portal: p, teamId: TEAM } : null),
+    alert: async (o) => { asked.push([o.title, o.message, before()]); return { index: 1 }; },
+    signIn: async () => { live = true; return true; } });
+  assert.deepEqual(asked, [[SIGN_IN_TITLE, SIGN_IN_ASK, []]]);
+  assert.deepEqual(before(), ["signing.addProfile", "signing.prepare"]);
+});
+
+test("B735: Cancel signs nothing; installs waiting together share one prompt; a Re-sign never asks", async () => {
+  const asked = [];
+  let signs = 0, answer;
+  const sign = async () => { signs += 1; return { token: "t" }; };
+  const o = { native: shell(), session: async () => null, alert: (a) => { asked.push(a.title); return new Promise((ok) => { answer = ok; }); } };
+  const both = ["com.a", "com.b"].map((id) => assert.rejects(withOwnAppId({ id }, { url: "u" }, sign, o), { message: SIGN_IN_ROW, code: "sign_in_cancelled" }));
+  await new Promise((ok) => setImmediate(ok));
+  answer({ index: 0 });
+  await Promise.all(both);
+  assert.deepEqual([asked, signs], [[SIGN_IN_TITLE], 0]);
+  await withOwnAppId({ id: "com.old" }, { record: "com.old" }, sign, o);
+  await withOwnAppId({ id: "com.old", mode: "resign" }, { url: "u" }, sign, o);
+  assert.deepEqual([asked.length, signs], [1, 2]);
+});
+
+test("B735: the queue's row is told it isn't quiet while the sign-in is up", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let answer, beats = 0;
+  const done = signInFirst(shell(), { bundleId: "com.a", session: async () => null, waiting: () => { beats += 1; },
+    alert: () => new Promise((ok) => { answer = ok; }) });
+  for (let i = 0; i < 20 && !answer; i += 1) await Promise.resolve();
+  t.mock.timers.tick(BEAT_MS * 2);
+  answer({ index: 0 });
+  assert.equal(await done, false);
+  t.mock.timers.tick(BEAT_MS);
+  assert.equal(beats, 2);
+});
+
+test("app_id_taken with no session: one sign-in prompt, and Open is taken", async () => {
   const asked = [];
   let opened = 0, answer;
   const alert = (o) => { asked.push(o); return new Promise((ok) => { answer = ok; }); };
-  const o = { native: shell(), session: async () => null, alert, go: () => { opened += 1; } };
+  const o = { native: shell({ apps: OWN }), session: async () => null, alert, go: () => { opened += 1; } };
   for (const id of ["com.a", "com.b"]) {
     await assert.rejects(withOwnAppId({ id }, { url: "u" }, async () => { throw taken(); }, o), { message: SIGN_IN_ROW, code: "app_id_taken" });
   }
@@ -175,7 +218,7 @@ test("Apple's refusal is the row's reason; an ended session is dropped", async (
 });
 
 test("prepareOnDevice: with no session the queue's row fails with the sign-in reason", async () => {
-  const n = shell({ prepare: () => { throw taken(); } });
+  const n = shell({ apps: OWN, prepare: () => { throw taken(); } });
   const asked = [];
   await assert.rejects(prepareOnDevice({ id: "com.a", name: "A", url: "https://q.example/a.ipa" },
     { tag: "a#1", native: n, alert: async (o) => { asked.push(o.title); return { index: 0 }; } }), { message: SIGN_IN_ROW });
