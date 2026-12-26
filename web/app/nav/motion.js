@@ -13,8 +13,11 @@ const linked = new Set();
 export function loadStyle(name) {
   if (linked.has(name) || typeof document === "undefined" || !document.head) return;
   linked.add(name);
+  const href = new URL(`../${name}`, import.meta.url).href;
+  // B669: index.html already links some of these; a second copy at the end of <head> would beat the sheets after it
+  if ([...(document.querySelectorAll?.('link[rel="stylesheet"]') ?? [])].some((l) => l.href === href)) return;
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = new URL(`../${name}`, import.meta.url).href;
+  link.href = href;
   document.head.append(link);
 }
