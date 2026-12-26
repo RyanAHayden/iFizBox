@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { heldLanes, prepareOnDevice } from "./queue.js";
 import { createAppRun, appRows, rowStatus, runStatus } from "../core/apprun.js";
+import { STORAGE_KEY } from "../core/installroute.js";
 
 test("B739: signed in, the wait's words go; the footer names other rows' work before the sign-in wait", async () => {
   const rows = appRows([{ id: "a", name: "Alpha", mode: "install", url: "u" }, { id: "b", name: "Beta", mode: "install", url: "u" }]);
@@ -25,8 +26,14 @@ test("B739: signed in, the wait's words go; the footer names other rows' work be
 });
 
 // B739: a free Apple ID with no sign-in: nothing downloads until you sign in, and the run page says it waits for that
-test("B739: while Sign In Needed is up the row, the footer and the Log say it waits for the sign-in", async () => {
+test("B739: while Sign In Needed is up the row, the footer and the Log say it waits for the sign-in", async (t) => {
+  // B740: a free profile asks for the sign-in only when This iPhone installs (the Signing Server is refused first)
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true,
+    value: { getItem: (k) => (k === STORAGE_KEY ? "iphone" : null), setItem: () => {}, removeItem: () => {} } });
+  t.after(() => { if (had) Object.defineProperty(globalThis, "localStorage", had); else delete globalThis.localStorage; });
   const native = { call: async (m) => {
+    if (m === "idevice.status") return { paired: true, vpn: { available: true } };
     if (m === "signing.status") return { identity: { profile: { free: true, team: "TEAM123456", appId: "TEAM123456.com.held" } } };
     if (m === "signing.installed") return { apps: [] };
     throw new Error(`not yet: ${m}`);
