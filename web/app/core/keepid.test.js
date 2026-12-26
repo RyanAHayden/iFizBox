@@ -5,7 +5,7 @@ import { fakeStream } from "../stream.test-helper.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { keepPlan, profileFacts, profileNotes, originalNote, sheetNotes, notifyNote, originalState, withKeep, storedKeep, keepOn,
-  checksOwnId, refusesKept, keepDefault,
+  checksOwnId, refusesKept, keepDefault, keptOffLine,
   OLD_WAY_ALERT, GUIDE_ID, GUIDE_ROUTE, siteSigned, rememberSiteSigned, resignNote, installWarningText, SITE_SIGNED_KEY,
   RESIGN_TITLE, RESIGN_BUTTONS, INSTALL_WARNING_TITLE, INSTALL_WARNING_BUTTONS } from "./keepid.js";
 import { signingIds, profileInfo, plistXml } from "./websign.js";
@@ -81,6 +81,16 @@ test("B662a: the profile's App ID isn't the app's own: a note on what to do if t
   assert.deepEqual(ids(sheetNotes({ ...info, app: { ...info.app, bundleId: "com.you.youtube" } }).notes), ["one-app"]);
   assert.deepEqual(ids(sheetNotes({ ...info, profileAppId: "com.you.*", wildcard: true }).notes), ["wildcard"]);
   assert.deepEqual(ids(keepPlan(ADHOC_PUSH, "io.facet.app").notes), ["one-app", "other-id"]);
+});
+
+test("F613: plain Install: the line for an app the shell started Keep Bundle ID off for; no explicit Keep from the setting", () => {
+  const store = (v) => ({ getItem: () => v });
+  assert.equal("keepBundleId" in withKeep({ url: "u" }, storedKeep(store("true"))), false, "stored on sends nothing (Custom Install's true is the explicit one)");
+  assert.equal(keptOffLine({ keptOff: "com.you.sideload", name: "AirBeep" }),
+    "AirBeep runs only when it's signed for its own ID, which your profile's App ID (com.you.sideload) isn't, so Keep Bundle ID is off for it.");
+  assert.equal(keptOffLine({ keptOff: "com.you.sideload" }, "Shown"), keptOffLine({ keptOff: "com.you.sideload", name: "Shown" }));
+  assert.equal(keptOffLine({ name: "Ordinary" }), null);
+  assert.equal(keptOffLine(null), null);
 });
 
 test("B662b: an app with the App ID check's marker starts with Keep Bundle ID off when the profile is for another App ID", () => {

@@ -50,7 +50,7 @@ import { format, settingsRoute } from "../router.js";
 import { showBanner } from "../nav/banner.js";
 import { phaseLabel, deviceError, rateText } from "../core/signing.js"; // rateText: B262
 import { IFIZBOX_ID } from "../core/websign.js";
-import { withKeep } from "../core/keepid.js";
+import { withKeep, keptOffLine } from "../core/keepid.js";
 import { progressHUD, RESTART_BY_HAND, RETURN_LABEL, lockSelfUpdate, WAITING_LABEL } from "../nav/progress.js";
 import { recordSelfUpdate } from "../core/selfupdate.js";
 import { showAlert } from "../nav/alert.js";
@@ -220,6 +220,7 @@ async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, par
   }
   h.set(WAITING_LABEL); // B424: iOS has the install link, nothing more
   onInstalled(result);
+  { const line = keptOffLine(result, shownName(name, result)); if (line) h.page?.help?.(line, { label: "" }); } // F613
   // iFizBox itself (host): iOS's Install prompt is up, and iFizBox closes once it's answered so the install finishes
   // (native CloseForUpdate): say so first (user 2026-11-18).
   if (host) showBanner({ title: NAME, message: `Press Install and keep ${NAME} open: it closes by itself once iOS starts downloading the new version. Open it again once the new icon appears.`, wait: true });

@@ -37,6 +37,13 @@ struct AppDetails {
          "extensions": extensions.map { ["path": $0.path, "bundleId": $0.bundleID, "name": $0.name, "point": $0.point] }]
     }
 
+    // B662b/F613: the app runs only when its signature's App ID is its own (checksAppID), and this profile (not a free
+    // Apple ID's, which pins the ID anyway) is for another, non-wildcard App ID: signed with the ID kept it would refuse.
+    func refusesKept(by profile: Profile) -> Bool {
+        checksAppID && !profile.pinsBundleID && !profile.isWildcard && !profile.appID.isEmpty
+            && !bundleID.isEmpty && profile.appID != bundleID
+    }
+
     // Entitlements the app has that the profile can't give it: iOS refuses to launch an app whose signature claims
     // an entitlement its profile lacks, so the signer only signs the profile's; these are what the app loses.
     func missing(from profile: Profile) -> [String] {
