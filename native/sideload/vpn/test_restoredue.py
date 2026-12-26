@@ -69,7 +69,7 @@ class Due(unittest.TestCase):
         self.assertIn("defer { LocalVPN.installEnded(cancelled: cancelled() && !run.installSent, finished: succeeded) }", idev)
         # B494: the last install's end is no linger either, and the last job's end wakes the look
         self.assertIn("stopLater(cancelled: cancelled || (finished && !othersQueued()))", read("App", "LocalVPN.swift"))
-        self.assertIn("SignJob.onIdle = { RestoreBack.look() }", read("App", "LocalVPN.swift"))
+        self.assertIn("SignJob.onIdle = { RestoreBack.ended(); RestoreBack.look() }", read("App", "LocalVPN.swift"))
         self.assertIn("reconnecting: firstDrop != nil) && !cancelled() {", idev)
         self.assertEqual(idev.count("try run.checkCancelled()"), 3)  # each copy loop, and before installd is asked
         self.assertLess(idev.index("try run.checkCancelled() // B490"), idev.index("run.installSent = true"))

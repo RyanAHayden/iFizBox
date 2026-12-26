@@ -1,6 +1,6 @@
 // Restore My VPN: when the back run (RestoreShortcutBridge) is due. LocalVPN says when ours takes another VPN's place;
 // once nothing uses ours any more, the Shortcut sets that VPN again, once for the whole queue: unasked while the app
-// stayed in front, else only after the person's answer.
+// stayed in front or was back during the queue or soon after it, else only after the person's answer.
 // Foundation only: ../tests/restoredue/main.swift tests it on Linux.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
@@ -45,6 +45,17 @@ enum RestoreDue {
     /// (Home from Shortcuts is no second notice).
     static let tripLimit: TimeInterval = 60
     static func leftOnTrip(_ away: TimeInterval) -> Bool { !(0..<tripLimit).contains(away) }
+
+    /// How long after the queue's end a return still counts as never left.
+    static let backWindow: TimeInterval = 2 * 60
+
+    /// B736a: a return with a run owed, during the queue (`busy`: an install still has to finish, or an app is being
+    /// downloaded or signed; our tunnel merely left up is none) or within backWindow of its end: it runs unasked, no
+    /// question. since: seconds since the queue's end; nil: none since launch, as after a kill. never: said no more
+    /// returns, so left stays.
+    static func returnClears(busy: Bool, since: TimeInterval?, never: Bool) -> Bool {
+        !never && (busy || since.map { (0..<backWindow).contains($0) } == true)
+    }
 
     /// The person's answer while it is held.
     enum Answer: String { case on, notNow, never }

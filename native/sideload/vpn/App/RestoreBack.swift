@@ -1,7 +1,7 @@
 // Restore My VPN, on: after the last install or check, once our tunnel is down, the Restore My VPN Shortcut's back run
 // sets the VPN ours took the place of, once per queue. With no other VPN up before, or none remembered, nothing runs.
-// Unasked only while the app stayed in front: once it was left or killed, the page is told (restore.due) and the back
-// run waits for the person's answer (restore.answer). RestoreDue has the rules, RestoreShortcutBridge opens the Shortcut
+// Unasked only while the app stayed in front, or was back during the queue or within 2 minutes of its end: else once it
+// was left or killed, the page is told (restore.due) and the back run waits for the person's answer (restore.answer). RestoreDue has the rules, RestoreShortcutBridge opens the Shortcut
 // and judges it by the other VPN being up, not by Set VPN's error.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
@@ -51,7 +51,19 @@ enum RestoreBack {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in
             if let t = wentAt, RestoreDue.leftOnTrip(Date().timeIntervalSince(t)) { setLeft(true) }
+            returned()
         }
+    }
+    private static var endedAt: Date? // guarded by lock: when an install or a signing job last ended; nil since launch
+    /// An install or a signing job ended: the queue's end, unless another one ends later.
+    static func ended(at: Date = Date()) { lock.lock(); endedAt = at; lock.unlock() }
+    /// B736a: back during the queue or soon after it counts as never left (RestoreDue.returnClears), until left again.
+    private static func returned() {
+        lock.lock(); let since = endedAt.map { Date().timeIntervalSince($0) }; lock.unlock()
+        guard owed, held, RestoreDue.returnClears(busy: LocalVPN.busy(), since: since, never: never) else { return }
+        setLeft(false)
+        tell(false)
+        log("back during the queue or soon after it: brought back unasked")
     }
     private static var wentAt: Date? // on the main thread
     /// The person left; a Cellular Installs run still going on went to Shortcuts by itself.
