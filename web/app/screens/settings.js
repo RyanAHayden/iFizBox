@@ -28,7 +28,7 @@ import { showAlert, alertOK } from "../nav/alert.js";
 import { userTouch, typing, untilNotTyping } from "../nav/hometop.js";
 import { showHUD } from "../nav/hud.js";
 import { darkCovered, onDarkCover } from "../nav/statusbar.js"; // B401
-import { parseProfile, checkP12Password, deviceSummary, deviceError, summary, profileKind, deviceCheck, deviceCheckText } from "../core/signing.js";
+import { parseProfile, checkP12Password, deviceSummary, deviceError, summary, profileKind, deviceCheck, deviceCheckText, freeProfile } from "../core/signing.js";
 import { sortCertFiles, resolvePassword } from "../core/certfiles.js";
 import { mod, load } from "../lazy.js";
 // F313: the parts below load with Settings' pages (lazy.js; router.js lazyFor SETTINGS_PARTS), not at startup. They
@@ -1701,10 +1701,12 @@ async function refreshCertificate(el) {
 // F284: the Signing rows' pages: Certificate (the certificate, files, profile, account and options groups, and Share
 // Your Certificate), Signing Server (Server, Check Server, Run Your Own), Signed Apps (Certificate Status and the list).
 const CERTIFICATE_PARTS = ["certificate", "files", "profile", "account", "options", "free"];
-// Whether the certificate in use (signing.status's identity) is the Free Apple ID's set up in this app: the same serial
-// (free-apple-id.js FREE_KEY and sameSerial, read here so the page needs no free-apple-id.js to lay itself out).
+// Whether the certificate in use (signing.status's identity) is a Free Apple ID's: its profile is a free one, or it has
+// the serial of the one set up in this app (free-apple-id.js FREE_KEY and sameSerial, read here so the page needs no
+// free-apple-id.js to lay itself out). B734: the profile alone counts, as the Keychain outlives the app's storage.
 export const FREE_ID_KEY = KEYS.freeid;
 export function freeInUse(kept, store = globalThis.localStorage) {
+  if (freeProfile({ identity: kept })) return true;
   const n = (s) => String(s ?? "").replace(/[^0-9a-f]/gi, "").replace(/^0+/, "").toUpperCase();
   let saved = null;
   try { saved = JSON.parse(store?.getItem(FREE_ID_KEY) ?? "null"); } catch { return false; }
@@ -1799,8 +1801,8 @@ const HELP_TITLE = "How Signing Works";
 // F134: which of SIGNING_GROUPS (core/settings.js, their order) the page shows. `certificate`: one is in use (the
 // Keychain's, or the browser's .p12 with its profile); `staged`: files are picked but not all in, or the password
 // is wrong; `profile`: there are profile rows; `options`: the build has Signing's settings. Pure, for the tests.
-// `freeKept`: the certificate in use is the Free Apple ID's set up here (freeInUse); the sideload app keeps the group
-// then, for Refresh Profile.
+// `freeKept`: the certificate in use is a Free Apple ID's (freeInUse); the sideload app keeps the group then, for
+// Sign In Again and Refresh Profile.
 export function signingLayout({ mode, certificate = false, staged = false, profile = false, options = false, ready = false,
   freeKept = false } = {}) {
   const site = mode === "site";

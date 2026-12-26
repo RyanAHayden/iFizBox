@@ -379,6 +379,17 @@ test("B473: after a reload the kept sign-in comes back; with the UDID here Regis
   }
 });
 
+// B734: iFizBox removed and installed again keeps the free certificate in the Keychain while localStorage is gone, so
+// there's no record; the profile says free, and that alone shows the group (the sideload app only).
+test("B734: a held free certificate shows the Free Apple ID group with no saved record", async () => {
+  const { freeInUse, signingLayout } = await import("./settings.js");
+  const kept = { serial: "0A1B2C", profile: { free: true } };
+  const layout = (mode, id) => signingLayout({ mode, certificate: true, profile: true, freeKept: freeInUse(id, memStore()) });
+  assert.ok(layout("sideload", kept).includes("free"));
+  assert.ok(!layout("jailbreak", kept).includes("free"), "never in the jailbreak build");
+  assert.ok(!layout("sideload", { serial: "0A1B2C", profile: { free: false } }).includes("free"), "a paid certificate");
+});
+
 // B474: after a computer install the app has the free identity in its Keychain and the record the install carried
 // (web/free-id.json): Signing shows the Free Apple ID group with it, so Sign In Again / Refresh Profile are reachable.
 test("B474: the app takes the computer install's record when the Keychain's certificate is that one, once per file", async () => {
