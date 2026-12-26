@@ -497,11 +497,11 @@ const redrawBlocks = () => {
 };
 
 // page: the flow's own page (settings.js drawFreePage); without it, the entry row.
-export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false, signIn = false } = {}) {
+export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false, signIn = false, hud = progressHUD } = {}) {
   const box = el("div", "free-route");
   box.hidden = true;
   const ask = async (opts) => (alert ?? (await import("../nav/alert.js")).showAlert)(opts);
-  const ctx = { ask, store, onChange, native, page, signIn }; // B735: signIn: on a sheet, whose bar has Cancel
+  const ctx = { ask, store, onChange, native, page, signIn, hud }; // B735: signIn: on a sheet, whose bar has Cancel
   const draw = () => render(box, ctx);
   blocks.add({ box, draw });
   ctx.redraw = redrawBlocks;
@@ -734,7 +734,7 @@ async function runSetupOnce(ctx, saved) {
     // F458: the installed apps get the new profile; only an old certificate's or a lapsed App ID's are signed again
     if (ctx.native && flow.kept) {
       await refreshApps({ native: ctx.native, portal: flow.portal, teamId: flow.team.teamId, appIds: r.appIds, appId: r.appId,
-        hud: progressHUD, alert: ctx.ask, busy: async () => (await import("./queue.js")).appQueueRunning() });
+        hud: ctx.hud, alert: ctx.ask, busy: async () => (await import("./queue.js")).appQueueRunning() });
       ctx.onChange();
     }
   } catch (e) {
