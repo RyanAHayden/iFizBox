@@ -193,3 +193,61 @@ test("F434: a vendor error throws its message, though its body says available: f
     await assert.rejects(client.packageInfo("com.nope.nope"), new RegExp(error));
   }
 });
+
+// B732: one progress popup on screen at a time (nav/hud.js).
+import { addSourceAndAddToApp } from "./extras.js";
+import { showHUD } from "../nav/hud.js";
+import { fakeDocument } from "../fakes.test-helper.js";
+
+// The fake DOM doesn't parse innerHTML: give each node its label and spinner as asked for. Fades never end unless
+// `end()` is called, so a fading popup is still in the page, as it is for 250 ms on a phone.
+function hudPage(fn) {
+  const doc = fakeDocument(), fades = [], make = doc.createElement;
+  doc.createElement = (tag) => {
+    const n = make(tag), parts = {};
+    n.animate = () => { const a = {}; a.finished = new Promise((r) => { a.end = r; }); fades.push(a); return a; };
+    n.querySelector = (sel) => (parts[sel] ??= Object.assign(make("span"), { animate: () => ({}) }));
+    return n;
+  };
+  const shown = () => doc.body.children.filter((s) => s.style.display !== "none").map((s) => s.querySelector(".hud-label").textContent);
+  const end = async () => { fades.splice(0).forEach((a) => a.end()); await new Promise((r) => setTimeout(r, 0)); };
+  return withDocument(() => fn({ doc, shown, end }), doc);
+}
+
+test("B732: Add Source & Add to App shows one progress popup at a time", () => hudPage(async ({ doc, shown, end }) => {
+  const seen = [];
+  const look = () => seen.push(shown());
+  const r = { id: "a.b", name: "Tweak", repo: { uri: "https://r.example/", name: "Repo", flat: true } };
+  const got = await addSourceAndAddToApp(r, {
+    backend: { addSource: async () => { look(); return { key: "k" }; }, refreshSources: async () => { look(); return []; } },
+    catalog: { ensure: async () => {}, package: async () => ({ key: "k", stanza: {} }) },
+    showHUD, showAlert: async () => {},
+    addToApp: async () => { const hide = showHUD("Checking Tweak"); look(); hide(); },
+  });
+  assert.equal(got, "added");
+  assert.deepEqual(seen, [["Verifying URL"], ["Reloading Data"], ["Checking Tweak"]]);
+  await end();
+  assert.equal(doc.body.children.length, 0);
+}));
+
+test("B732: a popup over a running one hides it, and it comes back when the newer one goes", () => hudPage(async ({ doc, shown, end }) => {
+  const first = showHUD("Reloading Data");
+  const second = showHUD("Copying");
+  assert.deepEqual(shown(), ["Copying"]);
+  second();
+  assert.deepEqual(shown(), ["Reloading Data"]);
+  first();
+  await end();
+  assert.equal(doc.body.children.length, 0);
+}));
+
+test("B732: an older popup that ends under a newer one goes at once", () => hudPage(async ({ doc, shown, end }) => {
+  const first = showHUD("Reloading Data");
+  const second = showHUD("Signing");
+  first();
+  assert.deepEqual(shown(), ["Signing"]);
+  assert.equal(doc.body.children.length, 1);
+  second();
+  await end();
+  assert.equal(doc.body.children.length, 0);
+}));
