@@ -47,7 +47,7 @@ const WS_PATH = /^\/v3\/provisioning_session$/;
 const PASS_HEADERS = new Set(["content-type", "accept", "accept-language", "x-mme-client-info", "x-mme-device-id",
   "x-xcode-version", "x-apple-app-info", "x-apple-i-client-time", "x-apple-i-md", "x-apple-i-md-m", "x-apple-i-md-rinfo",
   "x-apple-i-md-lu", "x-apple-i-srl-no", "x-apple-i-timezone", "x-apple-locale", "x-apple-identity-token",
-  "x-apple-i-identity-id", "x-apple-gs-token", "security-code"]);
+  "x-apple-i-identity-id", "x-apple-gs-token", "x-apple-client-app-name", "security-code"]);
 
 export const isApplePath = (pathname) => pathname.startsWith("/apple/");
 

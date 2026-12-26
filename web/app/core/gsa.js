@@ -341,7 +341,10 @@ const NAMES_A_MAC = /<(macOS|Mac OS X);\d/;
 const identityKey = (server, clientInfo) => `${server}\n${clientInfo}`;
 const nowTime = () =>new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 const uuidOf = (b) => { const h = hex(b); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
-const cpdOf = (h) => ({ bootstrap: true, icscrec: true, loc: "en_US", pbe: false, prkgen: true, svct: "iCloud", ...h });
+// B738: the app the sign-in says it comes from, in cpd and as a header. Since 2026-12-25 Apple answers a request that
+// names none with -20970 (no such account), whatever the account. Any name does.
+const APP_NAME = "Xcode";
+const cpdOf = (h) => ({ bootstrap: true, capp: APP_NAME, icscrec: true, loc: "en_US", pbe: false, prkgen: true, svct: "iCloud", ...h });
 
 // storage: { load() -> state | null, save(state) }: the caller keeps it private (IndexedDB).
 export function anisetteV3({ transport, servers = ANISETTE_SERVERS, storage, wsUrl = relayWsUrl, log = () => {},
@@ -428,8 +431,8 @@ export function anisetteV3({ transport, servers = ANISETTE_SERVERS, storage, wsU
     });
   }
   // Switches to (server, claim) with that pair's own identity, provisioning it first when it has none. A failure
-  // leaves the current one as it was.
-  async function use(server, claim = "advertised") {
+  // leaves the current one as it was. fresh: Apple refused the current machine, so it's dropped and the pair gets a new one.
+  async function use(server, claim = "advertised", { fresh = false } = {}) {
     const advertised = await clientInfo(server).catch((e) => { throw Object.assign(e, { noServer: true }); });
     const next = claim !== "mac" ? advertised : NAMES_A_MAC.test(advertised.client_info) ? CURRENT_MAC : null;
     if (!next) throw new Error(`${server} names no Mac, so it can't claim a current one`);
@@ -437,10 +440,10 @@ export function anisetteV3({ transport, servers = ANISETTE_SERVERS, storage, wsU
     let { identifier, adi_pb, provisionedAt } = state;
     // A state saved without clientInfo was provisioned as its server advertised.
     const was = state.clientInfo ?? (state.server === server ? advertised.client_info : "");
-    if (state.server !== server || was !== next.client_info) {
-      if (adi_pb) others[identityKey(state.server, was)] = { identifier, adi_pb, provisionedAt };
+    if (fresh || state.server !== server || was !== next.client_info) {
+      if (adi_pb && !fresh) others[identityKey(state.server, was)] = { identifier, adi_pb, provisionedAt };
       const keys = [identityKey(server, next.client_info), ...(claim === "mac" ? [] : [identityKey(server, "")])];
-      ({ identifier, adi_pb, provisionedAt } = others[keys.find((k) => others[k])] ?? {});
+      ({ identifier, adi_pb, provisionedAt } = (!fresh && others[keys.find((k) => others[k])]) || {});
       for (const k of keys) delete others[k];
     }
     state = { identifier: identifier || b64encode(crypto.getRandomValues(new Uint8Array(16))), adi_pb: adi_pb ?? null, provisionedAt,
@@ -502,6 +505,11 @@ const GS_URLS = {
   validateCode: "https://gsa.apple.com/grandslam/GsService2/validate",
 };
 const CLIENT_INFO = "<MacBookPro13,3> <Mac OS X;10.12.6;16G29> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+// B738: -29004 ("possible environment mismatch"), at SRP init and so before any password proof: Apple refuses this
+// anisette machine, for good. Since 2026-12-22 it does so to many new ones (most, from the 25th), so a sign-in makes
+// up to NEW_MACHINES others. Public projects: Sidelight's docs/apple-changes.md, Cartouche's decisions 245 and 248.
+const MACHINE_REFUSED = -29004;
+const NEW_MACHINES = 20;
 // Apple turned the claim down: its front end's 503, which comes before the password check, or -23782 (macOS 10.13
 // required). Anything else, credential errors (-20101, -20970, -22406) first of all, ends the sign-in.
 const claimRefused = (e) => e instanceof AppleIdError && (e.status === 503 || e.code === -23782);
@@ -527,7 +535,8 @@ export class AppleIdSession {
   baseHeaders(json = false) {
     const type = json ? "application/json" : "text/x-xml-plist";
     return { "Content-Type": type, Accept: type, "User-Agent": this.ani?.userAgent || USER_AGENT,
-      "X-MMe-Client-Info": this.ani?.clientInfo || CLIENT_INFO, "X-Xcode-Version": XCODE_VERSION, "X-Apple-App-Info": XCODE_APP };
+      "X-MMe-Client-Info": this.ani?.clientInfo || CLIENT_INFO, "X-Xcode-Version": XCODE_VERSION, "X-Apple-App-Info": XCODE_APP,
+      "X-Apple-Client-App-Name": APP_NAME };
   }
   async freshAnisette() { this.ani = await this.anisette.get(); return this.ani; }
 
@@ -578,6 +587,18 @@ export class AppleIdSession {
     if (!ani.use) return this.signInOnce(); // a fixed anisette source: nothing to rotate
     const current = ani.current;
     let refused = null, down = null;
+    // Not after a 2FA code (no email or password passed): Apple trusts that machine, and another would ask for a new one.
+    let spare = email && password ? NEW_MACHINES : 0;
+    const signIn = async () => {
+      for (;;) {
+        try { return await this.signInOnce(); } catch (e) {
+          if (e.code !== MACHINE_REFUSED || e.step !== "SRP init" || spare <= 0) throw e;
+          spare--;
+          this.log(`sign-in: ${ani.current.server} machine refused (${MACHINE_REFUSED}), making another`);
+          if (!(await this.anotherMachine())) throw e;
+        }
+      }
+    };
     for (const server of ani.servers) {
       const claims = server === current.server && current.claim === "mac" ? ["mac", "advertised"] : ["advertised", "mac"];
       for (const claim of claims) {
@@ -590,7 +611,7 @@ export class AppleIdSession {
           if (e.noServer) break;
           continue;
         }
-        try { return await this.signInOnce(); } catch (e) {
+        try { return await signIn(); } catch (e) {
           if (!claimRefused(e)) throw e;
           refused = e;
           this.log(`sign-in: ${server} (${claim}) refused: ${e.message}`);
@@ -598,6 +619,19 @@ export class AppleIdSession {
       }
     }
     throw refused ?? new Error(`No anisette server could provision a machine (${down?.message})`);
+  }
+
+  // A new machine in place of the refused one, from the current server or, when it can't make one, the next two.
+  async anotherMachine() {
+    const ani = this.anisette, { claim } = ani.current;
+    for (const server of ani.servers.slice(0, 3)) {
+      try {
+        await ani.use(server, claim, { fresh: true });
+        await this.freshAnisette();
+        return true;
+      } catch (e) { this.log(`sign-in: ${server} made no new machine: ${e.message}`); }
+    }
+    return false;
   }
 
   async signInOnce() {
@@ -758,7 +792,7 @@ export const appIdName = (s) => String(s ?? "").replace(/[^A-Za-z0-9]/g, "") || 
 
 // ---- what to tell the user (iOS-style alert: { kind, title, message, code }) ----
 // -20101 / -22406 wrong Apple ID or password; -20970 no such account; -36607 Apple refusing the machine (anisette, R32);
-// -21669 wrong 2FA code; -20209 / -20283 / -20751 locked or disabled.
+// -21669 wrong 2FA code; -20209 / -20283 / -20751 locked or disabled; -29004 every machine tried was refused.
 export const WAIT_MINUTES = 15;
 export function signInAlert(e, { now = new Date() } = {}) {
   const code = e?.code != null && e.code !== "" ? Number(e.code) : null;
@@ -767,6 +801,8 @@ export function signInAlert(e, { now = new Date() } = {}) {
   if (code === -20970) return { kind: "no-account", title: "Apple ID Not Found", code, message: "Apple doesn't know this Apple ID. Check the address and try again." };
   if (code === -21669) return { kind: "wrong-code", title: "Incorrect Code", code, message: "That verification code is wrong. Check it and try again." };
   if ([-20209, -20283, -20751].includes(code)) return { kind: "locked", title: "This Apple ID Is Locked", code, message: `Apple said "${apple}" [${code}]. Unlock it at iforgot.apple.com, then try again.` };
+  if (code === MACHINE_REFUSED) return { kind: "machine-refused", title: "Apple Refused the Sign-In", code,
+    message: `Apple turned the sign-in away before checking your password, so your Apple ID and password aren't the problem. Try again in a few minutes. (Apple error ${code})` };
   if (code === -36607) {
     const until = new Date(now.getTime() + WAIT_MINUTES * 60000);
     return { kind: "rejected", title: "Apple Refused the Sign-In", code, waitUntil: until.toISOString(),
