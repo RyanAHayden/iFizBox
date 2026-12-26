@@ -79,6 +79,29 @@ test("launch: a kept sign-in is back as freeSession(); Apple ending it drops it"
   assert.equal(n.kept, null);
 });
 
+test("Forget Free Apple ID drops the kept sign-in", async () => {
+  const { fakeDocument, memStorage } = await import("../fakes.test-helper.js");
+  const page = await import("../screens/free-apple-id.js");
+  const saved = { document: globalThis.document, localStorage: globalThis.localStorage };
+  globalThis.document = fakeDocument();
+  globalThis.localStorage = memStorage();
+  const n = keychain();
+  try {
+    await saveSession(n, SIGNED);
+    page.saveFreeIdentity({ teamId: "T1", serial: "0A", password: "pw", p12: Uint8Array.of(1) });
+    await page.restoreFreeSession({ native: n });
+    const draw = () => page.freeRouteBlock({ native: n, page: true, alert: async () => ({ index: 1 }) });
+    const tap = (box, label) => box.querySelectorAll("button").find((b) => b.textContent.includes(label)).click();
+    await tap(draw(), "Details");
+    await tap(draw(), "Forget Free Apple ID"); // drawn again, with Details open
+    assert.equal(page.freeSession(), null);
+    assert.equal(n.kept, null);
+  } finally {
+    await new Promise((ok) => setTimeout(ok, 20)); // Details' App IDs group asks Apple (refused here) and then draws
+    Object.assign(globalThis, saved);
+  }
+});
+
 test("launch: nothing kept doesn't load the page; a drop while it reads wins", async () => {
   let loaded = 0;
   await restoreAtLaunch(keychain(), () => { loaded += 1; });
