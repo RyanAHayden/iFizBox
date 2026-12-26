@@ -3,7 +3,6 @@ on Linux with tests/pairlimit/main.swift's stand-ins and a fake clock. Without a
 import os
 import re
 import shutil
-import subprocess
 import sys
 import unittest
 
@@ -11,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from test_sign import toolchain  # noqa: E402
+import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 
 SWIFTC = toolchain()
@@ -42,11 +42,11 @@ class PairLimit(unittest.TestCase):
         with open(SRC) as f, open(bridge, "w") as out:
             out.write(on_linux(f.read()))
         binary = os.path.join(tmp, "pairlimit")
-        r = subprocess.run([SWIFTC, "-swift-version", "5", "-module-cache-path", os.path.join(tmp, "modules"), bridge,
-                            os.path.join(HERE, "tests", "pairlimit", "main.swift"), "-o", binary],
-                           capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([SWIFTC, "-swift-version", "5", "-module-cache-path", os.path.join(tmp, "modules"), bridge,
+                          os.path.join(HERE, "tests", "pairlimit", "main.swift"), "-o", binary],
+                         600, text=True, env=env)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-4000:])
-        out = subprocess.run([binary], capture_output=True, text=True, timeout=300)
+        out = awakerun.run([binary], 300, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("all passed", out.stdout)
 

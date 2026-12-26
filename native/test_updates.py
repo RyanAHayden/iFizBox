@@ -7,7 +7,6 @@ page's updates.watch reaches the shell. Without a Swift toolchain the Swift part
 import os
 import plistlib
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from test_sign import toolchain  # noqa: E402
+import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 
 SWIFTC = toolchain()
@@ -40,11 +40,11 @@ class SwiftUpdates(unittest.TestCase):
             env["LD_LIBRARY_PATH"] = shim + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         sign = os.path.join(HERE, "sign")
         # Updates.swift is Foundation only: built alone, so a change elsewhere in native/sign/ can't hide it.
-        r = subprocess.run([SWIFTC, "-module-cache-path", os.path.join(cls.tmp, "modules"),
-                            os.path.join(sign, "Updates.swift"), os.path.join(sign, "tests", "updates", "main.swift"),
-                            "-o", binary], capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([SWIFTC, "-module-cache-path", os.path.join(cls.tmp, "modules"),
+                          os.path.join(sign, "Updates.swift"), os.path.join(sign, "tests", "updates", "main.swift"),
+                          "-o", binary], 600, text=True, env=env)
         cls.build_error = None if r.returncode == 0 else (r.stdout + r.stderr)[-4000:]
-        cls.out = None if cls.build_error else subprocess.run([binary], capture_output=True, text=True, timeout=120)
+        cls.out = None if cls.build_error else awakerun.run([binary], 120, text=True)
         cls.binary = binary
 
     @classmethod
@@ -75,7 +75,7 @@ class SwiftUpdates(unittest.TestCase):
         with open(path, "w") as f:
             json.dump({"name": "Big", "apps": apps, "news": [{"title": "}"}]}, f)
         self.assertGreater(os.path.getsize(path), 20 << 20)
-        r = subprocess.run([self.binary], capture_output=True, text=True, timeout=120, env=dict(os.environ, BIG_SOURCE=path))
+        r = awakerun.run([self.binary], 120, text=True, env=dict(os.environ, BIG_SOURCE=path))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("ok   a big source read from a file, watched apps only", r.stdout)
         peak = [l for l in r.stdout.splitlines() if l.startswith("peak-rss-kb")]

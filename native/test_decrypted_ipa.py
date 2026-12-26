@@ -7,7 +7,6 @@ part skips and says so."""
 import os
 import re
 import shutil
-import subprocess
 import sys
 import unittest
 
@@ -15,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from test_sign import toolchain  # noqa: E402
+import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 
 SWIFTC = toolchain()
@@ -39,15 +39,14 @@ class SwiftDecryptedIPA(unittest.TestCase):
             env["LD_LIBRARY_PATH"] = shim + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         sign = os.path.join(HERE, "sign")
         sources = sorted(os.path.join(sign, f) for f in os.listdir(sign) if f.endswith(".swift"))
-        r = subprocess.run([SWIFTC, "-module-cache-path", os.path.join(cls.tmp, "modules"),
-                            "-import-objc-header", os.path.join(sign, "zlib-shim.h"), *sources,
-                            os.path.join(sign, "tests", "decrypted", "main.swift"), "-lz", "-o", binary],
-                           capture_output=True, text=True, env=env, timeout=900)
+        r = awakerun.run([SWIFTC, "-module-cache-path", os.path.join(cls.tmp, "modules"),
+                          "-import-objc-header", os.path.join(sign, "zlib-shim.h"), *sources,
+                          os.path.join(sign, "tests", "decrypted", "main.swift"), "-lz", "-o", binary],
+                         900, text=True, env=env)
         cls.build_error = None if r.returncode == 0 else (r.stdout + r.stderr)[-4000:]
         scratch = os.path.join(cls.tmp, "scratch")
         os.makedirs(scratch)
-        cls.out = None if cls.build_error else subprocess.run([binary, scratch], capture_output=True, text=True,
-                                                               timeout=300, env=env)
+        cls.out = None if cls.build_error else awakerun.run([binary, scratch], 300, text=True, env=env)
 
     @classmethod
     def tearDownClass(cls):

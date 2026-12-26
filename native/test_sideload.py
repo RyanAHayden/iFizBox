@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from test_sign import MISSING, SWIFTC, OPENSSL, T, macho, info, slots  # noqa: E402
+import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 
 try:
@@ -168,15 +169,15 @@ class Sideload(unittest.TestCase):
             env["LD_LIBRARY_PATH"] = shim + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         sign = os.path.join(HERE, "sign")
         sources = sorted(os.path.join(sign, f) for f in os.listdir(sign) if f.endswith(".swift"))
-        r = subprocess.run([SWIFTC, "-O", "-module-cache-path", os.path.join(cls.tmp, "modules"),
-                            "-import-objc-header", os.path.join(sign, "zlib-shim.h"), *sources,
-                            os.path.join(sign, "tests", "sideload", "main.swift"), "-lz", "-o", cls.binary],
-                           capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([SWIFTC, "-O", "-module-cache-path", os.path.join(cls.tmp, "modules"),
+                          "-import-objc-header", os.path.join(sign, "zlib-shim.h"), *sources,
+                          os.path.join(sign, "tests", "sideload", "main.swift"), "-lz", "-o", cls.binary],
+                         600, text=True, env=env)
         cls.build_error = None if r.returncode == 0 else (r.stdout + r.stderr)[-4000:]
         cls.out = None
         if cls.build_error is None:
-            cls.out = subprocess.run([cls.binary, cls.fx, cls.work], capture_output=True, text=True, timeout=600,
-                                     env=disktmp.swift_env(dict(os.environ), cls.tmp))
+            cls.out = awakerun.run([cls.binary, cls.fx, cls.work], 600, text=True,
+                                   env=disktmp.swift_env(dict(os.environ), cls.tmp))
 
     @classmethod
     def tearDownClass(cls):

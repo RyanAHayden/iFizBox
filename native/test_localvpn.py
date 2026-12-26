@@ -2,9 +2,9 @@
 use of it read as text."""
 import os
 import shutil
-import subprocess
 import unittest
 
+import awakerun
 import disktmp
 from test_sign import toolchain
 
@@ -50,10 +50,10 @@ class Start(unittest.TestCase):
             os.symlink("/usr/lib/libncursesw.so.6", os.path.join(tmp, "libshim", "libncurses.so.6"))
             env["LD_LIBRARY_PATH"] = os.path.join(tmp, "libshim") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         binary = os.path.join(tmp, "vpnstarttest")
-        r = subprocess.run([SWIFTC, "-module-cache-path", os.path.join(tmp, "modules"), os.path.join(VPN, "App", "VPNStart.swift"),
-                            os.path.join(VPN, "tests", "vpnstart", "main.swift"), "-o", binary], capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([SWIFTC, "-module-cache-path", os.path.join(tmp, "modules"), os.path.join(VPN, "App", "VPNStart.swift"),
+                          os.path.join(VPN, "tests", "vpnstart", "main.swift"), "-o", binary], 600, text=True, env=env)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-4000:])
-        r = subprocess.run([binary], capture_output=True, text=True, timeout=60)
+        r = awakerun.run([binary], 60, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
