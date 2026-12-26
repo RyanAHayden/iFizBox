@@ -53,6 +53,10 @@ enum RestoreBack {
             if let t = wentAt, RestoreDue.leftOnTrip(Date().timeIntervalSince(t)) { setLeft(true) }
             returned()
         }
+        // B736b: the return's own look comes before the app is active, when Shortcuts can't open and it waits `again`
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
+            look()
+        }
     }
     private static var endedAt: Date? // guarded by lock: when an install or a signing job last ended; nil since launch
     /// An install or a signing job ended: the queue's end, unless another one ends later.
@@ -97,7 +101,8 @@ enum RestoreBack {
         lock.lock()
         let already = looking
         looking = true
-        let woken = already && waitingIn.map(RestoreDue.wakes) == true // B490: ours just went off, after a Cancel too
+        // B490: ours just went off, after a Cancel too. B736b: a look mid-turn (not waiting yet) wakes the next wait
+        let woken = already && (waitingIn.map(RestoreDue.wakes) ?? true)
         if woken { waitingIn = nil }
         lock.unlock()
         if woken { wake.signal() }
@@ -119,6 +124,7 @@ enum RestoreBack {
 
     private static func turn() {
         if isClosing { return done() }
+        while wake.wait(timeout: .now()) == .success {} // wakes from before this turn's reading are answered by it
         lock.lock(); let seen = returns; lock.unlock() // before now() reads where the app is
         let n = now()
         let step = owed && LocalVPN.restore ? RestoreDue.step(n) : .drop

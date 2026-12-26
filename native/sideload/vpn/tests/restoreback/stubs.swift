@@ -42,7 +42,7 @@ enum LocalVPN {
 enum IDevice { enum AppFront { static var now: Bool { Phone.front } } }
 enum RestoreShortcut { static let shortcutName = "restore" }
 enum CellularShortcut { static var running: Bool { false } }
-enum CellularShortcutBridge { static func active() -> Bool { Phone.front } }
+enum CellularShortcutBridge { static func active() -> Bool { Phone.front && Phone.active } }
 enum RestoreShortcutBridge {
     static func back() -> (error: String?, text: String?) { Phone.runs += 1; return (nil, nil) }
 }

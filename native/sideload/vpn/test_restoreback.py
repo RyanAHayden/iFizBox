@@ -77,6 +77,16 @@ class Returns(unittest.TestCase):
     def test_never(self):
         self.check("never", "none")
 
+    def test_runs_as_soon_as_active(self):
+        """B736b: the return's look comes before iOS calls the app active; becoming active looks again at once."""
+        self.check("activeLateBack", "back atOnce")
+
+    def test_asks_as_soon_as_active(self):
+        self.check("activeLateAsk", "ask atOnce")
+
+    def test_active_while_the_look_reads(self):
+        self.check("activeMidLook", "back atOnce")
+
     def test_killed(self):
         self.assertEqual(self.outcome("killed", "killed"), "")
         self.assertEqual(self.outcome("relaunch", "killed"), "ask")
