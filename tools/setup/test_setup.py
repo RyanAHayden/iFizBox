@@ -20,6 +20,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "native"))
+import awakerun  # noqa: E402
 import brand  # noqa: E402
 
 BIN = brand.NAME.lower() + "-setup"
@@ -44,8 +45,8 @@ def fill(template, sums):
 @unittest.skipUnless(shutil.which("cargo"), "no cargo on this machine")
 class Cargo(unittest.TestCase):
     def test_core_logic(self):
-        r = subprocess.run(["cargo", "test", "--offline", "--quiet", "--manifest-path", os.path.join(HERE, "core", "Cargo.toml"),
-                            "--target-dir", os.path.join(TARGET, "core")], capture_output=True, text=True, timeout=600)
+        r = awakerun.run(["cargo", "test", "--offline", "--quiet", "--manifest-path", os.path.join(HERE, "core", "Cargo.toml"),
+                          "--target-dir", os.path.join(TARGET, "core")], 600, text=True)
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])
         self.assertRegex(r.stdout, r"test result: ok\. \d+ passed")
 
@@ -53,8 +54,8 @@ class Cargo(unittest.TestCase):
         m = os.path.join(HERE, "cli", "Cargo.toml")
         # "cli-rt", not "cli": that one holds build scripts that older checkouts compiled with env!("CARGO_MANIFEST_DIR"),
         # which cargo would reuse here (see BuildScript below) and which name a worktree that may be gone.
-        r = subprocess.run(["cargo", "test", "--offline", "--locked", "--quiet", "--manifest-path", m, "--target-dir", os.path.join(TARGET, "cli-rt")],
-                           capture_output=True, text=True, timeout=900)
+        r = awakerun.run(["cargo", "test", "--offline", "--locked", "--quiet", "--manifest-path", m, "--target-dir", os.path.join(TARGET, "cli-rt")],
+                         900, text=True)
         if r.returncode != 0 and re.search(r"--offline was specified|failed to download|failed to load source|can't checkout from", r.stderr):
             self.skipTest("the command's crates aren't on this machine (the first build needs the network): " + r.stderr.strip()[-300:])
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])

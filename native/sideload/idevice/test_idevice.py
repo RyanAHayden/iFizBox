@@ -5,7 +5,6 @@ jailbreak build, and (where native/build.sh has built the app) the executable ca
 import os
 import re
 import shutil
-import subprocess
 import sys
 import unittest
 
@@ -14,6 +13,7 @@ NATIVE = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, NATIVE)
 
 from test_sign import toolchain  # noqa: E402
+import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 
 
@@ -336,10 +336,10 @@ class SavePairing(unittest.TestCase):
             os.symlink("/usr/lib/libncursesw.so.6", os.path.join(shim, "libncurses.so.6"))
             env["LD_LIBRARY_PATH"] = ":".join(p for p in (shim, env.get("LD_LIBRARY_PATH")) if p)
         binary = os.path.join(tmp, "savepairing")
-        r = subprocess.run([toolchain(), "-swift-version", "5", "-module-cache-path", os.path.join(tmp, "modules"),
-                            main, "-o", binary], capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([toolchain(), "-swift-version", "5", "-module-cache-path", os.path.join(tmp, "modules"),
+                          main, "-o", binary], 600, text=True, env=env)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-4000:])
-        out = subprocess.run([binary], capture_output=True, text=True, env=env, timeout=300)
+        out = awakerun.run([binary], 300, text=True, env=env)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("all passed", out.stdout)
 
