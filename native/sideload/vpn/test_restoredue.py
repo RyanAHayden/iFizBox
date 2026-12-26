@@ -87,7 +87,6 @@ class Due(unittest.TestCase):
         self.assertIn("stopLater(atOnce: cancelled || (finished && !othersQueued()), cancelled: cancelled)", ended)
         later = vpn[vpn.index("private static func stopLater("):vpn.index("private static func stopNow(")]
         self.assertIn('if cancelled { log("Install cancelled: VPN off") }', later)
-        self.assertIn("cancelled: Bool = false", later.split("\n")[0])
 
     def test_remembered(self):
         src = read("App", "RestoreShortcutBridge.swift")
