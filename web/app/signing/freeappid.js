@@ -2,8 +2,8 @@
 // A free Apple ID's profile installs only the app whose bundle ID is its App ID, so before the app queue signs one, the
 // App ID <bundle id>.<TEAMID> is made or reused (core/freeroute.js ensureAppId), its profile downloaded and handed to
 // the shell (signing.addProfile; native/sign/FreeAppID.swift picks it when it signs). That needs Apple's session, which
-// is kept in the page's memory only (screens/free-apple-id.js freeSession). Without one, an app that needs an App ID of
-// its own asks for the sign-in before anything is downloaded (B735, signInFirst; the sheet is signing/freesignin.js);
+// is the page's (screens/free-apple-id.js freeSession; kept in the Keychain between launches, ./freekeep.js). Without
+// one, an app that needs an App ID of its own asks for the sign-in before anything is downloaded (B735, signInFirst; the sheet is signing/freesignin.js);
 // the shell's app_id_taken refusal still shows a prompt. Loaded lazily (signing/queue.js prepareOnDevice).
 //
 //   await pinnedProfile(native)        { team, appId } when the shell signs with a free profile for one app, else null
@@ -88,6 +88,7 @@ async function recorded(native, team, bundleId) {
 
 export const liveSession = async () => {
   const m = await import("../screens/free-apple-id.js");
+  await (await import("./freekeep.js")).restored(); // F614: the launch may still be reading the Keychain
   const s = m.freeSession();
   return s ? { ...s, end: m.endFreeSession } : null;
 };

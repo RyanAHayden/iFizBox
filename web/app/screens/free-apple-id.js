@@ -52,6 +52,8 @@ import { nextSteps, nextStepsGroups } from "./free-next.js"; // F481
 import { go, back } from "../nav/go.js"; // F479
 import { easeOut, TOP_MS } from "../nav/tabbar.js";
 import { KEYS } from "../core/storagekeys.js";
+import { nativeBridge } from "../native.js";
+import { saveSession, loadSession, dropSession } from "../signing/freekeep.js"; // F614
 
 export const FREE_KEY = KEYS.freeid;
 const ANISETTE_KEY = KEYS.freeidAnisette;
@@ -286,9 +288,26 @@ export function udidDetour(steps = {}, { udid = null, native = false, pending = 
   return { rows: [{ label: FIND_UDID, href, ...(pending ? { detail: "Waiting" } : {}) }], footer: pending ? UDID_WAITING : FREE_UDID_FOOTER };
 }
 
-// B502a1: Apple's session while the page has one (memory only), for each app's own App ID (signing/freeappid.js)
+// B502a1: Apple's session while the page has one, for each app's own App ID (signing/freeappid.js). The sideload app
+// keeps it in the Keychain too (F614, signing/freekeep.js) and restores it at launch.
 export const freeSession = () => (flow.portal && flow.team?.teamId ? { portal: flow.portal, teamId: flow.team.teamId } : null);
-export const endFreeSession = () => { flow.portal = null; flow.session = null; }; // Apple ended it: Ready says Sign In Again
+let drops = 0; // F614: a restore still reading the Keychain when the session is dropped mustn't bring it back
+const forgetSession = (native) => { drops += 1; return dropSession(native); };
+// Apple ended it, or the certificate was removed: Ready says Sign In Again
+export const endFreeSession = (native = nativeBridge()) => { flow.portal = null; flow.session = null; return forgetSession(native); };
+
+// F614: the kept sign-in back into this page (freekeep.js restoreAtLaunch). True once freeSession() has it.
+export async function restoreFreeSession({ native, store } = {}) {
+  const epoch = drops;
+  const s = await loadSession(native);
+  if (!s || flow.portal || epoch !== drops) return false;
+  flow.transport = nativeTransport(native);
+  flow.anisette = anisetteV3({ transport: flow.transport, storage: anisetteStore(store), wsUrl: directWsUrl });
+  flow.portal = new DevPortal({ transport: flow.transport, anisette: flow.anisette, token: s.token, adsid: s.adsid });
+  flow.team = s.team;
+  redrawBlocks();
+  return true;
+}
 // B735: signed in and set up, the Keychain's identity too (signing/freesignin.js closes its sheet)
 export const freeSetupDone = () => Boolean(freeSession()) && !flow.running && (flow.view === "ready" || flow.view === "devmode");
 
@@ -631,12 +650,14 @@ async function afterLogin(ctx, r) {
     return ctx.redraw();
   }
   if (r.step !== "done") throw Object.assign(new Error(`Apple wants another step first (${r.au}). Sign in at appleid.apple.com, then try again.`), { step: "sign-in" });
-  const { token, expiry } = await flow.session.appToken();
+  const { token, expiry, duration } = await flow.session.appToken();
   flow.auth = { token, adsid: flow.session.adsid, expiry }; // B473: kept while on the Find UDID detour
   flow.portal = new DevPortal({ transport: flow.transport, anisette: flow.anisette, token, adsid: flow.session.adsid });
   const team = pickTeam(await flow.portal.listTeams());
   if (!team) throw Object.assign(new Error("Apple listed no developer team for this Apple ID."), { step: "listTeams" });
   flow.team = team;
+  // F614: the app keeps the sign-in (not the password) for later launches
+  if (ctx.native) await saveSession(ctx.native, { token, adsid: flow.session.adsid, team, expiry, duration });
   flow.session.forget();
   await setup(ctx);
 }
@@ -744,7 +765,7 @@ async function runSetupOnce(ctx, saved) {
       ctx.redraw();
       return;
     }
-    if (e?.kind === "session") dropFreeSession(ctx.store);
+    if (e?.kind === "session") { dropFreeSession(ctx.store); endFreeSession(ctx.native); } // F614: the Keychain's too
     const a = e?.native ? { title: "iPhone Not Known", message: e.message } : setupError(e);
     const agreement = e?.kind === "agreement";
     await ctx.ask({ title: a.title, message: a.message, buttons: agreement ? ["OK", "Open developer.apple.com"] : ["OK"], cancel: 0,
@@ -834,6 +855,7 @@ function signOut(ctx) {
   flow.session = null; flow.portal = null; flow.team = null; flow.steps = {}; flow.auth = null; flow.host = undefined; // F518
   ctx.appIds = null; // F463d
   dropFreeSession(ctx.store); // B473
+  forgetSession(ctx.native); // F614: Sign Out and Forget
   flow.view = "signin";
   ctx.redraw();
 }

@@ -60,7 +60,8 @@ enum SignBridge {
         }
         FinishKey.register(b) // F483: the key the setup command left for the sealed Free Apple ID record
         b.on("signing.export") { c in run(c) { export() } } // F73
-        b.on("signing.remove") { c in run(c) { SignStore.removeIdentity(); return status() } }
+        b.on("signing.remove") { c in run(c) { SignStore.removeIdentity(); FreeSession.drop(); return status() } } // F614
+        FreeSession.register(b) // F614: freeid.*, the free Apple ID's sign-in kept across launches
         b.on("signing.install") { c in Sideload.install(c) } // F14: with the user's edits, keep-alive and a record
         b.on("signing.cancel") { c in Sideload.cancel(c) } // F196: the progress page's Cancel
         b.on("signing.hold") { c in Sideload.hold(c) } // B252: KeepAlive from Confirm until signing.install answers

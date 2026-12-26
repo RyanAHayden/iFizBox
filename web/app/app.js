@@ -726,6 +726,8 @@ if (nativeBridge()) {
   if (detectMode() === "sideload") {
     import("./signing/cellularrun.js").then((m) => m.sayPutBackAtLaunch(nativeBridge())).catch(() => {});
   }
+  // F614: the free Apple ID's sign-in kept in the Keychain comes back (signing/freekeep.js)
+  if (detectMode() === "sideload") import("./signing/freekeep.js").then((m) => m.restoreAtLaunch(nativeBridge())).catch(() => {});
   // F428: a VPN still to be turned back on after the app was left: asked first (signing/restoreask.js)
   if (detectMode() === "sideload") import("./signing/restoreask.js").then((m) => m.askRestore(nativeBridge())).catch(() => {});
   // F410b: the pairing of This iPhone, checked in the background at launch and on coming back (screens/installroute.js

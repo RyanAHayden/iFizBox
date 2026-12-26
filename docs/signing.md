@@ -280,6 +280,12 @@ Apple ID's (so Refresh Profile stays reachable). The jailbreak build never shows
   Tests: `native/sign/tests/sideload/main.swift` (a stub misagent), `web/app/core/freeroute.test.js`.
 - **Forget Free Apple ID** also removes the Keychain identity, but only when its certificate's serial is the Free Apple
   ID's; a certificate imported since stays.
+- **Stays signed in.** The sign-in is kept in the iPhone's Keychain (this device only, never in a backup): Apple's
+  developer portal token, the account's `adsid`, the team and the token's expiry, never the password. The app restores
+  it at launch, so adding an app needs no new sign-in. It is dropped on Sign Out, Forget Free Apple ID and Remove
+  Certificate, once it has expired, and when Apple ends the session. Sideload build only: the website and the jailbreak
+  app keep nothing across launches. Code: `web/app/signing/freekeep.js`, `native/Sources/FreeSession.swift`
+  (`freeid.*`). Tests: `web/app/signing/freekeep.test.js`, `native/test_free_session.py`.
 - **Names**: the App ID and profile are the website's (`<bundle ID>.<TEAMID>`, the app's own bundle ID). On a free profile
   each app takes its own App ID whatever Keep Bundle IDs says (below), as iFizBox's own update does.
 - **The signer** keeps `get-task-allow` as the profile allows under Xcode's team profiles (named "iOS Team
