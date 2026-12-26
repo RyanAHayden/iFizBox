@@ -2,7 +2,6 @@
 import os
 import re
 import shutil
-import subprocess
 import sys
 import unittest
 
@@ -11,6 +10,7 @@ NATIVE = os.path.normpath(os.path.join(HERE, "..", ".."))
 
 sys.path.insert(0, NATIVE)
 
+import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 from test_sign import toolchain  # noqa: E402
 
@@ -96,10 +96,10 @@ class Due(unittest.TestCase):
             os.symlink("/usr/lib/libncursesw.so.6", os.path.join(tmp, "libshim", "libncurses.so.6"))
             env["LD_LIBRARY_PATH"] = os.path.join(tmp, "libshim") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         binary = os.path.join(tmp, "restoreduetest")
-        r = subprocess.run([SWIFTC, "-module-cache-path", os.path.join(tmp, "modules"), os.path.join(HERE, "App", "RestoreDue.swift"),
-                            os.path.join(HERE, "tests", "restoredue", "main.swift"), "-o", binary], capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([SWIFTC, "-module-cache-path", os.path.join(tmp, "modules"), os.path.join(HERE, "App", "RestoreDue.swift"),
+                          os.path.join(HERE, "tests", "restoredue", "main.swift"), "-o", binary], 600, text=True, env=env)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-4000:])
-        r = subprocess.run([binary], capture_output=True, text=True, timeout=60)
+        r = awakerun.run([binary], 60, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
