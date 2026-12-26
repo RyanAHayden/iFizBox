@@ -102,7 +102,8 @@ export async function prepareOnDevice(job, { tag, signal = null, progress = () =
     let shell = null;
     try { shell = bridge(native); } catch { /* no bridge: signing.prepare says so */ }
     const r = await withOwnAppId(job, params, sign, { native: shell, log, alert, signal, discard: (token) => discardPrepared(token, native),
-      waiting: () => progress("downloading", 0, "downloading") }); // B735: the row isn't quiet while you sign in
+      // B735: the row isn't quiet while you sign in; B739: it says it waits for that, until the shell's own progress
+      waiting: (on) => progress(on ? "signIn" : null, 0) });
     keepIpaHash(storageOf(), r, { bundleId: job?.bundleId ?? (typeof job?.id === "string" && !job.id.startsWith("library:") ? job.id : null), version: job?.version ?? null }); // F292
     return r;
   } catch (e) {

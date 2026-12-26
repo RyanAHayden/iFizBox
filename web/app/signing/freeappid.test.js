@@ -191,7 +191,7 @@ test("B735: the queue's row is told it isn't quiet while the sign-in is up", asy
   answer({ index: 0 });
   assert.equal(await done, false);
   t.mock.timers.tick(BEAT_MS);
-  assert.equal(beats, 2);
+  assert.equal(beats, 3); // B739: told at once, then each beat
 });
 
 test("app_id_taken with no session: one sign-in prompt, and Open is taken", async () => {

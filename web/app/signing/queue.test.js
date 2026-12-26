@@ -2,7 +2,52 @@
 // {on: false} once none has run for the idle time or the run's page closes; the lanes' answers pass through.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { heldLanes } from "./queue.js";
+import { heldLanes, prepareOnDevice } from "./queue.js";
+import { createAppRun, appRows, rowStatus, runStatus } from "../core/apprun.js";
+
+test("B739: signed in, the wait's words go; the footer names other rows' work before the sign-in wait", async () => {
+  const rows = appRows([{ id: "a", name: "Alpha", mode: "install", url: "u" }, { id: "b", name: "Beta", mode: "install", url: "u" }]);
+  const say = {};
+  const logs = [];
+  const run = createAppRun({ rows, ahead: 2, install: async () => ({}), discard: () => {}, onLog: (l) => logs.push(l.text),
+    sign: (r, { progress }) => new Promise(() => { say[r.id] = progress; }) });
+  run.start();
+  for (let i = 0; i < 50 && !say.b; i++) await new Promise((ok) => setTimeout(ok, 0));
+  say.a("signIn", 0);
+  assert.equal(runStatus(rows), "Downloading Beta (2 of 2)");
+  say.b("signIn", 0);
+  assert.equal(runStatus(rows), "Waiting for sign-in to install 2 apps");
+  say.a(null, 0); // signed in
+  assert.equal(rowStatus(rows[0]), "Downloading");
+  say.a("downloading", 0, "downloading");
+  assert.equal(logs.at(-1), "Downloading Alpha");
+  run.cancel();
+});
+
+// B739: a free Apple ID with no sign-in: nothing downloads until you sign in, and the run page says it waits for that
+test("B739: while Sign In Needed is up the row, the footer and the Log say it waits for the sign-in", async () => {
+  const native = { call: async (m) => {
+    if (m === "signing.status") return { identity: { profile: { free: true, team: "TEAM123456", appId: "TEAM123456.com.held" } } };
+    if (m === "signing.installed") return { apps: [] };
+    throw new Error(`not yet: ${m}`);
+  } };
+  let answer;
+  const alert = () => new Promise((ok) => { answer = ok; });
+  const rows = appRows([{ id: "com.a", name: "Alpha", mode: "install", url: "u", bundleId: "com.a" }]);
+  const logs = [];
+  const run = createAppRun({ rows, install: async () => ({}), discard: () => {}, onLog: (l) => logs.push(l.text),
+    sign: (r, { signal, progress }) => prepareOnDevice(r.job, { tag: "com.a#1", signal, progress, native, alert }) });
+  const over = run.start();
+  for (let i = 0; i < 200 && !answer; i++) await new Promise((ok) => setTimeout(ok, 0));
+  assert.ok(answer, "the sign-in prompt is up");
+  assert.equal(rowStatus(rows[0]), "Waiting for sign-in");
+  assert.equal(runStatus(rows), "Waiting for sign-in to install Alpha (1 of 1)");
+  assert.deepEqual(logs, ["Waiting for sign-in to install Alpha"]);
+  answer({ index: 0 });
+  await over;
+  assert.equal(rows[0].state, "failed");
+  assert.ok(!logs.some((t) => /^Downloading/.test(t)), logs.join("\n"));
+});
 
 function clock() {
   const timers = new Map();

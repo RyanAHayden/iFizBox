@@ -323,7 +323,7 @@ export async function runAppRun(jobs, deps) {
     // and every step that waits without a percent of its own: asking (hold, connecting, busy, any phase) and installing
     // before a real percent (copying 0 < p < 1 and installd's percent keep the fill); a helper row has its own percents
     const frac = Number(r.fraction) || 0;
-    const noPercent = (r.state === "asking" && Boolean(r.phase) && r.phase !== "asking") /* phase asking: iOS's prompt is up */ || (r.state === "installing" && !(r.phase === "copying" && frac > 0 && frac < 1) && !(r.phase === "installing" && frac > 0));
+    const noPercent = r.phase === "signIn" /* B739 */ || (r.state === "asking"&& Boolean(r.phase) && r.phase !== "asking") /* phase asking: iOS's prompt is up */ || (r.state === "installing" && !(r.phase === "copying" && frac > 0 && frac < 1) && !(r.phase === "installing" && frac > 0));
     const waiting = (r.state === "signed" && !helperRow(r)) || copied || (!helperRow(r) && noPercent);
     const busy = waiting || ["downloading", "signing", "asking", "installing"].includes(r.state);
     v.bar.hidden = !busy;
