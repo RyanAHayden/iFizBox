@@ -5,11 +5,13 @@ import Foundation
 enum UIApplication {
     static let didEnterBackgroundNotification = Notification.Name("background")
     static let willEnterForegroundNotification = Notification.Name("foreground")
+    static let didBecomeActiveNotification = Notification.Name("active")
 }
 
 /// The phone, as the harness sets it.
 enum Phone {
     static var front = true
+    static var active = true      // takes touches: false for a moment on the way back in front
     static var installing = false // an install, download or signing goes on
     static var tunnelUp = false   // ours
     static var otherVPN = true
@@ -40,7 +42,7 @@ enum LocalVPN {
 enum IDevice { enum AppFront { static var now: Bool { Phone.front } } }
 enum RestoreShortcut { static let shortcutName = "restore" }
 enum CellularShortcut { static var running: Bool { false } }
-enum CellularShortcutBridge { static func active() -> Bool { Phone.front } }
+enum CellularShortcutBridge { static func active() -> Bool { Phone.front && Phone.active } }
 enum RestoreShortcutBridge {
     static func back() -> (error: String?, text: String?) { Phone.runs += 1; return (nil, nil) }
 }

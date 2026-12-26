@@ -10,6 +10,35 @@ func comeBack() { post(UIApplication.willEnterForegroundNotification); Phone.fro
 /// The last install ends, `ago` seconds before now.
 func queueEnds(_ ago: TimeInterval) { Phone.installing = false; RestoreBack.ended(at: Date() - ago) }
 
+/// B736b: a return as iOS makes it: in front first, its look there (AppFront's), active only a moment later.
+/// Prints whether the run or the popup came at once, or only at the look's next turn (`again`, 2 s).
+func comeBackAsIOSDoes() {
+    Phone.active = false
+    comeBack()
+    RestoreBack.look()
+    Thread.sleep(forTimeInterval: 0.1)
+    Phone.active = true
+    let t0 = Date()
+    post(UIApplication.didBecomeActiveNotification)
+    report(since: t0)
+}
+func report(since t0: Date) {
+    while Date() < t0 + 5, Phone.runs == 0, !RestoreBack.isAsking { Thread.sleep(forTimeInterval: 0.02) }
+    // 1.5 s: a slow disk can hold the owed mark's write for half a second
+    print(Phone.runs > 0 ? "back" : RestoreBack.isAsking ? "ask" : "none", Date().timeIntervalSince(t0) < 1.5 ? "atOnce" : "late")
+    exit(0)
+}
+
+/// B736b: active arrives while the return's look is reading, after it saw the app not active.
+func becomesActiveMidLook() {
+    Phone.active = false
+    Phone.midLook = { Phone.active = true; post(UIApplication.didBecomeActiveNotification) }
+    comeBack()
+    let t0 = Date()
+    RestoreBack.look()
+    report(since: t0)
+}
+
 RestoreBack.watch()
 RestoreBack.stored()
 if which == "never" { _ = RestoreBack.answer(.never) }
@@ -32,6 +61,9 @@ case "after10min": leave(); queueEnds(600); comeBack()
 case "leftTwice": leave(); comeBack(); queueEnds(600); leave(); comeBack() // the second return is long after the end
 case "tunnelLeftUp": Phone.installing = false; Phone.tunnelUp = true; leave(); comeBack(); Phone.tunnelUp = false
 case "relaunch": break // opened after a kill: no return is posted
+case "activeLateBack": leave(); queueEnds(60); comeBackAsIOSDoes()
+case "activeLateAsk": leave(); queueEnds(600); comeBackAsIOSDoes()
+case "activeMidLook": leave(); queueEnds(60); becomesActiveMidLook()
 case "backMidLook": // a look that began away must not mark it left again after the return
     let looked = DispatchSemaphore(value: 0)
     leave()

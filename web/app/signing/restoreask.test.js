@@ -38,6 +38,18 @@ test("the question, its words; nothing is answered without a tap", async () => {
   assert.deepEqual(r.taps, []);
 });
 
+test("B736b: once the page is clear it waits half a second at most, for what a link opens", async () => {
+  const waits = [], r = [];
+  let tell;
+  const native = fakeNative({ "restore.due": (p, on) => { tell = on; return new Promise(() => {}); } });
+  askRestore(native, { alert: (a) => { r.push(a); return new Promise(() => {}); }, clear: () => true,
+    wait: (ms) => { waits.push(ms); return tick(); } });
+  tell({ due: true });
+  await settle();
+  assert.equal(r.length, 1);
+  assert.ok(waits.length === 1 && waits[0] > 0 && waits[0] <= 500, `waited ${waits} ms`);
+});
+
 for (const [i, answer] of ["on", "notNow", "never"].entries()) {
   test(`${QUESTION.buttons[i]} answers ${answer}, asked once`, async () => {
     const r = rig();

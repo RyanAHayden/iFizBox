@@ -25,7 +25,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Asks each time the shell says one is due; `settle` ms after it is clear, so what a link opens goes first. False
 // before an answer takes the question back. Resolves when the shell ends the stream or has none.
-export function askRestore(native, { alert = showAlert, clear = pageClear, wait = pause, settle = 1500, poll = 300 } = {}) {
+export function askRestore(native, { alert = showAlert, clear = pageClear, wait = pause, settle = 500, poll = 300 } = {}) {
   let due = false, tells = 0, asking = false, shown = null;
   const whenClear = async (go) => { while (go() && !clear()) await wait(poll); return go(); };
   const going = () => due;
