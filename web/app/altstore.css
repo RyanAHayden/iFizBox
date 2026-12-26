@@ -158,7 +158,8 @@ html[data-theme="dark"] .perm-more .cell-label { color: var(--dk-link); }
 .cell-icon { position: relative; }
 .cell-icon:has(> .app-corner-badge) { overflow: visible; }
 .cell-icon > img:not(.app-corner-badge) { border-radius: inherit; }
-.cell-icon > img.app-corner-badge { inset: auto; right: -5px; bottom: -5px; width: 15px; height: 15px; object-fit: contain; opacity: 1; z-index: 2; }
+/* B669: .cell first, so this out-ranks a row's full-size image rule (.source-row .cell-icon img) whatever loads last */
+.cell-icon > img.app-corner-badge, .cell .cell-icon > img.app-corner-badge { inset: auto; right: -5px; bottom: -5px; width: 15px; height: 15px; object-fit: contain; opacity: 1; z-index: 2; }
 /* B646: rows that fade their picture in (.source-row img:not(.loaded) { opacity: 0 }, sources.css) never load-mark the badge, which stays shown */
 .cell .cell-icon > img.app-corner-badge:not(.loaded) { opacity: 1; }
 /* B651: row rules that fill icon images white (.source-row .cell-icon img etc.) must not draw a white square behind the badge */
