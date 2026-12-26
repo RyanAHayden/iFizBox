@@ -369,6 +369,13 @@ enum IDevice {
             lock.lock(); step = s; limit = l; last = Date(); quietHook = nil; stepNo += 1; lock.unlock()
             IDevice.ilog("step: \(s) (limit \(Int(l)) s)")
         }
+        /// B741: runs cleanup whose own steps don't stay: afterwards the step is the one it interrupted again, so
+        /// watched's FAILED line names where the work stopped. A timeout inside still names the cleanup's step.
+        func cleanup(_ body: () -> Void) {
+            lock.lock(); let (s, l) = (step, limit); lock.unlock()
+            body()
+            lock.lock(); step = s; limit = l; last = Date(); lock.unlock()
+        }
         /// B251: `f` gets the quiet seconds on every watchdog tick while the current step runs; it must not block.
         /// Returns the step's number, for stop(_:step:).
         func whileQuiet(_ f: @escaping (TimeInterval) -> Void) -> Int {
@@ -1362,9 +1369,11 @@ enum IDevice {
     }
 
     private static func removeStaged(_ remote: String, session s: Session, watch w: Watch) {
-        guard let afc = try? s.afc() else { return }
-        w.begin("removing the staged IPA", Limit.afcStep)
-        afc_remove_path(afc, remote).map(idevice_error_free); afc_client_free(afc)
+        w.cleanup {
+            guard let afc = try? s.afc() else { return }
+            w.begin("removing the staged IPA", Limit.afcStep)
+            afc_remove_path(afc, remote).map(idevice_error_free); afc_client_free(afc)
+        }
     }
 
     static let chunk = 1 << 20
