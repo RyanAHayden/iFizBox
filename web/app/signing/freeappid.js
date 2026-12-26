@@ -17,6 +17,9 @@
 //   await addExtensionProfiles({ native, portal, teamId, extensions, name, log })   -> the identifiers handed in
 import { ensureAppId, ensureExtensionAppIds, freeAppId, setupError } from "../core/freeroute.js";
 import { b64encode } from "../core/gsa.js";
+import { canConnect, decideRoute, storedRoute } from "../core/installroute.js";
+import { freeProfile } from "../core/signing.js";
+import { signingPage } from "../core/signingpage.js";
 import { format, settingsRoute } from "../router.js";
 
 export const SIGN_IN_TITLE = "Sign In Needed";
@@ -146,6 +149,31 @@ async function signedIn(session, team) {
   return true;
 }
 
+// B740: iOS refuses a free Apple ID's apps from the Signing Server, and the shell says so only at signing.open, after
+// the queue's sign-in, download and signing. So an install that would go that way is refused before all three.
+export const CHOOSE_THIS_IPHONE = () => "A free Apple ID's apps don't install from the Signing Server. "
+  + `Choose This iPhone in ${signingPage()}, then install it again.`;
+export const PAIR_THIS_IPHONE = () => "A free Apple ID's apps don't install from the Signing Server, and this iPhone "
+  + `isn't paired yet. Pair it in ${signingPage()}, then install it again.`;
+
+async function refuseSigningServer(native) {
+  let st = null;
+  try {
+    st = await native.call("signing.status", {});
+    if (typeof st === "string") st = JSON.parse(st);
+  } catch { return; }
+  if (!freeProfile(st)) return;
+  const choice = storedRoute();
+  let phone = null;
+  try { phone = await native.call("idevice.status", {}); } catch { /* the shell can't say */ }
+  // This iPhone chosen and not known to be unusable: the shell has the last word
+  if (choice === "iphone" && (!phone || decideRoute(choice, phone).route === "idevice")) return;
+  // no way in (no Network Extensions): core/signing.js deviceError's words say what works
+  if (!canConnect(phone)) throw Object.assign(new Error("free_profile"), { code: "free_profile" });
+  const words = choice === "iphone" && !phone.paired ? PAIR_THIS_IPHONE : CHOOSE_THIS_IPHONE;
+  throw Object.assign(new Error(words()), { code: "free_server" });
+}
+
 const openSignInSheet = async () => (await import("./freesignin.js")).openSignIn();
 
 // Installs that reach here while the prompt or the sheet is up share its answer.
@@ -183,7 +211,9 @@ export async function signInFirst(native, { bundleId = null, original = null, al
 export async function withOwnAppId(job, params, sign, { native, discard = () => {}, log = () => {}, alert = null,
   session = liveSession, go = openFreeGroup, signIn, waiting, signal } = {}) {
   // A Re-sign keeps the installed app's ID, so it never asks.
-  if (!params?.record && job?.mode !== "resign" && !(await signInFirst(native, { bundleId: known(params?.bundleId) ?? job?.id,
+  const install = !params?.record && job?.mode !== "resign";
+  if (install && native?.call) await refuseSigningServer(native);
+  if (install && !(await signInFirst(native, { bundleId: known(params?.bundleId) ?? job?.id,
     original: job?.id, alert, session, signIn, waiting, signal }))) {
     throw Object.assign(new Error(SIGN_IN_CANCELLED), { code: "sign_in_cancelled" });
   }
