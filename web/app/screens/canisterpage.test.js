@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fakeDocument } from "../nav/fakedom.test-helper.js";
 import { mapResults } from "../core/canister.js";
+import { compat } from "../core/compat.js";
 import { canisterActions, canisterHref, canisterKey, canisterNotice, canisterPackage, openCanisterPage, ADD_SOURCE, ADD_SOURCE_AND_INSTALL } from "./canisterpage.js";
 import { ADD_SOURCE_AND_ADD, VIEW_REPO } from "./extras.js";
 import { previewOf } from "../shared-app-preview.js";
@@ -20,6 +21,15 @@ test("the preview package carries the Canister row's facts and depiction", () =>
   assert.equal(p.stanza.sileodepiction ?? null, row.sileoDepiction);
   assert.equal(p.stanza.depiction ?? null, row.htmlDepiction);
   assert.equal(p.preview.canister, row);
+});
+
+// B731: the sideload app lists only tweaks that go into an app, so their preview page doesn't say "Jailbreak only".
+test("in the sideload app a tweak that goes into an app works on a phone without a jailbreak", () => {
+  const phone = { ios: "27.0", jailbreak: "none" };
+  const tweak = { ...row, arch: "iphoneos-arm64", section: "Tweaks", tag: "", description: "Adds PiP to YouTube" };
+  assert.notEqual(compat(canisterPackage(tweak, { tweaks: true }).stanza, phone).reason, "jailbreak");
+  assert.equal(compat(canisterPackage({ ...tweak, section: "Themes" }, { tweaks: true }).stanza, phone).reason, "jailbreak");
+  assert.equal(compat(canisterPackage(tweak, { tweaks: false }).stanza, phone).reason, "jailbreak");
 });
 
 test("a tap keeps the preview and pushes its page on Search", () => {

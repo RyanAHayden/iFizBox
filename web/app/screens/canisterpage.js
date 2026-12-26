@@ -23,7 +23,8 @@ import { getBackend } from "../backend.js";
 import { settings } from "../settings-store.js";
 import { detectMode } from "../core/settings.js";
 import { tweakSourcesOn } from "../core/sources.js";
-import { normalRepo } from "../core/canister.js";
+import { injectableWith, normalRepo } from "../core/canister.js";
+import { injectableFromFields } from "../core/tweakfields.js";
 import { sectionName } from "../core/sections.js";
 import { NAME } from "../brand.js";
 import { ADD_SOURCE_AND_ADD, VIEW_REPO, addSourceAndInstall, addSourceAndAddToApp } from "./extras.js";
@@ -38,8 +39,13 @@ export function canisterKey(repo) {
   return `cnstr-${h.toString(36)}`;
 }
 
+// The sideload app on a phone without a jailbreak, where tweaks go into apps.
+const tweaksOn = () => tweakSourcesOn(settings.deviceType(), detectMode());
+
 // The Details page's package for a Canister row: the stanza fields renderPackage reads, no .deb and no history.
-export function canisterPackage(r) {
+// B731: there (`tweaks`) a tweak that can go into an app is marked `injectable`, by the list's check, as
+// core/catalog.js marks an added source's, so Works On doesn't say "Jailbreak only".
+export function canisterPackage(r, { tweaks = tweaksOn() } = {}) {
   const key = canisterKey(r.repo);
   const sileo = r.sileoDepiction || null;
   const html = r.htmlDepiction || null;
@@ -47,6 +53,7 @@ export function canisterPackage(r) {
     description: r.description || undefined,
     tag: [r.tag, r.paid ? "cydia::commercial" : ""].filter(Boolean).join(", ") || undefined, // paid: the header says Paid architecture: r.arch || undefined, iconUrl: r.icon || undefined,
     ...(sileo ? { sileodepiction: sileo } : {}), ...(html ? { depiction: html } : {}) };
+  if (tweaks && injectableWith(injectableFromFields, r).ok) stanza.injectable = true;
   const row = { id: r.id, name: r.name, short: r.description ?? "", version: r.version ?? "", section: sectionName(r.section),
     icon: r.icon ?? null, key, author: r.author ?? "", paid: r.paid === true };
   return { stanza, key, row, others: [], installedOnly: false, preview: { canister: r } };
@@ -92,7 +99,7 @@ const canQueue = (b) => typeof b?.queue === "function";
 // The nav button's tap on a preview page. `deps` are seams for the tests. Resolves like offerTweak: "cancel" | "view" | ...
 export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = navGo, backend = getBackend(), tweaks = null,
   add = null, kind = null } = {}) {
-  const isTweaks = tweaks ?? tweakSourcesOn(settings.deviceType(), detectMode());
+  const isTweaks = tweaks ?? tweaksOn();
   const buttons = canisterActions(r, { tweaks: isTweaks, canQueue: canQueue(backend) });
   const findmore = await import("./findmore.js");
   const trust = kind ?? findmore.labelOf(r.repo).kind;
