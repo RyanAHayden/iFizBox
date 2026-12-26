@@ -1,7 +1,7 @@
 // B502a1: a free Apple ID's apps each get an App ID and profile of their own before the app queue signs them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { withOwnAppId, pinnedProfile, openFreeGroup, signInFirst, BEAT_MS, SHOW_TRIES, SIGN_IN_ASK, SIGN_IN_ROW, SIGN_IN_TITLE } from "./freeappid.js";
+import { withOwnAppId, pinnedProfile, openFreeGroup, signInFirst, BEAT_MS, SHOW_TRIES, SIGN_IN_ASK, SIGN_IN_CANCELLED,SIGN_IN_ROW, SIGN_IN_TITLE } from "./freeappid.js";
 import { freeIdPath } from "../screens/settings.js";
 import { prepareOnDevice } from "./queue.js";
 import { b64encode } from "../core/gsa.js";
@@ -154,7 +154,7 @@ test("B735: Cancel signs nothing; installs waiting together share one prompt; a 
   let signs = 0, answer;
   const sign = async () => { signs += 1; return { token: "t" }; };
   const o = { native: shell(), session: async () => null, alert: (a) => { asked.push(a.title); return new Promise((ok) => { answer = ok; }); } };
-  const both = ["com.a", "com.b"].map((id) => assert.rejects(withOwnAppId({ id }, { url: "u" }, sign, o), { message: SIGN_IN_ROW, code: "sign_in_cancelled" }));
+  const both = ["com.a", "com.b"].map((id) => assert.rejects(withOwnAppId({ id }, { url: "u" }, sign, o), { message: SIGN_IN_CANCELLED, code: "sign_in_cancelled" }));
   await new Promise((ok) => setImmediate(ok));
   answer({ index: 0 });
   await Promise.all(both);
@@ -164,12 +164,29 @@ test("B735: Cancel signs nothing; installs waiting together share one prompt; a 
   assert.deepEqual([asked.length, signs], [1, 2]);
 });
 
+test("B735: a lapsed profile asks again; another Apple ID's sign-in, or a stopped row, goes no further", async () => {
+  const alert = async () => ({ index: 1 });
+  let live = null;
+  const session = async () => live;
+  const signIn = async () => { live = { portal: portal(), teamId: "OTHER00000" }; return true; };
+  const lapsed = shell({ apps: [{ bundleId: `com.a.${TEAM}`, originalBundleId: "com.a", expires: "2020-01-01T00:00:00Z" }] });
+  assert.equal(await signInFirst(lapsed, { bundleId: "com.a", alert, session, signIn }), false);
+  const ctl = new AbortController();
+  live = null;
+  let close;
+  const waiting = signInFirst(shell(), { bundleId: "com.a", session, signal: ctl.signal, alert: () => new Promise((ok) => { close = ok; }) });
+  await new Promise((ok) => setImmediate(ok));
+  ctl.abort();
+  assert.equal(await waiting, false);
+  close({ index: 0 }); // the shared prompt is answered, so the next test starts without it
+});
+
 test("B735: the queue's row is told it isn't quiet while the sign-in is up", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   let answer, beats = 0;
   const done = signInFirst(shell(), { bundleId: "com.a", session: async () => null, waiting: () => { beats += 1; },
     alert: () => new Promise((ok) => { answer = ok; }) });
-  for (let i = 0; i < 20 && !answer; i += 1) await Promise.resolve();
+  await new Promise((ok) => setImmediate(ok));
   t.mock.timers.tick(BEAT_MS * 2);
   answer({ index: 0 });
   assert.equal(await done, false);

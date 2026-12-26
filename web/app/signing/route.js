@@ -292,7 +292,7 @@ async function ownAppId({ native, params, listed, name, bundleId, resign, self, 
   }
   return {
     params: sending,
-    asked: (e) => e?.message === free.SIGN_IN_ROW,
+    asked: (e) => e?.message === free.SIGN_IN_ROW || e?.code === "sign_in_cancelled",
     // The answer is wrapped: withOwnAppId signs again when it names another bundle ID, and an install is done once.
     install: async (send) => (await free.withOwnAppId(job, sending, async () => ({ result: await send() }), {
       native: n, alert, session: live, signIn, log: (line) => h.page?.raw?.(line),
