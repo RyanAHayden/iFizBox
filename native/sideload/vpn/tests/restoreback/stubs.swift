@@ -5,11 +5,13 @@ import Foundation
 enum UIApplication {
     static let didEnterBackgroundNotification = Notification.Name("background")
     static let willEnterForegroundNotification = Notification.Name("foreground")
+    static let didBecomeActiveNotification = Notification.Name("active")
 }
 
 /// The phone, as the harness sets it.
 enum Phone {
     static var front = true
+    static var active = true      // takes touches: false for a moment on the way back in front
     static var installing = false // an install, download or signing goes on
     static var tunnelUp = false   // ours
     static var otherVPN = true

@@ -703,7 +703,7 @@ enum LocalVPN {
     static func installEnded(cancelled: Bool = false, finished: Bool = false) {
         lock.lock(); installs = max(0, installs - 1); lock.unlock()
         RestoreBack.ended()
-        stopLater(cancelled: cancelled || (finished && !othersQueued()))
+        stopLater(atOnce: cancelled || (finished && !othersQueued()), cancelled: cancelled)
     }
 
     /// Another install waits (a pause) or another app's job goes on. The ending install's own job still counts until it
@@ -713,13 +713,13 @@ enum LocalVPN {
         return n > 0 || SignJob.goingCount > 1
     }
 
-    private static func stopLater(cancelled: Bool = false) {
+    private static func stopLater(atOnce: Bool = false, cancelled: Bool = false) {
         lock.lock(); let gen = stopGen, idle = holds == 0 && installs == 0; lock.unlock()
         guard idle else { return }
         // B423: under a background task, so an app that iOS suspends meanwhile still takes it down
         let task = BackgroundHold("\(name) off") { stopNow() } // cut short: now, off the main thread
         if cancelled { log("Install cancelled: VPN off") }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + RestoreDue.offAfter(linger: linger, cancelled: cancelled)) {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + RestoreDue.offAfter(linger: linger, cancelled: atOnce)) {
             stopNow(gen: gen)
             task.end()
         }

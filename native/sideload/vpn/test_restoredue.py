@@ -68,17 +68,26 @@ class Due(unittest.TestCase):
         idev = read("sideload", "idevice", "IDevice.swift", base=NATIVE)
         self.assertIn("defer { LocalVPN.installEnded(cancelled: cancelled() && !run.installSent, finished: succeeded) }", idev)
         # B494: the last install's end is no linger either, and the last job's end wakes the look
-        self.assertIn("stopLater(cancelled: cancelled || (finished && !othersQueued()))", read("App", "LocalVPN.swift"))
+        self.assertIn("stopLater(atOnce: cancelled || (finished && !othersQueued()), cancelled: cancelled)", read("App", "LocalVPN.swift"))
         self.assertIn("SignJob.onIdle = { RestoreBack.ended(); RestoreBack.look() }", read("App", "LocalVPN.swift"))
         self.assertIn("reconnecting: firstDrop != nil) && !cancelled() {", idev)
         self.assertEqual(idev.count("try run.checkCancelled()"), 3)  # each copy loop, and before installd is asked
         self.assertLess(idev.index("try run.checkCancelled() // B490"), idev.index("run.installSent = true"))
         vpn = read("App", "LocalVPN.swift")
-        self.assertIn("RestoreDue.offAfter(linger: linger, cancelled: cancelled)", vpn[vpn.index("private static func stopLater("):])
+        self.assertIn("RestoreDue.offAfter(linger: linger, cancelled: atOnce)", vpn[vpn.index("private static func stopLater("):])
         look = self.part("static func look()")
         self.assertOrder(look, ["RestoreDue.wakes", "wake.signal()", "guard !already"])
         self.assertEqual(self.src.count("turnLater(step)"), 2)  # later and ask
         self.assertIn("wake.wait(timeout: .now() + again)", self.part("private static func turnLater("))
+
+    def test_log_says_cancelled_only_after_a_cancel(self):
+        """B737: a finished install that ends its queue takes ours down at once too, but nothing was cancelled."""
+        vpn = read("App", "LocalVPN.swift")
+        ended = vpn[vpn.index("static func installEnded("):vpn.index("private static func othersQueued()")]
+        self.assertIn("stopLater(atOnce: cancelled || (finished && !othersQueued()), cancelled: cancelled)", ended)
+        later = vpn[vpn.index("private static func stopLater("):vpn.index("private static func stopNow(")]
+        self.assertIn('if cancelled { log("Install cancelled: VPN off") }', later)
+        self.assertIn("cancelled: Bool = false", later.split("\n")[0])
 
     def test_remembered(self):
         src = read("App", "RestoreShortcutBridge.swift")
