@@ -126,6 +126,16 @@ keychain, put it on the search list (`security list-keychains -d user -s tmp.key
   on iOS 27 opens Siri setup instead of locking.
 - **Other phones on the same USB are fine**: every `ios` call names this phone's UDID (`IFIZBOX_15_UDID`).
 - **Developer Mode** must stay on, and the phone must be trusted by this desktop (usbmuxd pairing record).
+- **The normal state is iFizBox holding the rig's paid certificate.** A free Apple ID whose sign-in has expired is a
+  broken state: nothing new can be installed with it. Before `ui-15.sh unlock`, `signing.status` must show the paid identity:
+  `identity.profile.free` is false (`identity` null fails too). A test that needs the free Apple ID puts the paid
+  identity back at the end, also when the phone was on the free one to begin with (don't restore "as found").
+  To put it back, make a .p12 from the rig's `sign/key.pem` and `sign/cert.pem` with `openssl pkcs12 -export -legacy`
+  (in a private scratch file, deleted afterwards). Then over Web Inspector (`pymobiledevice3 webinspector cdp`) call
+  `ifizboxNative.call("signing.import", {p12, profile, password})`, with `p12` and `sign/app.mobileprovision` as
+  base64 and the .p12's password. Then check `signing.status` again.
+- **Removing iFizBox keeps the certificate** in the Keychain (a reinstall signed by the same team gets it back) but
+  wipes the app's settings and the Free Apple ID record, so the free sign-in is gone.
 - **Notification icons are cached until a restart.** After installing a build or switching the app icon, iOS keeps
   drawing the old icon on notifications (old and new ones) until the phone restarts: `ui-15.sh ME reboot` (about a
   minute; it brings WDA back and unlocks) before judging a notification's icon. The first push right after a
