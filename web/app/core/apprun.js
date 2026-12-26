@@ -110,6 +110,7 @@ export const APP_STALL = 180_000;
 
 // B152: the signer's own phases under "signing" (native/sign/IPASigner.swift: "reading" hashes the IPA 0..1, then
 // "signing" signs its bundles 0..1): each fills its part of the row's Signing, so the bar doesn't empty in between
+const SIGN_IN_WAIT = "Waiting for sign-in"; // B739: phase "signIn", under state "downloading"
 export const SIGN_STEPS = { reading: [0, 0.5], signing: [0.5, 1] };
 
 // F424: a This iPhone install that copied its IPA and then hears nothing from installd for this long says to close the
@@ -290,7 +291,8 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
     if (first && helperRow(r)) { // B71a: the jailbreak app's helper: one step per app, no signing, no iOS prompt
       if (phase === "installing" && !info?.word) log(r, "step", `${r.mode === "remove" ? "Removing" : "Installing"} ${label(r)}`);
     } else if (first) {
-      if (phase === "downloading") log(r, "step", `Downloading ${label(r)}${r.size ? ` ${sizeText(r.size)}` : ""}`);
+      if (phase === "signIn") log(r, "step", `${SIGN_IN_WAIT} to install ${label(r)}`); // B739
+      else if (phase === "downloading") log(r, "step", `Downloading ${label(r)}${r.size ? ` ${sizeText(r.size)}` : ""}`);
       else if (phase === "signing") log(r, "step", `Signing ${label(r)}`);
       else if (phase === "asking") log(r, "step", `Asked iOS to install ${label(r)}`);
       else if (phase === "connecting") log(r, "step", `Connecting to this iPhone for ${label(r)}`); // R91: no bytes yet
@@ -325,7 +327,7 @@ export function createAppRun({ rows, sign, install, discard = () => {}, reprompt
     const dl = phase === "downloading" && info ? { bytes: Number(info.bytes) || 0, total: Number(info.total) || 0, rate: Number(info.rate) || 0 } : {};
     set(r, { phase, state, here, fraction: frac, ...dl, ...word });
     installdHeard(r, f); // F424
-    if (SIGNING.has(phase)) arm(r, f);
+    if (SIGNING.has(phase) || phase === "signIn") arm(r, f);
     // F359: the shell signs one app at a time, so a downloaded app waits for the signer with no progress of its own:
     // while another row's signing moves, the downloaded rows' stall clocks start again (a stuck signer still fails)
     if (phase === "signing") for (const o of rows) {
@@ -733,6 +735,7 @@ export function rowStatus(row, opts = {}) {
   switch (row.state) {
     case "waiting": return "Waiting";
     case "downloading": {
+      if (row.phase === "signIn") return SIGN_IN_WAIT; // B739
       // B262: the shell's own total (and bytes, when it knows no total) before the queue's listed size; its MB/s after
       const total = row.total > 0 ? row.total : row.size;
       const speed = row.rate > 0 ? `, ${rateText(row.rate)}` : "";
@@ -822,8 +825,14 @@ export function runStatus(rows) {
   if (ios?.state === "asking") return promptUp(ios) ? `Tap Install for ${label(ios)} (${pos(ios)})`
     : beforePrompt(ios) === HANDOFF ? `Handing ${label(ios)} to iOS (${pos(ios)})` : `${beforePrompt(ios)} ${label(ios)} (${pos(ios)})`; // R91, B424
   if (ios) return `Installing ${label(ios)} (${pos(ios)})`;
-  const s = rows.filter((r) => SIGNING.has(r.state));
+  let s = rows.filter((r) => SIGNING.has(r.state));
   if (s.length && s.every(helperRow)) return "Preparing";
+  // B739: rows behind the sign-in download nothing; the others' work is named first
+  const held = s.filter((r) => r.phase === "signIn");
+  if (held.length && held.length === s.length) {
+    return held.length === 1 ? `${SIGN_IN_WAIT} to install ${label(held[0])} (${pos(held[0])})` : `${SIGN_IN_WAIT} to install ${held.length} apps`;
+  }
+  s = s.filter((r) => r.phase !== "signIn");
   if (s.length === 1) return `${s[0].state === "signing" ? "Signing" : "Downloading"} ${label(s[0])} (${pos(s[0])})`;
   if (s.length) return `Signing ${s.length} apps`;
   return "Preparing";

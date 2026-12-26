@@ -163,7 +163,8 @@ export async function signInFirst(native, { bundleId = null, original = null, al
   if (!alert || !native?.call) return true;
   const held = await pinnedProfile(native);
   if (!held || !(await needsAppId(native, held, known(bundleId), known(original))) || await signedIn(session, held.team)) return true;
-  const beat = setInterval(waiting, BEAT_MS);
+  waiting(true); // B739: the run page says so from the start
+  const beat = setInterval(() => waiting(true), BEAT_MS);
   // a stopped row leaves the wait; the others still have the prompt
   const stopped = new Promise((ok) => {
     if (signal?.aborted) ok(false);
@@ -174,7 +175,9 @@ export async function signInFirst(native, { bundleId = null, original = null, al
   } finally { clearInterval(beat); }
   // signed in with another Apple ID whose certificate wasn't kept: the profile isn't that team's
   const now = await pinnedProfile(native);
-  return !now || (await session())?.teamId === now.team;
+  const ok = !now || (await session())?.teamId === now.team;
+  if (ok) waiting(false); // B739: signed in, the install goes on
+  return ok;
 }
 
 export async function withOwnAppId(job, params, sign, { native, discard = () => {}, log = () => {}, alert = null,
