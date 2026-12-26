@@ -673,10 +673,11 @@ export function certificateWarnings(identity, now = new Date()) {
   const ends = identity?.signatureExpires ? new Date(identity.signatureExpires) : null;
   if (ends && !Number.isNaN(ends.getTime())) {
     const left = ends.getTime() - now.getTime();
-    if (left <= 0) out.push(`Signatures made now are already expired (${isoDay(ends)}): renew the certificate or profile.`);
+    const until = ends.toLocaleDateString(); // B733: written as the Signatures Until row writes it
+    if (left <= 0) out.push(`Signatures made now are already expired (${until}): renew the certificate or profile.`);
     else if (left < 7 * DAY) {
       const days = Math.floor(left / DAY);
-      out.push(`Signatures end ${days < 1 ? "within a day" : `in ${plural(days, "day")}`} (${isoDay(ends)}), when the certificate or profile does. Renew it soon.`);
+      out.push(`Signatures end ${days < 1 ? "within a day" : `in ${plural(days, "day")}`} (${until}), when the certificate or profile does. Renew it soon.`);
     }
   }
   return out;

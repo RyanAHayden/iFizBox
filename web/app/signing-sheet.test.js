@@ -192,7 +192,8 @@ test("certificateWarnings: revoked, and signatures ending within 7 days", () => 
   const rev = certificateWarnings({ revocation: { status: "revoked", revokedAt: "2026-11-10T08:00:00Z" } }, now);
   assert.equal(rev.length, 1);
   assert.match(rev[0], /revoked.*2026-11-10/);
-  assert.match(certificateWarnings({ signatureExpires: "2026-11-20T12:00:00Z" }, now)[0], /in 3 days \(2026-11-20\)/);
+  const soon = certificateWarnings({ signatureExpires: "2026-11-20T12:00:00Z" }, now)[0];
+  assert.ok(soon.includes(`in 3 days (${new Date("2026-11-20T12:00:00Z").toLocaleDateString()})`), soon);
   assert.match(certificateWarnings({ signatureExpires: "2026-11-17T20:00:00Z" }, now)[0], /within a day/);
   assert.match(certificateWarnings({ signatureExpires: "2026-11-01T00:00:00Z" }, now)[0], /already expired/);
   assert.deepEqual(certificateWarnings({ signatureExpires: "2026-11-24T12:00:01Z" }, now), []);

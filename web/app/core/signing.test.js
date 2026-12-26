@@ -6,6 +6,7 @@ import {
   parseProfile, parseCert, parsePlist, checkP12Password, summary, profileCert, profileKind, normalizeServer,
   bmpPassword, toBase64, APP_SERVER, LEGACY_SERVER, deviceError,
 } from "./signing.js";
+import { statusLayout, SIGNATURES_UNTIL } from "../screens/signed-apps.js";
 
 // Throwaway certificates with fixed dates, written by the old web/signer/make_fixtures.py (gone with the server, 9905b05).
 const fx = (name) => new Uint8Array(readFileSync(new URL(`./fixtures/signing/${name}`, import.meta.url)));
@@ -192,6 +193,23 @@ test("B312: iOS already installing the same app for another app: the row's words
   assert.equal(stalled.message, "iOS didn't install uMod: nothing moved for a minute. Try again.");
   // no name: still a sentence, never the bundle ID's raw native text
   assert.equal(deviceError({ code: "install_busy", message: "x" }).message, busyStuckText("the app"));
+});
+
+test("B733: the expiry warning names the same local day as the Signatures Until row", () => {
+  const tz = process.env.TZ;
+  process.env.TZ = "America/New_York"; // 03:00 UTC on 2 Jan is still 1 Jan here
+  try {
+    const identity = { signatureExpires: "2027-01-02T03:00:00Z" };
+    for (const now of ["2026-12-30T12:00:00Z", "2027-01-02T02:00:00Z", "2027-01-03T12:00:00Z"]) { // days left, within a day, expired
+      const { rows, footer } = statusLayout(identity, new Date(now));
+      const until = rows.find((r) => r.label === SIGNATURES_UNTIL).detail;
+      assert.equal(until, new Date(2027, 0, 1).toLocaleDateString());
+      assert.ok(footer.includes(`(${until})`), `${footer} should name ${until}`);
+    }
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
 });
 
 test("B444: an error that begins with the app's name keeps the name's case", () => {
