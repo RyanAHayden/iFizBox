@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
+import awakerun  # noqa: E402  (600 s limits that a paused run doesn't use up: see native/awakerun.py)
 import disktmp  # noqa: E402  (scratch dirs off the shared /tmp tmpfs: see native/disktmp.py)
 
 
@@ -362,10 +363,10 @@ class OnDeviceSigner(unittest.TestCase):
             env["LD_LIBRARY_PATH"] = shim + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
         sign = os.path.join(HERE, "sign")
         sources = sorted(os.path.join(sign, f) for f in os.listdir(sign) if f.endswith(".swift"))
-        r = subprocess.run([SWIFTC, "-O", "-module-cache-path", os.path.join(cls.tmp, "modules"),
-                            "-import-objc-header", os.path.join(sign, "zlib-shim.h"), *sources,
-                            os.path.join(sign, "tests", "main.swift"), "-lz", "-o", cls.binary],
-                           capture_output=True, text=True, env=env, timeout=600)
+        r = awakerun.run([SWIFTC, "-O", "-module-cache-path", os.path.join(cls.tmp, "modules"),
+                          "-import-objc-header", os.path.join(sign, "zlib-shim.h"), *sources,
+                          os.path.join(sign, "tests", "main.swift"), "-lz", "-o", cls.binary],
+                         600, text=True, env=env)
         cls.build_error = None if r.returncode == 0 else (r.stdout + r.stderr)[-4000:]
 
     @classmethod
@@ -378,7 +379,7 @@ class OnDeviceSigner(unittest.TestCase):
         real = os.path.join(HERE, "build", "iFizBox.ipa")  # the sideload build, where tools/check.sh made one
         if os.path.exists(real):
             env["IFIZBOX_REAL_IPA"] = real
-        r = subprocess.run([self.binary, self.fx, self.work], capture_output=True, text=True, timeout=600, env=env)
+        r = awakerun.run([self.binary, self.fx, self.work], 600, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("all passed", r.stdout)
         # Then Python reads what Swift signed.
@@ -450,7 +451,7 @@ class OnDeviceSigner(unittest.TestCase):
         self.assertIsNone(self.build_error, self.build_error)
         if not os.path.exists(path):  # test_swift signs it, and runs after this one, by name
             env = disktmp.swift_env(dict(os.environ), self.tmp)
-            subprocess.run([self.binary, self.fx, self.work], check=True, capture_output=True, timeout=600, env=env)
+            awakerun.run([self.binary, self.fx, self.work], 600, check=True, env=env)
         files = phone_files(path)
         app = "Payload/Odd.app/"
         for bundle in (app, app + "Frameworks/Kit.framework/"):
