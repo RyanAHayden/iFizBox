@@ -61,10 +61,13 @@ enum RestoreBack {
     private static func returned() {
         lock.lock(); let since = endedAt.map { Date().timeIntervalSince($0) }; lock.unlock()
         guard owed, held, RestoreDue.returnClears(busy: LocalVPN.busy(), since: since, never: never) else { return }
-        setLeft(false)
+        lock.lock(); left = false; returns += 1; lock.unlock()
         tell(false)
         log("back during the queue or soon after it: brought back unasked")
     }
+    private static var returns = 0 // guarded by lock: returns that cleared left
+    /// Left, unless a return cleared it since `seen`: a look that read the app away may end after the person is back.
+    private static func setLeft(unlessBackSince seen: Int) { lock.lock(); if returns == seen { left = true }; lock.unlock() }
     private static var wentAt: Date? // on the main thread
     /// The person left; a Cellular Installs run still going on went to Shortcuts by itself.
     private static func away() -> Bool { !CellularShortcut.running }
@@ -116,6 +119,7 @@ enum RestoreBack {
 
     private static func turn() {
         if isClosing { return done() }
+        lock.lock(); let seen = returns; lock.unlock() // before now() reads where the app is
         let n = now()
         let step = owed && LocalVPN.restore ? RestoreDue.step(n) : .drop
         switch step {
@@ -129,7 +133,7 @@ enum RestoreBack {
             done()
             if !owed { tell(false) } else { DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + again) { look() } }
         case .onReturn:
-            if away() { setLeft(true) }
+            if away() { setLeft(unlessBackSince: seen) }
             say("the app was left: asks at its return")
             done()
             if IDevice.AppFront.now { look() } // it came back while this looked

@@ -14,6 +14,7 @@ enum Phone {
     static var tunnelUp = false   // ours
     static var otherVPN = true
     static var runs = 0           // back runs
+    static var midLook: (() -> Void)? // once, while a look reads the phone, after it read where the app is
 }
 
 enum LocalVPN {
@@ -24,7 +25,10 @@ enum LocalVPN {
     static var restore: Bool { true }
     static func log(_ s: String) {}
     static func otherVPNUp() -> Bool { Phone.otherVPN }
-    static func waiting() -> Bool { Phone.installing }
+    static func waiting() -> Bool {
+        if let f = Phone.midLook { Phone.midLook = nil; f() }
+        return Phone.installing
+    }
     static func busy() -> Bool { Phone.installing }
     static func state() -> (down: Bool, replaced: Bool)? { (!Phone.tunnelUp && !Phone.installing, false) }
     static func withNoStart<T>(_ f: () -> T) -> T { f() }

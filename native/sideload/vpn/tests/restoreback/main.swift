@@ -32,6 +32,14 @@ case "after10min": leave(); queueEnds(600); comeBack()
 case "leftTwice": leave(); comeBack(); queueEnds(600); leave(); comeBack() // the second return is long after the end
 case "tunnelLeftUp": Phone.installing = false; Phone.tunnelUp = true; leave(); comeBack(); Phone.tunnelUp = false
 case "relaunch": break // opened after a kill: no return is posted
+case "backMidLook": // a look that began away must not mark it left again after the return
+    let looked = DispatchSemaphore(value: 0)
+    leave()
+    Phone.midLook = { comeBack(); looked.signal() }
+    RestoreBack.look()
+    looked.wait()
+    Thread.sleep(forTimeInterval: 0.3) // that look's step
+    queueEnds(0)
 default: exit(2)
 }
 

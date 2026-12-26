@@ -59,6 +59,9 @@ class Returns(unittest.TestCase):
     def test_back_mid_install(self):
         self.check("midInstall", "back")
 
+    def test_back_while_a_look_reads(self):
+        self.check("backMidLook", "back")
+
     def test_back_a_minute_after(self):
         self.check("after1min", "back")
 
