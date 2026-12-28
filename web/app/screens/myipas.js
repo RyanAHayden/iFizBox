@@ -699,7 +699,7 @@ export async function signMany(picked, { isSite = site(), install = installFromL
     if (isSite) r = await siteInstall(e, { onInstalled });
     else {
       const hud = hudFor ? hudFor(name, i + 1, n) : await bulkHudFor(name, i + 1, n);
-      r = await install({ file: e.file, name, signed: Boolean(e.signed), onInstalled }, { hud });
+      r = await install({ file: e.file, name, bundleId: e.bundleId, signed: Boolean(e.signed), onInstalled }, { hud });
     }
     out.push(r);
     if (isSite ? r === false : r !== "installed") break;
@@ -1389,7 +1389,7 @@ async function install(file, row = null, { copy = false } = {}) {
     return;
   }
   const name = entry?.options?.name || entry?.name || file.replace(/\.ipa$/i, "");
-  await installFromLibrary({ file, name, signed: Boolean(entry?.signed), onInstalled: (r) => {
+  await installFromLibrary({ file, name, bundleId: entry?.bundleId, signed: Boolean(entry?.signed), onInstalled: (r) => {
     if (r?.bundleId) record(r.bundleId, r.name || name, r.version || entry?.version || "", entry?.options?.icon || entry?.icon);
   } });
   refresh();
