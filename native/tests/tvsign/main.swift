@@ -82,6 +82,15 @@ check(TVSign.held(kept: [], imported: other, udid: udid, certificate: cert, bund
 check(TVSign.held(kept: [tv], imported: other, udid: udid, certificate: cert, bundleID: "com.me.fixture")?.data == tv.data, "the app's own before it")
 check(TVSign.held(kept: [], imported: phone, udid: udid, certificate: cert, bundleID: "com.me.fixture") == nil, "the iPhone's profile isn't")
 
+// B775: asked before the download
+var asked = 0
+let wrong = { () throws -> Void in asked += 1; throw SignError("cert_not_in_account", "another team's key") }
+check(TVSign.readiness(held: true, hasKey: true, checkKey: wrong) == "ok" && asked == 0, "a held profile: Apple isn't asked")
+check(TVSign.readiness(held: false, hasKey: false, checkKey: wrong) == "no_key" && asked == 0, "no profile, no key")
+check(TVSign.readiness(held: false, hasKey: true, checkKey: wrong) == "wrong_team", "the key's account lacks the certificate")
+check(TVSign.readiness(held: false, hasKey: true, checkKey: {}) == "ok", "the key's account has it")
+check(TVSign.readiness(held: false, hasKey: true, checkKey: { throw SignError("asc", "offline") }) == "ok", "left for signing to say")
+
 let dir = work.appendingPathComponent("kept")
 check(TVSign.kept(in: dir).isEmpty, "none kept")
 try TVSign.keep(tv, in: dir)

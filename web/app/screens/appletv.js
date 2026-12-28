@@ -13,7 +13,7 @@ import { loadStyle } from "../nav/motion.js";
 import { catalog } from "../catalog.js";
 import { nativeBridge } from "../native.js";
 import { libraryCall } from "../signing/library.js";
-import { appleTv, tvCode, tvFreeSign } from "../core/appletv.js";
+import { appleTv, tvCode, tvFreeSign, tvProfileAlert } from "../core/appletv.js";
 import { freeProfile, phaseLabel, resignWindow, RESIGN_WINDOW } from "../core/signing.js";
 import { settings } from "../settings-store.js";
 import { compareVersions } from "../core/apt.js";
@@ -128,6 +128,7 @@ const defaultDeps = (native = nativeBridge()) => ({
   storage: globalThis.localStorage,
   alert: showAlert,
   go,
+  openAccount: async () => (await import("./devaccount.js")).showAccount(go),
 });
 
 // F612d: an app signed under the App Store YouTube's own ID (not a free Apple ID's, which adds the team's).
@@ -145,7 +146,7 @@ async function downloadOf(app, deps) {
 /**
  * Downloads (unless the IPA is still in My IPAs), signs and installs one app on a TV, and remembers it.
  * `app`: {name, bundleId, version, row?, url?, file?}; `step(text)` says what it is doing. null when the user
- * closed the free Apple ID's sign-in.
+ * closed the free Apple ID's sign-in, or (B775) when no profile can be had, which is said before the download.
  */
 export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
   const status = await deps.native.call("signing.status", {});
@@ -158,6 +159,15 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
       step(null); // the sign-in is a page of its own
       if (await deps.signIn()) session = await deps.session();
       if (!session) return null;
+    }
+  } else {
+    // B775: an app too old to answer leaves it to sign()
+    const ask = tvProfileAlert(await deps.tvs.profile?.(tv.id, app.bundleId).then((r) => r?.state, () => null), tv.name);
+    if (ask) {
+      if (deps.quiet) throw new Error(ask.message); // nobody to ask: this app fails, the next is still tried
+      step(null);
+      if ((await deps.alert(ask)).index === 0) await deps.openAccount();
+      return null;
     }
   }
   let file = app.file;
@@ -279,7 +289,7 @@ async function resignAll(deps, days, now) {
 }
 
 // Never a sign-in page or a question: nobody asked for this.
-const quietDeps = () => ({ ...defaultDeps(), signIn: async () => false, alert: async () => ({ index: 1 }) });
+const quietDeps = () => ({ ...defaultDeps(), quiet: true, signIn: async () => false, alert: async () => ({ index: 1 }) });
 
 /** Signs and installs again what is about to expire on each TV in reach. One at a time. -> how many. */
 export function autoResign(deps = quietDeps(), { days = resignWindow((k) => settings.get(k)) || RESIGN_WINDOW, now = Date.now() } = {}) {

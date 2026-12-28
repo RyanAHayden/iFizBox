@@ -23,6 +23,7 @@ import { storedUdid, startUdid, watchUdid } from "./signing.js";
 import { ascGuideHref, ASC_GUIDE_LINK } from "./guides.js";
 import { nativeBridge } from "../native.js";
 import { KEYS } from "../core/storagekeys.js";
+import { format, settingsRoute } from "../router.js";
 
 const KEY = KEYS.asc;
 const CACHE = KEYS.ascProfiles;
@@ -428,8 +429,29 @@ export function accountFooter({ key = false, app = true } = {}) {
     + (app ? "The key stays in this iPhone's Keychain." : "The key stays in this browser.");
 }
 
+/**
+ * B775: opens Installation & Signing at Apple Developer Account, which is on its Certificate page. The group and those
+ * above it fill in after the page is up, so it is put at the top again until they have, or the user touches the page.
+ */
+export async function showAccount(go, { doc = document, wait = (ms) => new Promise((r) => setTimeout(r, ms)), tries = 20 } = {}) {
+  go(format(settingsRoute(["signing", "certificate"])));
+  let touched = false;
+  const stop = () => { touched = true; };
+  for (const type of ["pointerdown", "wheel"]) doc.addEventListener(type, stop, { once: true, capture: true });
+  for (let i = 0; i < tries && !touched; i++) {
+    await wait(100);
+    const box = [...doc.querySelectorAll(".asc-account")].at(-1);
+    const scroller = box?.closest(".signing-page")?.parentElement;
+    if (!scroller || touched) continue;
+    const padding = parseFloat(doc.defaultView?.getComputedStyle(scroller).paddingTop) || 0;
+    scroller.scrollTop += box.getBoundingClientRect().top - scroller.getBoundingClientRect().top - padding;
+  }
+  for (const type of ["pointerdown", "wheel"]) doc.removeEventListener(type, stop, { capture: true });
+}
+
 export function accountGroup({ native, redraw = () => {} } = {}) {
   const box = document.createElement("div");
+  box.className = "asc-account";
   const input = document.createElement("input");
   input.type = "file";
   input.accept = ".p8,.txt,.zip";

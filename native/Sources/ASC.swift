@@ -237,7 +237,7 @@ enum ASC {
         return p
     }
 
-    private static func certificateID(_ serial: String, _ k: Key) throws -> String {
+    static func certificateID(_ serial: String, _ k: Key) throws -> String {
         let cert = list(try request("GET", "/v1/certificates" + q(["limit": "200"]), key: k)).first {
             (attr($0, "serialNumber") ?? "").uppercased().drop { $0 == "0" } == serial.drop { $0 == "0" }
         }
@@ -254,10 +254,12 @@ enum ASC {
     // ---- F612a: the tvOS Ad Hoc profile for an app on a paired Apple TV (sign/TVSign.swift), or nil without a key.
     // The App ID is the iPhone's for the same app; the profile and its cache entry (auto/tv/) are its own.
 
-    static func tvProfile(for bundleID: String, base: Profile, certDER: Data, udid: String, tvName: String,
+    // B775: with no imported profile (a certificate alone) the team is the certificate's.
+    static func tvProfile(for bundleID: String, base: Profile?, certDER: Data, udid: String, tvName: String,
                           log: (String) -> Void) throws -> Profile? {
         guard let k = key() else { return nil }
-        let identifier = appID(for: bundleID, prefix: prefix(profileAppID: base.appID, team: base.team))
+        guard let team = base?.team ?? (try? Certificate(der: certDER))?.team else { return nil }
+        let identifier = appID(for: bundleID, prefix: prefix(profileAppID: base?.appID ?? "*", team: team))
         let entryName = "tv/\(identifier)"
         guard let serial = serialHex(certDER) else { throw SignError("no_cert", "The certificate can't be read.") }
         var entry = cached(entryName)
@@ -267,7 +269,7 @@ enum ASC {
             if let b = bundleIdId { caps = try capabilities(of: b, k) }
         } catch let f as Failure where f.status == 404 { bundleIdId = nil; entry = nil }
         if bundleIdId == nil {
-            bundleIdId = try ensureAppID(identifier, team: base.team, k, log: log)
+            bundleIdId = try ensureAppID(identifier, team: team, k, log: log)
             caps = try capabilities(of: bundleIdId!, k)
         }
         guard let bid = bundleIdId else { return nil }
