@@ -61,14 +61,17 @@ function threads(pid = process.pid, all = new Map()) {
 }
 
 // A hang guard that the machine's load doesn't run down (the run's processes are SCHED_IDLE, so a healthy Chromium can
-// wait minutes for a CPU). Call it every 250 ms or so; true once `limit` ms have counted. The time since the last call
-// counts when this one is on time (within `late` ms) and no thread is waiting for a CPU or the disk: then what hasn't
-// happened yet isn't the machine's doing. Otherwise only the CPU time the threads got counts (`late` at most), so a
-// page that spins still runs out. A hung page on a machine that stays busy is left to the test's own timeout.
-function hangGuard(limit, sample, { late = 500, now = () => performance.now() } = {}) {
+// wait minutes for a CPU). Call it every 250 ms or so; true once `limit` ms have counted. It looks once a second (a
+// look is not free on a starved run). The time since the last look counts when this one is on time (within `late` ms)
+// and no thread is waiting for a CPU or the disk: then what hasn't happened yet isn't the machine's doing. Otherwise
+// only the CPU time the threads got counts (`late` at most), so a page that spins still runs out. A hung page on a
+// machine that stays busy is left to the test's own timeout.
+function hangGuard(limit, sample, { every = 1000, late = 1500, now = () => performance.now() } = {}) {
   let used = 0, last = now(), before = sample();
   return () => {
-    const t = now(), after = sample(), passed = t - last;
+    const t = now(), passed = t - last;
+    if (passed < every) return used >= limit;
+    const after = sample();
     let cpu = 0, waiting = false;
     for (const [tid, th] of after) { cpu += Math.max(0, th.cpu - (before.get(tid)?.cpu ?? 0)); waiting ||= th.waiting; }
     used += waiting || passed > late ? Math.min(cpu, late) : passed;
@@ -149,7 +152,7 @@ async function boot(port, mode) {
 
 test("the hang guard counts idle time and CPU time, not time spent waiting for a CPU", () => {
   let t = 0, cpu = 0, waiting = false;
-  const guard = hangGuard(1000, () => new Map([["1", { cpu, waiting }]]), { now: () => t });
+  const guard = hangGuard(1000, () => new Map([["1", { cpu, waiting }]]), { every: 100, late: 500, now: () => t });
   const tick = (ms, used, wait) => { t += ms; cpu += used; waiting = wait; return guard(); };
   for (let i = 0; i < 1000; i++) assert.equal(tick(250, 0, true), false, "waiting for a CPU: nothing counts");
   for (let i = 0; i < 1000; i++) assert.equal(tick(60_000, 0, false), false, "a late call: the machine was busy");
