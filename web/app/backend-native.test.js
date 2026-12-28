@@ -9,6 +9,8 @@ import vm from "node:vm";
 import { createNativeBackend } from "./backend-native.js";
 import { BackendError } from "./backend-http.js";
 import { createCatalog, ALL } from "./core/catalog.js";
+import { refreshSource } from "./core/sources.js";
+import { reset as resetLog, text as logText } from "./core/applog.js";
 import { repoLayout } from "./core/apt.js";
 import { createSettings } from "./core/settings.js";
 import { createFakeNative, makeFixture } from "../../native/fake/fake-native.mjs";
@@ -41,6 +43,27 @@ test("before apt-get update there are no lists: packages() falls back to the net
   const r = await backend.packages("https://havoc.app/");
   assert.deepEqual(r, { text: "Package: x\nVersion: 1\n", source: "https://havoc.app/Packages", cached: false });
   await assert.rejects(backend.packages("https://none.test/"), (e) => e instanceof BackendError && e.code === "not_found");
+});
+
+// B749: a network's block page, HTTP 200, in place of every file of a source (BigBoss over plain http).
+test("B749: a refresh that gets a web page as every index says the source sent something else, and logs it", async () => {
+  const page = "\r\n\r\n<!DOCTYPE html><html><title>Blocked</title></html>";
+  const native = { async call(method, params) {
+    if (method === "apt.list") return null;
+    if (method === "app.info") return {};
+    // The shell takes no web page for an index (Apt.packages), so it has none.
+    if (method === "net.packages") throw Object.assign(new Error(`no Packages index in ${params.dir}`), { code: "not_found" });
+    if (method === "net.fetch") return { status: 200, headers: { "content-type": "text/html" }, body: btoa(page) };
+    throw new Error(`unexpected ${method}`);
+  } };
+  const backend = createNativeBackend({ native, sourceOptions: { mode: "sideload", altDefaults: [], injectDefaults: [] } });
+  const source = { uri: "http://apt.thebigboss.org/repofiles/cydia/", dist: "stable", components: ["main"] };
+  resetLog();
+  const out = await refreshSource(backend, source);
+  assert.match(out.error, /source sent something else/);
+  assert.match(out.error, /network .*may be blocking it/);
+  assert.doesNotMatch(out.error, /no Packages index/);
+  assert.match(logText(), /binary-iphoneos-arm64\/Packages\.zst: not a Packages index, \d+ bytes, content type text\/html, starts "\\r\\n\\r\\n<!DOCTYPE html>/);
 });
 
 test("refreshSources runs apt-get update through the helper, then counts from apt's lists", async (t) => {
