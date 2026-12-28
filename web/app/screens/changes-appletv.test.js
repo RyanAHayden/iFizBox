@@ -44,9 +44,9 @@ test("Changes lists the TVs' groups ahead of the iPhone's, searched, and not aga
 const app = (bundleID, expires, extra = {}) => [bundleID, { name: bundleID, originalBundleId: bundleID, version: "1", expires,
   file: `${bundleID}.ipa`, ...extra }];
 
-test("due: on the TV, expired or inside the window, and not already tried", () => {
+test("due: on the TV, expired or inside the window, and not tried in the last day", () => {
   const installs = Object.fromEntries([app("soon", SOON), app("gone", "2026-12-01T00:00:00Z"), app("later", LATER),
-    app("deleted", SOON), app("tried", SOON, { tried: SOON }), app("undated", null)]);
+    app("deleted", SOON), app("tried", SOON, { triedAt: NOW - 3600000 }), app("undated", null)]);
   const apps = ["soon", "gone", "later", "tried", "undated"].map((bundleID) => ({ bundleID }));
   assert.deepEqual(dueToResign(apps, installs, 2, NOW).map(([b]) => b), ["soon", "gone"]);
 });
@@ -108,6 +108,22 @@ test("a signature that stays inside the window isn't made over and over", async 
   assert.equal(await autoResign(deps, opts), 1);
   assert.equal(await autoResign(deps, opts), 0);
   assert.equal(calls.filter((c) => c === "install").length, 1);
+});
+
+test("B779: a signature no longer than the reminder window is made again a day later", async () => {
+  const day = 86400000;
+  const week = new Date(NOW + 7 * day).toISOString(); // a free Apple ID's signature, the reminder at 7 days
+  const { deps, calls } = setup({ installs: [app("one", week)], expires: week });
+  const at = (now) => autoResign(deps, { days: 7, now });
+  assert.equal(await at(NOW), 1);
+  assert.equal(await at(NOW + day / 2), 0);
+  assert.equal(await at(NOW + day), 1);
+  assert.equal(calls.filter((c) => c === "install").length, 2);
+});
+
+test("B779: an app an earlier version marked as tried for good is re-signed again", async () => {
+  const { deps } = setup({ installs: [app("one", SOON, { tried: SOON })] });
+  assert.equal(await autoResign(deps, opts), 1);
 });
 
 test("with the IPA gone, only the same version is downloaded: never an update by itself", async () => {

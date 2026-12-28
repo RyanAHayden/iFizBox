@@ -233,11 +233,14 @@ const changed = () => globalThis.dispatchEvent?.(new Event(CHANGED));
 
 const DAY = 86400000;
 
-/** The records to sign again now: still on the TV, expired or expiring within `days`. -> [[bundleID, record]] */
+/**
+ * The records to sign again now: still on the TV, expired or expiring within `days`, and not made inside that
+ * window less than a day ago (`triedAt`). -> [[bundleID, record]]
+ */
 export function dueToResign(apps, installs = {}, days = RESIGN_WINDOW, now = Date.now()) {
   return Object.entries(installs).filter(([b, r]) => (!apps || apps.some((a) => a.bundleID === b))
     && Date.parse(r.expires) - now <= days * DAY // no date: NaN, never due
-    && r.tried !== r.expires);
+    && !(now - r.triedAt < DAY));
 }
 
 let running = false; // a run the user started
@@ -262,9 +265,10 @@ async function resignAll(deps, days, now) {
         const next = await sendApp(tv, { ...resignOf(bundleID, record), exact: true }, () => {}, deps);
         if (!next) return sent; // the free Apple ID needs its sign-in, which is never opened from here
         sent++;
-        // A signature no newer than the window would be signed over and over.
+        // A signature no newer than the window (free Apple ID, reminder at 7 days) would be signed over and over:
+        // it waits a day.
         if (Date.parse(next.expires) - now <= days * DAY) {
-          writeState((s) => { for (const r of Object.values(s.installs[tv.id] ?? {})) if (r.file === next.file) r.tried = r.expires; }, deps.storage);
+          writeState((s) => { for (const r of Object.values(s.installs[tv.id] ?? {})) if (r.file === next.file) r.triedAt = now; }, deps.storage);
         }
       } catch (e) {
         console.warn(`Apple TV re-sign of ${record.name}: ${e?.message ?? e}`);
