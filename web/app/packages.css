@@ -1383,6 +1383,8 @@ html[data-theme="dark"] .dep-piracy .dep-review-title { color: var(--dk-bad); }
 .cy-desc .cy-desc-text { padding: 0; line-height: 18px; max-height: 108px; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
 .cy-desc-full .cy-desc-text { max-height: none; -webkit-line-clamp: unset; display: block; }
+.cy-desc .cy-desc-sub { padding: 0; line-height: 18px; font-size: 15px; font-weight: bold; }
+.cy-desc .cy-desc-sub + .cy-desc-text { margin-top: 9px; }
 .group-footer.cy-foot { text-align: center; }
 .pkg-files .cell-label { white-space: normal; overflow-wrap: anywhere; }
 /* ==== look-only { ==== the Details page: the box's dashes in the table's edge (an era sets its own keyline) */

@@ -435,13 +435,18 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   details.append(descSlot, moreSlot);
   const showMore = () => moreSlot.replaceChildren(grouped([{ rows: [{ label: MORE_INFO_LABEL, icon: rowIcon("pkgMore"),
     href: deeper(route, `info:${pkg.row.id}`) }] }]));
-  const drawText = (text) => {
-    descSlot.replaceChildren(...(text ? [descGroup(text, { onOverflow: () => { if (!moreSlot.firstChild) showMore(); } })] : []));
+  const drawText = (text) => { // F616: the source's subtitle heads the box, with or without a description
+    descSlot.replaceChildren(...(text || app.subtitle ? [descGroup(text, { subtitle: app.subtitle,
+      onOverflow: () => { if (!moreSlot.firstChild) showMore(); } })] : []));
     if (moreInfoShown({ text, whatsNew: Boolean(v.localizedDescription), permissions: nPerm })) showMore();
     else moreSlot.replaceChildren();
   };
   drawText(app.localizedDescription || "");
-  if (!app.localizedDescription) merged.then((m) => { if (m.description && body.isConnected) drawText(m.description); });
+  if (!app.localizedDescription) merged.then((m) => {
+    if (!m.description || !body.isConnected) return;
+    if (app.subtitle) resizeSlot(descSlot, () => drawText(m.description)); // F616: the box is up already: it slides
+    else drawText(m.description);
+  });
 
   // Version: its row opens the Version page (F29, browse.js renderVersions: every versions[] entry, older ones installable).
   // F512: once the App Store's version is known it joins the group; a whole major version behind it, the source's
@@ -642,12 +647,18 @@ export function permissionRows(app) {
 export function appInfoNodes(app, { lookup = (id) => storeLookup(id) } = {}) {
   const v = app.versions[0] ?? {};
   const out = [];
-  if (app.localizedDescription) out.push(descGroup(app.localizedDescription, { full: true }));
+  const box = (text) => descGroup(text, { full: true, subtitle: app.subtitle }); // F616
+  if (app.localizedDescription) out.push(box(app.localizedDescription));
   else if (app.bundleIdentifier) {
     const slot = el("div");
+    if (app.subtitle) slot.append(box(""));
     out.push(slot);
-    Promise.resolve(lookup(app.bundleIdentifier)).then((m) => { if (m?.description) slot.replaceChildren(descGroup(m.description, { full: true })); }, () => {});
-  }
+    Promise.resolve(lookup(app.bundleIdentifier)).then((m) => {
+      if (!m?.description) return;
+      if (app.subtitle) resizeSlot(slot, () => slot.replaceChildren(box(m.description)));
+      else slot.replaceChildren(box(m.description));
+    }, () => {});
+  } else if (app.subtitle) out.push(box(""));
   const news = v.localizedDescription ? whatsNewGroup({ version: v.version, date: formatDate(v.date), notes: v.localizedDescription }) : null;
   if (news) out.push(news);
   const rows = permissionRows(app);
