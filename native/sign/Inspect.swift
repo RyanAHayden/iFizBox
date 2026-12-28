@@ -29,6 +29,7 @@ struct AppDetails {
     let size: UInt64                   // unpacked bytes
     var checksAppID = false            // B662b: its executable has Inspect.appIDCheckMarkers (it refuses another app's App ID)
     var links = AppLinks()             // F600a: its applinks: domains and URL schemes (LinkMap)
+    var platform = ""                  // B773: "tvos" for an Apple TV app (TVSign.isTVApp), else ""
 
     var json: [String: Any] {
         ["name": name, "bundleId": bundleID, "version": version, "minimumOS": minimumOS, "size": size,
@@ -121,6 +122,7 @@ enum Inspect {
             iconPath: icon(pl, appDir: appDir, names: Set(zip.entries.map(\.name))),
             size: zip.entries.reduce(0) { $0 + $1.size }, checksAppID: checks)
         d.links = LinkMap.links(entitlements: ents, info: pl)
+        d.platform = TVSign.isTVApp(pl) ? "tvos" : ""
         return d
     }
 

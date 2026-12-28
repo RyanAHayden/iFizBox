@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCatalog } from "./catalog.js";
-import { appJob } from "./appqueue.js";
+import { appJob, libraryJob, savedResignJob, withInstalledId } from "./appqueue.js";
+import { HOLD, holdActions, installedIdOf } from "./myipas.js";
+import { ipaDetailRows, queueLibraryInstall, signMany } from "../screens/myipas.js";
 import { tvBuilds } from "./appbuilds.js";
 import { phoneBuilds } from "./ipainfo.js";
 import { installOnTv, readState, writeState } from "../screens/appletv.js";
@@ -66,6 +68,55 @@ test("a mixed app's Install on Apple TV sends its tvOS version", async () => {
   await tvInstall(pkg("com.stremio.pal"), catalog.history("com.stremio.pal"), null, { install: async (a) => got.push(a) });
   assert.deepEqual(got, [{ name: "Stremio", bundleId: "com.stremio.pal", version: "2.1",
     row: { id: "com.stremio.pal", key: "alt:https://x.example/repo.json" } }]);
+});
+
+// B773: a tvOS IPA kept in My IPAs (the shell says platform "tvos") offers the Apple TV, never the iPhone.
+const tvIpa = { file: "Stremio.ipa", name: "Stremio", bundleId: "com.stremio.pal", version: "2.1", size: 5, platform: "tvos" };
+const phoneIpa = { file: "Phone.ipa", name: "Phone App", bundleId: "com.example.phone", version: "1.0", size: 5 };
+
+test("My IPAs: a tvOS IPA makes no queue job, an iPhone one does", async () => {
+  assert.equal(libraryJob(tvIpa), null);
+  assert.equal(libraryJob(phoneIpa).library, "Phone.ipa");
+});
+
+test("My IPAs: Install on a tvOS IPA picks an Apple TV for that file and queues nothing", async () => {
+  const added = [], sent = [];
+  const deps = { add: (j) => added.push(j.library), reachable: async () => true, installed: {}, shared: {}, versionOf: async () => null,
+    tv: async (app) => sent.push(app) };
+  await queueLibraryInstall(tvIpa, deps);
+  await queueLibraryInstall(phoneIpa, deps);
+  assert.deepEqual(added, ["Phone.ipa"]);
+  assert.deepEqual(sent, [{ name: "Stremio", bundleId: "com.stremio.pal", version: "2.1", file: "Stremio.ipa" }]);
+});
+
+test("My IPAs: Sign (n) without a connection sends the tvOS IPA to the Apple TV, and signs only the iPhone one", async () => {
+  const sent = [], signed = [];
+  await signMany([tvIpa, phoneIpa], { isSite: false, reachable: async () => false, confirm: async () => true,
+    hudFor: () => null, tv: async (app) => sent.push(app.file), install: async (a) => { signed.push(a.file); return "installed"; } });
+  assert.deepEqual([sent, signed], [["Stremio.ipa"], ["Phone.ipa"]]);
+});
+
+test("My IPAs: a tvOS IPA can't be signed for the iPhone, and is never the iPhone's installed app", () => {
+  assert.deepEqual(holdActions(tvIpa), [HOLD.INSTALL, HOLD.DELETE]);
+  assert.deepEqual(holdActions(phoneIpa), [HOLD.INSTALL, HOLD.SIGN, HOLD.SAVE, HOLD.DELETE]);
+  assert.equal(installedIdOf(tvIpa), null);
+  assert.equal(installedIdOf(phoneIpa), "com.example.phone");
+});
+
+test("My IPAs: a tvOS IPA's Works On says tvOS, not iOS", () => {
+  const text = (e) => JSON.stringify(ipaDetailRows(e, { sideload: true }).info.find((r) => r.key === "worksOn"));
+  assert.match(text({ ...tvIpa, minimumOS: "18.5" }), /tvOS 18\.5 or later/);
+  assert.match(text({ ...phoneIpa, minimumOS: "15.0" }), /iOS 15\.0 or later/);
+});
+
+test("a Re-sign or an upgrade never takes its saved IPA or Sign Options from a tvOS file", () => {
+  const tv = { ...tvIpa, options: { name: "TV name", bundleId: "com.me.stremio" } };
+  const phone = { ...tvIpa, file: "Stremio phone.ipa", platform: undefined };
+  const resign = { mode: "resign", id: "com.stremio.pal", installed: "2.1" };
+  assert.equal(savedResignJob(resign, [tv, phone], { match: (es) => es[0] }).library, "Stremio phone.ipa");
+  const up = withInstalledId({ id: "com.stremio.pal", url: "https://cdn.example/x.ipa", installed: "2.0" },
+    { signed: [{ bundleId: "com.me.stremio", originalBundleId: "com.stremio.pal" }], saved: [tv] });
+  assert.equal(up.options.name, null);
 });
 
 const memory = () => {

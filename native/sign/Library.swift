@@ -39,6 +39,7 @@ struct IPALibrary {
         var extensions: [Ext]
         var icon: Data?
         var error: String?          // the IPA doesn't read (not an IPA, more than one app): listed, can't be signed
+        var platform: String?       // B773: "tvos" or ""; nil in a cache written before it was read, so read again
     }
 
     // The signed copy, and what it was made from.
@@ -133,7 +134,7 @@ struct IPALibrary {
         let (size, modified) = stat(u)
         let cache = side(file, ".json")
         if let d = (try? Data(contentsOf: cache)).flatMap({ try? IPALibrary.decoder.decode(Details.self, from: $0) }),
-           d.size == size, IPALibrary.same(d.modified, modified) { return d }
+           d.size == size, IPALibrary.same(d.modified, modified), d.platform != nil { return d }
         var out: Details
         do {
             let a = try Inspect.ipa(u)
@@ -143,11 +144,11 @@ struct IPALibrary {
             out = Details(size: size, modified: modified, name: a.name, bundleID: a.bundleID, version: a.version,
                           minimumOS: a.minimumOS,
                           extensions: a.extensions.map { Ext(path: $0.path, bundleID: $0.bundleID, name: $0.name, point: $0.point) },
-                          icon: icon, error: nil)
+                          icon: icon, error: nil, platform: a.platform)
         } catch {
             let why = (error as? SignError)?.message ?? (error as? ZipError).map { "\($0)" } ?? "\(error)"
             out = Details(size: size, modified: modified, name: String(file.dropLast(4)), bundleID: "", version: "",
-                          minimumOS: "", extensions: [], icon: nil, error: why)
+                          minimumOS: "", extensions: [], icon: nil, error: why, platform: "")
         }
         if let data = try? IPALibrary.encoder.encode(out) { try? data.write(to: cache, options: .atomic) }
         return out
@@ -300,6 +301,7 @@ struct IPALibrary {
                                 "minimumOS": d.minimumOS, "added": iso.string(from: d.modified),
                                 "extensions": d.extensions.map { ["path": $0.path, "bundleId": $0.bundleID, "name": $0.name, "point": $0.point] },
                                 "icon": d.icon?.base64EncodedString() ?? NSNull(), "error": d.error ?? NSNull()]
+        if d.platform == "tvos" { j["platform"] = "tvos" } // B773
         let o = options(file)
         j["options"] = ["name": o.name.map { $0 as Any } ?? NSNull(), "bundleId": o.bundleID.map { $0 as Any } ?? NSNull(), "icon": o.icon?.base64EncodedString() ?? NSNull(),
                         "removeExtensions": o.removeExtensions, "fixArm64e": o.fixArm64e,
