@@ -678,7 +678,7 @@ export function readBplist(b) {
 // ---- F302a: tweaks on the app side ---------------------------------------------------------------------------------
 // The words and rules of the app-side flow (screens/tweaks.js draws them):
 //
-//   debOf(name) -> { package, version } | null       a kept tweak's file name as addDebTo writes it (pkg_version.deb)
+//   debOf(name) -> { package, version } | null       a kept tweak's file name as addDebTo writes it (pkg_version.deb | .dylib)
 //   tweakTitle(item) -> "YTLite"                      a kept tweak's name for people: its title, else the file's
 //   tweakCountText(n) -> "2 Tweaks"                   Installed's pill, the install popup's row
 //   withTweaksText(titles) -> "with A, B and C"       the install popup's line under the app's name
@@ -692,7 +692,9 @@ export function readBplist(b) {
 //   ENCRYPTED_ALERT(name), HOW_TO_GET_ONE              the "<App> Is Locked" alert's words
 
 export function debOf(name) {
-  const m = /^(.+?)_([^_]+)\.deb$/i.exec(String(name ?? ""));
+  // B750: a source's bare .dylib is kept as <package>_<version>.dylib too. A file from Files may have an underscore of
+  // its own (my_tweak.dylib), so a .dylib needs a dotted package and a version that starts with a digit.
+  const m = /^(.+?)_([^_]+)\.deb$/i.exec(String(name ?? "")) ?? /^([^_]+\.[^_]+)_(\d[^_]*)\.dylib$/i.exec(String(name ?? ""));
   return m ? { package: m[1], version: m[2] } : null;
 }
 
