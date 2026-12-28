@@ -6,6 +6,7 @@ import plistlib
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -404,6 +405,32 @@ def load_commands(path):
         cmd, size = struct.unpack_from("<II", b, off)
         yield cmd, b[off:off + size]
         off += size
+
+
+def entry_symbol(path):
+    """The imported function a thin 64-bit Mach-O starts in (its stub's name), or None when it starts in its own code."""
+    base = entry = None
+    for cmd, data in load_commands(path):
+        if cmd == 0x19 and data[8:24].rstrip(b"\0") == b"__TEXT":  # LC_SEGMENT_64
+            base = struct.unpack_from("<Q", data, 24)[0]
+        elif cmd == 0x80000028:  # LC_MAIN
+            entry = struct.unpack_from("<Q", data, 8)[0]
+    out = subprocess.run([shutil.which("llvm-objdump"), "--macho", "--indirect-symbols", path],
+                         capture_output=True, text=True, check=True).stdout
+    stubs = {int(a, 16): name for a, name in re.findall(r"^(0x[0-9a-f]+)\s+\d+\s+(\S+)$", out, re.M)}
+    return stubs.get(base + entry)
+
+
+# B782: iOS 27 traps a widget that starts in its own main (ExtensionFoundation's _EXRunningExtension, never set up);
+# Xcode links every app extension with -e _NSExtensionMain. Both builds' appex.
+@unittest.skipUnless(widget_built() and shutil.which("llvm-objdump"), "no fresh widget build, or no llvm-objdump")
+class WidgetEntry(unittest.TestCase):
+    def test_starts_in_nsextensionmain(self):
+        sideload = os.path.join(HERE, "build", "ipa", brand.NAME + ".app", "PlugIns", brand.NAME + "Widget.appex",
+                                brand.NAME + "Widget")
+        for name, path in (("jailbreak", WIDGET), ("sideload", sideload)):
+            with self.subTest(name):
+                self.assertEqual(entry_symbol(path), "_NSExtensionMain")
 
 
 @unittest.skipUnless(widget_built(), "native/build has no fresh .deb (tools/check.sh builds it where the toolchain is)")
