@@ -1,0 +1,22 @@
+diff --git i/idevice/src/remote_pairing/mod.rs w/idevice/src/remote_pairing/mod.rs
+--- i/idevice/src/remote_pairing/mod.rs
++++ w/idevice/src/remote_pairing/mod.rs
+@@ -116,8 +116,16 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+     {
+         self.attempt_pair_verify().await?;
+
+-        if self.validate_pairing(pairing_file).await.is_err() {
+-            self.pair(pairing_file, pin_callback).await?;
++        if let Err(verify) = self.validate_pairing(pairing_file).await {
++            // A device that turned the pairing down may hang up on the pair-setup that follows (tvOS does, before it
++            // asks for a code): the failure is that it turned the pairing down, not that the socket closed.
++            let refused = matches!(
++                verify,
++                IdeviceError::RemotePairing(RemotePairingError::PairVerifyFailed)
++            );
++            self.pair(pairing_file, pin_callback)
++                .await
++                .map_err(|e| if refused { verify } else { e })?;
+         }
+         Ok(())
+     }

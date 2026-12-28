@@ -1,8 +1,8 @@
 // F612c: the Apple TV pages' own logic: what they list, the install run and the pairing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, openApp, pairTv, readState, resignable,
-  resignOf, sendApp, tileSubtitle, writeState } from "./appletv.js";
+import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, openApp, pairingLost, pairTv, readState,
+  resignable, resignOf, sendApp, tileSubtitle, writeState } from "./appletv.js";
 import { appleTv } from "../core/appletv.js";
 import { appleTvRow, nav } from "./home.js";
 import { lazyFor } from "../router.js";
@@ -47,6 +47,26 @@ test("expiry, model names, error words and Home's line", () => {
   assert.equal(tileSubtitle(readState(storage)), "Den, Bedroom · 2 updates");
   storage.setItem(KEYS.appleTv, "not json");
   assert.deepEqual(readState(storage).tvs, []);
+});
+
+// B781: a rejection as native/bridge.js makes it: the shell's "code: text" split into error.code and the message
+const failing = (code, message) => appleTv({ call: async () => { throw Object.assign(new Error(message), { code }); } });
+
+test("a connection that fails is a plain sentence, never the socket's error", async () => {
+  for (const [code, message] of [
+    ["connect_failed", 'Socket(Custom { kind: UnexpectedEof, error: "early eof" }) (1)'], // what the office TV gave
+    ["connect_failed", "no address for tv.local."],
+    ["apps_failed", 'Socket(Os { code: 54, kind: ConnectionReset, message: "Connection reset by peer" }) (1)']]) {
+    const e = await failing(code, message).apps("tv1").catch((x) => x);
+    assert.equal(errorWords(e), "Couldn't connect to the Apple TV. Wake it, check it's on this Wi-Fi and try again.");
+    assert.equal(pairingLost(e), false);
+  }
+});
+
+test("a pairing the TV no longer accepts says to pair again", async () => {
+  const e = await failing("pairing_rejected", "Den no longer knows this iPhone: pair it again").apps("tv1").catch((x) => x);
+  assert.equal(errorWords(e), "Den no longer knows this iPhone: pair it again.");
+  assert.equal(pairingLost(e), true);
 });
 
 test("the pages hang under Home and load their module first", () => {
