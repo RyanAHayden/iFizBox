@@ -1219,14 +1219,14 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     if (!body.isConnected) offOutdated();
     else if (refined && outdated.active()) { if (wide) refine(false, true); else draw(false, true); }
   });
-  const load = async () => {
+  const load = async (keep = false) => {
     const mine = ++loads;
     const show = async (got) => { // B568: again as sources land
       if (mine !== loads) return;
       rows = got;
       pool = null;
       ph.remove();
-      await refine();
+      await refine(false, keep);
     };
     try {
       await catalog.live(fetchRows, show, { alive: () => mine === loads && body.isConnected });
@@ -1242,6 +1242,11 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     if (key === "device") { scope.forget(); scope.draw(); }
     load();
   });
+  // B763: App Store ratings came after Popular was ordered: ordered again, the row being read stays put.
+  const offRanking = order === "Popular" ? catalog.onRanking(() => {
+    if (!body.isConnected) offRanking();
+    else load(true);
+  }) : null;
   await load();
 }
 
@@ -2925,6 +2930,14 @@ export function renderBrowseHome(body, route, opts = {}) {
   const offOutdated = outdated.subscribe(() => {
     if (!body.isConnected || body._browsePage !== page) offOutdated();
     else if (page.filter !== "featured" && page.list && outdated.active()) drawFilterList(page, ++page.turn, true, false, true);
+  });
+  // B763: App Store ratings came after Top 25 was ordered: ordered again.
+  const offRanking = catalog.onRanking(() => {
+    if (!body.isConnected || body._browsePage !== page) offRanking();
+    else if (page.filter === "top") {
+      page.view = viewOf(page); // a view keeps the rows it asked for
+      drawFilterList(page, ++page.turn, true, false, true);
+    }
   });
   return drawBrowseHome(page);
 }

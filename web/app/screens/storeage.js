@@ -98,7 +98,7 @@ export function storeQueue({ lookup, perMinute = 15, spare = 5, wait = 30000, re
           else if (!near.includes(id)) near.push(id);
         }
         settle(part.filter((id) => !due(id) || givenUp(id)));
-        if (missed.length < part.length) call([...listeners]);
+        if (missed.length < part.length || missed.some(givenUp)) call([...listeners]); // B763: given up is an answer too
         if (missed.length) await sleep(retryAfter); // offline, or Apple is refusing: don't keep asking
       }
     } finally { running = false; flight = new Set(); }
@@ -167,7 +167,8 @@ export function storeQueue({ lookup, perMinute = 15, spare = 5, wait = 30000, re
     turn,
     // B761: get() for more ids than rows on screen: asked as a whole list, and answered with what is in after `ms` at
     // the latest; the rest are still asked for, and there next time.
-    async bulkGet(ids, ms) {
+    // B763: `late()` then runs once, when the rest are all in or given up.
+    async bulkGet(ids, ms, late) {
       const list = lower(ids);
       await ready();
       const settled = () => list.every((id) => !due(id) || givenUp(id));
@@ -179,6 +180,10 @@ export function storeQueue({ lookup, perMinute = 15, spare = 5, wait = 30000, re
           listeners.add(check);
           bulk(list.filter(due), always);
         });
+        if (late && !settled()) {
+          const after = () => { if (settled()) { listeners.delete(after); late(); } };
+          listeners.add(after);
+        }
       }
       return answers(list);
     },

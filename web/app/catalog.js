@@ -690,11 +690,21 @@ function storeLoaderOf() {
 }
 // F618: the batch lookup itself, for Hide Outdated Apps (screens/storeage.js): its load(ids, wait) and known(id).
 export const storeLookup = () => storeLoaderOf();
+// B763: Popular's order was given before all the App Store's ratings were in, and now they are: told once, however many
+// popular() calls were waiting for them.
+const rankingListeners = new Set();
+let rankingSoon = null;
+function rankingChanged() {
+  rankingSoon ??= setTimeout(() => {
+    rankingSoon = null;
+    for (const f of [...rankingListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
+  }, 0);
+}
 async function storeRatings(q) {
   const ids = await q("storeCandidates");
   if (!ids.length) return {};
   // B761: in the lists' paced line. Loaded only now: screens/storeage.js imports this file.
-  return (await import("./screens/storeage.js")).storeAsk.bulkGet(ids, RATINGS_WAIT);
+  return (await import("./screens/storeage.js")).storeAsk.bulkGet(ids, RATINGS_WAIT, rankingChanged);
 }
 // F514: the App Store's [average, count, name, version] for these bundle IDs (lower case keys), what has answered by
 // `wait` ms; an app the App Store doesn't know is left out.
@@ -855,5 +865,6 @@ export const catalog = {
   // B98: called after a load put new or refreshed sources in the catalog; returns unsubscribe.
   onGenres: (f) => { genreListeners.add(f); return () => genreListeners.delete(f); }, // B644: more apps got their App Store category
   onLoaded: (f) => { loadListeners.add(f); return () => loadListeners.delete(f); },
+  onRanking: (f) => { rankingListeners.add(f); return () => rankingListeners.delete(f); }, // B763: ask popular() again
   onLoadFailed: (f) => { failListeners.add(f); return () => failListeners.delete(f); }, // F456
 };
