@@ -372,3 +372,10 @@ _Said_: update
 _On screen_: Upgrade; Upgrade App; Upgrade N Apps; With Upgrades; Tweak Upgrade
 _In code_: manageSheet update, manage-update, upgrade
 _Avoid_: Update (for an app or tweak version)
+
+**Paired Apple TV**:
+An Apple TV the Lite app has been given the code for, so it can send apps to it over Wi-Fi
+_Said_: Apple TV
+_On screen_: Your Apple TVs
+_In code_: AppleTV.TV, appletv.pair, appletv.list, appleTv, TVAdvert
+_Avoid_: linked TV, connected TV
