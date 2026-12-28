@@ -1,7 +1,7 @@
 // F612e: Changes' group per Apple TV, and the re-sign of TV apps that runs by itself.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoResign, dueToResign, readState, run, tvUpgrades, writeState } from "./appletv.js";
+import { autoResign, dueToResign, needsSignIn, readState, resignFooter, run, tvUpgrades, writeState } from "./appletv.js";
 import { itemsOf } from "./changes.js";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
@@ -108,6 +108,28 @@ test("a signature that stays inside the window isn't made over and over", async 
   assert.equal(await autoResign(deps, opts), 1);
   assert.equal(await autoResign(deps, opts), 0);
   assert.equal(calls.filter((c) => c === "install").length, 1);
+});
+
+test("with the IPA gone, only the same version is downloaded: never an update by itself", async () => {
+  for (const [listed, want] of [[["2", "1"], ["https://x/1.ipa"]], [["2"], []]]) {
+    const { deps } = setup({ installs: [app("one", SOON, { id: "one" })] });
+    const added = [];
+    deps.library = async (method, params) => {
+      if (method === "add") added.push(params.url);
+      return method === "add" ? { file: "one.ipa" } : { ipas: [] };
+    };
+    deps.history = async () => ({ versions: listed.map((v) => ({ version: v, platform: "tvos", downloadURL: `https://x/${v}.ipa` })) });
+    assert.equal(await autoResign(deps, opts), want.length);
+    assert.deepEqual(added, want);
+  }
+});
+
+test("a signed-out free Apple ID is said under Re-sign Apps Now", async () => {
+  const free = { call: async () => ({ identity: { profile: { free: true } } }) };
+  assert.equal(await needsSignIn(free, async () => null), true);
+  assert.equal(await needsSignIn(free, async () => ({})), false);
+  assert.equal(await needsSignIn({ call: async () => ({ identity: {} }) }, async () => null), false);
+  assert.match(resignFooter(true), /sign in/);
 });
 
 test("one app's failure leaves the others", async () => {

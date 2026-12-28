@@ -131,11 +131,11 @@ const defaultDeps = (native = nativeBridge()) => ({
 // F612d: an app signed under the App Store YouTube's own ID (not a free Apple ID's, which adds the team's).
 const YOUTUBE_ID = "com.google.ios.youtube";
 
-// The newest tvOS build's download for a catalog row.
+// The newest tvOS build's download for a catalog row; `exact` (F612e: a re-sign by itself), `version`'s only.
 async function downloadOf(app, deps) {
   if (app.url) return app.url;
   const h = app.row ? await deps.history(app.row.id, app.row.key) : null;
-  const v = tvBuilds(h?.versions).newest;
+  const v = tvBuilds(app.exact ? h?.versions?.filter((x) => x.version === app.version) : h?.versions).newest;
   if (!v) throw new Error("None of your sources has a tvOS download of this app any more.");
   return v.downloadURL;
 }
@@ -203,6 +203,15 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
 export const resignable = (apps, installs = {}) =>
   Object.entries(installs).filter(([b]) => !apps || apps.some((a) => a.bundleID === b)).map(([b, r]) => resignOf(b, r));
 
+/** F612e: under Re-sign Apps Now; signed out, the row above is the fix. */
+export const resignFooter = (signedOut) => signedOut
+  ? "Apps can't be re-signed automatically until you sign in to your Apple ID. Tap Re-sign Apps Now to sign in."
+  : "Apps are also re-signed before they expire, while iFizBox is open on the same Wi-Fi as this Apple TV.";
+
+export async function needsSignIn(native, session = async () => (await import("../signing/freeappid.js")).liveSession()) {
+  return freeProfile(await native.call("signing.status", {})) && !(await session());
+}
+
 const updateOf = (a) => ({ name: a.row.name, bundleId: a.row.bundle ?? a.row.id, version: a.row.version, row: a.row });
 export const resignOf = (bundleID, r) => ({ name: r.name, bundleId: r.originalBundleId ?? bundleID, version: r.version,
   file: r.file, row: r.id ? { id: r.id, key: r.key } : null });
@@ -240,7 +249,8 @@ async function resignAll(deps, days, now) {
       if (running) return sent; // the user's run goes first
       if (!due().some(([b]) => b === bundleID)) continue; // forgotten meanwhile
       try {
-        const next = await sendApp(tv, resignOf(bundleID, record), () => {}, deps);
+        // exact: a re-sign nobody asked for never updates the app
+        const next = await sendApp(tv, { ...resignOf(bundleID, record), exact: true }, () => {}, deps);
         if (!next) return sent; // the free Apple ID needs its sign-in, which is never opened from here
         sent++;
         // A signature no newer than the window would be signed over and over.
@@ -483,7 +493,9 @@ function tvPage(page, id) {
   const native = nativeBridge();
   const tvs = appleTv(native);
   let tv = readState().tvs.find((t) => t.id === id) ?? null;
-  let rows = null, status = "Connecting…", problem = "";
+  let rows = null, status = "Connecting…", problem = "", signedOut = false;
+  // F612e: a free Apple ID without its sign-in can't re-sign by itself
+  needsSignIn(native).then((v) => { signedOut = v; if (v && page.isConnected) draw(); }).catch(() => {});
 
   const draw = () => {
     if (!tv) return page.replaceChildren(grouped([{ rows: [{ label: "Not Paired" }] }]));
@@ -517,7 +529,7 @@ function tvPage(page, id) {
     out.push(grouped([
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
       ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
-        footer: "Apps are also re-signed before they expire, while iFizBox is open on the same Wi-Fi as this Apple TV." }] : []),
+        footer: resignFooter(signedOut) }] : []),
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));
     page.replaceChildren(...out);

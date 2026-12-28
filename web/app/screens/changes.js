@@ -88,12 +88,13 @@ export function init(ctx) {
   globalThis.addEventListener?.("ifizbox:self-info", () => { if (shown()) load(); else badge(); });
   settings.onChange((key) => { if (key === "holds" || key === "blockedPackages" || key === "resignReminder") { if (shown()) load(); else badge(); } });
   settings.onChange((key) => { if ((key === "autoInstall" || key === "autoMarked") && shown()) load(); }); // B192
-  // F612e: an app sent to an Apple TV ends its upgrade there; TV apps about to expire are signed again at launch and
-  // on each return.
+  // F612e: an app sent to an Apple TV ends its upgrade there; TV apps about to expire are signed again at launch,
+  // on each return and while open.
   globalThis.addEventListener?.("ifizbox:appletv", () => { if (shown()) load(); });
   if (detectMode() === "sideload") {
     resignTvApps();
-    globalThis.document?.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resignTvApps(); });
+    globalThis.document?.addEventListener("visibilitychange", resignTvApps);
+    setInterval(resignTvApps, RESIGN_EVERY_MS)?.unref?.();
   }
   // At launch, only with a status file: without one there are no upgrades, and no reason to load every source.
   // Without one (the site, the sideload app) the remembered apps count, and iFizBox itself in the app: badge at
@@ -113,12 +114,11 @@ const hasTvs = (storage = globalThis.localStorage) => {
   try { return JSON.parse(storage?.getItem(KEYS.appleTv) ?? "null")?.tvs?.length > 0; } catch { return false; }
 };
 
-const RESIGN_RETRY_MS = 10 * 60 * 1000;
-let resignTried = 0;
-function resignTvApps(now = Date.now()) {
-  if (!hasTvs() || now - resignTried < RESIGN_RETRY_MS) return;
-  resignTried = now;
-  loadLazy("appletv").then((m) => m.autoResign()).catch(() => {});
+// How often it looks again while iFizBox stays open: the iPhone may have come onto the TV's Wi-Fi.
+const RESIGN_EVERY_MS = 10 * 60 * 1000;
+function resignTvApps() {
+  if (!hasTvs() || globalThis.document?.visibilityState === "hidden") return;
+  loadLazy("appletv").then((m) => m.autoResign()).catch(() => {}); // one at a time; asks only a TV with something due
 }
 
 // Each Apple TV's upgrades (appletv.js tvUpgrades); none on the other builds or on failure.
