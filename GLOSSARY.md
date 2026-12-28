@@ -379,3 +379,10 @@ _Said_: trust vote, source ratings
 _On screen_: Do You Trust This Source?: Trust / Don't Trust; 96% trust it
 _In code_: screens/sourcevotes.js, core/sourcevotes.js, worker/src/sourcevotes.js, voteGroup, /votes
 _Avoid_: rating, stars, review
+
+**Paired Apple TV**:
+An Apple TV the Lite app has been given the code for, so it can send apps to it over Wi-Fi
+_Said_: Apple TV
+_On screen_: Your Apple TVs
+_In code_: AppleTV.TV, appletv.pair, appletv.list, appleTv, TVAdvert
+_Avoid_: linked TV, connected TV
