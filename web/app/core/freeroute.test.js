@@ -503,6 +503,14 @@ test("B502a1b: the remade App ID's profile is in signing.refresh's profiles", as
   assert.deepEqual(raw, [`Made the App ID ${old}`]);
 });
 
+test("B764: an adopted host's listed extensions get an App ID and a profile each, beside its own", async () => {
+  const host = `com.kdt.livecontainer.${TEAM}`;
+  const ids = ["LaunchAppExtension", "LiveProcess", "ShareExtension"].map((x) => `${host}.${x}`);
+  const apps = [{ bundleId: host, name: "LiveContainer", appId: `${TEAM}.${host}`, extensionAppIds: ids.map((id) => `${TEAM}.${id}`) }];
+  const got = await otherProfiles({ portal: remakingPortal(), teamId: TEAM, appIds: [], apps, now: at });
+  assert.deepEqual(got.map((p) => Buffer.from(p).toString()), [host, ...ids].map((id) => `NEW-${id}`));
+});
+
 test("F516: LiveContainer host: App ID, entitlements, launch link, no share sheet", async () => {
   const { hostOf, hostBundleId, liveContainerEntitlements, liteLink, offersShareSheet, freeAppId: fid } = await import("./freeroute.js");
   assert.equal(hostOf("LiveContainer"), "livecontainer");

@@ -1618,7 +1618,11 @@ enum Sideload {
     static func installedJSON() -> [String: Any] {
         adoptHostIfGuest()
         let list = records()
-        var out: [String: Any] = ["apps": list.map(\.json)]
+        let free = SignStore.profile().flatMap { $0.pinsBundleID ? $0.team : nil }
+        var out: [String: Any] = ["apps": list.map { r -> [String: Any] in
+            guard r.url == HostBundle.url, let team = free, let app = HostBundle.bundle(for: r.bundleID) else { return r.json }
+            return HostBundle.listing(r, app: app, team: team) // B764: its extensions, so they get profiles
+        }]
         if let (x, names) = SignedRecords.nextExpiry(list) {
             out["next"] = ["expires": ISO8601DateFormatter().string(from: x), "apps": names]
         } else { out["next"] = NSNull() }

@@ -1377,6 +1377,31 @@ test("F552: HostBundle finds the host's .app and writes its record") {
     check(!OriginalIPA.keeps(source: HostBundle.url, bundleID: id, originalBundleID: id, own: nil), "no IPA kept")
 }
 
+// B764: an adopted host's extensions are listed with its record, so their profiles are asked for before a re-sign.
+test("B764: an adopted host lists the App IDs its extensions sign as") {
+    let app = work.appendingPathComponent("hostext/LiveContainer.app")
+    try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
+    let id = "com.kdt.livecontainer.ABCDE12345"
+    func plist(_ dir: URL, _ bundleID: String) throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": bundleID], format: .xml, options: 0)
+            .write(to: dir.appendingPathComponent("Info.plist"))
+    }
+    try plist(app, id)
+    try plist(app.appendingPathComponent("PlugIns/ShareExtension.appex"), id + ".ShareExtension")
+    try plist(app.appendingPathComponent("PlugIns/LiveProcess.appex"), id + ".LiveProcess")
+    try plist(app.appendingPathComponent("Extensions/Launch.appex"), id + ".LaunchAppExtension")
+    var r = HostBundle.record(bundleID: id, app: app)!
+    let j = HostBundle.listing(r, app: app, team: "ABCDE12345")
+    check(j["appId"] as? String == "ABCDE12345.\(id)", "the host's own: \(j)")
+    let want = ["LaunchAppExtension", "LiveProcess", "ShareExtension"].map { "ABCDE12345.\(id).\($0)" }
+    check(j["extensionAppIds"] as? [String] == want, "all three: \(String(describing: j["extensionAppIds"]))")
+    r.options.removeExtensions = ["PlugIns/LiveProcess.appex"]
+    r.appID = "ABCDE12345.kept"
+    let k = HostBundle.listing(r, app: app, team: "ABCDE12345")
+    check(k["appId"] as? String == "ABCDE12345.kept" && (k["extensionAppIds"] as? [String])?.count == 2, "left out by choice: \(k)")
+}
+
 // F600a: the Safari extension's map: applinks: domains and URL schemes from the original app, installed apps only.
 test("F600a: LinkMap reads an app's links and maps the installed ones") {
     let ents: [String: Any] = ["com.apple.developer.associated-domains": ["applinks:www.youtube.com", "webcredentials:youtube.com",
