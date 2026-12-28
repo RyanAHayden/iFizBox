@@ -166,7 +166,9 @@ struct CarIcon {
     // wordmark stays whole); the rows above and below are then the picture's first and last ones again.
     private static func square(_ pixels: [UInt8], row: Int, width: Int, height: Int) -> Data? {
         let art = artWidth(pixels, row: row, width: width, height: height)
-        let side = min(width, max(height, art + art / 10)), left = (width - side) / 2, top = (height - side) / 2
+        // Art out to the edges is a picture, not a mark: cut it, as filled rows would streak it.
+        let want = art * 10 > width * 9 ? height : max(height, art + art / 10)
+        let side = min(width, want), left = (width - side) / 2, top = (height - side) / 2
         var raw = [UInt8]()
         raw.reserveCapacity((side * 4 + 1) * side)
         for y in top..<top + side {

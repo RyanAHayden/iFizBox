@@ -1560,6 +1560,10 @@ test("B777: a tvOS IPA in My IPAs has its asset catalog's app icon") {
     let end = pngPixel(wide, 2, 17), above = pngPixel(wide, 2, 0)
     check(end?.width == 35 && end?.rgba == [0, 0, 255, 255] && above?.rgba == [40, 200, 0, 255],
           "a wide mark stays whole, filled above and below: \(end?.width ?? 0) \(end?.rgba ?? []) \(above?.rgba ?? [])")
+    let bleed: (Int, Int) -> [UInt8] = { x, _ in [UInt8(x * 6), 0, 0, 255] } // a gradient from edge to edge
+    let g = try lib.add(ipa("tvbleed777.ipa", tvCatalog([("App Icon", "ZZZZFlattenedImage-1.0.0", 40, 24, bleed)])), name: "Bleed.ipa", move: false)
+    let full = pngPixel(try lib.details(g).icon ?? Data(), 0, 0)
+    check(full?.width == 24, "art out to the edges is cut, not filled: \(full?.width ?? 0)")
     let b = try lib.add(ipa("tvhalf777.ipa", tvCatalog([("App Icon", "ZZZZFlattenedImage-1.0.0", 8, 8, half)])), name: "Half.ipa", move: false)
     let clear = pngPixel(try lib.details(b).icon ?? Data(), 1, 1)
     check(clear?.rgba == [199, 0, 0, 128], "straight alpha in the PNG: \(clear?.rgba ?? [])")
