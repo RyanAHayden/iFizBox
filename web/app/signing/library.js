@@ -42,7 +42,22 @@ export const offlineText = (name, server) => `${name || "The app"} is signed and
 
 const hostOf = (server) => { try { return new URL(server).host; } catch { return String(server ?? ""); } };
 
-export async function installFromLibrary({ file, name = "", signed = false, onInstalled = () => {} },
+// B753: library.sign injects only what the IPA's Sign Options hold, so the tweaks kept for its app (screens/tweaks.js,
+// by the IPA's own bundle ID: its page, Add to App) go into them first, as the IPA queue's run adds them
+// (keptTweakParams). Nothing kept: the Sign Options stay as they are.
+async function saveKeptTweaks(file, bundleId, { native, log }) {
+  const { keptTweakParams } = await import("../screens/tweaks.js");
+  const { tweaks } = await keptTweakParams({ library: file }, { id: bundleId }, { log });
+  if (!tweaks) return;
+  const entry = (await libraryCall("list", {}, undefined, native))?.ipas?.find((e) => e.file === file);
+  if (!entry) return;
+  const { optionsParams } = await import("../core/myipas.js"); // not at startup (module-graph.test.js)
+  const o = entry.options ?? {};
+  await libraryCall("options", { ...optionsParams(entry, { ...o, tweaks }),
+    ...(typeof o.keepBundleId === "boolean" ? { keepBundleId: o.keepBundleId } : {}) }, undefined, native);
+}
+
+export async function installFromLibrary({ file, name = "", bundleId = null, signed = false, onInstalled = () => {} },
   { native, hud = progressHUD, alert = showAlert, go = openRoute, check = firstInstallCheck, reachable = serverReachable,
     follow = null, later = setTimeout } = {}) {
   const step = await check({ native, alert });
@@ -50,7 +65,7 @@ export async function installFromLibrary({ file, name = "", signed = false, onIn
   if (step) {
     // B39 (F177's Install Now): once Signing is ready it goes back to this IPA's page and offers this install there.
     const deps = { native, hud, alert, go, check, reachable, follow, later };
-    (await import("../screens/signing.js")).rememberInstall({ name, run: () => installFromLibrary({ file, name, signed, onInstalled }, deps) });
+    (await import("../screens/signing.js")).rememberInstall({ name, run: () => installFromLibrary({ file, name, bundleId, signed, onInstalled }, deps) });
     return null;
   }
   const server = getServer();
@@ -71,7 +86,11 @@ export async function installFromLibrary({ file, name = "", signed = false, onIn
     return false;
   };
   // Sign first: nothing here needs the network, so an offline phone still ends with a signed copy.
-  try { await untilCancel(h, libraryCall("sign", { file }, onEvent, native)); } catch (e) { return fail(e); }
+  try {
+    if (bundleId) await untilCancel(h, saveKeptTweaks(file, bundleId, { native, log: (l) => h.page?.raw?.(l) }));
+    if (h.cancelled) return false;
+    await untilCancel(h, libraryCall("sign", { file }, onEvent, native));
+  } catch (e) { return fail(e); }
   const route = await chooseRoute({ native, alert });
   if (!route) { h.hide(); return false; }
   // This iPhone needs no Signing Server, so no connection either.

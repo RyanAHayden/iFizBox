@@ -3,9 +3,12 @@
 // queues it while the Signing Server answers; offline it falls back to today's sign-and-keep (installFromLibrary).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createAppQueue, libraryJob, appPlan } from "../core/appqueue.js";
-import { prepareParams, prepareOnDevice } from "../signing-client.js";
-import { queueLibraryInstall } from "./myipas.js";
+import { prepareParams, prepareOnDevice, installFromLibrary } from "../signing-client.js";
+import { queueLibraryInstall, signMany } from "./myipas.js";
+import { saveTweaks } from "./tweaks.js";
+import { fakeNative } from "../fakes.test-helper.js";
 
 const DELTA = { file: "Delta.ipa", name: "Delta", bundleId: "com.x.delta", version: "1.5", size: 1000, icon: "iVBOR", signed: null };
 const ALPHA = { file: "Alpha.ipa", name: "Alpha", bundleId: "com.x.alpha", version: "2.0", size: 2000, icon: null,
@@ -102,4 +105,43 @@ test("B80: queueing an IPA that replaces another app with its bundle ID asks fir
   assert.equal(await queueLibraryInstall(PLAIN, { reachable: async () => true, add, installed, shared, alert: never }), true);
   assert.equal(await queueLibraryInstall(DELTA, { reachable: async () => true, add, installed: {}, shared: {}, alert: never }), true);
   assert.equal(added.length, 3);
+});
+
+// B753: a tweak kept for an app (its IPA's page, Add to App) but not saved in the IPA's Sign Options
+const DYLIB = new Uint8Array(readFileSync(new URL("../core/fixtures/tweaks/Plain.dylib", import.meta.url)));
+function offline(entry) {
+  const native = fakeNative({ "library.list": { ipas: [entry] }, "library.options": entry, "library.sign": {} });
+  const deps = { native, reachable: async () => false, check: async () => null, alert: async () => ({ index: 0 }),
+    hud: () => ({ set() {}, hide() {} }) };
+  return { native, deps, sent: (m) => native.calls.find((c) => c.method === `library.${m}`)?.params };
+}
+
+test("B753: offline, Install saves the app's kept tweaks in the IPA's Sign Options before signing, under any bundle ID", async () => {
+  const entry = { ...ALPHA, bundleId: "com.x.kept", options: { name: "My Kept", bundleId: "com.me.kept", icon: "aWNvbg==",
+    removeExtensions: [], fixArm64e: false, keepBundleId: true, tweaks: [] } };
+  await saveTweaks("com.x.kept", [{ name: "Plain.dylib", data: DYLIB }]);
+  const o = offline(entry);
+  assert.equal(await installFromLibrary({ file: entry.file, name: "My Kept", bundleId: entry.bundleId }, o.deps), "offline");
+  const methods = o.native.calls.map((c) => c.method);
+  assert.ok(methods.includes("library.options"), `signed without the tweak: ${methods}`);
+  assert.ok(methods.indexOf("library.options") < methods.indexOf("library.sign"));
+  const p = o.sent("options");
+  assert.equal(p.tweaks.files.length, 1);
+  assert.match(p.tweaks.files[0].path, /Plain\.dylib$/);
+  // the rest of its Sign Options goes back as it was
+  assert.deepEqual([p.file, p.name, p.bundleId, p.icon, p.fixArm64e, p.keepBundleId],
+    ["Alpha.ipa", "My Kept", "com.me.kept", "aWNvbg==", false, true]);
+});
+
+test("B753: offline Sign (n) passes each IPA's bundle ID on, and an app with no kept tweaks is signed as before", async () => {
+  const kept = { ...DELTA, file: "Kept.ipa", bundleId: "com.x.many", options: null };
+  await saveTweaks("com.x.many", [{ name: "Plain.dylib", data: DYLIB }]);
+  const o = offline(kept);
+  const run = (e, deps) => signMany([e], { isSite: false, reachable: async () => false, confirm: async () => true,
+    hudFor: () => deps.hud, install: (a, more) => installFromLibrary(a, { ...deps, ...more }) });
+  assert.deepEqual(await run(kept, o.deps), ["offline"]);
+  assert.equal(o.sent("options")?.tweaks.files.length, 1);
+  const plain = offline({ ...DELTA, bundleId: "com.x.none" });
+  await run({ ...DELTA, bundleId: "com.x.none" }, plain.deps);
+  assert.deepEqual(plain.native.calls.map((c) => c.method), ["library.sign"]);
 });
