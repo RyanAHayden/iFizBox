@@ -428,3 +428,29 @@ test("Manage on marks the drawn apps list inside the pinned results and puts the
     globalThis.ifizboxNative = saved.native;
   }
 }, manageDom));
+
+test("B752: with a Tweak Upgrades row above the list, Manage still marks the apps list", () => withDocument(() => {
+  const saved = { native: globalThis.ifizboxNative };
+  globalThis.ifizboxNative = { mode: "sideload" };
+  const { apps } = pageStates();
+  const keep = { body: apps.body, results: apps.results, tail: apps.tail };
+  try {
+    const body = fakeEl("page plain search-root");
+    manageDom.body.append(body);
+    const results = fakeEl("search-results");
+    const tweaks = fakeEl("table tweak-updates-top"), top = fakeEl("table install-ipas-top"), list = fakeEl("table");
+    body.append(results);
+    results.append(tweaks, top, list); // drawAppList's order
+    Object.assign(apps, { body, results, tail: [tweaks, top, list], manageRows: fixture(), selected: new Set() });
+    assert.equal(appListOf(), list);
+    setManaging(true);
+    assert.ok(list.classList.contains("managing"));
+    assert.ok(!tweaks.classList.contains("managing"));
+    setManaging(false);
+    assert.ok(!list.classList.contains("managing"));
+  } finally {
+    setManaging(false);
+    Object.assign(apps, keep);
+    globalThis.ifizboxNative = saved.native;
+  }
+}, manageDom));
