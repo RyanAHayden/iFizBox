@@ -110,9 +110,10 @@
 	</array>
 	<!-- Pairing on the phone (iOS 27, IDevice.swift): the app advertises itself as a pairable host with Bonjour.
 	     iOS refuses to publish a service type that isn't listed here, and asks for Local Network access with this text.
-	     Connecting browses _remotepairing._tcp for the port the phone's RemotePairing service is on now. -->
-	<key>NSLocalNetworkUsageDescription</key><string>To pair with this iPhone in Developer Mode, so apps install without a computer.</string>
-	<key>NSBonjourServices</key><array><string>_remotepairing-pairable-host._tcp</string><string>_remotepairing._tcp</string></array>
+	     Connecting browses _remotepairing._tcp for the port the phone's RemotePairing service is on now.
+	     F612 (AppleTV.swift): an Apple TV on its pairing screen is _remotepairing-manual-pairing._tcp. -->
+	<key>NSLocalNetworkUsageDescription</key><string>To pair with this iPhone in Developer Mode or with your Apple TV, so apps install without a computer.</string>
+	<key>NSBonjourServices</key><array><string>_remotepairing-pairable-host._tcp</string><string>_remotepairing._tcp</string><string>_remotepairing-manual-pairing._tcp</string></array>
 	<key>LSApplicationQueriesSchemes</key><array><string>apple-magnifier</string></array>
 </dict>
 </plist>
