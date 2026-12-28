@@ -403,6 +403,8 @@ export function libraryFooterText(site, { jailbreak = false } = {}) {
 // -> { el (a div holding the groups), ul (that div), rows (the rows shown, in order), sections, state, step(action),
 // cellOf(file) }. on.change(state) after each step, on.delete([row]) for a row's Delete, on.hold(row) for a held row.
 // F392: a row has no button of its own: it opens the IPA's page, which installs and opens.
+const tvBadge = () => el("span", "tv-badge", "tvOS");
+
 export function libraryGroup(list, { site: isSite = site(), jailbreak: jb = jailbreak(), state = listState(), installed = {}, query = "",
   on = {}, shared = {}, fresh = null } = {}) {
   const sections = freshFirst(sharedSections(list, { installed, shared, query, site: isSite, jailbreak: jb }), fresh);
@@ -435,6 +437,12 @@ export function libraryGroup(list, { site: isSite = site(), jailbreak: jb = jail
     li.dataset.file = r.file;
     li._ipa = r;
     byFile.set(r.file, li);
+    if (isTvIpa(r)) { // B773: the name, then the tvOS badge
+      const label = li.querySelector(".cell-label");
+      const line = el("span", "myipa-tv-name");
+      label.replaceWith(line);
+      line.append(label, tvBadge());
+    }
     putIcon(li.querySelector(".cell-icon"), r.icon);
     if (!r.icon && r.iconUrl) putIconUrl(li.querySelector(".cell-icon"), r.iconUrl); // F257: a kept link's app icon
     if (r.fresh) li.classList.add("is-fresh");
@@ -1131,6 +1139,7 @@ export function header(entry, { isSite = site() } = {}) {
   setAppIconBackground(icon); // B595: the unknown section icon under the picture, no letter
   putIcon(icon, entry.icon);
   const h = storeHeader({ art: icon, name, author: entry.bundleId || (isSite ? hostOf(entry.url) : "") || null,
+    mark: isTvIpa(entry) ? tvBadge() : null, // B773: as a tvOS app's Details page (F473)
     line: headerLine({ version: entry.version || null, size: formatBytes(entry.size) || null }) });
   h.head.querySelector(".store-head-rating")?.remove();
   if (isFileName(name)) h.head.querySelector(".store-head-name")?.classList.add("myipa-head-file"); // B92: a file name wraps
@@ -1155,7 +1164,7 @@ export function siteIpaSections(details, onInstall = () => {}) {
 // B361: an IPA's Version and Information rows (details.js ipaRows) from its library entry.
 export const ipaDetailRows = (entry, { sideload = !site() && !jailbreak() } = {}) => ipaRows({ sideload, bundleId: entry.bundleId || "",
   version: entry.version || "", minimumOS: entry.minimumOS || "", size: formatBytes(entry.size) || null,
-  extensions: entry.extensions?.length ?? 0, file: entry.file });
+  extensions: entry.extensions?.length ?? 0, file: entry.file, tvos: isTvIpa(entry) });
 
 async function renderIpa(body, route, file) {
   const shown = { body, route, file, drawn: null };
@@ -1237,11 +1246,11 @@ async function renderIpa(body, route, file) {
     { label: "Save Signed IPA", subtitle: "Files, AirDrop and other apps", onClick: () => saveSigned(entry, body, route) },
   ];
   const groups = tvIpa
-    ? [{ rows: [{ label: "Runs On", detail: "Apple TV", chevron: false }], footer: "Install sends it to a paired Apple TV." }]
+    ? [{ rows: [{ label: "Runs On", detail: "Apple TV", chevron: false }], footer: "Install sends it over Wi-Fi to a paired Apple TV." }]
     : [{ rows: status, footer: entry.error ? `This file can't be signed: ${entry.error}` : !identity ? `Add your certificate in ${signingPage()} to sign it.` : "" }];
   if (!entry.error && !tvIpa) groups.push({ rows: actions, footer: actionsFooter(storedRoute()) });
   // B361: Version and Information as the app page has them (details.js: tiles), without what a local file lacks
-  const plan = ipaDetailRows(tvIpa ? { ...entry, minimumOS: "" } : entry); // a tvOS version isn't an iOS one
+  const plan = ipaDetailRows(entry);
   groups.push({ header: "Version", rows: detailRows(plan.version, { version: { chevron: false } }) });
   groups.push({ header: "Information", rows: detailRows(plan.info, Object.fromEntries(plan.info.map((r) => [r.key, { chevron: false }]))) });
   groups.push({ rows: [{ label: "Delete", onClick: () => confirmDelete(entry) }] });

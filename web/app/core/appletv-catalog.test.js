@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createCatalog } from "./catalog.js";
 import { appJob, libraryJob, savedResignJob, withInstalledId } from "./appqueue.js";
 import { HOLD, holdActions, installedIdOf } from "./myipas.js";
-import { queueLibraryInstall, signMany } from "../screens/myipas.js";
+import { ipaDetailRows, queueLibraryInstall, signMany } from "../screens/myipas.js";
 import { tvBuilds } from "./appbuilds.js";
 import { phoneBuilds } from "./ipainfo.js";
 import { installOnTv, readState, writeState } from "../screens/appletv.js";
@@ -101,6 +101,12 @@ test("My IPAs: a tvOS IPA can't be signed for the iPhone, and is never the iPhon
   assert.deepEqual(holdActions(phoneIpa), [HOLD.INSTALL, HOLD.SIGN, HOLD.SAVE, HOLD.DELETE]);
   assert.equal(installedIdOf(tvIpa), null);
   assert.equal(installedIdOf(phoneIpa), "com.example.phone");
+});
+
+test("My IPAs: a tvOS IPA's Works On says tvOS, not iOS", () => {
+  const text = (e) => JSON.stringify(ipaDetailRows(e, { sideload: true }).info.find((r) => r.key === "worksOn"));
+  assert.match(text({ ...tvIpa, minimumOS: "18.5" }), /tvOS 18\.5 or later/);
+  assert.match(text({ ...phoneIpa, minimumOS: "15.0" }), /iOS 15\.0 or later/);
 });
 
 test("a Re-sign or an upgrade never takes its saved IPA or Sign Options from a tvOS file", () => {

@@ -5,6 +5,7 @@
   const n = window.ifizboxNative, was = n.call;
   const ipas = [
     { file: "Stremio.ipa", name: "Stremio", bundleId: "com.example.stremio", version: "2.1", size: 60000000, minimumOS: "17.0", platform: "tvos" },
+    { file: "Long.ipa", name: "A Very Long Apple TV Player Name Indeed", bundleId: "com.example.long", version: "8.5.11", size: 90000000, platform: "tvos" },
     { file: "Phone.ipa", name: "Phone App", bundleId: "com.example.phone", version: "1.0", size: 5000000, minimumOS: "15.0" },
   ];
   const answers = { "library.list": { ipas, identity: true }, "appletv.list": { tvs: [] } }; // no Apple TV paired

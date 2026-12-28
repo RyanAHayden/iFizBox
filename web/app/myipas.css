@@ -22,6 +22,9 @@
 .myipa-row .cell-icon img { background: #fff; }
 .myipa-row .cell-icon img:not(.loaded) { opacity: 0; }
 .myipa-row.is-broken .cell-subtitle { color: #b5322c; }
+/* B773: a tvOS IPA's name, then the tvOS badge (F473's pill, .tv-badge); a long name is cut before it */
+.myipa-tv-name { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.myipa-tv-name .cell-label { min-width: 0; }
 .myipa-file .cell-label { line-height: 21px; }
 .myipa-file .cell-detail { text-align: right; line-height: 21px; }
 .cell-inner.myipa-delete .cell-label { color: #b5322c; text-align: center; }
