@@ -162,8 +162,14 @@ enum SignStore {
     // Once per launch, before the identity or the profile is first looked up. A fresh container (deleted and
     // reinstalled) gets certKey and the profile file back from the Keychain; a container that has them while the
     // Keychain doesn't (imported before B276) puts them there, so the next reinstall keeps them.
+    // B765: the .p12 item, written to the Keychain with every import, names the certificate in use. certKey can still
+    // name the one before: a preference set shortly before a re-sign's install ends the app may never reach disk.
     static let restored: Void = {
         let defaults = UserDefaults.standard
+        if let held = defaults.string(forKey: certKey), let named = p12CertSHA256(), named != held {
+            defaults.set(named, forKey: certKey)
+            say("\(Brand.name): signing certificate relinked from the keychain")
+        }
         if let want = defaults.string(forKey: certKey) {
             writeKept(keepCertAccount, Data(want.utf8))
         } else if let kept = readKept(keepCertAccount).flatMap({ String(data: $0, encoding: .utf8) }) ?? p12CertSHA256() {
