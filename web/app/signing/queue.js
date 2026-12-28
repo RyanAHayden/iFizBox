@@ -38,6 +38,11 @@ const SENT = Symbol("sent"); // B200: openPrepared's race: iOS had the whole IPA
 // B469: screens/appicon.js withOwnIcon, loaded only for Lite's own row
 const ownIconParams = (params) => import("../screens/appicon.js").then((m) => m.withOwnIcon(params)).catch(() => params);
 
+// B766: a Re-sign says it keeps the ID as the app was signed, so the shell never starts Keep Bundle ID off for it (a
+// changed ID installs a second copy). Not one installed under another ID (tweaksOf): there starting off matches it.
+const asSigned = (job, params) => (job.mode === "resign" && !job.tweaksOf && params.keepBundleId === undefined
+  ? { ...params, keepBundleId: true } : params);
+
 export function prepareParams(job) {
   if (!job) return null;
   if (job.mode === "resign" && !job.url && !job.library) return { record: job.id };
@@ -45,9 +50,9 @@ export function prepareParams(job) {
   delete edits.token;
   delete edits.url;
   // F237: Keep Bundle IDs off goes with the job, unless its Custom Install chose (edits.keepBundleId)
-  if (job.library) return withKeep({ library: job.library, ...edits });
+  if (job.library) return asSigned(job, withKeep({ library: job.library, ...edits }));
   const credit = sourceCredit(job); // B247: the source's app it is, kept on the shell's signed record
-  return withKeep({ url: job.url, ...listedOf(job), ...edits, ...(credit ? { credit } : {}) });
+  return asSigned(job, withKeep({ url: job.url, ...listedOf(job), ...edits, ...(credit ? { credit } : {}) }));
 }
 
 // native.call that rejects with code "cancelled" the moment `signal` aborts, after asking the shell to stop `tag`.

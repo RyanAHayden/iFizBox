@@ -325,14 +325,12 @@ enum Sideload {
         // The progress page's console (signing-client.js): what each step did, a line each.
         let log = { (s: String) in c.emitOnMain([["log": s]]) }
         let refuse = IPAHash.refuse(c.params) // F292
-        // F613: a plain Install (no keepBundleId in the params: Custom Install always sends its switch) of an app that checks
-        // its own App ID starts Keep Bundle ID off; the page says so from the answer's keptOff (the profile's App ID)
+        // F613: KeepStart.swift; the page says so from the answer's keptOff (the profile's App ID)
         var keptOff: String? = nil
         let plain = { (file: URL, o: SignOptions) -> SignOptions in
-            guard !o.keepChosen, o.keepBundleID, let d = try? Inspect.ipa(file), d.refusesKept(by: profile) else { return o }
-            var n = o; n.keepBundleID = false; keptOff = profile.appID
-            log("\(d.name) runs only under its own App ID, which this profile (\(profile.appID)) isn't: signing it with Keep Bundle ID off")
-            return n
+            let start = o.startingKeep(for: file, profile: profile, log: log)
+            keptOff = start.keptOff
+            return start.options
         }
         var ipaSha: String? = nil // F292: set (IPAHash.check) before signAndOpen, read once it answers
         let finish = { (r: Result<(SignedApp, SignedRecord), Error>) in

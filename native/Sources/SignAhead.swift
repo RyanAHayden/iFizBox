@@ -115,6 +115,7 @@ enum SignAhead {
                 signer.async {
                     let signed: (SignedApp, SignedRecord, URL, String?)
                     let claim: UUID?
+                    var keptOff: String? = nil // B766
                     let unsigned = { (e: Error) in
                         if let m = mine { try? FileManager.default.removeItem(at: m) }
                         fail(e)
@@ -126,7 +127,10 @@ enum SignAhead {
                             try? FileManager.default.removeItem(at: file)
                             throw error
                         }
-                        let (app, record, output) = try sign(file, url: source, id: id, profile: profile, options: Sideload.withOwnIcon(options, ownIcon, log: log), emit: emit, log: log, job: job,
+                        // B766: as a plain signing.install (KeepStart.swift); a Re-sign from a record is left as it was signed
+                        let start = record == nil ? options.startingKeep(for: file, profile: profile, log: log) : (options: options, keptOff: nil)
+                        keptOff = start.keptOff
+                        let (app, record, output) = try sign(file, url: source, id: id, profile: profile, options: Sideload.withOwnIcon(start.options, ownIcon, log: log), emit: emit, log: log, job: job,
                                                              sha256: sha) // F343
                         signed = (app, record, output, sha)
                         // B512: here on `signer`, so the next app's signing already finds the App ID taken
@@ -148,6 +152,7 @@ enum SignAhead {
                         if let x = record.expires { j["expires"] = ISO8601DateFormatter().string(from: x) }
                         j["device"] = PhoneID.check(profile).json
                         if let s = sha { j["sha256"] = s } // F292
+                        if let k = keptOff { j["keptOff"] = k } // B766
                         // F463c: extensions left out for want of a profile: the page makes these and signs again
                         if !app.missingExtensionAppIDs.isEmpty { j["missingExtensionAppIds"] = app.missingExtensionAppIDs }
                         answer(j, nil)

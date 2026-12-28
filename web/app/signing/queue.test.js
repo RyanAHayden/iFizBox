@@ -2,9 +2,19 @@
 // {on: false} once none has run for the idle time or the run's page closes; the lanes' answers pass through.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { heldLanes, prepareOnDevice } from "./queue.js";
+import { heldLanes, prepareOnDevice, prepareParams } from "./queue.js";
 import { createAppRun, appRows, rowStatus, runStatus } from "../core/apprun.js";
 import { STORAGE_KEY } from "../core/installroute.js";
+
+test("B766: a Re-sign keeps the ID as signed; installs and an app installed under another ID send no Keep choice", () => {
+  const keep = (job) => prepareParams(job).keepBundleId;
+  assert.equal(keep({ id: "com.a", mode: "resign", library: "a.ipa" }), true);
+  assert.equal(keep({ id: "com.a", mode: "resign", url: "https://x/a.ipa" }), true);
+  assert.equal(keep({ id: "com.me.only", mode: "resign", library: "a.ipa", tweaksOf: "com.a" }), undefined);
+  assert.equal(keep({ id: "com.a", mode: "resign", library: "a.ipa", options: { edits: { keepBundleId: false } } }), false);
+  assert.equal(keep({ id: "com.a", mode: "install", url: "https://x/a.ipa" }), undefined);
+  assert.equal(keep({ id: "com.a", mode: "install", library: "a.ipa" }), undefined);
+});
 
 test("B739: signed in, the wait's words go; the footer names other rows' work before the sign-in wait", async () => {
   const rows = appRows([{ id: "a", name: "Alpha", mode: "install", url: "u" }, { id: "b", name: "Beta", mode: "install", url: "u" }]);

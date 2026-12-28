@@ -173,7 +173,7 @@ const sent = (native) => native.calls.map((c) => [c.method, c.params]);
 test("prepareParams: url with edits, a record for a plain re-sign, a My IPAs file", () => {
   assert.deepEqual(prepareParams({ id: "a", mode: "install", url: "u" }), { url: "u" });
   assert.deepEqual(prepareParams({ id: "a", mode: "resign", url: null }), { record: "a" });
-  assert.deepEqual(prepareParams({ id: "a", mode: "resign", url: "v" }), { url: "v" });
+  assert.deepEqual(prepareParams({ id: "a", mode: "resign", url: "v" }), { url: "v", keepBundleId: true }); // B766
   assert.deepEqual(prepareParams({ id: "a", mode: "install", url: "u", options: { token: "t", edits: { name: "N", token: "x" } } }), { url: "u", name: "N" });
   assert.deepEqual(prepareParams({ id: "a", mode: "install", library: "f.ipa" }), { library: "f.ipa" });
 });
