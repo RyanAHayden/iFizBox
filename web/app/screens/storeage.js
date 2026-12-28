@@ -26,9 +26,13 @@ const always = () => true;
 // at most `room` ids) and what a filter or Popular needs of a whole list (bulk/bulkGet, only while its asker's
 // `wanted()`); a request that the first doesn't fill is filled from the second. `gather` ms: how long a request that isn't full waits for more ids.
 // `lookup()` -> core/applookup.js storeRatingsLoader's load (with known).
-export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 30000, tries = 3, gather = 0, room = 4 * BATCH,
+// B762: a third line, turn(), for requests of someone else's (the category lookups, core/appstore.js): sent when the two
+// lines are empty, leaving `spare` of the minute's requests for rows that turn up meanwhile.
+export function storeQueue({ lookup, perMinute = 15, spare = 5, wait = 30000, retryAfter = 30000, tries = 3, gather = 0, room = 4 * BATCH,
   now = () => Date.now(), sleep = (ms) => new Promise((done) => { setTimeout(done, ms)?.unref?.(); }) }) { // unref: a node test's process ends with a pause pending
   let load = null, near = [], all = [], flight = new Set(), running = false, sent = [];
+  const others = []; // turn()'s line
+  let wake = null; // ends the wait of turn()'s line when rows or a list ask
   const askers = new Map(); // id in the second line -> the wanted() of each who asked for it
   const wanted = (id) => [...(askers.get(id) ?? [])].some((f) => f());
   const failed = new Map(); // id -> [requests with no answer, when the last was]
@@ -59,13 +63,21 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
     try {
       const late = !load;
       await ready();
-      if (!load) { settle(near.splice(0)); return; }
+      if (!load) { settle(near.splice(0)); for (const o of others.splice(0)) o.done(); return; }
       if (late) call([...listeners]); // the answers kept from before
       for (;;) {
         prune();
-        if (!near.length && !all.some(wanted)) break;
+        const listed = near.length > 0 || all.some(wanted);
+        if (!listed && !others.length) break;
         sent = sent.filter((at) => now() - at < 60000);
-        if (sent.length >= perMinute) { await sleep(sent[0] + 60000 - now()); continue; }
+        const limit = listed ? perMinute : Math.max(1, perMinute - spare);
+        if (sent.length >= limit) {
+          const pause = sleep(sent[sent.length - limit] + 60000 - now());
+          await (listed ? pause : Promise.race([pause, new Promise((done) => { wake = done; })]));
+          wake = null;
+          continue;
+        }
+        if (!listed) { await other(others.shift()); continue; }
         if (gather && near.length && near.length < BATCH) { await new Promise((done) => setTimeout(done, gather)); prune(); }
         const front = near.splice(0, BATCH);
         const taken = new Set(front);
@@ -92,6 +104,25 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
     } finally { running = false; flight = new Set(); }
   }
 
+  // One request of turn()'s line, waited for as long as a lookup is.
+  async function other({ send, done }) {
+    sent.push(now());
+    const answer = Promise.resolve().then(send).catch(() => false);
+    done(answer);
+    let timer;
+    const ok = await Promise.race([answer, new Promise((end) => { timer = setTimeout(end, wait, false); })]);
+    clearTimeout(timer);
+    if (ok === false) await sleep(retryAfter);
+  }
+
+  // `send()` makes one App Store request (false: no answer) when its turn comes -> Promise of what it gives.
+  function turn(send) {
+    return new Promise((done) => {
+      others.push({ send, done });
+      run().catch(() => {});
+    });
+  }
+
   // Asks for these (lower case) for rows on screen, ahead of what was asked before; `done` runs as they are answered.
   function ask(ids, done) {
     const fresh = [...new Set(ids)].filter((id) => due(id) && !givenUp(id));
@@ -100,6 +131,7 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
     const front = fresh.filter((id) => !flight.has(id)), first = new Set(front);
     near = [...front, ...near.filter((id) => !first.has(id))];
     if (near.length > room) settle(near.splice(room)); // scrolled far past: asked again if seen again
+    wake?.();
     run().catch(() => {});
   }
 
@@ -108,6 +140,7 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
     for (const id of ids) (askers.get(id) ?? askers.set(id, new Set()).get(id)).add(isWanted);
     const first = new Set(ids);
     all = [...ids, ...all.filter((id) => !first.has(id))];
+    wake?.();
     run().catch(() => {});
   }
 
@@ -131,6 +164,7 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
       });
     },
     bulk,
+    turn,
     // B761: get() for more ids than rows on screen: asked as a whole list, and answered with what is in after `ms` at
     // the latest; the rest are still asked for, and there next time.
     async bulkGet(ids, ms) {

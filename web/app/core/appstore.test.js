@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { genreCache, GENRE_TTL, UNKNOWN_TTL } from "./appstore.js";
 import { BATCH } from "./applookup.js";
+import { fakeDocument, fakeIndexedDB, memStorage } from "../fakes.test-helper.js";
 
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }; };
 // A fake iTunes: every id ending in "x" is unknown, the rest are "Games" (even index) or "Utilities".
@@ -56,6 +57,27 @@ test("kept genres go stale after a month, unknown after a week", async () => {
   assert.equal(c.genreOf("a.b.game"), "Games");
   t += GENRE_TTL;
   assert.equal(c.genreOf("a.b.game"), null);
+});
+
+// B762: the app's own lookups (catalog.js fillGenres) go through the lists' paced queue: Apple allows an address about 20
+// requests a minute. The queue lives with the screens, so the page is faked just far enough to load it.
+test("4,000 ids without a category send no more than 15 requests in the first minute", async () => {
+  globalThis.indexedDB = fakeIndexedDB();
+  globalThis.localStorage = memStorage();
+  globalThis.document = fakeDocument();
+  const sent = [];
+  globalThis.fetch = async (url) => {
+    sent.push(new URL(url, "https://site.test").searchParams.get("bundleIds").split(","));
+    return { ok: true, text: async () => JSON.stringify({ results: [] }) };
+  };
+  const { fillGenres } = await import("../catalog.js");
+  await fillGenres(ids(4000));
+  await new Promise((done) => setTimeout(done, 500)); // the queue's pause for the rest of the minute holds no process open
+  assert.equal(sent.length, 10, `${sent.length} requests in the first minute`); // of 15: 5 are left for rows on screen
+  const { storeAsk } = await import("../screens/storeage.js");
+  await storeAsk.get(["com.row.on.screen"]);
+  assert.deepEqual(sent.at(-1), ["com.row.on.screen"], "a row doesn't wait behind the categories");
+  assert.equal(sent.length, 11);
 });
 
 test("onChange fires after batches that answered; a failed batch is asked again next time", async () => {

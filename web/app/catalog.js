@@ -710,7 +710,9 @@ function genreCacheLoader() {
   return genreCacheOf ??= Promise.all([import("./core/appstore.js"), import("./core/applookup.js")]).then(([a, m]) => {
     const backend = getBackend(), direct = backend.kind !== "http";
     const get = direct ? (url) => backend.text(url) : (url) => globalThis.fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))));
-    const cache = a.genreCache({ get, direct, country: m.regionOf(globalThis.navigator?.language), store: globalThis.localStorage ?? null });
+    // B762: in the lists' paced line, loaded only now like storeRatings'
+    const turn = async (send) => (await import("./screens/storeage.js")).storeAsk.turn(send);
+    const cache = a.genreCache({ get, direct, turn, country: m.regionOf(globalThis.navigator?.language), store: globalThis.localStorage ?? null });
     let soon = null; // answers arrive in a burst: Browse is told at most twice a second
     cache.onChange(() => { soon ??= setTimeout(() => { soon = null; for (const f of [...genreListeners]) { try { f(); } catch { /* one listener's error stops no other */ } } }, 500); });
     return cache;
