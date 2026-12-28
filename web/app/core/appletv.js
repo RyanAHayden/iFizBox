@@ -59,7 +59,7 @@ export function tvProfileAlert(state, tvName) {
   const wrap = (title, message, first) => ({ title, message, buttons: [first, "Cancel"], cancel: 1 });
   if (state === "no_key") {
     return wrap("Apple TV Needs a Profile", `Your certificate is fine, but Apple also needs a profile that lists ${tvName}. `
-      + "Making one takes an App Store Connect API key from the same developer account as your certificate.", "Add Key");
+      + "It can be made here with an App Store Connect API key from the same developer account as your certificate.", "Add Key");
   }
   if (state === "wrong_team") {
     return wrap("Key Is From Another Account", "Your certificate is fine, but your App Store Connect API key is from a different developer account. "
