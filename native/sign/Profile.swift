@@ -101,7 +101,9 @@ struct Profile {
 
     // Xcode's team provisioning profile (Apple names it "iOS Team Provisioning Profile: <App ID>"; free Apple IDs get
     // no other kind), or one Xcode made on the Mac (LocalProvision).
-    var isTeamProfile: Bool { name.hasPrefix("iOS Team Provisioning Profile") || localProvision }
+    var isTeamProfile: Bool { // F612a: an Apple TV's is named for tvOS
+        name.hasPrefix("iOS Team Provisioning Profile") || name.hasPrefix("tvOS Team Provisioning Profile") || localProvision
+    }
 
     // B475: a free Apple ID's profile: a team profile that lasts 7 days (a paid team's lasts a year). iOS refuses its
     // apps from a website (itms-services, MIInstallerErrorDomain 111), so the Signing Server can't install them.

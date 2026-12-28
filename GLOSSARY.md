@@ -386,3 +386,10 @@ _Said_: Apple TV
 _On screen_: Your Apple TVs
 _In code_: AppleTV.TV, appletv.pair, appletv.list, appleTv, TVAdvert
 _Avoid_: linked TV, connected TV
+
+**TV profile**:
+The provisioning profile that lets an app run on a paired Apple TV; it lists the TV and is separate from the iPhone's
+_Said_: tvOS provisioning profile
+_On screen_: tvOS profile
+_In code_: TVSign, appletv.sign, tvProfile, tvFreeProfile
+_Avoid_: tvOS certificate
