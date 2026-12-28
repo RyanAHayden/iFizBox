@@ -909,3 +909,40 @@ test("F530: Install queues every picked package, opens Confirm once and ends Man
   assert.equal(view.selected.size, 0);
   assert.equal(await installWishPicked(view, { add: () => assert.fail(), open: () => assert.fail() }), false);
 });
+
+// ---- F615: the apps list's A–Z index ------------------------------------------------------------------------------
+import { wantsIndex, INDEX_MIN_FOUND } from "./installed.js";
+import { tableList } from "../nav/sectionindex.js";
+
+test("F615: the index is on User's list, not Recent, not the jailbreak app's Apps page, not a search down to a few rows", () => {
+  const view = { mode: "user", query: "", shown: 3 };
+  for (const mode of ["sideload", "site"]) assert.equal(wantsIndex(view, mode), true, mode);
+  assert.equal(wantsIndex(view, "jailbreak"), false);
+  assert.equal(wantsIndex({ ...view, mode: "recent" }, "sideload"), false);
+  assert.equal(wantsIndex({ ...view, query: "a", shown: INDEX_MIN_FOUND - 1 }, "sideload"), false);
+  assert.equal(wantsIndex({ ...view, query: "a", shown: INDEX_MIN_FOUND }, "sideload"), true);
+});
+
+test("F615: a plain table's header tops are its letters', measured from the row under each (a stuck header lies)", () => {
+  const had = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ paddingTop: "0px" });
+  try {
+    const head = (text, rowTop) => ({ textContent: text, offsetHeight: 23,
+      nextElementSibling: { getBoundingClientRect: () => ({ top: rowTop }) } });
+    const scroller = { scrollTop: 500, getBoundingClientRect: () => ({ top: 150 }) };
+    let table = { querySelectorAll: () => [head("A", -277), head("M", 390), head("Jailbroken iPhone", 800)] };
+    const list = tableList(scroller, () => table);
+    assert.deepEqual(list.headerTops(), [{ text: "A", top: 50 }, { text: "M", top: 717 }]);
+    table = null;
+    assert.deepEqual(list.headerTops(), []);
+  } finally {
+    globalThis.getComputedStyle = had;
+  }
+});
+
+test("F615: the apps rows, their red Delete included, end before the index; Manage slides it off", () => {
+  const css = readFileSync(new URL("../packages.css", import.meta.url), "utf8");
+  assert.match(css, /\.installed-search\) > \.search-results\[data-section-index\] > \.table > \.cell > \.cell-inner \{ padding-right: 26px; \}/);
+  assert.match(css, /\.search-results\[data-section-index\] > \.table > \.cell > \.del-confirm \{ right: 26px; \}/);
+  assert.match(css, /\.section-index\.away \{ transform: [^}]*pointer-events: none; \}/);
+});
