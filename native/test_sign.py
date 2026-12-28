@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-import awakerun  # noqa: E402  (600 s limits that a paused run doesn't use up: see native/awakerun.py)
+import awakerun  # noqa: E402  (600 s limits a paused or starved run doesn't use up: native/awakerun.py)
 import disktmp  # noqa: E402  (scratch dirs off the shared /tmp tmpfs: see native/disktmp.py)
 
 
