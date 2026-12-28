@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
+import { readFileSync, readdirSync } from "node:fs";
 import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { join, dirname, extname, normalize } from "node:path";
 import { tmpdir } from "node:os";
@@ -42,15 +43,52 @@ function bridgeScript(mode, storage) {
   })();`;
 }
 
+// The threads of this process and all it started (Chromium and its helpers), from /proc: the CPU time each has had
+// (ms), and whether it is running or waiting for a CPU or the disk. Empty without a /proc. It walks the children
+// only: reading every process on a busy machine four times a second took more CPU than a starved run gets.
+function threads(pid = process.pid, all = new Map()) {
+  try {
+    for (const tid of readdirSync(`/proc/${pid}/task`)) {
+      const task = `/proc/${pid}/task/${tid}`;
+      if (Number(tid) !== process.pid) { // that one is doing the reading
+        const s = readFileSync(`${task}/stat`, "utf8"), f = s.slice(s.lastIndexOf(")") + 2).split(" ");
+        all.set(tid, { cpu: (Number(f[11]) + Number(f[12])) * 10, waiting: f[0] === "R" || f[0] === "D" });
+      }
+      for (const child of readFileSync(`${task}/children`, "utf8").split(" ")) if (child) threads(child, all);
+    }
+  } catch { /* it exited */ }
+  return all;
+}
+
+// A hang guard that the machine's load doesn't run down (the run's processes are SCHED_IDLE, so a healthy Chromium can
+// wait minutes for a CPU). Call it every 250 ms or so; true once `limit` ms have counted. The time since the last call
+// counts when this one is on time (within `late` ms) and no thread is waiting for a CPU or the disk: then what hasn't
+// happened yet isn't the machine's doing. Otherwise only the CPU time the threads got counts (`late` at most), so a
+// page that spins still runs out. A hung page on a machine that stays busy is left to the test's own timeout.
+function hangGuard(limit, sample, { late = 500, now = () => performance.now() } = {}) {
+  let used = 0, last = now(), before = sample();
+  return () => {
+    const t = now(), after = sample(), passed = t - last;
+    let cpu = 0, waiting = false;
+    for (const [tid, th] of after) { cpu += Math.max(0, th.cpu - (before.get(tid)?.cpu ?? 0)); waiting ||= th.waiting; }
+    used += waiting || passed > late ? Math.min(cpu, late) : passed;
+    last = t; before = after;
+    return used >= limit;
+  };
+}
+
 async function boot(port, mode) {
   const prof = await mkdtemp(join(tmpdir(), "ifizbox-startup-"));
   // Port 0: Chromium picks a free port and writes it to <profile>/DevToolsActivePort, so two Chromiums at once
   // (other gates, the build's bundled-web run beside this one) can't meet on a guessed port and attach to each other.
   const chrome = spawn(chromium, ["--headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore", detached: true });
   const errors = [];
+  // Chromium cancels the requests in flight when this machine's interfaces or addresses change (a VPN, a container).
+  // A cancelled import leaves the page on Loading without a word, so that boot says nothing about the app.
+  let cut = false;
   try {
     let ws, dport;
-    for (const end = Date.now() + 60_000; Date.now() < end && !ws;) {
+    for (const hung = hangGuard(60_000, threads); !ws && !hung();) {
       try {
         dport ??= Number((await readFile(join(prof, "DevToolsActivePort"), "utf8")).split("\n")[0]) || undefined;
         if (dport) { const p = (await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json()).find((t) => t.type === "page"); if (p) ws = new WebSocket(p.webSocketDebuggerUrl); }
@@ -64,7 +102,9 @@ async function boot(port, mode) {
     ws.addEventListener("message", (e) => {
       const m = JSON.parse(e.data);
       if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); return; }
-      if (m.method === "Runtime.exceptionThrown") {
+      if (m.method === "Network.loadingFailed") {
+        cut ||= m.params.errorText === "net::ERR_NETWORK_CHANGED";
+      } else if (m.method === "Runtime.exceptionThrown") {
         const d = m.params.exceptionDetails;
         errors.push(`${d.exception?.description?.split("\n")[0] ?? d.text} (${d.url?.split("/").pop()}:${d.lineNumber + 1})`);
       } else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
@@ -76,23 +116,27 @@ async function boot(port, mode) {
         send("Runtime.evaluate", { expression: `__natReply(${cid}, ${JSON.stringify(value)})` });
       }
     });
+    await send("Network.enable");
     await send("Runtime.enable");
     await send("Page.enable");
     if (mode !== "site") await send("Runtime.addBinding", { name: "__nat" });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: bridgeScript(mode, OLD_STORAGE) });
     await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html` });
-    let booted = false;
-    // Not a speed limit: a hang guard far beyond any loaded boot. A fixed 15 s budget (and 15 s for DevTools to come
-    // up) failed in a loaded gate and passed alone: it raced the machine's load, not the app.
-    const deadline = Date.now() + 90_000;
-    while (!booted && Date.now() < deadline) {
+    let booted = false, asking = false;
+    // Not a speed limit, a hang guard. Wall-clock ones (15 s, then 90 s) failed healthy boots on a loaded machine.
+    // The question isn't awaited here: a page that spins never answers, and the guard has to go on counting.
+    const hung = hangGuard(90_000, threads);
+    while (!booted && !cut && !hung()) {
+      if (!asking) {
+        asking = true;
+        send("Runtime.evaluate", { expression: "document.readyState === 'complete' && !document.getElementById('boot')", returnByValue: true })
+          .then((r) => { asking = false; booted ||= r.result?.result?.value === true; });
+      }
       await sleep(250);
-      const r = await send("Runtime.evaluate", { expression: "document.readyState === 'complete' && !document.getElementById('boot')", returnByValue: true });
-      booted = r.result?.result?.value === true;
     }
     await sleep(500); // a rejection from the first page's own calls
     ws.close();
-    return { booted, errors };
+    return { booted, errors, cut };
   } finally {
     const exited = new Promise(r => chrome.exitCode !== null || chrome.signalCode ? r() : chrome.once("exit", r));
     // Kill the whole group: helper processes (renderer, GPU) keep writing the cache after the main one dies.
@@ -102,6 +146,17 @@ async function boot(port, mode) {
     try { await rm(prof, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 }); } catch { /* temp dir */ }
   }
 }
+
+test("the hang guard counts idle time and CPU time, not time spent waiting for a CPU", () => {
+  let t = 0, cpu = 0, waiting = false;
+  const guard = hangGuard(1000, () => new Map([["1", { cpu, waiting }]]), { now: () => t });
+  const tick = (ms, used, wait) => { t += ms; cpu += used; waiting = wait; return guard(); };
+  for (let i = 0; i < 1000; i++) assert.equal(tick(250, 0, true), false, "waiting for a CPU: nothing counts");
+  for (let i = 0; i < 1000; i++) assert.equal(tick(60_000, 0, false), false, "a late call: the machine was busy");
+  assert.equal(tick(500, 0, false), false, "idle: 500 ms");
+  assert.equal(tick(400, 400, true), false, "spinning: 900 ms");
+  assert.equal(tick(9000, 100, true), true);
+});
 
 test("index.html starts in every mode (no Loading screen left, no uncaught error)", { skip: !chromium && "no Chromium", timeout: 600_000 }, async () => {
   const server = createServer(async (req, res) => {
@@ -114,7 +169,10 @@ test("index.html starts in every mode (no Loading screen left, no uncaught error
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   try {
     for (const mode of ["sideload", "jailbreak", "site"]) {
-      const { booted, errors } = await boot(server.address().port, mode);
+      let result;
+      for (let tries = 0; tries < 10 && (!result || result.cut); tries++) result = await boot(server.address().port, mode);
+      const { booted, errors, cut } = result;
+      assert.ok(!cut, `${mode}: the network changed during all 10 boots`);
       assert.deepEqual(errors, [], `${mode}: errors at startup`);
       assert.ok(booted, `${mode}: still on the Loading screen`);
     }
