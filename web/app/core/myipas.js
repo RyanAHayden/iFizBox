@@ -535,7 +535,7 @@ export function ipaCountText(counts) {
 // tweak change signs that saved IPA instead of downloading it again (core/appqueue.js savedResignJob).
 //
 //   savedIpa(entries, { bundleId, version })   the My IPAs entry of that app at that version (its own bundle ID or the
-//                                        one its Sign Options sign as), or null; both must be known
+//                                        one its Sign Options sign as), or null; both must be known; never a tvOS IPA
 //   savedIpaOptions(file, edits)         library.options' params for the install's edits, or null when it had none
 //   await saveInstalledIpa({ url, bundleId, version, edits }, { call })
 //                                        library.list, then library.add {url} and library.options unless that app
@@ -560,7 +560,8 @@ export function savedIpa(entries, { bundleId = null, version = null } = {}) {
   const id = typeof bundleId === "string" ? bundleId.trim() : "";
   const v = version == null ? "" : String(version).trim();
   if (!id || !v) return null;
-  return (entries ?? []).find((e) => e?.file && !e.error && String(e.version ?? "").trim() === v &&
+  // B776: a tvOS IPA is for the Apple TV, never the iPhone's saved copy
+  return (entries ?? []).find((e) => e?.file && !e.error && e.platform !== "tvos" && String(e.version ?? "").trim() === v &&
     (e.bundleId === id || installedIdOf(e) === id)) ?? null;
 }
 
