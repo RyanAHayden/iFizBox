@@ -513,27 +513,52 @@ test("B332: the full-row swipe's action and commit: Remove from List goes at onc
   assert.equal(await swipeDelete(li(), { kind: "installed" }, { confirm: async () => false }), false);
 });
 
-test("B36: a hold opens the sheet with the actions that apply", (t) => {
+// B768: the hold on a row shows the popup callout a Changes row's does, not the bottom action sheet. `during` runs
+// while the kept IPA is being looked up.
+async function holdRow(t, during = () => {}) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const sheets = [];
-  const acted = [];
+  const got = { menus: [], sheets: 0, acted: [], li: null };
+  let found;
   withDom(() => {
-    const hold = { mode: "sideload", findIpa: async () => null, sheet: async (o) => { sheets.push(o); return o.buttons.indexOf(RESIGN); },
-      act: async (label, row) => acted.push([label, row.id]) };
+    const hold = { mode: "sideload", findIpa: () => new Promise((done) => { found = done; }),
+      menu: (anchor, items, opts) => got.menus.push({ anchor, items, opts }),
+      sheet: async () => { got.sheets++; return -1; },
+      act: async (label, row, o) => got.acted.push([label, row.id, o.li, o.ipa?.file]) };
     const ul = appListElement([{ rows: B36_ROWS }], B36_EXTRA, { route: r(), signed: B36_SIGNED, editing: false, hold });
-    const cells = ul.querySelectorAll(":scope > .cell");
-    ul.fire("pointerdown", { target: cells[1].querySelector(".cell-label"), clientX: 100, clientY: 10 });
+    got.li = ul.querySelectorAll(":scope > .cell")[1];
+    got.li.isConnected = true;
+    ul.fire("pointerdown", { target: got.li.querySelector(".cell-label"), clientX: 100, clientY: 10 });
     t.mock.timers.tick(HOLD_MS - 1); // B48: HOLD_MS (550), no longer 500
-    assert.equal(sheets.length, 0, "not before HOLD_MS");
+    assert.equal(found, undefined, "not before HOLD_MS");
     t.mock.timers.tick(1);
   });
-  return new Promise((done) => setImmediate(done)).then(() => {
-    assert.equal(sheets.length, 1);
-    assert.equal(sheets[0].title, "OpenTennis Beta");
-    assert.deepEqual(sheets[0].buttons, [OPEN, RESIGN, REMOVE]);
-    assert.equal(sheets[0].destructive, 2);
-    assert.deepEqual(acted, [[RESIGN, "com.example.opentennis"]]);
-  });
+  during(got.li);
+  found?.({ file: "X.ipa" });
+  await new Promise((done) => setImmediate(done));
+  return got;
+}
+
+test("B768: a hold on a row opens the popup menu at the finger with the actions that apply, not the sheet", async (t) => {
+  const got = await holdRow(t);
+  assert.equal(got.sheets, 0, "no action sheet");
+  assert.equal(got.menus.length, 1);
+  const [{ anchor, items, opts }] = got.menus;
+  assert.equal(anchor, got.li);
+  assert.equal(opts.x, 100);
+  assert.deepEqual(items.map((i) => i.label), [OPEN, RESIGN, SAVE_IPA, REMOVE]); // no Cancel
+  assert.deepEqual(got.acted, [], "nothing runs until an item is picked");
+  for (const i of items) await i.onClick();
+  assert.deepEqual(got.acted, [OPEN, RESIGN, SAVE_IPA, REMOVE].map((l) => [l, "com.example.opentennis", got.li, "X.ipa"]));
+});
+
+test("B768: no menu when the row was removed while the kept IPA was looked up", async (t) => {
+  const got = await holdRow(t, (li) => { li.isConnected = false; });
+  assert.equal(got.menus.length, 0);
+});
+
+test("B768: no menu when the row was redrawn with another record meanwhile", async (t) => {
+  const got = await holdRow(t, (li) => { li._app = { ...li._app }; });
+  assert.equal(got.menus.length, 0);
 });
 
 test("B36: the sheet's actions per row and build; Save Signed IPA when My IPAs keeps a signed copy", async () => {
@@ -605,7 +630,7 @@ test("B46: which label and action each mode gets", () => {
   assert.equal(deleteAction({ ...rec, signedOnly: true, actual: "1" }, { mode: "jailbreak" }).kind, "forget");
   assert.match(deleteAction({ ...rec, signedOnly: true }, { mode: "sideload" }).note, /Home Screen/);
   assert.equal(deleteAction({ ...rec, self: true }, { mode: "jailbreak" }), null);
-  // The hold sheet and the app page carry the same label.
+  // The hold menu and the app page carry the same label.
   assert.deepEqual(appActions({ ...rec, actual: "1.6" }, { mode: "jailbreak" }), [DELETE]);
   assert.deepEqual(appActions(rec, { mode: "site" }), [REMOVE]);
   const page = recordSections({ ...rec, actual: "1.6" }, { mode: "jailbreak" });
@@ -624,7 +649,7 @@ test("B46: Delete is confirmed by an iOS 6 action sheet; Cancel does nothing", a
   assert.deepEqual(ran, []);
   assert.equal(await confirmDelete(rec, { mode: "jailbreak", run, sheet: async () => 0 }), true);
   assert.deepEqual(ran, [["uninstall", "com.example.delta"]]);
-  // B265: Remove from List (the swipe's button, the hold sheet's) drops the record at once: no sheet.
+  // B265: Remove from List (the swipe's button, the hold menu's item) drops the record at once: no sheet.
   assert.equal(await confirmDelete(rec, { mode: "site", run, sheet: () => assert.fail("no confirm sheet") }), true);
   assert.equal(await confirmDelete({ ...rec, actual: null }, { mode: "jailbreak", run, sheet: () => assert.fail("no confirm sheet") }), true);
   assert.deepEqual(ran.slice(1), [["forget", "com.example.delta"], ["forget", "com.example.delta"]]);
