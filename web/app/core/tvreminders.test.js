@@ -42,8 +42,12 @@ test("none when Re-sign Reminder is off, expired, undated or deleted from the TV
   assert.deepEqual(get(state([["gone", at(1, 9)]])), []);
   assert.deepEqual(get({ tvs: [{ id: "a", name: "Den" }], apps: {}, installs: { a: { x: { name: "x", expires: null } } } }), []);
   assert.deepEqual(get(state([["Kodi", at(8)]], { apps: { a: [] } })), []);
-  assert.deepEqual(get(state([["Kodi", at(2, 11)]])).map((n) => n.at), [], "both moments before now");
   assert.deepEqual(get(state([["Kodi", at(3, 11)]])).map((n) => n.at), [at(2, 11)]);
+});
+
+test("opened in the last day with both moments gone: once more in an hour, if it still runs then", () => {
+  assert.deepEqual(get(state([["Kodi", at(2, 11)]])).map((n) => n.at), [at(1, 13)]);
+  assert.deepEqual(get(state([["Kodi", at(1, 12, 30)]])), []);
 });
 
 test("the soonest are kept", () => {

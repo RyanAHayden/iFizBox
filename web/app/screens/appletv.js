@@ -503,7 +503,9 @@ function tvPage(page, id) {
   const native = nativeBridge();
   const tvs = appleTv(native);
   let tv = readState().tvs.find((t) => t.id === id) ?? null;
-  let rows = null, status = "Connecting…", problem = "", signedOut = false;
+  let rows = null, status = "Connecting…", problem = "", signedOut = false, blocked = false;
+  // F627: notifications off in iOS Settings: the footer doesn't promise one
+  native.call("app.notifyStatus", {}).then((s) => { blocked = s?.status === "denied"; if (blocked && page.isConnected) draw(); }).catch(() => {});
   // F612e: a free Apple ID without its sign-in can't re-sign by itself
   needsSignIn(native).then((v) => { signedOut = v; if (v && page.isConnected) draw(); }).catch(() => {});
 
@@ -539,7 +541,7 @@ function tvPage(page, id) {
     out.push(grouped([
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
       ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
-        footer: resignFooter(signedOut, resignWindow((k) => settings.get(k)) > 0) }] : []),
+        footer: resignFooter(signedOut, !blocked && resignWindow((k) => settings.get(k)) > 0) }] : []),
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));
     page.replaceChildren(...out);

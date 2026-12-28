@@ -27,7 +27,8 @@ enum AppleTVReminder {
         let mine = latest
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ids)
-        if notes.isEmpty { return center.removeDeliveredNotifications(withIdentifiers: ids) }
+        center.removeDeliveredNotifications(withIdentifiers: ids) // iFizBox is open: a shown one may be out of date
+        if notes.isEmpty { return }
         // a newer list may have come while iOS answered
         let add = { DispatchQueue.main.async { if mine == latest { schedule(notes) } } }
         center.getNotificationSettings { st in
