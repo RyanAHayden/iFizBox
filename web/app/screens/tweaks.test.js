@@ -5,8 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addToApp, signedRecordFor, savedTweaks, keptTweakParams, cachedTweakInfo, INFO_KEY } from "./tweaks.js";
-import { resignJob } from "../core/appqueue.js";
-import { memoryIpaStore } from "../core/myipas.js";
+import { createAppQueue, libraryJob, resignJob, savedResignJob } from "../core/appqueue.js";
+import { memoryIpaStore, savedIpa } from "../core/myipas.js";
+import { prepareParams } from "../signing/queue.js";
 
 const fx = (n) => new Uint8Array(readFileSync(new URL(`../core/fixtures/tweaks/${n}`, import.meta.url)));
 const storage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
@@ -88,6 +89,30 @@ test("a refusal an earlier build kept for a page that wasn't a .deb is checked a
   assert.equal(cachedTweakInfo(HTTP_ST("745"), { storage: kept }), null);
   const { p } = run([], { storage: kept }, HTTP_ST("745"));
   assert.equal((await p)?.bundleId, "com.me.fixture");
+});
+
+// B751: Sign Options give the file another bundle ID; its tweaks stay kept under its own, and the run must find them
+const MOVED = { file: "Fixture.ipa", bundleId: "com.me.fixture", name: "Fixture", version: "2.0", options: { bundleId: "com.me.moved" } };
+const SEND = { ellekit: async () => fx("ellekit.deb"), toBase64: () => "b64", records: async () => [] };
+
+test("a My IPAs file with another bundle ID in Sign Options is signed with the tweaks kept for it", async () => {
+  const { p, store } = run([]); // Add to App on the file, never signed here
+  await p;
+  const job = createAppQueue().add(libraryJob(MOVED));
+  assert.equal(job.id, "com.me.moved");
+  const params = await keptTweakParams(prepareParams(job), job, { store, ...SEND });
+  assert.deepEqual(params.tweaks?.names, ["com.me.fixture_9.deb"]);
+  assert.equal(params.bundleId, "com.me.moved", "it still signs as the new ID");
+});
+
+test("Re-sign from the saved IPA under the changed bundle ID keeps the file's tweaks too", async () => {
+  const { p, store } = run([]);
+  await p;
+  const rec = { bundleId: "com.me.moved", originalBundleId: "com.me.fixture", name: "Fixture", version: "2.0" };
+  const job = createAppQueue().add(savedResignJob(resignJob(rec), [MOVED], { match: savedIpa }));
+  assert.equal(job.library, "Fixture.ipa");
+  const params = await keptTweakParams(prepareParams(job), job, { store, ...SEND });
+  assert.deepEqual(params.tweaks?.names, ["com.me.fixture_9.deb"]);
 });
 
 test("signedRecordFor: by the record's bundle ID or the one it was signed from; none off the sideload app", async () => {

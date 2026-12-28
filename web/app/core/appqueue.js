@@ -193,8 +193,13 @@ export function libraryJob(entry, { installed = false } = {}) {
     id, name: edits.name || entry.name || entry.file.replace(/\.ipa$/i, ""), version, installed: installed ? version || "" : null,
     library: entry.file, size: entry.size ?? null, icon: icon ? `data:image/png;base64,${icon}` : null, key: null, source: null,
     sourceName: "My IPAs", options: Object.keys(edits).length ? { edits } : null,
+    ...keptUnder(entry, id), // B751
   };
 }
+
+// B751: tweaks are kept under the file's own bundle ID, so a job that installs as another one says whose it takes
+// (job.tweaksOf; screens/tweaks.js keptIdOf).
+const keptUnder = (entry, id) => (entry.bundleId && entry.bundleId !== id ? { tweaksOf: entry.bundleId } : {});
 
 // B136: the installed version an app row goes by: Installed's record (`rec`, core/installed.js; "" when its version
 // is unknown), unless the phone's own app list says the app isn't there (`onPhone`: apps.isInstalled's answer for its
@@ -365,7 +370,7 @@ export function savedResignJob(job, entries, { match } = {}) {
   const entry = match(entries, { bundleId: job.id, version: job.installed || job.version });
   const lj = entry ? libraryJob(entry, { installed: true }) : null;
   if (!lj) return job;
-  return { ...job, library: entry.file, options: lj.options, size: lj.size ?? job.size ?? null };
+  return { ...job, library: entry.file, options: lj.options, size: lj.size ?? job.size ?? null, ...keptUnder(entry, job.id) };
 }
 
 export async function withSavedIpa(job, { call } = {}) {
