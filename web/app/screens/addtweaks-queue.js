@@ -2,7 +2,8 @@
 //
 //   target   the app: { bundleId, name, id, key } (a catalog app's page) or { bundleId, name, file } (an IPA's in
 //            My IPAs): browse.js addTweaksContext
-//   queueHooks(target)            addTweakButton's `queue`: { add(stanza), remove(row) }, Confirm stays closed
+//   queueHooks(target)            addTweakButton's and moreTweaksGroup's `queue`: { add(stanza), addItems(kept), remove(row) },
+//                                 Confirm stays closed
 //   await queueTweak(target, tweak)     the app's queued job takes the tweak { id, name }; not queued: a re-sign when
 //                                 this phone signed it, else the install its page would queue
 //                                 -> { job } | { running } (its job is in the run going on now) | {} (nothing to queue)
@@ -11,9 +12,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { appQueue } from "../app-queue.js";
 import { resignJob } from "../core/appqueue.js";
-import { debOf } from "../core/tweaks.js";
+import { debOf, tweakTitle } from "../core/tweaks.js";
 import { showAlert } from "../nav/alert.js";
-import { addToApp, addDebTo, debName, savedTweaks, saveTweaks, signedRecordFor, tweakStore } from "./tweaks.js";
+import { addToApp, addDebTo, keepItem, debName, savedTweaks, saveTweaks, signedRecordFor, tweakStore } from "./tweaks.js";
 import { queueApp, openAppConfirm, appQueueRunning } from "./queue.js";
 import { appPageJob, forgetHeld } from "./altstore.js";
 import { displayName } from "../core/sources.js";
@@ -50,15 +51,24 @@ const otherId = (target, rec) => {
   return id && id !== target.bundleId ? id : null;
 };
 
-export function queueTweak(target, tweak, { queue = appQueue, records, install = pageJob, add = queueApp, running = appQueueRunning,
-  data = null, store = tweakStore } = {}) {
+// A kept tweak's id on a job: its package, else (a file not named like one) its file name, as its Add Tweaks row has it.
+const itemId = (name) => debOf(name)?.package ?? `file:${name}`;
+
+export function queueTweak(target, tweak, { data = null, store = tweakStore, ...opts } = {}) {
+  const keep = data ? (other) => addDebTo(other, data.st, data.deb, { store }) : null;
+  return queueTweaks(target, [tweak], { ...opts, keep });
+}
+
+// Several tweaks at once: one job, the app's page asked once. `keep(otherId)` keeps them under the signed app's other ID.
+function queueTweaks(target, tweaks, { queue = appQueue, records, install = pageJob, add = queueApp, running = appQueueRunning,
+  keep = null } = {}) {
   return inTurn(target.bundleId, async () => {
     const rec = await recordFor(target, records);
     const other = otherId(target, rec);
-    if (other && data) await addDebTo(other, data.st, data.deb, { store });
+    if (other && keep) await keep(other);
     const take = (job) => {
-      const has = (job.tweaks ?? []).filter((t) => t.id !== tweak.id);
-      queue.setTweaks(job.id, { tweaks: [...has, tweak], tweaksOf: rec ? other ?? target.bundleId : target.bundleId });
+      const has = (job.tweaks ?? []).filter((t) => !tweaks.some((n) => n.id === t.id));
+      queue.setTweaks(job.id, { tweaks: [...has, ...tweaks], tweaksOf: rec ? other ?? target.bundleId : target.bundleId });
       // a run going on now may have signed it already (then the kept tweak goes in the next time)
       return running() ? { running: true } : { job };
     };
@@ -69,7 +79,7 @@ export function queueTweak(target, tweak, { queue = appQueue, records, install =
     if (!job) return {};
     const now = jobOf(queue, target, rec) ?? queue.get(job.id); // queued elsewhere while its page's questions were up
     if (now) return take(now);
-    return { job: add({ ...job, tweaks: [tweak], tweaksOf: rec ? other ?? target.bundleId : target.bundleId, forTweaks: true }, { queue, open: () => {} }) };
+    return { job: add({ ...job, tweaks, tweaksOf: rec ? other ?? target.bundleId : target.bundleId, forTweaks: true }, { queue, open: () => {} }) };
   });
 }
 
@@ -81,7 +91,8 @@ export function unqueueTweak(target, row, { queue = appQueue, records, running =
     if (other) await saveTweaks(other, (await savedTweaks(other, { store })).filter((x) => !gone(x)), { store });
     const job = jobOf(queue, target, rec);
     if (!job) return;
-    const tweaks = (job.tweaks ?? []).filter((t) => t.id !== row.id);
+    const id = row.file ? itemId(row.file) : row.id;
+    const tweaks = (job.tweaks ?? []).filter((t) => t.id !== id);
     if (job.forTweaks && !tweaks.length && !running()) { queue.clear(job.id); return; }
     const of = other ?? target.bundleId;
     queue.setTweaks(job.id, { tweaks, tweaksOf: of, noTweaks: !(await savedTweaks(of, { store })).length });
@@ -91,6 +102,9 @@ export function unqueueTweak(target, row, { queue = appQueue, records, running =
 export function queueHooks(target, opts = {}) {
   return {
     add: async (st, deb = null) => queueTweak(target, tweakOf(st), { ...opts, ...(deb ? { data: { st, deb } } : {}) }),
+    // More Tweaks: tweaks already kept for the app ({ name, data, title? })
+    addItems: async (items) => queueTweaks(target, items.map((x) => ({ id: itemId(x.name), name: tweakTitle(x) })), { ...opts,
+      keep: async (other) => { for (const x of items) await keepItem(other, x, opts.store ?? tweakStore); } }),
     remove: (row) => unqueueTweak(target, row, opts),
   };
 }

@@ -1250,7 +1250,7 @@ async function renderAddTweaks(body, route, bundleId) {
     buttonZone(row, b);
     row._.add = b;
   };
-  const more = tw.moreTweaksGroup({ bundleId, name: appName, onChange: reload });
+  const more = tw.moreTweaksGroup({ bundleId, name: appName, onChange: reload, queue });
   const draw = (q) => {
     if (!body.isConnected && list) return;
     const items = tw.addTweaksItems({ made, any, kept, query: q, appName });

@@ -1089,7 +1089,7 @@ export function worksSubtitle(li, info, known = {}) {
 
 const keptHas = (kept, pkgId) => kept.some((x) => debOf(x.name)?.package === pkgId);
 
-async function keepItem(bundleId, one, store) {
+export async function keepItem(bundleId, one, store) {
   const d = debOf(one.name);
   const items = (await savedTweaks(bundleId, { store })).filter((x) => x.name !== one.name && !(d && debOf(x.name)?.package === d.package));
   items.push(one);
@@ -1191,21 +1191,29 @@ export function addTweaksItems({ made = [], any = [], kept = [], query = "", app
 
 // The Add Tweaks page's last group (F352): More Tweaks: Browse Tweak Sources, Search All Repos, From Files, one footer.
 export function moreTweaksGroup({ bundleId, name = "", store = tweakStore, storage, alert = showAlert, onChange = () => {},
-  browse = pickSourceTweak, searchAll = openSearchAllRepos } = {}) {
+  browse = pickSourceTweak, searchAll = openSearchAllRepos, queue = null } = {}) {
   style();
+  // B743a: kept, then the app queued with them as ADD does (one job for one pick)
+  const keep = async (items) => {
+    if (!items.length) return;
+    for (const one of items) await oneAtATime(bundleId, () => keepItem(bundleId, one, store));
+    onChange();
+    await Promise.resolve().then(() => queue?.addItems(items)).catch(() => {}); // kept all the same
+  };
   const input = Object.assign(el("input", "visually-hidden"), { type: "file", accept: TWEAK_ACCEPT, multiple: true });
   input.id = "tw" + Math.random().toString(36).slice(2);
   input.addEventListener("change", async () => {
     const picked = [...(input.files ?? [])];
     input.value = "";
+    const good = [];
     for (const f of picked) {
       const one = { name: f.name, data: new Uint8Array(await f.arrayBuffer()) };
       try { prepareTweaks([one]); } catch (e) {
         if (!/CydiaSubstrate/.test(String(e?.message))) { await alert({ title: "Can't Add This Tweak", message: String(e?.message ?? e), buttons: ["OK"] }); continue; }
       }
-      await keepItem(bundleId, one, store);
+      good.push(one);
     }
-    if (picked.length) onChange();
+    await keep(good);
   });
   const cell = (label, onClick, detail = "") => {
     const li = el("li", "cell tw-row");
@@ -1228,7 +1236,7 @@ export function moreTweaksGroup({ bundleId, name = "", store = tweakStore, stora
   const searchLi = cell("Search All Repos", () => searchAll({ appName: name, ctx: null }), "Canister");
   searchLi.classList.add("tw-search-all");
   ul.append(cell("Browse Tweak Sources", () => browse({ bundleId, storage, alert,
-    onPick: async (one) => { await keepItem(bundleId, one, store); onChange(); } })), searchLi, filesLi);
+    onPick: (one) => keep([one]) })), searchLi, filesLi);
   g.append(el("h2", "group-header", "More Tweaks"), ul,
     el("p", "group-footer", `Only tweaks for ${name || "this app"}, or for any app, are listed.`));
   return g;

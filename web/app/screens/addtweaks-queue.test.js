@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { queueHooks, addToThisApp } from "./addtweaks-queue.js";
-import { addTweakButton, addToApp, savedTweaks, saveTweaks, keptTweakParams } from "./tweaks.js";
+import { addTweakButton, addToApp, moreTweaksGroup, savedTweaks, saveTweaks, keptTweakParams } from "./tweaks.js";
 import { addTweaksContext } from "./browse.js";
 import { appPageJob } from "./altstore.js";
 import { createAppQueue } from "../core/appqueue.js";
@@ -214,6 +214,57 @@ test("Confirm names the queued tweaks under the app", () => withDoc(async () => 
   const spans = all(doc.body).filter((e) => e.classList?.contains("confirm-needed"));
   assert.deepEqual(spans.map((e) => e.textContent), ["with One, Two"]);
   q.clearAll();
+}));
+
+// B743a: More Tweaks queues the app as ADD does.
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const more = (s, o = {}) => moreTweaksGroup({ bundleId: BID, name: "My App", store: s.store, storage: s.storage, queue: queueHooks(TARGET, s.opts),
+  alert: async (a) => { s.seen.alerts.push(a); }, ...o });
+const pickFiles = async (g, ...fileNames) => {
+  const input = g.querySelectorAll("input")[0];
+  input.files = fileNames.map((name) => ({ name, arrayBuffer: async () => deb.slice().buffer }));
+  await input.fire("change");
+  await settle();
+};
+const removeRow = async (s, file) => {
+  await addTweakButton({ id: `file:${file}`, file, name: file }, { bundleId: BID, on: true, onCls: "added", store: s.store, sheet: async () => 0,
+    queue: queueHooks(TARGET, s.opts) }).fire("click");
+};
+
+test("From Files: several files picked at once queue one job; Remove takes each out again", () => withDoc(async () => {
+  const s = setup();
+  await pickFiles(more(s), "dev.x.One_1.0.deb", "My_Tweak.deb");
+  assert.equal(s.queue.size, 1);
+  assert.deepEqual([s.seen.adds, s.seen.installs], [1, 1]);
+  const job = s.queue.list()[0];
+  assert.deepEqual([job.mode, job.tweaks.map((t) => t.name)], ["install", ["One", "My"]]);
+  await removeRow(s, "My_Tweak.deb");
+  assert.deepEqual(job.tweaks.map((t) => t.name), ["One"]);
+  await removeRow(s, "dev.x.One_1.0.deb");
+  assert.equal(s.queue.size, 0);
+  assert.deepEqual(await names(s), []);
+}));
+
+test("From Files: one question for the whole pick; a refused file queues nothing", () => withDoc(async () => {
+  const s = setup({ records: [], install: async () => null });
+  await pickFiles(more(s), "a.deb", "b.deb");
+  assert.deepEqual([s.seen.installs, s.queue.size], [1, 0]);
+  const bad = setup();
+  await pickFiles(more(bad), "notes.txt");
+  assert.deepEqual([bad.seen.alerts.length, bad.seen.installs, bad.queue.size], [1, 0, 0]);
+}));
+
+test("Browse Tweak Sources: a picked tweak updates the queued job, and the signed app's other ID keeps it too", () => withDoc(async () => {
+  const s = setup({ records: [{ ...REC, bundleId: BID, originalBundleId: `${BID}.old` }] });
+  s.queue.add({ ...INSTALL });
+  let picked;
+  const g = more(s, { browse: (o) => { picked = o.onPick({ name: "dev.x.One_1.0.deb", data: deb, title: "Tweak One" }); } });
+  await g.querySelectorAll("button")[0].fire("click");
+  await picked;
+  await settle();
+  assert.equal(s.seen.adds, 1);
+  assert.deepEqual(s.queue.get(BID).tweaks, [{ id: "dev.x.One", name: "Tweak One" }]);
+  assert.deepEqual(await names(s, `${BID}.old`), ["dev.x.One_1.0.deb"]);
 }));
 
 test("appPageJob: the app page's install; Cancel on its question, or another build, gives none", async () => {
