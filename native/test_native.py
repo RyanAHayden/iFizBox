@@ -380,5 +380,49 @@ class Plists(unittest.TestCase):
             self.assertRegex(f.read().strip(), r"^\d+\.\d+\.\d+$")
 
 
+# B770: the jailbreak widget extension as built. iOS 15 launches it whatever its MinimumOSVersion says (uicache registers
+# every PlugIns/ appex), so it must load there.
+WIDGET = os.path.join(HERE, "build", "root", "var", "jb", "Applications", brand.NAME + ".app", "PlugIns",
+                      brand.NAME + "Widget.appex", brand.NAME + "Widget")
+
+
+def widget_built():
+    """The built appex is there and newer than the widget's sources (else a stale build would be tested)."""
+    if not os.path.exists(WIDGET):
+        return False
+    d = os.path.join(HERE, "widget")
+    return os.path.getmtime(WIDGET) >= max(os.path.getmtime(os.path.join(d, f)) for f in os.listdir(d)
+                                           if f.endswith((".swift", ".sh", ".h")))
+
+
+def load_commands(path):
+    """(command, its bytes) for each load command of a thin 64-bit Mach-O."""
+    with open(path, "rb") as f:
+        b = f.read()
+    off = 32
+    for _ in range(struct.unpack_from("<I", b, 16)[0]):
+        cmd, size = struct.unpack_from("<II", b, off)
+        yield cmd, b[off:off + size]
+        off += size
+
+
+@unittest.skipUnless(widget_built(), "native/build has no fresh .deb (tools/check.sh builds it where the toolchain is)")
+class WidgetOnIOS15(unittest.TestCase):
+    def test_appintents_is_weak(self):
+        """AppIntents is iOS 16+: a strong link is dyld's "Library not loaded" at every launch on iOS 15."""
+        strong = []
+        for cmd, data in load_commands(WIDGET):
+            if cmd in (0xC, 0x8000001F):  # LC_LOAD_DYLIB, LC_REEXPORT_DYLIB (weak is 0x80000018)
+                name = data[struct.unpack_from("<I", data, 8)[0]:].split(b"\0")[0].decode()
+                if re.search(r"/_?AppIntents(_\w+)?\.framework/", name):
+                    strong.append(name)
+        self.assertEqual(strong, [])
+
+    def test_built_for_ios_15(self):
+        """Built for a later iOS, the newer SwiftUI and WidgetKit symbols are strong: "Symbol not found" at launch."""
+        minos = [struct.unpack_from("<I", d, 12)[0] >> 16 for c, d in load_commands(WIDGET) if c == 0x32]
+        self.assertEqual(minos, [15])
+
+
 if __name__ == "__main__":
     unittest.main()

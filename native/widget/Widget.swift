@@ -1,4 +1,5 @@
-// N8: iFizBox's widget extension (iFizBox.app/PlugIns/iFizBoxWidget.appex, iOS 17+): a Home Screen and Lock Screen widget
+// N8: iFizBox's widget extension (iFizBox.app/PlugIns/iFizBoxWidget.appex, iOS 17+; on a jailbroken iOS 15 or 16 too,
+// B770): a Home Screen and Lock Screen widget
 // with the update count, and in the jailbreak build Respring and Userspace Reboot as Control Center controls (iOS 18,
 // Controls.swift, built with -D IFIZBOX_JAILBREAK; also what the Action button can run).
 // The count comes from the App Group's defaults, which the app writes (native/intents/App/WidgetStore.swift: Check for
@@ -44,10 +45,10 @@ struct UpdatesView: View {
     let entry: UpdatesEntry
 
     var body: some View {
-        switch family {
-        case .accessoryInline:
+        // The Lock Screen families are iOS 16+ (supportedFamilies offers them only there).
+        if #available(iOS 16.0, *), family == .accessoryInline {
             Text(WidgetShare.label(entry.snapshot))
-        case .accessoryCircular:
+        } else if #available(iOS 16.0, *), family == .accessoryCircular {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
@@ -55,7 +56,7 @@ struct UpdatesView: View {
                     Text("Updates").font(.system(size: 9))
                 }
             }
-        default:
+        } else {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Brand.name).font(.system(size: 13, weight: .semibold)).foregroundColor(.secondary)
                 Spacer(minLength: 0)
@@ -73,14 +74,30 @@ struct UpdatesView: View {
     }
 }
 
+private extension View {
+    // iOS 17 draws the widget's background and margins itself from containerBackground; before it, the view does.
+    @ViewBuilder func widgetBackground() -> some View {
+        if #available(iOS 17.0, *) {
+            containerBackground(.fill.tertiary, for: .widget)
+        } else {
+            padding(16).background(Color(.systemBackground))
+        }
+    }
+}
+
 struct UpdatesWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetShare.kind, provider: UpdatesProvider()) { entry in
-            UpdatesView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+            UpdatesView(entry: entry).widgetBackground()
         }
         .configurationDisplayName("Updates")
         .description("How many updates \(Brand.name) has found.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryInline])
+        .supportedFamilies(families)
+    }
+
+    var families: [WidgetFamily] {
+        if #available(iOS 16.0, *) { return [.systemSmall, .accessoryCircular, .accessoryInline] }
+        return [.systemSmall]
     }
 }
 

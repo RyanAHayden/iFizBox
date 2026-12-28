@@ -15,7 +15,9 @@ native=$(dirname "$here")
 [ $# -eq 2 ] || { sed -n '2,12p' "$0" >&2; exit 2; }
 variant=$1 app=$2
 : "${SWIFTC:?}" "${SDK:?}" "${RD:?}" "${LLD:?}" "${OUT:?}" "${VERSION:?}" "${BUILD:?}" "${BRAND_NAME:?}"
-min=17.0 target=arm64-apple-ios17.0
+# B770: built for iOS 15 (the newer APIs behind @available, AppIntents weak) though Info.plist says 17: the jailbreak's
+# uicache registers the appex on iOS 15 all the same, and iOS launches it.
+min=17.0 target=arm64-apple-ios15.0
 obj=$OUT/widget-$variant
 appex=$app/PlugIns/${BRAND_NAME}Widget.appex
 mkdir -p "$obj" "$appex"
@@ -41,7 +43,13 @@ fi
 clang -target "$target" -isysroot "$SDK" -O2 -c "$native/Sources/availability.c" -o "$obj/availability.o"
 clang -target "$target" -isysroot "$SDK" -fuse-ld=lld --ld-path="$LLD" -fapplication-extension "$obj/${BRAND_NAME}Widget.o" \
   "${cobjs[@]}" -L "$SDK/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -Wl,-dead_strip -Wl,-adhoc_codesign \
-  -o "$appex/${BRAND_NAME}Widget"
+  -Wl,-weak_framework,AppIntents -o "$appex/${BRAND_NAME}Widget"
+# As build.sh checks the app's: a strong AppIntents stops the widget launching on iOS 15.
+od=$(command -v llvm-objdump || echo "$(dirname "$SWIFTC")/llvm-objdump")
+if [ -x "$od" ]; then
+  strong=$("$od" --macho --dylibs-used "$appex/${BRAND_NAME}Widget" | grep -E '/(AppIntents|_AppIntents_[A-Za-z]+)\.framework/' | grep -v 'weak)' || true)
+  [ -z "$strong" ] || { echo "widget: AppIntents linked strongly (the widget would not launch on iOS 15): $strong" >&2; exit 1; }
+fi
 
 sed -e "s/@VERSION@/$VERSION/" -e "s/@BUILD@/$BUILD/" -e "s/@MIN@/$min/" -e "s/\$(BRAND_NAME)/$BRAND_NAME/g" "$here/Info.plist" > "$appex/Info.plist"
 rm -rf "$appex/Metadata.appintents"

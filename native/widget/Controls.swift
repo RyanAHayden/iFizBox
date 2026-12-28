@@ -8,10 +8,12 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
+@available(iOS 16.0, *)
 extension IntentFailure: CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: message) }
 }
 
+@available(iOS 16.0, *)
 struct RespringIntent: AppIntent {
     static let title: LocalizedStringResource = "Respring"
     static let description = IntentDescription("Restarts SpringBoard.")
@@ -22,6 +24,7 @@ struct RespringIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct UserspaceRebootIntent: AppIntent {
     static let title: LocalizedStringResource = "Userspace Reboot"
     static let description = IntentDescription("Restarts everything above the kernel (launchctl reboot userspace).")
