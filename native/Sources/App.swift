@@ -296,6 +296,22 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         KeepAwake.reset()
         sendTop(force: true) // a page loaded again: the document-start value may be from another orientation
+        sendControls(force: true)
+    }
+
+    // B757: the room iPadOS's window controls take (WindowControls); a window that moves or resizes is laid out again.
+    private var sentControls: CGFloat = 0
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        sendControls()
+    }
+    private func sendControls(force: Bool = false) {
+        guard #available(iOS 26.0, *) else { return }
+        let i = view.edgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
+        let width = WindowControls.value(left: i.left, right: i.right)
+        guard force || width != sentControls else { return }
+        sentControls = width
+        web.evaluateJavaScript(WindowControls.script(width))
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { dropCover() }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -365,6 +381,17 @@ enum TopInset {
 
     static func script(_ top: CGFloat) -> String {
         "document.documentElement.style.setProperty('--status-bar-bottom', '\(top)px')"
+    }
+}
+
+// B757: iPadOS draws its window controls (the three dots) over the top left of an app in a window, inside the nav bar.
+// UIKit's corner-adapted safe area starts past them there (66 pt, against 9.5 pt on the right for the rounded corner
+// alone), so only a left inset larger than the right one means controls; web/app/style.css --window-controls.
+enum WindowControls {
+    static func value(left: CGFloat, right: CGFloat) -> CGFloat { left > right ? left : 0 }
+
+    static func script(_ width: CGFloat) -> String {
+        "document.documentElement.style.setProperty('--window-controls', '\(width)px')"
     }
 }
 

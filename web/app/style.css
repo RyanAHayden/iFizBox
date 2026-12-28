@@ -43,15 +43,20 @@ a, img { -webkit-user-drag: none; }
 }
 .nav-left { justify-self: start; min-width: 0; max-width: calc(100% - 8px); display: flex; } /* room before the title (not on the button: a % of a shrink-to-fit box truncated every label) */ /* capped to its column: a long Back label ends in "…" */
 .nav-right { justify-self: end; min-width: 0; max-width: 100%; display: flex; gap: 5px; }
-.nav-title { margin: 0; max-width: calc(100vw - 180px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* B757: iPadOS's window controls sit over the top left of an app in a window; --window-controls (the app,
+   native/Sources/App.swift) is the room they take from the screen's edge, so a left button starts past them. The
+   column's own padding, not the bar's: the title stays centred, and gives up that room on both sides. */
+:root { --controls-pad: max(0px, var(--window-controls, 0px) - max(5px, env(safe-area-inset-left))); }
+.nav-left, .sheet-left { padding-left: var(--controls-pad); }
+.nav-title { margin: 0; max-width: calc(100vw - 180px - 2 * var(--controls-pad)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* F210: an icon left of the page's own right button (nav/navbar.js addNavIcon): drawn first, but after it in the DOM.
    The title's cap leaves both (equal) side columns room for the icon, 5px and a "Reinstall" button (34+5+70+2x9). */
 .nav-right > .nav-icon-left { order: 1; flex: none; }
 .nav-right > .nav-after-icon,
 .nav-right > .bar-button:not(.nav-icon-left):not(.share-button) { order: 2; } /* F505/B581: the word button (Install, Upgrade…) always draws after every icon, whatever classes a redraw leaves */
 .nav-right > .nav-after-icon { flex: none; }
-.nav-item.has-nav-icon .nav-title { max-width: calc(100vw - 240px); }
-.nav-item.has-nav-icon:has(.nav-icon-left ~ .nav-icon-left) .nav-title { max-width: calc(100vw - 300px); }
+.nav-item.has-nav-icon .nav-title { max-width: calc(100vw - 240px - 2 * var(--controls-pad)); }
+.nav-item.has-nav-icon:has(.nav-icon-left ~ .nav-icon-left) .nav-title { max-width: calc(100vw - 300px - 2 * var(--controls-pad)); }
 
 /* Screens: one .tab-stack per tab, its .pages stacked root first; each page scrolls on its own. */
 #screens { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
