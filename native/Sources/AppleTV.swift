@@ -13,7 +13,7 @@
 //   appletv.apps {id}          {apps: [{bundleID, name, version}]}
 //   appletv.install {id, path} emits [{step: "upload"|"install", done: 0...1}]; answers {ok: true}
 //   appletv.forget {id}        -> appletv.list
-// Not yet seen working against a real Apple TV.
+// Seen working on a real Apple TV 4K (tvOS 26.5): pair, apps, sign, install, launch (sideload/idevice/README.md).
 import Foundation
 import IDeviceFFI
 import Security

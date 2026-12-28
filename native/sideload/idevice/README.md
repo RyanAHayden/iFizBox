@@ -54,6 +54,24 @@ Only installd's own error codes fail an install. A wait that ran far past its 0.
 app; the step's time limit then starts again. The copy's speed in front and in the background goes to the log
 (`AFC: copied 351.5 MB in 20.1 s: 18.2 MB/s in front, 17.3 MB/s in the background`, measured on an iPhone 15 Pro).
 
+## Apple TV
+
+The sideload build can also install on an Apple TV over Wi-Fi, with no computer. Seen working on an Apple TV 4K
+(2nd generation, AppleTV11,1) on tvOS 26.5, from an iPhone 15 Pro.
+
+- **Pair**: on the TV, open Settings > Remotes and Devices > Remote App and Devices. The app enters the 6-digit code
+  that screen shows. The bridge calls are `appletv.*`, listed at the top of `../../Sources/AppleTV.swift`.
+- **Apps and sign**: the app lists the TV's apps, then signs a tvOS IPA (`appletv.sign`, in
+  `../../Sources/AppleTVSign.swift`) with the imported paid certificate and an App Store Connect API key. Signing
+  registers the TV in the developer account.
+- **Install**: AFC upload, then installation_proxy. The installed app opens.
+- **Developer Mode on the TV**: not known yet, so it is not stated either way.
+- **Free Apple ID route**: not tried on a real Apple TV.
+- **Test IPA**: `tvtest/` is a small tvOS test app. `tvtest/build.py OUT.ipa` builds an unsigned IPA on Linux with
+  clang and ld64.lld, without the tvOS SDK. `test_tvtest.py` checks it.
+- **Page events**: events sent to the page from the pairing, signing and install threads must go through
+  `emitOnMain`. WebKit kills the app otherwise.
+
 ## Building
 
 `native/build.sh` runs `build.sh` on every build. It needs `rustup target add aarch64-apple-ios`, clang, `IOS_SDK`
