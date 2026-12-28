@@ -1,7 +1,7 @@
 // F619: source trust votes (src/sourcevotes.js) against Node's SQLite with D1's API. The gate runs every worker/test*.mjs.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from "node:assert/strict";
-import { sourceVotes, isVotesPath, validPlace, MIN_VOTES, VOTE_DEVICES, VOTE_WRITES } from "./src/sourcevotes.js";
+import { sourceVotes, isVotesPath, validPlace, network, MIN_VOTES,VOTE_DEVICES, VOTE_WRITES } from "./src/sourcevotes.js";
 import { d1 } from "./src/d1-sqlite.js";
 import w from "./src/index.js";
 
@@ -51,13 +51,21 @@ assert.deepEqual([r.body.trust, r.body.total], [9, 10]);
 r = await call("a.example.com", { method: "DELETE", token: tok(2) });
 assert.deepEqual(r.body, { enabled: true, min: MIN_VOTES, trust: null, total: null });
 
-// one address: at most VOTE_DEVICES devices a source a day, so it can't reach MIN_VOTES alone
+// one network: at most VOTE_DEVICES votes a source, ever, so it can't reach MIN_VOTES alone
+assert.ok(VOTE_DEVICES < MIN_VOTES);
 const one = { ip: "203.0.113.5", method: "POST", trust: false };
 for (let i = 0; i < VOTE_DEVICES; i++) assert.equal((await call("b.example.com", { ...one, token: tok(100 + i) })).status, 200);
 assert.equal((await call("b.example.com", { ...one, token: tok(199) })).status, 429);
+assert.equal((await call("b.example.com", { ...one, token: tok(199), at: now + 10 * 86400000 })).status, 429, "not after days either");
 assert.equal((await call("b.example.com", { ...one, token: tok(100), trust: true })).status, 200, "its own vote still changes");
+assert.equal((await call("b.example.com", { ...one, token: tok(101), method: "DELETE" })).status, 200, "and is taken back");
+assert.equal((await call("b.example.com", { ...one, token: tok(199) })).status, 200, "which makes room");
 assert.equal((await call("c.example.com", { ...one, token: tok(199) })).status, 200);
-assert.equal((await call("b.example.com", { ...one, token: tok(199), at: now + 86400001 })).status, 200);
+// an IPv6 /64 is one network
+assert.equal(network("2001:db8:1:2::9"), network("2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd"));
+assert.notEqual(network("2001:db8:1:2::9"), network("2001:db8:1:3::9"));
+for (let i = 0; i < VOTE_DEVICES; i++) assert.equal((await call("d.example.com", { ...one, ip: `2001:db8:5:6::${i + 1}`, token: tok(400 + i) })).status, 200);
+assert.equal((await call("d.example.com", { ...one, ip: "2001:db8:5:6:ffff::1", token: tok(499) })).status, 429);
 
 // a minute's writes per address
 const flood = { ip: "203.0.113.6", method: "POST", trust: true, token: tok(300), at: now + 120000 };

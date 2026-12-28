@@ -58,7 +58,9 @@ export function shareFor(source, { wait = ASK_WAIT } = {}) {
 
 // ---- rows ------------------------------------------------------------------------------------------------------
 
-function paintShare(li) {
+// (Re)draws a row's share; sources.js calls it after putting a row's plain subtitle back.
+export function paintShare(li) {
+  if (!li.dataset.votePlace) return;
   const sub = li.querySelector(".cell-subtitle");
   if (!sub) return;
   const old = sub.querySelector(".vote-share");

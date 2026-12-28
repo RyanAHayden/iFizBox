@@ -43,7 +43,7 @@ import { refreshFailures } from "../core/refreshfailures.js"; // F456
 import { refreshRows, tabBadge, coalesce, ROW } from "../core/refreshrows.js";
 import { labelSource, toggleTrust, trustMenuLabel } from "./safety.js"; // F291
 import { labelCanister } from "./findmore.js"; // F305
-import { labelShare } from "./sourcevotes.js"; // F619
+import { labelShare, paintShare } from "./sourcevotes.js"; // F619
 import * as more from "./moresources.js"; // F327: #/sources/more, More Sources
 import { pageViews } from "../nav/pageviews.js"; // C25
 import { setSourceErrorHooks } from "./sourceerror.js"; // B177
@@ -490,6 +490,7 @@ function paintRow(li) {
     } else if (was) {
       sub.textContent = sub.dataset.plain;
       delete sub.dataset.error;
+      paintShare(li); // F619: the plain text took the share away
       // landed fine this time: no red; no refresh state any more (cancelled): as draw() had it
       sub.classList.toggle("cell-error", !st && sub.dataset.wasError === "1");
     }
