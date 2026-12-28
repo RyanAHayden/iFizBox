@@ -62,6 +62,18 @@ test("a key from another team than the certificate is said as such", async () =>
   assert.deepEqual(f.asked[0].buttons, ["Change Key", "Cancel"]);
 });
 
+// B783
+test("a revoked or mistyped key is said before the download, in plain words", async () => {
+  const f = fake("bad_key");
+  assert.equal(await sendApp(TV, app, undefined, f.deps), null);
+  assert.ok(!f.calls.includes("library.add"), "downloaded first");
+  assert.ok(!f.calls.includes("appletv.sign"));
+  assert.match(f.asked[0].message, /Apple didn't accept your App Store Connect API key/);
+  assert.match(f.asked[0].message, /lists Office/);
+  assert.deepEqual(f.asked[0].buttons, ["Change Key", "Cancel"]);
+  assert.equal(f.opened.length, 1);
+});
+
 test("a key, or a kept or imported tvOS profile that fits, goes straight through", async () => {
   const f = fake("ok");
   assert.ok(await sendApp(TV, app, undefined, f.deps));

@@ -109,12 +109,16 @@ enum TVSign {
     }
 
     /// B775: whether a certificate can get a tvOS profile: "ok" (one held fits, or the key's account has the
-    /// certificate), "no_key", or "wrong_team". `checkKey` throws cert_not_in_account for another team's key; anything
-    /// else it throws (Apple unreachable) is left for signing to say.
+    /// certificate), "no_key", "wrong_team", or "bad_key" (B783: revoked or mistyped). `checkKey` throws
+    /// cert_not_in_account for another team's key and key_refused for one Apple doesn't accept; anything else it
+    /// throws (Apple unreachable) is left for signing to say.
     static func readiness(held: Bool, hasKey: Bool, checkKey: () throws -> Void) -> String {
         if held { return "ok" }
         if !hasKey { return "no_key" }
-        do { try checkKey() } catch let e as SignError where e.code == "cert_not_in_account" { return "wrong_team" } catch {}
+        do { try checkKey() } catch let e as SignError {
+            if e.code == "cert_not_in_account" { return "wrong_team" }
+            if e.code == "key_refused" { return "bad_key" }
+        } catch {}
         return "ok"
     }
 
