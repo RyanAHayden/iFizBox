@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { queueHooks, addToThisApp } from "./addtweaks-queue.js";
-import { addTweakButton, addToApp, moreTweaksGroup, savedTweaks, saveTweaks, keptTweakParams } from "./tweaks.js";
+import { addTweakButton, addToApp, moreTweaksGroup, addTweaksItems, savedTweaks, saveTweaks, keptTweakParams } from "./tweaks.js";
 import { addTweaksContext } from "./browse.js";
 import { appPageJob } from "./altstore.js";
 import { createAppQueue } from "../core/appqueue.js";
@@ -265,6 +265,44 @@ test("Browse Tweak Sources: a picked tweak updates the queued job, and the signe
   assert.equal(s.seen.adds, 1);
   assert.deepEqual(s.queue.get(BID).tweaks, [{ id: "dev.x.One", name: "Tweak One" }]);
   assert.deepEqual(await names(s, `${BID}.old`), ["dev.x.One_1.0.deb"]);
+}));
+
+const DYLIB = "com.github.me.one";
+const dylibTweak = () => tweak(DYLIB, { name: "one", "x-github-asset": "dylib" });
+
+test("B750: a .dylib tweak added with ADD shows ADDED on its own row, not as a From Files row", () => withDoc(async () => {
+  const s = setup();
+  const info = { [`${DYLIB}@1.0`]: { ok: true, bundles: [] } };
+  s.storage.setItem("ifizbox.tweakInfo", JSON.stringify(info));
+  await s.button(dylibTweak()).fire("click");
+  const kept = await savedTweaks(BID, { store: s.store });
+  assert.deepEqual(kept.map((x) => x.name), [`${DYLIB}_1.0.dylib`]);
+  const items = addTweaksItems({ any: [{ id: DYLIB, name: "one", version: "1.0" }], kept });
+  assert.deepEqual(items.map((x) => x.header ?? [x.id, x.added]), ["Added", [DYLIB, true]]);
+}));
+
+test("B750: removing that row takes the .dylib tweak off the app and out of the queued job", () => withDoc(async () => {
+  const s = setup();
+  s.storage.setItem("ifizbox.tweakInfo", JSON.stringify({ [`${DYLIB}@1.0`]: { ok: true, bundles: [] } }));
+  s.queue.add({ ...INSTALL });
+  await s.button(dylibTweak()).fire("click");
+  assert.deepEqual(s.queue.get(BID).tweaks.map((t) => t.id), [DYLIB]);
+  await s.button(dylibTweak(), { on: true }).fire("click");
+  assert.deepEqual(await names(s), []);
+  assert.deepEqual(s.queue.get(BID).tweaks, []);
+}));
+
+test("B750: a .dylib picked in Browse Tweak Sources is queued by its package; one from Files with an underscore keeps its file row", () => withDoc(async () => {
+  const s = setup();
+  s.queue.add({ ...INSTALL });
+  let picked;
+  const g = more(s, { browse: (o) => { picked = o.onPick({ name: `${DYLIB}_1.0.dylib`, data: deb, title: "one" }); } });
+  await g.querySelectorAll("button")[0].fire("click");
+  await picked;
+  await settle();
+  assert.deepEqual(s.queue.get(BID).tweaks.map((t) => t.id), [DYLIB]);
+  const own = addTweaksItems({ kept: [{ name: "my_tweak.dylib" }, { name: "lib_2.dylib" }] });
+  assert.deepEqual(own.map((x) => x.header ?? x.id), ["Added", "file:my_tweak.dylib", "file:lib_2.dylib"]);
 }));
 
 test("appPageJob: the app page's install; Cancel on its question, or another build, gives none", async () => {
