@@ -874,7 +874,10 @@ a:active .store-btn { background: linear-gradient(#d6dbe3, #eceff3); background-
   position: relative; display: flex; gap: 6px; height: 220px; margin: 0 10px; padding: 0 9px; overflow: hidden;
 }
 .roulette-wheel { position: relative; flex: 1; min-width: 0; margin: 10px 0; overflow: hidden; }
-.roulette-wheel.w2 { flex: .75; }
+/* B759: the type wheel is the widest (App Store category names are long), the price wheel only says Free or Paid. */
+.roulette-wheel.w0 { flex: 1.7; }
+.roulette-wheel.w1 { flex: 1.1; }
+.roulette-wheel.w2 { flex: .6; }
 .roulette-wheel { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; } /* turned by finger (screens/roulette.js dragWheel) */
 .roulette-wheel::after { position: absolute; inset: 0; pointer-events: none; }
 .roulette-reel { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
@@ -882,7 +885,12 @@ a:active .store-btn { background: linear-gradient(#d6dbe3, #eceff3); background-
   display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; white-space: nowrap; overflow: hidden;
 }
 .roulette-slot img { flex: none; width: 22px; height: 22px; }
-.roulette-slot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* B759: a name too long for one line takes two (they fit the 40px row), never an ellipsis. */
+.roulette-slot span { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 17px; }
+@media (max-width: 360px) { /* small phones: tighter, so a long word still fits on one line */
+  .roulette-slot { gap: 4px; padding: 0 5px; }
+  .roulette-slot span { font-size: 13px; line-height: 15px; }
+}
 .roulette-band { position: absolute; left: 4px; right: 4px; top: 90px; height: 40px; pointer-events: none; }
 .roulette-spin {
   display: flex; align-items: center; justify-content: center; width: calc(100% - 20px); height: 46px;
