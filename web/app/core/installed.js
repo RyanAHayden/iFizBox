@@ -482,7 +482,8 @@ let shared = null;
 // in for the kept records.
 // The sideload app always lists itself, at the version it is (app.info), whatever was recorded: so iFizBox's own
 // updates show in Installed and Changes like any app's. (The jailbreak app reads dpkg, which already has it.)
-const noStorage = (e) => !globalThis.indexedDB || e?.name === "SecurityError" || e?.name === "InvalidStateError";
+// InvalidStateError is how some browsers' private mode refuses; in the app it is a database closing, never that.
+const noStorage = (e) => !globalThis.indexedDB || e?.name === "SecurityError" || (e?.cause?.name === "InvalidStateError" && !nativeBridge());
 export const apps = () => (shared ??= openAppStore().catch((e) => {
   if (noStorage(e)) return memoryAppStore();
   shared = null;

@@ -79,8 +79,10 @@ test("B745: with nothing shown it retries quietly, then says so with a Try Again
   await until(() => body.textContent.includes(APP_STORE_FAILED));
   const again = body.querySelectorAll("button").find((b) => b.textContent === "Try Again");
   assert.ok(again, "a Try Again button");
+  const tap = again.click(); // still broken: the tap must show it is loading
+  assert.ok(!body.textContent.includes(APP_STORE_FAILED), "the message gives way to the skeleton");
+  await tap;
   db.broken = false;
-  await again.click();
   await until(() => body.textContent.includes("Comeover"));
   assert.ok(!body.textContent.includes(APP_STORE_FAILED));
 });

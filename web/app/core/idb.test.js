@@ -22,7 +22,7 @@ function endingIndexedDB(bad) {
       inner.onsuccess = () => {
         if (bad.openLeft > 0) {
           bad.openLeft--;
-          req.error = Object.assign(new Error("server lost"), { name: "UnknownError" });
+          req.error = Object.assign(new Error("server lost"), { name: bad.openName ?? "UnknownError" });
           req.onerror?.();
           return;
         }
@@ -92,6 +92,13 @@ test("B745: an abort that reaches onerror through its request is the connection 
   await store.put({ id: "a" });
   Object.assign(bad, { left: 1, requestError: Object.assign(new Error("The transaction was aborted"), { name: "AbortError" }) });
   assert.deepEqual(await store.all(), [{ id: "a" }]);
+});
+
+test("B745: a first open refused as closing is tried again, not taken for a browser with no storage", async () => {
+  const bad = { openLeft: 1, openName: "InvalidStateError" };
+  const store = await openAppStore({ indexedDB: endingIndexedDB(bad) });
+  assert.deepEqual(await store.all(), []);
+  assert.equal(bad.openLeft, 0);
 });
 
 test("B745: the error's name is logged", async (t) => {

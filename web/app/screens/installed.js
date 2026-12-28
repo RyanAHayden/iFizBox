@@ -748,7 +748,13 @@ function loadFailed(appView, e) {
     appView.retry = setTimeout(() => { if (appsLive().includes(appView)) loadApps(appView); }, wait);
   } else if (!appView.last) {
     appView.body.classList.replace("plain", "grouped");
-    appView.body.replaceChildren(note(e.message), grouped([{ rows: [{ label: "Try Again", onClick: () => retryLoad(appView) }] }]));
+    // The tap shows the loading skeleton: the retries take a few seconds and the button must not look dead.
+    const tapped = () => {
+      appView.body.classList.replace("grouped", "plain");
+      appView.body.replaceChildren(placeholder("list", 6));
+      return retryLoad(appView);
+    };
+    appView.body.replaceChildren(note(e.message), grouped([{ rows: [{ label: "Try Again", onClick: tapped }] }]));
   }
 }
 

@@ -40,12 +40,12 @@ export const RETRY_WAITS = [0, 150, 600];
 const sleep = (ms) => (ms ? new Promise((r) => setTimeout(r, ms)) : null);
 const logFailed = (what, n, e) => console.warn(`IndexedDB ${what} (try ${n + 1}): ${e ? `${e.name}: ${e.message}` : "no error given"}`);
 
-// `open()` tried again after each of RETRY_WAITS; the last failure reads as `failed` (its cause kept). A refusal
+// `open()` tried again after each of RETRY_WAITS; the last failure reads as `failed` (its cause kept). A SecurityError
 // (no storage here at all) is passed on at once.
 export async function openRetrying(open, what, failed) {
   for (let n = 0; ; n++) {
     try { return await open(); } catch (e) {
-      if (e?.name === "SecurityError" || e?.name === "InvalidStateError") throw e;
+      if (e?.name === "SecurityError") throw e;
       logFailed(`${what}: open failed`, n, e);
       if (n >= RETRY_WAITS.length) throw new Error(failed, { cause: e });
       await sleep(RETRY_WAITS[n]);
