@@ -82,7 +82,7 @@ test("B778: an install on the phone gives LiveContainer and its extensions the g
 
 test("B778: a renewal's profiles for LiveContainer's App IDs have the group, an App ID made before it too", async () => {
   const portal = fakePortal({ appIds: [{ appIdId: "A", identifier: LC, features: {} }, { appIdId: "B", identifier: `${LC}.LiveProcess`, features: {} }] });
-  const got = await otherProfiles({ portal, teamId: TEAM, appId: "com.ryha.other",
+  const got = await otherProfiles({ portal, teamId: TEAM, appId: "com.ryha.ifizbox",
     apps: [{ appId: `${TEAM}.${LC}`, extensionAppIds: [`${TEAM}.${LC}.LiveProcess`] }] });
   assert.deepEqual(got.map(groupsOf), [[GROUP], [GROUP]]);
 });
