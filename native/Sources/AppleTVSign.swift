@@ -5,7 +5,14 @@
 //     profile  (base64) a tvOS profile: the free Apple ID's, fetched by the page (web/app/core/appletv.js)
 //     extensionProfiles  ([base64]) F621: the free Apple ID's profiles for the extensions' own App IDs; an extension
 //              with none (given or kept) is left out, its App ID in missingExtensionAppIds
-// The profile, the first there is: the one given; with an App Store Connect key, the one made for this app
+// F625: the separate Apple TV certificates (SignStore.TVCertificate), beside the iPhone's:
+//   appletv.cert.import {p12, password, profile}   (both files base64) -> appletv.cert.list
+//   appletv.cert.list    {certs: [{id, name, team, expires, profile, expired, tvs: [{id, name}]}]}: tvs the paired
+//                        ones its profile lists
+//   appletv.cert.remove  {id} -> appletv.cert.list
+// appletv.sign and appletv.profile first take one whose profile lists the TV and fits the app's bundle ID, with that
+// profile. Else the iPhone's certificate:
+// The profile, the first there is: the one given;with an App Store Connect key, the one made for this app
 // (ASC.tvProfile, which registers the TV); else one kept from earlier or the imported one, if it is a tvOS profile
 // with this TV and certificate (sign/TVSign.swift).
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -25,15 +32,50 @@ enum AppleTVSign {
         }
         // B775: asked before the download: can this certificate get a tvOS profile for this app and TV?
         b.on("appletv.profile") { c in SignBridge.run(c) { try readiness(c) } }
+        b.on("appletv.cert.list") { c in SignBridge.run(c) { list() } }
+        b.on("appletv.cert.import") { c in
+            SignBridge.run(c) {
+                guard let p12 = (c.params["p12"] as? String).flatMap({ Data(base64Encoded: $0) }),
+                      let profile = (c.params["profile"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+                    throw SignError("bad_p12", "A .p12 and a .mobileprovision are needed.")
+                }
+                try SignStore.importTVCertificate(p12: p12, password: c.params["password"] as? String ?? "", profile: profile)
+                return list()
+            }
+        }
+        b.on("appletv.cert.remove") { c in
+            SignBridge.run(c) {
+                try SignStore.removeTVCertificate(c.params["id"] as? String ?? "")
+                return list()
+            }
+        }
+    }
+
+    private static func list() -> [String: Any] {
+        let tvs = AppleTV.paired(), iso = ISO8601DateFormatter()
+        return ["certs": SignStore.tvCertificates().map { held -> [String: Any] in
+            let cert = try? Certificate(der: held.certificate)
+            let expires = [cert?.notAfter, held.profile.expires].compactMap { $0 }.min()
+            return ["id": held.id, "name": cert?.commonName ?? "", "team": cert?.team ?? "", "profile": held.profile.name,
+                    "expires": expires.map { iso.string(from: $0) as Any } ?? NSNull(),
+                    "expired": expires.map { $0 < Date() } ?? false,
+                    "tvs": tvs.filter { TVSign.lists(held.profile, udid: $0.udid) }.map { ["id": $0.id, "name": $0.name] }]
+        }]
+    }
+
+    private static func ownCertificate(udid: String, bundleID: String) -> SignStore.TVCertificate? {
+        let all = SignStore.tvCertificates()
+        return TVSign.pickCertificate(all.map { ($0.certificate, $0.profile) }, udid: udid, bundleID: bundleID).map { all[$0] }
     }
 
     private static func readiness(_ c: Bridge.Call) throws -> [String: Any] {
         guard let id = c.params["id"] as? String, let tv = AppleTV.paired().first(where: { $0.id == id }) else {
             throw SignError("not_paired", "Pair this Apple TV first.")
         }
+        let bundleID = c.params["bundleId"] as? String ?? ""
+        if ownCertificate(udid: tv.udid, bundleID: bundleID) != nil { return ["state": "ok"] }
         guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }
         let certificate = try KeychainIdentity(keychain).certificate
-        let bundleID = c.params["bundleId"] as? String ?? ""
         let held = TVSign.held(kept: TVSign.kept(in: profilesDir), imported: SignStore.profile(), udid: tv.udid,
                                certificate: certificate, bundleID: bundleID)
         let key = ASC.key()
@@ -46,14 +88,21 @@ enum AppleTVSign {
         guard let id = c.params["id"] as? String, let tv = AppleTV.paired().first(where: { $0.id == id }) else {
             throw SignError("not_paired", "Pair this Apple TV first.")
         }
-        guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }
-        let identity = try KeychainIdentity(keychain)
         let ipa = try input(c)
         let info = try TVSign.appInfo(ipa)
         guard TVSign.isTVApp(info) else { throw SignError("not_tv_app", "This app isn't built for Apple TV.") }
         guard let bundleID = info["CFBundleIdentifier"] as? String else { throw SignError("bad_ipa", "The app has no bundle ID.") }
         let options = try SignOptions(json: c.params)
-        let profile = try profile(c, tv: tv, asked: options.bundleID ?? bundleID, identity: identity)
+        let asked = options.bundleID ?? bundleID
+        let identity: KeychainIdentity, profile: Profile
+        if let own = ownCertificate(udid: tv.udid, bundleID: asked) { // F625
+            identity = try KeychainIdentity(SignStore.openP12(own.p12, password: own.password).identity)
+            profile = own.profile
+        } else {
+            guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }
+            identity = try KeychainIdentity(keychain)
+            profile = try self.profile(c, tv: tv, asked: asked, identity: identity)
+        }
 
         try? FileManager.default.removeItem(at: outDir) // one signed copy at a time: the last one has been sent
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)

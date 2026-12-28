@@ -95,10 +95,38 @@ enum TVSign {
     /// The profile for this app and TV among those held: its own App ID before a wildcard, then the one good longest.
     static func pick(_ profiles: [Profile], udid: String, certificate: Data, bundleID: String, now: Date = Date()) -> Profile? {
         profiles.filter { covers($0, bundleID: bundleID) && problem($0, udid: udid, certificate: certificate, now: now) == nil }
-            .max { a, b in
-                if a.isWildcard != b.isWildcard { return a.isWildcard }
-                return (a.expires ?? .distantPast) < (b.expires ?? .distantPast)
-            }
+            .max(by: worse)
+    }
+
+    private static func worse(_ a: Profile, _ b: Profile) -> Bool {
+        if a.isWildcard != b.isWildcard { return a.isWildcard }
+        return (a.expires ?? .distantPast) < (b.expires ?? .distantPast)
+    }
+
+    // ---- F625: the imported Apple TV certificates, each with its own tvOS profile
+
+    /// Why this profile and certificate aren't kept as an Apple TV certificate, or nil.
+    static func importProblem(_ p: Profile, certificate: Data, now: Date = Date()) -> SignError? {
+        if !isTV(p) {
+            return SignError("not_tv_profile", "\"\(p.name)\" isn't an Apple TV (tvOS) profile. Ask the seller for the Apple TV one.")
+        }
+        return p.problem(with: certificate, now: now)
+    }
+
+    /// One kept entry per certificate, App ID and set of Apple TVs: a renewed profile takes the old one's place.
+    static func certificateID(_ certificate: Data, profile: Profile) -> String {
+        let devices = (plist(profile.data)["ProvisionedDevices"] as? [String] ?? []).map { $0.uppercased() }.sorted()
+        let text = ([profile.appID] + devices).joined(separator: "\n")
+        return sha256(certificate + Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The imported certificate for this app and TV (its place in `all`): the profile lists the TV and covers the
+    /// app's bundle ID. Its own App ID before a wildcard, then the one good longest.
+    static func pickCertificate(_ all: [(certificate: Data, profile: Profile)], udid: String, bundleID: String, now: Date = Date()) -> Int? {
+        all.indices.filter {
+            covers(all[$0].profile, bundleID: bundleID)
+                && problem(all[$0].profile, udid: udid, certificate: all[$0].certificate, now: now) == nil
+        }.max { worse(all[$0].profile, all[$1].profile) }
     }
 
     /// Without a key: a kept profile for this app, else the imported one, whatever its App ID, as the iPhone's signing
