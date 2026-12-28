@@ -21,7 +21,8 @@ host launches and still holds the iFizBox guest.
   Signed Apps its expiry moves from 2026-12-18T23:48:36Z to 2026-12-27T20:25:25Z (signed 2026-12-20T20:25:25Z).
 - Not covered: a link launched from a Shortcuts automation with no Free Apple ID session in the guest. A cold launch
   has none; the guest stops with "Renew needs your Free Apple ID signed in" and opens the Free Apple ID group. The
-  device's real profile expiry is not read; only the guest's Signed Apps record is.
+  cold launch with a session is in "Time of Day renew link on a cold start" below, which also reads the device's real
+  profile expiry with `pymobiledevice3 provision list`.
 
 Left as: LocalDevVPN off, test servers stopped, the standalone app paired (the guest's pairing is lost until it is
 paired again from the guest), LiveContainer installed and trusted, and both hold the standalone app's free certificate.
@@ -67,3 +68,35 @@ Lite was force-quit first (`ios kill`), the screen locked 10 minutes before.
 
 Cleaned up: passcode turned off ("Turn Passcode On" is back), the shortcut deleted. WDA was started before the passcode
 and never restarted. Not run: a guest started inside LiveContainer by the automation (the host cannot launch).
+
+## Time of Day renew link on a cold start
+
+Run on the iPhone 15 Pro (iOS 27) with LiveContainer 3.8.0 as the host and the guest iFizBox Lite at 1.7.0. The phone
+was unlocked with no passcode, the screen on, LocalDevVPN connected, and LiveContainer force-quit and not running (07:24
+local). A Time of Day automation (7:29 AM, every day, Notify off) ran Open URL with
+`livecontainer://livecontainer-launch?bundle-name=com.ryha.ifizbox.app&open-url=aWZpemJveDovL3JlbmV3LWhvc3Q=` (the base64
+of `ifizbox://renew-host`).
+
+- The guest launched cold and started installing about 5 seconds later (07:29:08 local). No sign-in prompt appeared,
+  in the screenshot or the log. LiveContainer was replaced and the phone went to the Home Screen.
+- LiveContainer's real profile expiry, read from the phone with `pymobiledevice3 provision list`: before
+  2027-01-04T12:21:30Z, after 2027-01-04T12:29:07Z. The guest's Signed Apps record agrees. At the start of the session,
+  before any setup, it had not expired (2027-01-02T00:51:03Z), so it was not reinstalled.
+- The move was only minutes because the Free Apple ID sign-in had refreshed the profile 8 minutes before. So this shows
+  the cold path with a live session, not a renew days later, when the session is older.
+- On a fresh start of the guest afterwards, the sign-in was still there (live session), the pairing was still there and
+  verified, the certificate read back with no problem, and the pending-renew marker was cleared.
+- Not a pass for the host: the renewed LiveContainer has no extensions. `pymobiledevice3 developer dvt ls` shows
+  LiveContainer.app/PlugIns empty. The earlier install had LaunchAppExtension, LiveProcess and ShareExtension (their
+  profiles are on the phone); neither of the day's two re-signs made a profile for them. Open: keep the extensions
+  through a free-ID re-sign.
+- Before the renew, the guest's own sign-in re-signed LiveContainer, and after that restart the guest showed "Signing
+  Needs Setup" ("The Keychain doesn't return the imported certificate with its key. Remove the certificate and import
+  it again."). It was cleared with signing.remove and signing.import from the guest's saved free-ID record, which
+  forgot the sign-in, so the sign-in was done again. The cause is not found; it did not come back after the renewal's
+  reinstall. Open: the guest must read its own imported certificate after a re-sign.
+
+Left as: the Shortcuts automation and its shortcut deleted, LocalDevVPN disconnected, the standalone app paired again
+(verified), and still on the paid certificate. The guest is 1.7.0 and signed in with the spare Free Apple ID, but its
+pairing is now dead (the standalone's pairing replaced it), so a renew needs a pairing from the guest first. LiveContainer
+has no extensions until it is installed again from the official 3.8.0 IPA.
