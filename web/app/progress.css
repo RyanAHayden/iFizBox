@@ -11,7 +11,8 @@
 .progress-body { display: flex; flex-direction: column; padding-bottom: 0; }
 .progress-scroll {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  padding: calc(var(--nav-h) + 14px) max(12px, env(safe-area-inset-right)) 14px max(12px, env(safe-area-inset-left));
+  /* F622: the bottom room lets the last line scroll clear of the pills (.progress-float) */
+  padding: calc(var(--nav-h) + 14px) max(12px, env(safe-area-inset-right)) 54px max(12px, env(safe-area-inset-left));
 }
 .scroll-indicator.in-sheet { z-index: 26; } /* B705: over the sheet (z 25) whose log it follows (nav/scroller.js) */
 .progress-out { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; cursor: text; }
@@ -38,14 +39,19 @@
 .progress-cursor[hidden] { display: none; }
 @keyframes progress-blink { 50% { opacity: 0; } }
 
-/* back to the newest line, while the user reads further up */
-.progress-jump {
-  position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(98px + var(--safe-bottom));
-  padding: 4px 11px; cursor: pointer; touch-action: manipulation;
+/* back to the newest line, while the user reads further up (right), and F622's Copy (left): over the log's bottom,
+   hung from the foot's top edge whatever the foot holds */
+.progress-float { position: relative; flex: none; height: 0; }
+.progress-jump, .progress-copy {
+  position: absolute; bottom: 24px; padding: 4px 11px; cursor: pointer; touch-action: manipulation;
 }
-.progress-jump[hidden] { display: none; }
+.progress-jump { right: max(12px, env(safe-area-inset-right)); }
+.progress-copy { left: max(12px, env(safe-area-inset-left)); }
+.progress-jump[hidden], .progress-copy[hidden] { display: none; }
+/* Copy's "Copied" HUD over the run page (a sheet, z 25) */
+.hud-scrim.over-run { z-index: 32; }
 
-/* ==== look-only { ==== the log's lines, the help line, the cursor, the jump button */
+/* ==== look-only { ==== the log's lines, the help line, the cursor, the jump and copy pills */
 :root {
   /* UIAlertSheetBlackCancelButton (packages.css), its ring and line, and UIAlertSheetBlackButtonPressed */
   --progress-finish: linear-gradient(#878787, #686868 7%, #545454 23%, #383838 38%, #1a1a1a 54%, #020202 69%, #000 77%, #131313);
@@ -85,7 +91,7 @@
 }
 .pl-help { font: 13px/17px "Helvetica Neue", Helvetica, sans-serif; color: #a9a9a9; }
 .progress-cursor { background: #a9a9a9; }
-.progress-jump {
+.progress-jump, .progress-copy {
   border: 0; border-radius: 12px;
   font: bold 12px/16px "Helvetica Neue", Helvetica, sans-serif; color: #000; background: rgba(229,229,229,.92);
 }
