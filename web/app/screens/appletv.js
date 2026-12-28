@@ -14,7 +14,8 @@ import { catalog } from "../catalog.js";
 import { nativeBridge } from "../native.js";
 import { libraryCall } from "../signing/library.js";
 import { appleTv, tvCode, tvFreeSign } from "../core/appletv.js";
-import { freeProfile, phaseLabel } from "../core/signing.js";
+import { freeProfile, phaseLabel, resignWindow, RESIGN_WINDOW } from "../core/signing.js";
+import { settings } from "../settings-store.js";
 import { compareVersions } from "../core/apt.js";
 import { tvBuilds } from "../core/appbuilds.js";
 import { KEYS } from "../core/storagekeys.js";
@@ -91,6 +92,20 @@ export function tileSubtitle(state) {
 export async function homeSubtitle(native = nativeBridge()) {
   const tvs = await appleTv(native).list();
   return tileSubtitle(writeState((s) => { s.tvs = tvs; }));
+}
+
+/**
+ * F612e: what Changes lists for each Apple TV with updates, from what the TV was last seen with (no need to reach it).
+ * `rows`: the catalog's; `ignored`: ids left out. -> [{name, rows}], each row the source's, saying what the TV has.
+ */
+export function tvUpgrades(state, rows, ignored = []) {
+  const skip = new Set(ignored);
+  return state.tvs.map((tv) => ({
+    name: tv.name,
+    rows: installedOn(state.apps[tv.id], state.installs[tv.id], rows)
+      .filter((a) => a.update && !skip.has(a.row.id))
+      .map((a) => ({ ...a.row, short: `${a.version} installed on ${tv.name}`, change: "upgrade" })),
+  })).filter((t) => t.rows.length);
 }
 
 /** The bridge's "code: text" as a sentence. */
@@ -180,6 +195,7 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
     const apps = (s.apps[tv.id] ??= []).filter((a) => a.bundleID !== bundleID);
     s.apps[tv.id] = [...apps, { bundleID, name: record.name, version: record.version }];
   }, deps.storage);
+  changed();
   return record;
 }
 
@@ -191,16 +207,77 @@ const updateOf = (a) => ({ name: a.row.name, bundleId: a.row.bundle ?? a.row.id,
 export const resignOf = (bundleID, r) => ({ name: r.name, bundleId: r.originalBundleId ?? bundleID, version: r.version,
   file: r.file, row: r.id ? { id: r.id, key: r.key } : null });
 
-let running = false;
+// ---- Re-signing by itself (F612e) ----------------------------------------------------------------------------
+
+/** Fired on the window when what a TV has changes: Changes and the TV's page draw again. */
+export const CHANGED = "ifizbox:appletv";
+const changed = () => globalThis.dispatchEvent?.(new Event(CHANGED));
+
+const DAY = 86400000;
+
+/** The records to sign again now: still on the TV, expired or expiring within `days`. -> [[bundleID, record]] */
+export function dueToResign(apps, installs = {}, days = RESIGN_WINDOW, now = Date.now()) {
+  return Object.entries(installs).filter(([b, r]) => (!apps || apps.some((a) => a.bundleID === b))
+    && Date.parse(r.expires) - now <= days * DAY // no date: NaN, never due
+    && r.tried !== r.expires);
+}
+
+let running = false; // a run the user started
+let auto = null; // the re-sign under way by itself
+
+async function resignAll(deps, days, now) {
+  let sent = 0;
+  for (const tv of readState(deps.storage).tvs) {
+    const due = () => {
+      const s = readState(deps.storage);
+      return s.tvs.some((t) => t.id === tv.id) ? dueToResign(s.apps[tv.id], s.installs[tv.id], days, now) : [];
+    };
+    if (!due().length) continue; // nothing to do: the TV isn't even asked
+    let apps;
+    try { apps = await deps.tvs.apps(tv.id); } catch { continue; } // not on this Wi-Fi
+    writeState((s) => { s.apps[tv.id] = apps; }, deps.storage);
+    for (const [bundleID, record] of due()) {
+      if (running) return sent; // the user's run goes first
+      if (!due().some(([b]) => b === bundleID)) continue; // forgotten meanwhile
+      try {
+        const next = await sendApp(tv, resignOf(bundleID, record), () => {}, deps);
+        if (!next) return sent; // the free Apple ID needs its sign-in, which is never opened from here
+        sent++;
+        // A signature no newer than the window would be signed over and over.
+        if (Date.parse(next.expires) - now <= days * DAY) {
+          writeState((s) => { for (const r of Object.values(s.installs[tv.id] ?? {})) if (r.file === next.file) r.tried = r.expires; }, deps.storage);
+        }
+      } catch (e) {
+        console.warn(`Apple TV re-sign of ${record.name}: ${e?.message ?? e}`);
+      }
+    }
+  }
+  return sent;
+}
+
+// Never a sign-in page or a question: nobody asked for this.
+const quietDeps = () => ({ ...defaultDeps(), signIn: async () => false, alert: async () => ({ index: 1 }) });
+
+/** Signs and installs again what is about to expire on each TV in reach. One at a time. -> how many. */
+export function autoResign(deps = quietDeps(), { days = resignWindow((k) => settings.get(k)) || RESIGN_WINDOW, now = Date.now() } = {}) {
+  if (running) return Promise.resolve(0);
+  auto ??= resignAll(deps, days, now).finally(() => { auto = null; });
+  return auto;
+}
+
 // One HUD over a run of apps; a failure says which app and stops.
-async function run(tv, apps, done = "Installed", send = sendApp) {
+export async function run(tv, apps, done = "Installed", send = sendApp, open = liveHUD) {
   if (running || !apps.length) return;
   running = true;
   let hud = null, name = "";
   const step = (text) => {
-    if (text === null) { hud?.hide(); hud = null; } else if (hud) hud.set(text); else hud = liveHUD(text);
+    if (text === null) { hud?.hide(); hud = null; } else if (hud) hud.set(text); else hud = open(text);
   };
   try {
+    if (auto) {
+      step("Finishing a re-sign…");
+      await auto.catch(() => {});
+    }
     let sent = 0;
     for (const app of apps) {
       name = app.name;
@@ -440,7 +517,7 @@ function tvPage(page, id) {
     out.push(grouped([
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
       ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
-        footer: "Signs and installs them again, so they don't expire." }] : []),
+        footer: "Apps are also re-signed before they expire, while iFizBox is open on the same Wi-Fi as this Apple TV." }] : []),
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));
     page.replaceChildren(...out);
@@ -484,6 +561,11 @@ function tvPage(page, id) {
     if (page.isConnected) draw();
   };
   refresh();
+  const redraw = () => {
+    if (!page.isConnected) return removeEventListener(CHANGED, redraw);
+    draw();
+  };
+  globalThis.addEventListener?.(CHANGED, redraw);
 }
 
 function pairPage(page) {

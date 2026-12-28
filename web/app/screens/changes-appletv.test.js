@@ -1,0 +1,138 @@
+// F612e: Changes' group per Apple TV, and the re-sign of TV apps that runs by itself.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { autoResign, dueToResign, readState, run, tvUpgrades, writeState } from "./appletv.js";
+import { itemsOf } from "./changes.js";
+
+const NOW = Date.parse("2026-12-28T12:00:00Z");
+const SOON = "2026-12-29T12:00:00Z";
+const LATER = "2027-01-03T12:00:00Z";
+
+const rows = [
+  { id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true },
+  { id: "kodi", bundle: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2", tvos: true },
+];
+const state = {
+  tvs: [{ id: "a", name: "Den" }, { id: "b", name: "Bedroom" }],
+  apps: {
+    a: [{ bundleID: "com.stremio.tv", version: "2.1.2" }],
+    b: [{ bundleID: "com.stremio.tv", version: "2.2.0" }, { bundleID: "org.xbmc.kodi-tvos", version: "21.1" }],
+  },
+  installs: {},
+  updates: {},
+};
+
+test("each Apple TV with updates is a group, ignored ids left out", () => {
+  const got = tvUpgrades(state, rows);
+  assert.deepEqual(got.map((t) => [t.name, t.rows.map((r) => [r.id, r.short, r.change])]), [
+    ["Den", [["stremio", "2.1.2 installed on Den", "upgrade"]]],
+    ["Bedroom", [["kodi", "21.1 installed on Bedroom", "upgrade"]]],
+  ]);
+  assert.deepEqual(tvUpgrades(state, rows, ["stremio"]).map((t) => t.name), ["Bedroom"]);
+});
+
+test("Changes lists the TVs' groups ahead of the iPhone's, searched, and not again under a day", () => {
+  const tv = tvUpgrades(state, rows);
+  const groups = [{ day: "2026-12-28", rows: [{ id: "stremio", name: "Stremio" }] }];
+  const resign = [{ id: "phone", name: "Phone App", change: "resign" }];
+  const headers = (opts) => itemsOf(groups, "en", { available: [], ignored: [] }, { now: NOW, resign, tv, ...opts })
+    .map((i) => i.header ?? i.id);
+  assert.deepEqual(headers({}), ["Den (Apple TV)", "stremio", "Bedroom (Apple TV)", "kodi", "Needs Re-sign", "phone"]);
+  assert.deepEqual(headers({ query: "kodi" }), ["Bedroom (Apple TV)", "kodi"]);
+});
+
+const app = (bundleID, expires, extra = {}) => [bundleID, { name: bundleID, originalBundleId: bundleID, version: "1", expires,
+  file: `${bundleID}.ipa`, ...extra }];
+
+test("due: on the TV, expired or inside the window, and not already tried", () => {
+  const installs = Object.fromEntries([app("soon", SOON), app("gone", "2026-12-01T00:00:00Z"), app("later", LATER),
+    app("deleted", SOON), app("tried", SOON, { tried: SOON }), app("undated", null)]);
+  const apps = ["soon", "gone", "later", "tried", "undated"].map((bundleID) => ({ bundleID }));
+  assert.deepEqual(dueToResign(apps, installs, 2, NOW).map(([b]) => b), ["soon", "gone"]);
+});
+
+function setup({ installs = [app("one", SOON)], reachable = true, expires = LATER, status = { identity: {} } } = {}) {
+  const m = new Map();
+  const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+  writeState((s) => { s.tvs = [{ id: "a", name: "Den" }]; s.installs = { a: Object.fromEntries(installs) }; }, storage);
+  const calls = [];
+  const deps = {
+    storage,
+    native: { call: async () => status },
+    library: async () => ({ ipas: installs.map(([, r]) => ({ file: r.file })) }),
+    session: async () => null,
+    signIn: async () => false,
+    alert: async () => ({ index: 1 }),
+    tvs: {
+      apps: async () => {
+        calls.push("apps");
+        if (!reachable) throw new Error("not_found: not on this Wi-Fi");
+        return installs.map(([bundleID]) => ({ bundleID, version: "1" }));
+      },
+      sign: async (id, { file }) => {
+        calls.push(`sign ${file}`);
+        return { path: "p", bundleId: file.replace(".ipa", ""), expires };
+      },
+      install: async () => { calls.push("install"); },
+    },
+  };
+  return { deps, calls, storage };
+}
+const opts = { days: 2, now: NOW };
+
+test("what is about to expire is signed and installed again on a TV in reach", async () => {
+  const { deps, calls, storage } = setup();
+  assert.equal(await autoResign(deps, opts), 1);
+  assert.deepEqual(calls, ["apps", "sign one.ipa", "install"]);
+  assert.equal(readState(storage).installs.a.one.expires, LATER);
+});
+
+test("nothing due: the TV isn't asked; out of reach: nothing is signed", async () => {
+  const fresh = setup({ installs: [app("one", LATER)] });
+  assert.equal(await autoResign(fresh.deps, opts), 0);
+  assert.deepEqual(fresh.calls, []);
+  const away = setup({ reachable: false });
+  assert.equal(await autoResign(away.deps, opts), 0);
+  assert.deepEqual(away.calls, ["apps"]);
+});
+
+test("a free Apple ID that needs its sign-in signs nothing and opens nothing", async () => {
+  const { deps, calls } = setup({ status: { identity: { profile: { free: true } } } });
+  deps.signIn = async () => false;
+  assert.equal(await autoResign(deps, opts), 0);
+  assert.deepEqual(calls, ["apps"]);
+});
+
+test("a signature that stays inside the window isn't made over and over", async () => {
+  const { deps, calls } = setup({ expires: SOON });
+  assert.equal(await autoResign(deps, opts), 1);
+  assert.equal(await autoResign(deps, opts), 0);
+  assert.equal(calls.filter((c) => c === "install").length, 1);
+});
+
+test("one app's failure leaves the others", async () => {
+  const { deps, calls } = setup({ installs: [app("bad", SOON), app("good", SOON)] });
+  const sign = deps.tvs.sign;
+  deps.tvs.sign = async (id, what) => { if (what.file === "bad.ipa") throw new Error("no"); return sign(id, what); };
+  assert.equal(await autoResign(deps, opts), 1);
+  assert.equal(calls.filter((c) => c === "install").length, 1);
+});
+
+test("the user's run waits for the app being re-signed, and the rest is left to a later time", async () => {
+  const { deps, calls } = setup({ installs: [app("one", SOON), app("two", SOON)] });
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  deps.tvs.install = async () => { calls.push("install"); await gate; };
+  const auto = autoResign(deps, opts);
+  while (!calls.includes("install")) await new Promise((r) => setTimeout(r, 0));
+  const said = [];
+  const hud = { set: (t) => said.push(t), hide: () => {}, done: (t) => said.push(t) };
+  const sent = [];
+  const mine = run({ id: "a" }, [{ name: "Mine" }], "Done", async (_, a) => { sent.push(a.name); return {}; }, () => hud);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(sent, []);
+  release();
+  assert.equal(await auto, 1);
+  await mine;
+  assert.deepEqual(sent, ["Mine"]);
+});
