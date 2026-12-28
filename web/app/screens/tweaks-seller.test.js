@@ -84,9 +84,9 @@ test("free tweaks from Chariz, Havoc and BigBoss download from their repo's File
     assert.equal(isCommercial(st), false, id);
     assert.ok(st.debUrl?.startsWith(REPOS[repo].root), `${id} has a .deb URL on its repo`);
     let url = null;
-    const data = await tweakDeb(st, { paid: noPaid, fetchDeb: async (u) => { url = u; return new Uint8Array([1, 2, 3]); } });
+    const data = await tweakDeb(st, { paid: noPaid, fetchDeb: async (u) => { url = u; return new TextEncoder().encode("!<arch>\n"); } });
     assert.equal(url, st.debUrl, id);
-    assert.equal(data.length, 3);
+    assert.equal(data.length, 8);
   }
 });
 
