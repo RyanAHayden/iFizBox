@@ -112,10 +112,11 @@ export function withIpaInfo(target, info) {
 
 // ---- Kept on the device ----------------------------------------------------------------------------------------
 
-function parse(raw, now) {
+function parse(raw, now, quick = false) {
   try {
     const v = raw ? JSON.parse(raw) : null;
     if (!v || typeof v !== "object" || typeof v.at !== "number") return null;
+    if (v.quick && !quick) return null; // F628: a background read that found no range: an app page still asks, fallbacks and all
     if (v.pv !== PLATFORM_ASKED) return null; // B517: answered before the IPA's platform was read: ask once more
     if (typeof v.until === "number" && v.until < now) return null;
     return { minOSVersion: osVersion(v.minOSVersion), deviceFamily: families(v.deviceFamily), from: v.from ?? null, at: v.at,
@@ -191,7 +192,7 @@ const inflight = new Map();
 const defaultQueue = createQueue(2);
 export function clearIpaMemory() { inflight.clear(); }
 
-export function checkIpa(url, { get, store = null, fallback = null, text = "", now = Date.now(), queue = defaultQueue } = {}) {
+export function checkIpa(url, { get, store = null, fallback = null, text = "", now = Date.now(), queue = defaultQueue, quick = false } = {}) {
   const u = httpUrl(url);
   if (!u || typeof get !== "function") return Promise.resolve(null);
   const kept = savedInfo(store, u, now);
@@ -215,11 +216,49 @@ export function checkIpa(url, { get, store = null, fallback = null, text = "", n
     const info = { minOSVersion: min, deviceFamily: fam, from: from ?? (fam ? "ipa" : null), at: now, ...platformIn(ipa?.platform) };
     if (lasting && !min && !fam && !tv) info.until = now + UNKNOWN_TTL;
     else if (!lasting) info.until = now + GUESS_TTL;
-    if (lasting || min) save(store, u, info); // a tvOS answer is lasting
+    if (lasting || min) save(store, u, quick && !tv && !min ? { ...info, quick: true } : info); // a tvOS answer is lasting
     return info;
   }).finally(() => inflight.delete(u));
   inflight.set(u, p);
   return p;
+}
+
+// ---- F628: tvOS builds a source doesn't label -------------------------------------------------------------------
+//
+// A name never decides the platform (F473). It only says which IPAs are worth reading: the IPA's DTPlatformName decides.
+//
+//   tvHintUrls(app, current)  -> the download URLs to read for a parsed source app: builds with no platform field whose
+//                                file name mentions tvOS or Apple TV (the newest such), and, when the app's name or
+//                                bundle ID does, its newest build and the one listed (`current`, a download URL)
+//   readTvHints(urls, { get, store, queue, tried, found }) -> asks each URL once (kept on the device; a failed read is
+//                                not asked again while the app runs), two at a time; found(url, info) per answer
+
+const TV_HINT = /tv[\s._-]?os|apple[\s._-]?tv/i;
+const fileName = (url) => {
+  const last = str(url).split(/[?#]/)[0].split("/").pop();
+  try { return decodeURIComponent(last); } catch { return last; }
+};
+
+export function tvHintUrls(app, current = null) {
+  const all = Array.isArray(app?.versions) ? app.versions : [];
+  const open = all.filter((v) => !v.platform && !v.platformSaid && httpUrl(v.downloadURL));
+  const named = TV_HINT.test(str(app?.name)) || TV_HINT.test(str(app?.bundleIdentifier));
+  const urls = [open.find((v) => TV_HINT.test(fileName(v.downloadURL)))?.downloadURL];
+  if (named) urls.push(...open.filter((v) => v === all[0] || v.downloadURL === current).map((v) => v.downloadURL));
+  return [...new Set(urls.filter(Boolean).map(str))];
+}
+
+const hintQueue = createQueue(2); // its own, so an app page's check never waits behind these
+const hintsTried = new Set();
+const wasRead = (store, url, now) => {
+  try { return Boolean(parse(store?.getItem(PREFIX + url), now, true)); } catch { return false; }
+};
+
+export function readTvHints(urls, { get, store = null, queue = hintQueue, tried = hintsTried, found, now = Date.now() } = {}) {
+  const todo = (Array.isArray(urls) ? urls : []).filter((u) => !tried.has(u) && !wasRead(store, u, now));
+  for (const u of todo) tried.add(u);
+  return Promise.all(todo.map((u) => checkIpa(u, { get, store, queue, now, quick: true })
+    .then((info) => { if (info) found?.(u, info); }).catch(() => {})));
 }
 
 // ---- F197: an IPA picked on the website, read in the browser ------------------------------------------------------

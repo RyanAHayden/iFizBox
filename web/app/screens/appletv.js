@@ -488,6 +488,11 @@ function rootPage(page) {
   };
   refresh();
   onReturn(page, ROOT, refresh);
+  // F628: a tvOS build the source didn't label, found in the background
+  const off = catalog.onGenres?.(() => {
+    if (!page.isConnected) return off();
+    loadRows((r) => { rows = r; draw(); });
+  });
 }
 
 function tvPage(page, id) {

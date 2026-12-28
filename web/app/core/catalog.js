@@ -89,7 +89,7 @@ import { parseStatus, installedStanzas, findUpgrades } from "./installed.js";
 import { compat, compatCode, isIncompatible, normalizeDevice, needText } from "./compat.js";
 import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry } from "./altstore.js";
 import { depIndex, explain, explainApt } from "./deps.js";
-import { withIpaInfo, withKnownPlatforms } from "./ipainfo.js";
+import { withIpaInfo, withKnownPlatforms, tvHintUrls } from "./ipainfo.js";
 import { IdMap, IdSet, sameId } from "./apt.js"; // B407: package names compare ignoring case
 import { needsRestart } from "./queue.js";
 import { ratingOf, compareRatings, isStoreName } from "./sections.js"; // F450, F457
@@ -778,10 +778,21 @@ export function createCatalog() {
       if (info && typeof info === "object") { ipaInfo.set(url, info); urls.add(url); }
     }
     if (!urls.size) return ipaInfo.size;
-    for (const { byId } of sources.values()) for (const e of byId.values()) if (urls.has(e.stanza.downloadURL)) judge(e);
+    // F628: any of the app's builds, not only the one listed: `tv` is worked out from all of them
+    const said = (e) => urls.has(e.stanza.downloadURL) || Boolean(e.app?.versions.some((v) => urls.has(v.downloadURL)));
+    for (const { byId } of sources.values()) for (const e of byId.values()) if (said(e)) judge(e);
     shown.clear();
     fitting.clear();
     return ipaInfo.size;
+  }
+
+  // F628: the IPAs whose name hints at tvOS in a source that doesn't say (core/ipainfo.js tvHintUrls).
+  function tvHints() {
+    const urls = new Set();
+    for (const { byId } of sources.values()) {
+      for (const e of byId.values()) if (e.app && !e.row.unsignable) for (const u of tvHintUrls(e.app, e.stanza.downloadURL)) urls.add(u);
+    }
+    return [...urls];
   }
 
   function setHidden(names) {
@@ -1392,7 +1403,7 @@ export function createCatalog() {
     return n;
   }
 
-  return { liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
+  return { tvHints, liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
     categories, browse, noSectionBundles, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
     setInstalled, installed, upgrades, setDevice, setIpaInfo, setFilters, setTweakVerdicts, setTweakKnown, shows,
     deps, aptProblems, queueInfo, runInfo };
@@ -1414,7 +1425,7 @@ export function runCatalog(catalog, op, args = []) {
     categories: catalog.categories, browse: catalog.browse, noSectionBundles: catalog.noSectionBundles, popular: catalog.popular, free: catalog.free, featured: catalog.featured,
     collection: catalog.collection, refine: catalog.refine, roulette: catalog.roulette, depictionUrls: catalog.depictionUrls, storeCandidates: catalog.storeCandidates,
     deps: catalog.deps, aptProblems: catalog.aptProblems, queueInfo: catalog.queueInfo, runInfo: catalog.runInfo,
-    liteUsable: catalog.liteUsable }[op];
+    liteUsable: catalog.liteUsable, tvHints: catalog.tvHints }[op];
   if (!f) throw new Error(`unknown catalog op ${op}`);
   return f(...args);
 }

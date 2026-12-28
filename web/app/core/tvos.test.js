@@ -105,3 +105,73 @@ test("B517: an answer kept before the platform was asked for is asked again", as
   assert.equal(info.platform, "tvos");
   assert.equal(savedInfo(store, url, 5).platform, "tvos");
 });
+
+// F628: a build the source doesn't label is read when a name hints at tvOS; only the IPA decides.
+import { tvHintUrls, readTvHints } from "./ipainfo.js";
+
+const memory = () => {
+  const items = new Map();
+  return { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v),
+    key: (i) => [...items.keys()][i] ?? null, get length() { return items.size; } };
+};
+const asks = (answers) => {
+  const asked = [];
+  return { asked, get: async (u) => { asked.push(u); const a = answers[u]; if (a instanceof Error) throw a; return a; } };
+};
+const read = (urls, o) => readTvHints(urls, { queue: (f) => Promise.resolve().then(f), ...o });
+const source = (...apps) => {
+  const catalog = createCatalog();
+  catalog.loadAlt("alt:https://x.example/repo.json", { name: "IPAVault", apps }, "18.0");
+  return catalog;
+};
+const app = (name, id, ...files) => ({ name, bundleIdentifier: id,
+  versions: files.map((f, i) => ({ version: `${files.length - i}.0`, downloadURL: `https://cdn.example/${f}` })) });
+
+test("F628: a hint in the name, bundle ID or file name picks the IPA; no hint is never read", () => {
+  const of = (...apps) => source(...apps).tvHints().map((u) => u.split("/").pop());
+  assert.deepEqual(of(app("Kodi tvOS", "a", "kodi.ipa", "old.ipa")), ["kodi.ipa"]);
+  assert.deepEqual(of(app("Kodi", "org.kodi.appletv", "kodi.ipa")), ["kodi.ipa"]);
+  assert.deepEqual(of(app("Kodi", "a", "Kodi%20(Apple%20TV).ipa")), ["Kodi%20(Apple%20TV).ipa"]);
+  assert.deepEqual(of(app("Kodi", "a", "kodi-ios.ipa", "kodi_tvOS.ipa", "older_tvOS.ipa")), ["kodi_tvOS.ipa"]);
+  assert.deepEqual(of(app("TwitchUnblockTV", "a", "tvos/kodi.ipa")), []);
+  // a source that says which platform is not second-guessed
+  assert.deepEqual(of({ ...app("Kodi tvOS", "a", "kodi.ipa"), platform: "iOS" }), []);
+  assert.deepEqual(of({ ...app("Kodi tvOS", "a", "kodi.ipa"), platform: "tvOS" }), []);
+  assert.deepEqual(tvHintUrls({ name: "tvOS", versions: [{ downloadURL: null }] }), []);
+});
+
+test("F628: hint and IPA agree: badge, tvOS category and Apple TV build; an iPhone IPA marks nothing", async () => {
+  const catalog = source(app("Kodi tvOS", "a.tv", "kodi.ipa"), app("Apple TV Remote", "a.remote", "remote.ipa"),
+    app("Infuse", "a.mixed", "infuse.ipa", "infuse_tvOS.ipa"));
+  const net = asks({ "https://cdn.example/kodi.ipa": { minOSVersion: "17.0", platform: "tvos" },
+    "https://cdn.example/remote.ipa": { minOSVersion: "15.0", platform: "ios" },
+    "https://cdn.example/infuse_tvOS.ipa": { platform: "tvos" } });
+  await read(catalog.tvHints(), { get: net.get, store: memory(), tried: new Set(),
+    found: (url, info) => catalog.setIpaInfo({ [url]: info }) });
+  assert.equal(catalog.package("a.tv").row.tvos, true);
+  assert.equal(catalog.package("a.remote").row.tvos, undefined);
+  // an older build that isn't the listed one still counts for Apple TV
+  assert.equal(catalog.package("a.mixed").row.tvos, undefined);
+  assert.deepEqual(catalog.collection("tvos").map((r) => r.id).sort(), ["a.mixed", "a.tv"]);
+});
+
+test("F628: each URL is read once, a failed read included", async () => {
+  const urls = ["https://cdn.example/ok.ipa", "https://cdn.example/bad.ipa", "https://cdn.example/down.ipa"];
+  const net = asks({ [urls[0]]: { platform: "tvos" }, [urls[1]]: { code: "no_range" }, [urls[2]]: new Error("offline") });
+  const store = memory(), tried = new Set();
+  await read(urls, { get: net.get, store, tried });
+  await read(urls, { get: net.get, store, tried });
+  assert.deepEqual(net.asked, urls);
+  // the next launch asks again only what was never answered
+  await read(urls, { get: net.get, store, tried: new Set() });
+  assert.deepEqual(net.asked.slice(3), [urls[2]]);
+});
+
+test("F628: a background read that found no range leaves an app page its fallbacks", async () => {
+  const url = "https://cdn.example/unknown.ipa", store = memory();
+  await read([url], { get: async () => ({ code: "no_range" }), store, tried: new Set() });
+  assert.equal(savedInfo(store, url), null);
+  clearIpaMemory();
+  const info = await checkIpa(url, { get: async () => ({ code: "no_range" }), store, queue: (f) => f(), fallback: async () => "16.0" });
+  assert.equal(info.minOSVersion, "16.0");
+});
