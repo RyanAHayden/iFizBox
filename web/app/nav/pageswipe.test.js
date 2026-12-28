@@ -219,6 +219,52 @@ test("touch: cancelled by iOS, or the app losing focus, slides back; the next sw
   assert.equal(s.ends[1][1], -1);
 });
 
+// B772: an element that hears its own touches. `attached` false = a redraw took it out, so nothing bubbles to root.
+function touched(root, on) {
+  const own = {};
+  const target = {
+    attached: true,
+    addEventListener: (t, f) => { own[t] = f; },
+    removeEventListener: (t, f) => { if (own[t] === f) delete own[t]; },
+  };
+  const fire = (type, x, y = 300) => {
+    const e = { target, touches: [0], changedTouches: [{ identifier: 1, clientX: x, clientY: y }], timeStamp: 0,
+      defaultPrevented: false, composedPath: () => (target.attached ? [target, root] : [target]) };
+    own[type]?.(e);
+    if (target.attached) on[type]?.(e);
+  };
+  return { own, target, fire };
+}
+
+test("B772: the touched element is redrawn away mid-swipe: the drag goes on and the lift still ends the pop", () => {
+  for (const [stop, vx] of [["touchend", 0], ["touchcancel", -1]]) {
+    const s = setup();
+    const root = { addEventListener: (t, f) => { s.on[t] = f; } };
+    const ends = [], moves = [];
+    attachPageSwipe(root, { canStart: () => true, begin: () => 390, move: (dx) => moves.push(dx), end: (...a) => ends.push(a) }, {});
+    const { own, target, fire } = touched(root, s.on);
+    fire("touchstart", 100);
+    fire("touchmove", 130);
+    fire("touchmove", 180);
+    target.attached = false;
+    fire("touchmove", 230);
+    fire(stop, 230);
+    assert.deepEqual(moves, [0, 50, 100], "each move once");
+    assert.deepEqual(ends, [[100, vx]], stop);
+    assert.deepEqual(own, {}, "listeners taken off");
+  }
+});
+
+test("B772: listeners leave the element when a touch turns into a scroll", () => {
+  const on = {};
+  const root = { addEventListener: (t, f) => { on[t] = f; } };
+  attachPageSwipe(root, { canStart: () => true, begin: () => 390, move() {}, end() {} }, {});
+  const { own, fire } = touched(root, on);
+  fire("touchstart", 100);
+  fire("touchmove", 102, 360);
+  assert.deepEqual(own, {});
+});
+
 test("B387: a page swipe holds both pages from its begin to its end, lifted or cancelled; a vertical drag holds nothing", () => {
   const c = new Set();
   const page = { classList: { add: (x) => c.add(x), remove: (x) => c.delete(x) } };
