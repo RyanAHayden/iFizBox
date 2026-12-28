@@ -27,6 +27,54 @@ export const sheetActive = (f) => Boolean(f.source || f.installed || f.price || 
 // ("installed" | "not"), price ("free" | "paid"); null is any.
 export const emptyFilters = () => ({ section: null, source: null, installed: null, price: null });
 
+// F617: one list's `filters` object, kept in step with the stored filters every list shares (`store`:
+// settings.listFilters). A saved Source or Section the list can't have is left out of what it goes by (`used`, the
+// stored choice stays), unless it was picked on this list: then the list shows what was asked, empty or not.
+export function sharedFilters(filters, store) {
+  const picked = {};
+  const shared = {
+    used: null,
+    saving: false, // while save() tells the store, so this list's own listener can stand aside
+    // The device type changed: what was picked here may not be had any more.
+    forget() { for (const k of Object.keys(picked)) delete picked[k]; },
+    // Takes the stored choices -> true when they differed from this list's.
+    sync() {
+      const saved = store.get();
+      let differed = false;
+      for (const [k, v] of Object.entries(saved)) {
+        if (filters[k] === v) continue;
+        filters[k] = v;
+        delete picked[k];
+        differed = true;
+      }
+      if (differed) shared.used = { ...filters };
+      return differed;
+    },
+    // After a choice made on this list.
+    save() {
+      const saved = store.get();
+      for (const k of ["source", "section"]) if (filters[k] !== saved[k]) picked[k] = filters[k];
+      shared.used = { ...filters };
+      shared.saving = true;
+      try { store.set(filters); } finally { shared.saving = false; }
+    },
+    // What this list goes by; `has(key, value)` -> whether it has any package of that Source or Section. `always`
+    // (Search): a value picked here is checked too.
+    async applied(has, { always = false } = {}) {
+      const out = { ...filters };
+      for (const k of ["source", "section"]) {
+        if (out[k] != null && (always || picked[k] !== out[k]) && !(await has(k, out[k]))) out[k] = null;
+      }
+      // a newer choice made meanwhile keeps its own
+      if (Object.keys(emptyFilters()).every((k) => filters[k] === out[k] || out[k] == null)) shared.used = out;
+      return out;
+    },
+  };
+  Object.assign(filters, store.get());
+  shared.used = { ...filters };
+  return shared;
+}
+
 // What the catalog is asked: only the filters that are set (none: undefined, the plain search).
 export function searchFilters(f) {
   const out = {};

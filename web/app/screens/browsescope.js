@@ -4,12 +4,15 @@ import { DURATION, EASE } from "../nav/motion.js";
 import { refineOptions } from "./listfilter.js";
 import { searchFilters } from "./searchscope.js";
 
-// New's rows: -> { rows(filters), total(), all() }. The list is asked for once; `all()` is it unfiltered.
+// New's rows: -> { rows(filters), total(), all(), pool() }. The list is asked for once; `all()` is it unfiltered,
+// `pool()` the rows the filters pick from (F617).
 export function newRows({ fresh, refine }) {
   let all = null;
+  const pool = async () => (all ??= await fresh("new"));
   return {
+    pool,
     rows: async (f = {}) => {
-      all ??= await fresh("new");
+      await pool();
       const opts = refineOptions(f);
       return opts ? refine(all, opts) : all;
     },
@@ -22,12 +25,14 @@ export function newRows({ fresh, refine }) {
 // asked for (once) only when a filter is on.
 export function topRows({ popular, refine }, limit) {
   let all = null, total = 0;
+  const pool = async () => (all ??= await popular({ limit: Number.MAX_SAFE_INTEGER }));
   return {
+    pool,
     rows: async (f = {}) => {
       const filters = searchFilters(f);
       let rows;
       if (filters) {
-        all ??= await popular({ limit: Number.MAX_SAFE_INTEGER });
+        await pool();
         rows = await refine(all, filters);
         total = all.length;
       } else {

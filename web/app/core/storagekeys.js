@@ -31,6 +31,7 @@ export const KEYS = Object.freeze({
   holds: "ifizbox.holds",
   ignoredVersions: "ifizbox.ignoredVersions",
   lastRefresh: "ifizbox.lastRefresh",
+  listFilters: "ifizbox.listFilters", // F617: the Filter panel's choices, shared by every list
   queueHintHeld: "ifizbox.queueHintHeld",
   recentSearches: "ifizbox.recentSearches",
   sourceFilters: "ifizbox.sourceFilters",

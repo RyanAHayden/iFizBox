@@ -74,7 +74,7 @@ const open = async () => {
     } };
 };
 
-test("the Filter button: none on Featured, on New and Top 25 each with its own choice; a page pushed again starts clean", async () => {
+test("the Filter button: none on Featured, on New and Top 25 with the same filters and each its own sort", async () => {
   const p = await open();
   assert.equal(p.button(), null);
   await p.show("new");
@@ -92,8 +92,8 @@ test("the Filter button: none on Featured, on New and Top 25 each with its own c
   assert.ok(p.host.querySelector(".section-index"));
   await p.show("top");
   assert.equal(p.button().textContent, "Filter", "the panel went with its list");
-  assert.ok(!p.button().classList.contains("selected"));
-  assert.equal(p.host.querySelector(".section-index"), null);
+  assert.ok(p.button().classList.contains("selected"), "F617: New's Paid is Top 25's too");
+  assert.equal(p.host.querySelector(".section-index"), null, "not New's sort");
   assert.equal(p.h(), 25 * 58);
   assert.equal(p.body.querySelector(".browse-list-footer").hidden, false);
   p.button().click();
@@ -114,7 +114,25 @@ test("the Filter button: none on Featured, on New and Top 25 each with its own c
   assert.equal(p.h(), 5 * 58 + 23);
   const q = await open();
   await q.show("new");
-  assert.ok(!q.button().classList.contains("selected"));
+  assert.ok(q.button().classList.contains("selected"), "F617: a page pushed again has the stored filters");
+  assert.equal(q.h(), 5 * 58 + 23);
+});
+
+test("F617: a filter picked on New is Top 25's too; Sort is each list's own", async () => {
+  settings.listFilters.clear();
+  const p = await open();
+  await p.show("top");
+  await p.show("new");
+  p.button().click();
+  await settle();
+  await p.pick("Paid");
+  await p.pick("Name");
+  await p.show("top");
+  assert.ok(p.button().classList.contains("selected"));
+  assert.equal(p.body.querySelector(".browse-list-footer").hidden, false, "its own order, not New's by name");
+  settings.listFilters.clear();
+  await settle();
+  assert.ok(!p.button().classList.contains("selected"), "heard by the open list");
 });
 
 test("the page stays put and its index hides under the open panel", () => {

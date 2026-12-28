@@ -1,11 +1,12 @@
 // Search's scope bar and Filter button for a list opened from Browse (F426c, browse.js renderSearchableList): the
 // segments, the Filter panel (filterpanel.js) with Sort at its top, and what they ask of the catalog (catalog.refine).
-// Each page has its own filters object, so Back finds its choice and a page pushed again starts clean.
+// F617: Installed, Price, Source and Section are one stored setting every list shares (settings.listFilters,
+// searchscope.js sharedFilters); Sort is the page's own.
 import { settings } from "../settings-store.js";
 import { SECTION_GROUPS, sectionGroup } from "../core/sections.js";
 import { el, segments } from "../nav/ui.js";
 import { rowIcon } from "../icons/rowicons.js";
-import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters } from "./searchscope.js";
+import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters, sharedFilters } from "./searchscope.js";
 
 // The panel loads after the page: imported from the top it would close an import cycle (it imports sources.js, which
 // imports browse.js).
@@ -52,22 +53,36 @@ export const filterOn = (f, withSegments) => Boolean(f.sort || sheetActive(f) ||
 // Whether the rows are by name, so under A–Z letters; `letters`: the list's own order is.
 export const byName = (f, letters) => (f.sort ? f.sort === "name" : letters);
 
+export const FILTERED_NOTE = "No packages match your filters.";
+
 // The note for a list drawn with `count` of its `total` rows.
 export function listNote({ count, total, filters, query, empty }) {
   if (count) return "";
   if (!total) return empty;
-  return searchFilters(filters) ? "No packages match your filters." : query.trim() ? "No packages match your search." : empty;
+  return searchFilters(filters) ? FILTERED_NOTE : query.trim() ? "No packages match your search." : empty;
 }
 
-// -> { el, filters, close(), draw() }. `order` names the list's own order, `withSegments` false leaves the segments out
-// (a list already of one kind), `rows()` is the unfiltered list (null: the panel lists every section, Top 25's),
-// `changed()` runs after each choice.
+// F617: under the note of a list the filters left empty; every open list hears the stored filters go.
+export function clearFiltersButton() {
+  const b = el("button", "bar-button filters-clear", "Clear Filters");
+  b.type = "button";
+  b.hidden = true;
+  b.addEventListener("click", () => settings.listFilters.clear());
+  return b;
+}
+
+// -> { el, filters, used, sync(), applied(has), close(), draw() }. `order` names the list's own order, `withSegments`
+// false leaves the segments out (a list already of one kind), `rows()` is the unfiltered list (null: the panel lists
+// every section, Top 25's), `changed()` runs after each choice. `sync()` takes the stored filters (the page calls it
+// when they change); `applied` and `used` are searchscope.js sharedFilters'.
 export function listScope({ order, withSegments = true, rows, changed }) {
   const filters = { ...emptyFilters(), sort: null };
+  const shared = sharedFilters(filters, settings.listFilters);
   let drop = null;
   const scope = el("div", "search-scope list-scope");
   const seg = withSegments ? segments(SCOPES, {}, null, (name) => {
     filters.section = name === SCOPES[0] ? null : `group:${name}`;
+    shared.save();
     draw();
     changed();
   }) : null;
@@ -80,7 +95,7 @@ export function listScope({ order, withSegments = true, rows, changed }) {
     const { openFilterPanel } = await panel();
     if (drop || location.hash !== at) return;
     drop = openFilterPanel({ filters, anchor: scope, alive: () => location.hash === at,
-      changed: () => { draw(); changed(); }, closed: () => { drop = null; draw(); },
+      changed: () => { shared.save(); draw(); changed(); }, closed: () => { drop = null; draw(); },
       sorts: listSorts(order), sectionRows: rows && (() => listSections(rows(), filters.section)),
       compatFooter: "Packages that say they don't work on this iPhone." });
     draw();
@@ -88,18 +103,20 @@ export function listScope({ order, withSegments = true, rows, changed }) {
   if (seg) scope.append(seg);
   scope.append(button);
   function draw() {
+    const used = { ...shared.used, sort: filters.sort };
     if (seg) {
       const shown = scopesFor(settings.deviceType());
-      const at = scopeIndex(filters.section);
-      // As in Search: a Tweaks or Themes scope goes back to All once those segments are hidden.
-      if (at > 0 && !shown.includes(SCOPES[at])) filters.section = null;
+      const at = scopeIndex(used.section);
       seg.show(shown);
-      seg.select(SCOPES[scopeIndex(filters.section)] ?? null);
+      // As in Search: a Tweaks or Themes choice shows All while those segments are hidden.
+      seg.select(at > 0 && !shown.includes(SCOPES[at]) ? SCOPES[0] : SCOPES[at] ?? null);
     }
     button.textContent = drop ? "Done" : "Filter";
     button.classList.toggle("done", Boolean(drop));
-    button.classList.toggle("selected", !drop && filterOn(filters, withSegments));
+    button.classList.toggle("selected", !drop && filterOn(used, withSegments));
   }
   draw();
-  return { el: scope, filters, close: () => drop?.close(), draw };
+  return { el: scope, filters, get used() { return shared.used; }, close: () => drop?.close(), draw, forget: shared.forget,
+    sync: () => { const differed = shared.sync(); if (differed) draw(); return differed; },
+    applied: async (has) => { const out = await shared.applied(has); draw(); return { ...out, sort: filters.sort }; } };
 }

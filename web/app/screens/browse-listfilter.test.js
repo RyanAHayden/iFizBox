@@ -1,5 +1,6 @@
-// F426c: the lists opened from Browse: Search's scope bar and Filter button, Sort in the panel, each page's own choice.
-import { test } from "node:test";
+// F426c: the lists opened from Browse: Search's scope bar and Filter button, Sort in the panel, each page's own.
+// F617: the filters are one stored set every list and Search share.
+import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fakeDocument, memStorage, tick } from "../fakes.test-helper.js";
@@ -31,6 +32,8 @@ real.load("A", [deb("x.zed", "Zed", "Tweaks"), deb("x.mid", "Mid", "Themes (Spri
 catalog.ensure = async () => {};
 Object.assign(catalog.partial, { refine: async (rows, o) => real.refine(rows, o) });
 const listed = () => ["x.zed", "x.mid", "x.ann", "x.net"].map((id, i) => ({ ...real.list().find((r) => r.id === id), seen: Date.now() - i * 1000 }));
+
+beforeEach(() => settings.listFilters.clear()); // F617: the lists share their filters
 
 async function page(over = {}) {
   const body = document.createElement("div"), host = document.createElement("div");

@@ -18,7 +18,8 @@ import { KEYS } from "../core/storagekeys.js";
 import { shownSection } from "../core/altparse.js";
 import { onPageOpen, onPageShow } from "../nav/pagestate.js";
 import { searchBar, pinned } from "../nav/searchbar.js"; // F426c
-import { listScope, refineOptions, byName, listNote } from "./listfilter.js";
+import { listScope, refineOptions, byName, listNote, clearFiltersButton, FILTERED_NOTE } from "./listfilter.js";
+import { emptyFilters } from "./searchscope.js"; // F617
 import { newRows, topRows, slideBar } from "./browsescope.js"; // F426d
 import { showSheet } from "../nav/sheet.js";
 import { format, settingsRoute } from "../router.js";
@@ -1144,22 +1145,27 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
   const scope = listScope({ order, withSegments: !oneKind, rows: () => rows, changed: () => { if (refined) refine(true); } });
   const none = note();
   none.hidden = true;
+  const clear = clearFiltersButton(); // F617
   const ph = placeholder("list");
   const results = pinned(body, bar, scope.el);
-  results.append(none, ph);
+  results.append(none, clear, ph);
   const fail = (e) => {
     ph.remove();
     list?.setItems([]);
     none.textContent = e.message;
     none.hidden = false;
+    clear.hidden = true;
   };
   const draw = (top = false) => {
     const q = bar.input.value;
     const rs = filterRows(refined, { query: q });
     const az = byName(scope.filters, letters);
     const items = az ? withLetterHeaders(rs, (r) => indexLetter(r.name)) : headers && !scope.filters.sort ? headers(rs) : rs;
-    none.textContent = listNote({ count: rs.length, total: rows.length, filters: scope.filters, query: q, empty });
+    // F617: a query that finds nothing in the unfiltered list either is the query's doing, not the filters'
+    const filters = !q.trim() || filterRows(rows, { query: q }).length ? scope.used : emptyFilters();
+    none.textContent = listNote({ count: rs.length, total: rows.length, filters, query: q, empty });
     none.hidden = rs.length > 0;
+    clear.hidden = none.textContent !== FILTERED_NOTE;
     rememberNames(rs);
     if (top) results.scrollTop = 0;
     if (!list) {
@@ -1174,17 +1180,20 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
   // B486: a list cut to its first `limit` (Popular's 50) filters the whole pool `wide.rows()` gives, then keeps the first
   // `limit` of what passes, so a Source's packages are not only the ones that made the cut.
   let pool = null;
+  const whole = async () => (wide ? (pool ??= await wide.rows()) : rows);
+  const has = async (key, value) => (await catalog.partial.refine(await whole(), { [key]: value })).length > 0; // F617
   const refineRows = async (opts) => {
     const { sort, ...filters } = opts;
     if (!wide || !Object.keys(filters).length) return catalog.partial.refine(rows, opts);
-    pool ??= await wide.rows();
+    await whole();
     const kept = (await catalog.partial.refine(pool, filters)).slice(0, wide.limit);
     return sort ? catalog.partial.refine(kept, { sort }) : kept;
   };
   const refine = async (top = false) => {
     const mine = ++turn;
-    const opts = refineOptions(scope.filters);
     try {
+      const opts = refineOptions(await scope.applied(has));
+      if (mine !== turn) return;
       const rs = opts ? await refineRows(opts) : rows;
       if (mine !== turn) return; // a newer choice won
       refined = rs;
@@ -1211,9 +1220,10 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
   };
   // Show Incompatible (here, in Search or in Settings), the iOS version or the Architecture changed: the list again.
   const off = settings.onChange((key) => {
-    if (!["worksOnMyPhone", "iosVersion", "arch", "device"].includes(key)) return;
+    if (!["worksOnMyPhone", "iosVersion", "arch", "device", "listFilters"].includes(key)) return;
     if (!body.isConnected) { off(); return; }
-    if (key === "device") scope.draw();
+    if (key === "listFilters") { if (scope.sync() && refined) refine(true); return; } // F617
+    if (key === "device") { scope.forget(); scope.draw(); }
     load();
   });
   await load();
@@ -2847,7 +2857,7 @@ function filterBar(page) {
 function scopeOf(page) {
   const { filter: id, body } = page;
   if (id === "featured") return null;
-  if (page.scopes[id]) return page.scopes[id];
+  if (page.scopes[id]) { page.scopes[id].sync(); return page.scopes[id]; } // F617: changed on another list meanwhile
   const scope = page.scopes[id] = listScope({ order: page.view.order, withSegments: false, rows: page.view.all ? () => page.view.all() : null,
     changed: () => { if (page.scope === scope) drawFilterList(page, ++page.turn, true, true); } }); // a closed panel may still say so
   scope.el.classList.add("browse-scope");
@@ -2887,9 +2897,11 @@ export function renderBrowseHome(body, route, opts = {}) {
   body._browsePage = page;
   // F426d: Show Incompatible (the panel's switch), the iOS version or the Architecture changed: New or Top 25 again.
   const off = settings.onChange((key) => {
-    if (!["worksOnMyPhone", "iosVersion", "arch", "device"].includes(key)) return;
+    if (!["worksOnMyPhone", "iosVersion", "arch", "device", "listFilters"].includes(key)) return;
     if (!body.isConnected || body._browsePage !== page) { off(); return; }
     if (page.filter === "featured") return;
+    if (key === "listFilters") { if (page.scope?.sync()) drawFilterList(page, ++page.turn, true, true); return; } // F617
+    if (key === "device") for (const s of Object.values(page.scopes)) s.forget(); // F617
     page.view = viewOf(page);
     drawFilterList(page, ++page.turn, true);
   });
@@ -2928,9 +2940,11 @@ async function drawFilterList(page, turn, again = false, top = false) {
   const clear = () => { dropBrowseList(page); for (const n of [...body.children]) if (n !== page.bar) n.remove(); };
   if (!again) body.append(placeholder("list", 8));
   let reads = 0;
-  const read = () => { // B568: a view keeps the rows it asked for, so a later read takes a new one
+  const read = async () => { // B568: a view keeps the rows it asked for, so a later read takes a new one
     if (reads++ || catalog.loading()) page.view = viewOf(page);
-    return page.view.rows(scope.filters);
+    const view = page.view;
+    const has = async (key, value) => (await catalog.partial.refine(await view.pool(), { [key]: value })).length > 0; // F617
+    return view.rows(await scope.applied(has));
   };
   try {
     await catalog.live(read, (rows) => paintFilterList(page, turn, rows, { clear, top }),
@@ -2945,7 +2959,9 @@ function paintFilterList(page, turn, rows, { clear, top }) {
   if (turn !== page.turn || !body.isConnected) return;
   if (!rows.length) {
     clear();
-    body.append(note(listNote({ count: 0, total: v.total(), filters: scope.filters, query: "", empty: v.empty })));
+    const text = listNote({ count: 0, total: v.total(), filters: scope.used, query: "", empty: v.empty });
+    body.append(note(text));
+    if (text === FILTERED_NOTE) body.appendChild(clearFiltersButton()).hidden = false; // F617
     return;
   }
   const az = byName(scope.filters, false), own = !scope.filters.sort;

@@ -367,6 +367,15 @@ export function addRecent(list, query, max = RECENT_MAX) {
   return [q, ...old.filter((s) => s.trim().toLowerCase() !== q.toLowerCase())].slice(0, max);
 }
 
+// F617: the Filter panel's choices, one set for every list: section (a section name or "group:<kind>"), source (a key),
+// installed, price; null is any. Anything else stored is dropped. Sort is each list's own, never kept here.
+export function cleanListFilters(f) {
+  const text = (v) => (typeof v === "string" && v ? v : null);
+  const oneOf = (v, list) => (list.includes(v) ? v : null);
+  return { section: text(f?.section), source: text(f?.source),
+    installed: oneOf(f?.installed, ["installed", "not"]), price: oneOf(f?.price, ["free", "paid"]) };
+}
+
 // F70: what N7's daemon (native/daemon/README.md "Automatic updates (N7)") reads from the app's preferences
 // (com.ryha.ifizbox), by the same `ifizbox.<key>` names: these settings, and the lists in DAEMON_LISTS.
 // F75: the settings that move with the user from the website to the app (Open in iFizBox App, core/transfer.js):
@@ -882,6 +891,22 @@ export function createSettings({ storage = globalThis.localStorage, mode = "site
     clear: () => writeRecent([]),
   };
 
+  // F617: the lists' shared filters, kept on this device; listeners hear ("listFilters", filters) on a change.
+  function readListFilters() {
+    try {
+      return cleanListFilters(JSON.parse(store.get(KEYS.listFilters) || "null"));
+    } catch {
+      return cleanListFilters(null);
+    }
+  }
+  function writeListFilters(filters) {
+    const next = cleanListFilters(filters);
+    if (JSON.stringify(next) === JSON.stringify(readListFilters())) return;
+    store.set(KEYS.listFilters, JSON.stringify(next));
+    notify("listFilters", next);
+  }
+  const listFilters = { get: readListFilters, set: writeListFilters, clear: () => writeListFilters(null) };
+
   // F270: when the last refresh of the sources finished (ms since 1970), for pull to refresh's "Last Updated" line.
   // null until one has. Listeners hear ("lastRefresh", ms).
   const lastRefresh = {
@@ -957,6 +982,7 @@ export function createSettings({ storage = globalThis.localStorage, mode = "site
     holds,
     autoMarked,
     recentSearches,
+    listFilters, // F617
     lastRefresh, // F270
     queueHint, // F272
     daemonPrefs,
