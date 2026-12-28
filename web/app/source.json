@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.7.0",
+          "date": "2026-12-28T07:20:54Z",
+          "localizedDescription": "Free Apple ID sign-in works again, and you stay signed in after you close iFizBox.\nIn Lite, an app signed with your tweaks now says on first open which of them loaded.\nVote on whether you trust a source and see who else does; trusting one counts as your vote.\nInstalled gets an A\u2013Z index, keeps your list after a failed read and shows apps' own icons.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.7.0/iFizBox.ipa",
+          "size": 37861947,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.6.0",
           "date": "2026-12-23T00:43:59Z",
           "localizedDescription": "Safari links open in your re-signed apps, like YouTube, once you turn on the Safari extension.\nAfter installing an app, Lite asks once if you want to set up Open Links in Apps for it.\nOpen in App Banners get a switch in Settings, and links can still open the app on the first tap.\nAdd Tweaks and your sources now skip jailbreak-only tweaks, and Lite offers to remove such sources.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Swiping a row in Changes now works like Installed, and queues the uninstall in the jailbreak app.\nThe tvOS badge no longer shows in Search or Changes.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.1.0/iFizBox.ipa",
           "size": 32629454,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.10",
-          "date": "2026-12-01T02:38:41Z",
-          "localizedDescription": "Swipe a row in Changes to remove it, as in Installed.\nApps for Apple TV now show a tvOS badge in their rows.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.0.10/iFizBox.ipa",
-          "size": 32627903,
           "minOSVersion": "15.0"
         }
       ]
