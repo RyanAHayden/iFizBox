@@ -373,7 +373,8 @@ export function cleanListFilters(f) {
   const text = (v) => (typeof v === "string" && v ? v : null);
   const oneOf = (v, list) => (list.includes(v) ? v : null);
   return { section: text(f?.section), source: text(f?.source),
-    installed: oneOf(f?.installed, ["installed", "not"]), price: oneOf(f?.price, ["free", "paid"]) };
+    installed: oneOf(f?.installed, ["installed", "not"]), price: oneOf(f?.price, ["free", "paid"]),
+    hideOutdated: f?.hideOutdated === true ? true : null }; // F618
 }
 
 // F70: what N7's daemon (native/daemon/README.md "Automatic updates (N7)") reads from the app's preferences

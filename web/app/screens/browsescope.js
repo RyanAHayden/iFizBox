@@ -28,7 +28,8 @@ export function topRows({ popular, refine }, limit) {
   const pool = async () => (all ??= await popular({ limit: Number.MAX_SAFE_INTEGER }));
   return {
     pool,
-    rows: async (f = {}) => {
+    // `cut(rows, limit)`: the first `limit`, after what the catalog can't filter (F618: outdated apps).
+    rows: async (f = {}, cut = (all, n) => all.slice(0, n)) => {
       const filters = searchFilters(f);
       let rows;
       if (filters) {
@@ -39,7 +40,7 @@ export function topRows({ popular, refine }, limit) {
         rows = await popular({ limit });
         total = rows.length;
       }
-      rows = rows.slice(0, limit);
+      rows = cut(rows, limit);
       return f.sort ? refine(rows, { sort: f.sort }) : rows;
     },
     total: () => total,

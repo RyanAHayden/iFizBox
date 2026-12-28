@@ -34,6 +34,7 @@ import { KEY_PREFIXES } from "./storagekeys.js";
 const str = (v) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 const httpsUrl = (u) => (/^https?:\/\//i.test(str(u)) ? str(u).replace(/^http:/i, "https:") : null);
 const BUNDLE = /^[A-Za-z0-9.-]{1,155}$/;
+export const isBundleId = (id) => BUNDLE.test(str(id));
 
 export const LOOKUP_TTL = 7 * 24 * 3600 * 1000;
 const PREFIX = KEY_PREFIXES.appLookup;
@@ -89,7 +90,9 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
     for (const [id, v] of Object.entries(JSON.parse(store?.getItem(key) ?? "{}"))) if (Array.isArray(v)) kept.set(id, v);
   } catch { /* unreadable: ask again */ }
   const save = () => {
-    try { store?.setItem(key, JSON.stringify(Object.fromEntries([...kept.keys()].filter(fresh).map((id) => [id, kept.get(id)])))); } catch { /* full or private: memory only */ }
+    // F618: a week, so an app known to be outdated stays hidden until the new answer lands
+    const recent = (id) => now() - kept.get(id)[0] < 7 * STORE_RATINGS_TTL;
+    try { store?.setItem(key, JSON.stringify(Object.fromEntries([...kept.keys()].filter(recent).map((id) => [id, kept.get(id)])))); } catch { /* full or private: memory only */ }
   };
   async function ask(part) {
     try {
@@ -99,7 +102,9 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
       save();
     } catch { /* asked again next time */ } finally { for (const id of part) busy.delete(id); }
   }
-  return async function load(bundleIds, wait = 3000) {
+  // F618: load.known(id, lower case) -> the kept entry however old (up to a week over a restart), null when the App Store
+  // doesn't know the app, undefined: no answer yet. load.due(id): no answer from the last day, so it is to be asked for.
+  return Object.assign(async function load(bundleIds, wait = 3000) {
     const ids = [...new Set(bundleIds.map((i) => str(i).toLowerCase()))].filter((i) => BUNDLE.test(i));
     const want = ids.filter((i) => !fresh(i) && !busy.has(i)).sort();
     for (let n = 0; n < want.length; n += BATCH) {
@@ -112,7 +117,7 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
     if (waiting.length) await Promise.race([Promise.all(waiting), new Promise((done) => { timer = setTimeout(done, wait); })]);
     clearTimeout(timer);
     return Object.fromEntries(ids.filter((i) => fresh(i) && kept.get(i)[1]).map((i) => [i, kept.get(i)[1]]));
-  };
+  }, { known: (id) => kept.get(id)?.[1], due: (id) => !fresh(id) });
 }
 
 // The device's region from its locale ("en-GB" -> "gb", "zh-Hant-TW" -> "tw"); "us" when it names none.

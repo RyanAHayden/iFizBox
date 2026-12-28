@@ -92,3 +92,123 @@ test("a list row: red version and 'Older than the App Store's 3.2' under the nam
   assert.equal(fresh._.desc.textContent, "Fresh");
   assert.equal(asked.length, 1, "one batch for both rows");
 });
+
+// ---- F618: Hide Outdated Apps ----------------------------------------------------------------------------------
+const { outdatedFilter, outdated } = await import("./storeage.js");
+const { settings } = await import("../settings-store.js");
+const { createSettings } = await import("../core/settings.js");
+const { openFilterPanel, emptyFilters } = await import("./filterpanel.js");
+const { storeRatingsLoader } = await import("../core/applookup.js");
+
+const app = (id, version = "1.0") => ({ id, key: "alt:x", bundle: id, version });
+const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
+// The batch lookup's loader over the real cache: `store` maps a bundle ID to the App Store's version ("" not there).
+function fakeStore(versions, { fail = () => false } = {}) {
+  const calls = [];
+  const load = storeRatingsLoader({ get: async (url) => {
+    const ids = new URL(url, "https://site.test").searchParams.get("bundleIds").split(",");
+    calls.push(ids);
+    if (fail()) throw new Error("HTTP 403");
+    return JSON.stringify({ results: ids.filter((i) => versions[i] ?? versions["*"]).map((i) => ({ bundleId: i, version: versions[i] ?? versions["*"] })) });
+  } });
+  return { load, calls };
+}
+
+test("Hide Outdated Apps: hides a whole major behind; keeps current, unknown, not on the App Store and packages", async () => {
+  const { load } = fakeStore({ "com.old": "3.0", "com.new": "1.4" });
+  let on = true, told = 0;
+  const f = outdatedFilter({ lookup: async () => load, active: () => on });
+  f.subscribe(() => { told++; });
+  const rows = [app("com.old"), app("com.new"), app("com.nowhere"), { id: "a.package", version: "0.1" }];
+  assert.equal(f.rows(rows).length, 4, "no answer yet: everything stays");
+  await settle();
+  assert.ok(told > 0, "the list is told as answers land");
+  assert.deepEqual(f.rows(rows).map((r) => r.id), ["com.new", "com.nowhere", "a.package"]);
+  on = false;
+  assert.equal(f.rows(rows), rows, "off: the list as it came");
+});
+
+test("Hide Outdated Apps: a day-old answer still hides, over a restart, while it is asked for again", async () => {
+  const storage = memStorage();
+  let clock = 0, calls = 0;
+  const get = async () => { calls++; return JSON.stringify({ results: [{ bundleId: "com.old", version: "3.0" }] }); };
+  await storeRatingsLoader({ get, store: storage, now: () => clock })(["com.old"]);
+  clock = 2 * 86400000;
+  const load = storeRatingsLoader({ get, store: storage, now: () => clock });
+  const f = outdatedFilter({ lookup: async () => load, active: () => true });
+  await f.ready();
+  assert.deepEqual(f.rows([app("com.old")]), []);
+  await settle();
+  assert.equal(calls, 2, "and asked again");
+});
+
+test("Hide Outdated Apps: a cut list takes the next rows into the gaps", async () => {
+  const { load } = fakeStore({ a: "5.0", b: "1.0", c: "1.0" });
+  const f = outdatedFilter({ lookup: async () => load, active: () => true });
+  const rows = [app("a"), app("b"), app("c")];
+  f.rows(rows, 2);
+  await settle();
+  assert.deepEqual(f.rows(rows, 2).map((r) => r.id), ["b", "c"]);
+});
+
+test("Hide Outdated Apps: the whole list in batches of 50, no more requests a minute than allowed", async () => {
+  const { load, calls } = fakeStore({ "*": "1.0" });
+  let clock = 0;
+  const slept = [];
+  const f = outdatedFilter({ lookup: async () => load, active: () => true, perMinute: 3, now: () => clock,
+    sleep: async (ms) => { slept.push(ms); clock += ms; } });
+  f.rows(Array.from({ length: 320 }, (_, i) => app(`com.a${i}`)));
+  await settle();
+  assert.equal(calls.length, 7);
+  assert.ok(calls.every((c) => c.length <= 50));
+  assert.equal(calls[0].includes("com.a0"), true, "the top of the list first");
+  assert.deepEqual(slept, [60000, 60000]);
+});
+
+test("Hide Outdated Apps: a refused lookup backs off, gives up after three, and the apps stay", async () => {
+  const { load, calls } = fakeStore({}, { fail: () => true });
+  const slept = [];
+  const f = outdatedFilter({ lookup: async () => load, active: () => true, now: () => 1, sleep: async (ms) => { slept.push(ms); } });
+  const rows = [app("com.a")];
+  f.rows(rows);
+  await settle();
+  assert.equal(calls.length, 3);
+  assert.deepEqual(slept, [30000, 30000, 30000]);
+  assert.equal(f.rows(rows).length, 1);
+  await settle();
+  assert.equal(calls.length, 3, "not asked again straight away");
+});
+
+test("Hide Outdated Apps: saved with the other filters, off by default; Clear Filters turns it off", () => {
+  const storage = memStorage();
+  const s = createSettings({ storage, mode: "site" });
+  assert.equal(s.listFilters.get().hideOutdated, null);
+  s.listFilters.set({ hideOutdated: true });
+  assert.equal(createSettings({ storage, mode: "site" }).listFilters.get().hideOutdated, true, "over a restart");
+  s.listFilters.clear();
+  assert.equal(s.listFilters.get().hideOutdated, null);
+});
+
+test("Hide Outdated Apps: the Filter panel's switch and its footer", async () => {
+  globalThis.addEventListener ??= () => {};
+  globalThis.removeEventListener ??= () => {};
+  const filters = emptyFilters();
+  let changed = 0;
+  const panel = openFilterPanel({ filters, anchor: { getBoundingClientRect: () => ({ bottom: 100 }) }, alive: () => true,
+    changed: () => changed++ });
+  const drop = () => document.body.querySelectorAll(".filter-drop").at(-1);
+  const sw = drop().querySelectorAll(".switch").find((n) => n.getAttribute("aria-label") === "Hide Outdated Apps");
+  assert.equal(sw.getAttribute("aria-checked"), "false", "off by default");
+  assert.ok(drop().querySelectorAll(".group-footer").some((n) => n.textContent === "Hides apps a whole version behind the App Store's."));
+  assert.equal(outdated.active(), false);
+  const clear = () => drop().querySelectorAll(".cell-inner").some((n) => n.textContent === "Clear Filters");
+  sw.click();
+  assert.equal(filters.hideOutdated, true);
+  assert.equal(clear(), true, "Clear Filters comes under it");
+  assert.equal(drop().querySelectorAll(".switch").includes(sw), true, "the switch isn't drawn again");
+  sw.click();
+  assert.equal(filters.hideOutdated, null);
+  assert.equal(clear(), false);
+  assert.equal(changed, 2);
+  panel.close();
+});

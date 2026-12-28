@@ -54,7 +54,7 @@ async function list(rows, over = {}) {
     button: () => body.querySelector(".scope-filter"), seg: (name) => body.querySelectorAll(".scope-segment").find((b) => b.textContent === name) };
 }
 
-test("the store keeps only the four filters, over a restart", () => {
+test("the store keeps only the filters, over a restart", () => {
   const storage = memStorage();
   const s = createSettings({ storage, mode: "site" });
   const heard = [];
@@ -63,7 +63,7 @@ test("the store keeps only the four filters, over a restart", () => {
   s.listFilters.set({ price: "paid", source: "A" });
   assert.equal(heard.length, 1, "told only of a change");
   const again = createSettings({ storage, mode: "site" }).listFilters.get();
-  assert.deepEqual(again, { section: null, source: "A", installed: null, price: "paid" });
+  assert.deepEqual(again, { section: null, source: "A", installed: null, price: "paid", hideOutdated: null });
   const page = { ...emptyFilters(), sort: null };
   sharedFilters(page, createSettings({ storage, mode: "site" }).listFilters);
   assert.equal(page.source, "A", "a page drawn after a reload starts with them");
@@ -109,7 +109,7 @@ test("a Source or Section the list can't have is ignored there, and stays saved"
   assert.equal(p.h(), 2 * ROW);
   assert.equal(p.note().hidden, true);
   assert.ok(!p.button().classList.contains("selected"));
-  assert.deepEqual(settings.listFilters.get(), { section: "Fonts", source: "gone", installed: null, price: null });
+  assert.deepEqual(settings.listFilters.get(), { section: "Fonts", source: "gone", installed: null, price: null, hideOutdated: null });
 });
 
 test("Search ignores a section no package is in and a source that is gone; Clear Filters when emptied", async () => {

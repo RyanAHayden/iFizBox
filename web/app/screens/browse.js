@@ -26,7 +26,7 @@ import { format, settingsRoute } from "../router.js";
 import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL, storeInfo } from "../catalog.js";
-import { olderWatcher, olderLine } from "./storeage.js"; // F514
+import { olderWatcher, olderLine, outdated } from "./storeage.js"; // F514, F618
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
 import { canisterNotice, runCanisterAction } from "./canisterpage.js"; // F611
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
@@ -608,12 +608,14 @@ function showRowIcon(row, item, src, tried = new Set()) {
 // later eras drag the row off (the sideload build's Remove from List; the jailbreak build queues the uninstall and the row stays, marked queued).
 // F514: `olderCopy`: an app a whole major version behind the App Store gets a red version and "Older than the App Store's X"
 // under its name (storeage.js), once the App Store's answer is in.
-export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false, olderCopy = false } = {}) {
+export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false, olderCopy = false, hides = false } = {}) {
   rememberNames(rows.filter((r) => r.id));
   startIndex(); // F585: the index holds every source's apps, records and App Store answers before the icons are asked
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
   let swipe = null; // F193: a recycled row drops any swipe it was in
-  const older = olderCopy ? olderWatcher((ids) => storeInfo(ids), () => list.refresh()) : null;
+  // F618 `hides`: a list that leaves outdated apps out (storeage.js outdated). With that on there is nothing to mark, and
+  // asking for every row at once would use up the lookups the filter paces.
+  const older = olderCopy ? olderWatcher((ids) => (hides && outdated.active() ? null : storeInfo(ids)), () => list.refresh()) : null;
   const list = createVList(body, {
     items, rowHeight: wide ? WIDE_ROW_HEIGHT : ROW_HEIGHT, headerHeight: 23,
     createRow: wide ? createWideRow : createRow,
@@ -1156,9 +1158,9 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     none.hidden = false;
     clear.hidden = true;
   };
-  const draw = (top = false) => {
+  const draw = (top = false, keep = false) => {
     const q = bar.input.value;
-    const rs = filterRows(refined, { query: q });
+    const rs = outdated.rows(filterRows(refined, { query: q }), wide?.limit); // F618
     const az = byName(scope.filters, letters);
     const items = az ? withLetterHeaders(rs, (r) => indexLetter(r.name)) : headers && !scope.filters.sort ? headers(rs) : rs;
     // F617: a query that finds nothing in the unfiltered list either is the query's doing, not the filters'
@@ -1169,9 +1171,10 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     rememberNames(rs);
     if (top) results.scrollTop = 0;
     if (!list) {
-      list = packageList(results, route, items, { letters: false, olderCopy: true });
+      list = packageList(results, route, items, { letters: false, olderCopy: true, hides: true });
       results.append(list.el);
-    } else list.setItems(items);
+    } else if (keep) list.keepItems(items);
+    else list.setItems(items);
     // Cydia's index down the right edge only while the rows are under letters
     const indexed = az && rows.length > 0;
     if (indexed && !index) index = createSectionIndex(results, list);
@@ -1186,13 +1189,16 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     const { sort, ...filters } = opts;
     if (!wide || !Object.keys(filters).length) return catalog.partial.refine(rows, opts);
     await whole();
-    const kept = (await catalog.partial.refine(pool, filters)).slice(0, wide.limit);
+    const kept = outdated.rows(await catalog.partial.refine(pool, filters), wide.limit); // F618: cut after it, as the rest
     return sort ? catalog.partial.refine(kept, { sort }) : kept;
   };
-  const refine = async (top = false) => {
+  let toTop = false; // F618: a choice's jump to the top outlives a redraw that overtakes it
+  const refine = async (top = false, keep = false) => {
     const mine = ++turn;
+    toTop ||= top;
     try {
       const opts = refineOptions(await scope.applied(has));
+      if (outdated.active()) await outdated.ready(); // F618: kept answers apply to the first draw
       if (mine !== turn) return;
       const rs = opts ? await refineRows(opts) : rows;
       if (mine !== turn) return; // a newer choice won
@@ -1201,8 +1207,14 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
       if (mine === turn) fail(e);
       return;
     }
-    draw(top);
+    draw(toTop, keep && !toTop);
+    toTop = false;
   };
+  // F618: App Store answers came in. A cut list (Popular) takes the next rows of its pool into the gaps.
+  const offOutdated = outdated.subscribe(() => {
+    if (!body.isConnected) offOutdated();
+    else if (refined && outdated.active()) { if (wide) refine(false, true); else draw(false, true); }
+  });
   const load = async () => {
     const mine = ++loads;
     const show = async (got) => { // B568: again as sources land
@@ -2905,6 +2917,11 @@ export function renderBrowseHome(body, route, opts = {}) {
     page.view = viewOf(page);
     drawFilterList(page, ++page.turn, true);
   });
+  // F618: App Store answers came in: New or Top 25 loses those rows where it stands.
+  const offOutdated = outdated.subscribe(() => {
+    if (!body.isConnected || body._browsePage !== page) offOutdated();
+    else if (page.filter !== "featured" && page.list && outdated.active()) drawFilterList(page, ++page.turn, true, false, true);
+  });
   return drawBrowseHome(page);
 }
 
@@ -2935,8 +2952,9 @@ function drawBrowseHome(page) {
 }
 
 // `again`: the list is on screen and a filter, the sort or a setting changed, so only its rows do; `top`: from the top.
-async function drawFilterList(page, turn, again = false, top = false) {
+async function drawFilterList(page, turn, again = false, top = false, keep = false) {
   const { body, scope } = page;
+  page.toTop ||= top; // F618: kept until a redraw paints, as another may overtake this one
   const clear = () => { dropBrowseList(page); for (const n of [...body.children]) if (n !== page.bar) n.remove(); };
   if (!again) body.append(placeholder("list", 8));
   let reads = 0;
@@ -2944,19 +2962,24 @@ async function drawFilterList(page, turn, again = false, top = false) {
     if (reads++ || catalog.loading()) page.view = viewOf(page);
     const view = page.view;
     const has = async (key, value) => (await catalog.partial.refine(await view.pool(), { [key]: value })).length > 0; // F617
-    return view.rows(await scope.applied(has));
+    const applied = await scope.applied(has);
+    if (outdated.active()) await outdated.ready(); // F618
+    return view.rows(applied, (rows, limit) => outdated.rows(rows, limit));
   };
   try {
-    await catalog.live(read, (rows) => paintFilterList(page, turn, rows, { clear, top }),
+    await catalog.live(read, (rows) => paintFilterList(page, turn, rows, { clear, keep }),
       { alive: () => turn === page.turn && body.isConnected });
   } catch (e) {
     if (turn === page.turn) { clear(); body.append(note(e.message)); }
   }
 }
 
-function paintFilterList(page, turn, rows, { clear, top }) {
+function paintFilterList(page, turn, found, { clear, keep }) {
   const { body, route, view: v, scope } = page;
   if (turn !== page.turn || !body.isConnected) return;
+  const top = page.toTop;
+  page.toTop = false;
+  const rows = outdated.rows(found); // F618 (Top 25's are left out of it before the cut, browsescope.js)
   if (!rows.length) {
     clear();
     const text = listNote({ count: 0, total: v.total(), filters: scope.used, query: "", empty: v.empty });
@@ -2974,7 +2997,8 @@ function paintFilterList(page, turn, rows, { clear, top }) {
     if (v.footer) page.list.footer = body.appendChild(el("p", "browse-list-footer", v.footer));
   } else {
     rememberNames(rows);
-    page.list.setItems(items);
+    if (keep && !top) page.list.keepItems(items);
+    else page.list.setItems(items);
     if (top) body.scrollTop = 0;
   }
   page.list.el.classList.add(v.ranked ? "browse-ranked" : "browse-new");
