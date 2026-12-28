@@ -688,6 +688,8 @@ function storeLoaderOf() {
     return m.storeRatingsLoader({ get, direct, country: m.regionOf(globalThis.navigator?.language), store: globalThis.localStorage ?? null });
   });
 }
+// F618: the batch lookup itself, for Hide Outdated Apps (screens/storeage.js): its load(ids, wait) and known(id).
+export const storeLookup = () => storeLoaderOf();
 async function storeRatings(q) {
   const ids = await q("storeCandidates");
   if (!ids.length) return {};

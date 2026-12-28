@@ -169,9 +169,10 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     }
   }
   let offset = null; // see update()
-  const onResize = () => { viewH = scroller.clientHeight; offset = null; onScroll(); };
+  const onResize = () => { viewH = scroller.clientHeight; offset = null; onScroll(); if (held && viewH) keepItems(held); };
+  const onUserScroll = () => { scrolledAt = Date.now(); onScroll(); };
 
-  scroller.addEventListener("scroll", onScroll, { passive: true });
+  scroller.addEventListener("scroll", onUserScroll, { passive: true });
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
   ro?.observe(scroller);
   ro?.observe(el); // the list moved or resized: re-read its offset
@@ -226,8 +227,67 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     return promise;
   }
 
+  // F618: setItems for a list that only lost (or gained) some rows while the user is looking at it (a filter whose
+  // answers come in): the first row on screen stays where it is, rows that stay keep their node, and the ones under a
+  // row that went slide up into its place (transform only). Held back while the list scrolls (setting scrollTop would
+  // stop a fling) or isn't shown.
+  let held = null, heldTimer = 0, scrolledAt = 0;
+  const keyOf = (it) => (it.header != null ? `#${it.header}` : `${it.id}\n${it.key}`);
+  function keepItems(list) {
+    clearTimeout(heldTimer);
+    held = null;
+    if (collapsing) collapsing.finish();
+    if (list.length === items.length && list.every((it, i) => keyOf(it) === keyOf(items[i]))) return;
+    if (scroller.clientHeight === 0) { held = list; return; } // onResize, once it is shown
+    if (Date.now() - scrolledAt < 200) { held = list; heldTimer = setTimeout(() => keepItems(list), 200); return; }
+    offset ??= listTop();
+    const top = scroller.scrollTop - offset;
+    const at = new Map(list.map((it, i) => [keyOf(it), i]));
+    const was = new Map(); // key -> { y on screen, node }
+    for (const [i, n] of live) was.set(keyOf(items[i]), { y: tops[i] - top, node: n, item: items[i] });
+    let anchor = null;
+    if (top > 0 && items.length) {
+      for (let i = indexAt(top); i < items.length && !anchor; i++) {
+        if (items[i].header == null && at.has(keyOf(items[i]))) anchor = { key: keyOf(items[i]), y: tops[i] - top };
+      }
+    }
+    for (const [i, n] of live) if (!at.has(keyOf(items[i]))) release(i, n);
+    live.clear();
+    stickyText = null;
+    stickyY = null;
+    layout(list);
+    for (const [key, old] of was) {
+      const i = at.get(key);
+      if (i === undefined) continue;
+      if (items[i].header == null && items[i] !== old.item) bindRow(old.node, items[i], i);
+      old.node.style.transform = `translateY(${tops[i]}px)`;
+      live.set(i, old.node);
+    }
+    if (anchor) {
+      const to = offset + tops[at.get(anchor.key)] - anchor.y;
+      if (to !== scroller.scrollTop) scroller.scrollTop = to;
+    }
+    update();
+    const now = scroller.scrollTop - offset;
+    let shift = 0;
+    for (const [i, n] of live) {
+      const old = was.get(keyOf(items[i]));
+      if (old) shift = Math.max(shift, old.y - (tops[i] - now));
+    }
+    if (!shift) return;
+    for (const [i, n] of live) {
+      const old = was.get(keyOf(items[i]));
+      const from = old ? old.y + now : tops[i] + shift; // a row new to the window comes up with the rest
+      if (from !== tops[i]) {
+        n.animate?.([{ transform: `translateY(${from}px)` }, { transform: `translateY(${tops[i]}px)` }], { duration: COLLAPSE_MS, easing: "ease-out" });
+      }
+    }
+  }
+
   function setItems(list) {
     if (collapsing) collapsing.finish();
+    clearTimeout(heldTimer);
+    held = null;
     offset = null;
     for (const [i, n] of live) release(i, n);
     live.clear();
@@ -257,6 +317,7 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
   return {
     el,
     setItems,
+    keepItems,
     collapseItem,
     slideIn,
     get busy() { return collapsing?.promise ?? null; },
@@ -272,7 +333,9 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
       return headers.map((i) => ({ text: items[i].header, top: offset + tops[i] }));
     },
     destroy() {
-      scroller.removeEventListener("scroll", onScroll);
+      scroller.removeEventListener("scroll", onUserScroll);
+      clearTimeout(heldTimer);
+      held = null;
       ro?.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(idleTimer);

@@ -1,5 +1,5 @@
-// The Filter panel (F35; F426a moved it out of screens/search.js): Show Incompatible, Clear Filters, Installed, Price,
-// Source and Section. It drops down from under its page's scope bar and covers only the results (the search field and
+// The Filter panel (F35; F426a moved it out of screens/search.js): Show Incompatible, Hide Outdated Apps (F618), Clear
+// Filters, Installed, Price, Source and Section. It drops down from under its page's scope bar and covers only the results (the search field and
 // the segments stay), like a menu. Transform only. It changes the object a page gives it; the page stores the choice
 // (F617, searchscope.js sharedFilters).
 // Show Incompatible is the Works on My Phone setting turned round (F17), so Search, Sections and Settings agree.
@@ -85,11 +85,22 @@ export function openFilterPanel({ filters: f, anchor, alive, changed, closed, so
     cell.append(createSwitch({ label: "Show Incompatible", checked: !compatFilterOn(),
       onToggle: (on) => { if (compatFilterOn() === on) settings.set("worksOnMyPhone", !on); } }));
     box.append(compat);
-    if (searchFilters(f)) {
-      const clear = grouped([{ rows: [{ label: "Clear Filters", onClick: () => { Object.assign(f, emptyFilters()); draw(); changed(); } }] }]);
-      clear.querySelector(".cell-inner").classList.add("filter-clear");
-      box.append(clear);
-    }
+    const clear = grouped([{ rows: [{ label: "Clear Filters", onClick: () => { Object.assign(f, emptyFilters()); draw(); changed(); } }] }])
+      .querySelector(".group");
+    clear.querySelector(".cell-inner").classList.add("filter-clear");
+    // F618: no redraw as it flips (the knob would jump): only Clear Filters below comes and goes.
+    const old = grouped([{ rows: [{ label: "Hide Outdated Apps" }],
+      footer: "Hides apps a whole version behind the App Store's." }]).querySelector(".group");
+    const oldCell = old.querySelector(".cell-inner");
+    oldCell.classList.add("has-switch");
+    oldCell.append(createSwitch({ label: "Hide Outdated Apps", checked: Boolean(f.hideOutdated), onToggle: (on) => {
+      if (Boolean(f.hideOutdated) === on) return;
+      f.hideOutdated = on ? true : null;
+      if (searchFilters(f)) old.after(clear); else clear.remove();
+      changed();
+    } }));
+    box.append(old);
+    if (searchFilters(f)) box.append(clear);
     box.append(choiceGroup("Installed", [{ label: "All Packages" }, { label: "Installed", value: "installed" },
       { label: "Not Installed", value: "not" }], f.installed, (v) => set("installed", v),
     catalog.statusSource() === "upload" ? "Installed packages come from the dpkg status file uploaded on the Installed page." : null));

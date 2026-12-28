@@ -21,6 +21,7 @@ import { tweakSourcesOn } from "../core/sources.js"; // F305
 import { openFilterPanel, sourceChoices } from "./filterpanel.js";
 import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters, sharedFilters } from "./searchscope.js"; // F426c
 import { clearFiltersButton, FILTERED_NOTE } from "./listfilter.js"; // F617
+import { outdated } from "./storeage.js"; // F618
 import { getBackend } from "../backend.js";
 import { loadNew, onLanded, onSettled, isLoading } from "./sources.js";
 import { grouped, el, segments } from "../nav/ui.js";
@@ -165,7 +166,7 @@ export function render(body, route, ctx) {
   const clear = clearFiltersButton(); // F617
   results.append(note, clear, recent);
 
-  const list = browse.packageList(results, route, [], { letters: false, noTv: true, olderCopy: true }); // B529: no tvOS pill in Search
+  const list = browse.packageList(results, route, [], { letters: false, noTv: true, olderCopy: true, hides: true }); // B529: no tvOS pill in Search
   results.append(list.el);
   // F20: packages from sources the user hasn't added (Canister), under the local results.
   // B33: its rows not built for this device follow Show Incompatible too (settings.onChange below runs it again).
@@ -230,6 +231,7 @@ export function render(body, route, ctx) {
       if (searchable(q)) follow.load(); // B75: anything added since opening loads too
     }
     if (!searchable(q)) {
+      found = null;
       list.setItems([]);
       note.textContent = "Package names, descriptions and authors.";
       clear.hidden = true;
@@ -242,6 +244,7 @@ export function render(body, route, ctx) {
       drawScope();
       rows = await catalog.partial.search(q, filters); // B568: never waits for a slow source
       if (!rows.length && filters) filtered = (await catalog.partial.search(q)).length > 0;
+      if (outdated.active()) await outdated.ready(); // F618: kept answers apply to the first draw
     } catch (e) {
       if (seq === state.seq) note.textContent = e.message;
       return;
@@ -249,15 +252,29 @@ export function render(body, route, ctx) {
     if (seq !== state.seq) return; // a newer keystroke won
     if (!again) results.scrollTop = 0;
     browse.rememberNames(rows);
-    list.setItems(rows);
+    found = { rows, filtered };
+    paint();
     const loading = catalog.loading();
-    note.textContent = filtered ? FILTERED_NOTE : emptyNote(rows.length, isLoading() || loading);
-    clear.hidden = !filtered;
     // B568: a load that ends with nothing new tells no one, so ask for its end.
     // Asked once a load: each ensure() during one reads the source list again.
     if (loading && !rows.length) ending ??= catalog.ensure().then(() => { ending = null; if (body.isConnected) run({ again: true }); }, () => { ending = null; });
   }
   let ending = null;
+  // F618: the last search's answer as the list shows it, without the outdated apps while that filter is on. `keep`:
+  // App Store answers came in, so the rows go from where they stand (and a note left by the query stays put).
+  let found = null;
+  function paint(keep = false) {
+    const shown = outdated.rows(found.rows);
+    if (keep) list.keepItems(shown);
+    else list.setItems(shown);
+    const filtered = !shown.length && (found.filtered || found.rows.length > 0);
+    note.textContent = filtered ? FILTERED_NOTE : emptyNote(shown.length, isLoading() || catalog.loading());
+    clear.hidden = !filtered;
+  }
+  const offOutdated = outdated.subscribe(() => {
+    if (!body.isConnected) offOutdated();
+    else if (found && outdated.active()) paint(true);
+  });
   // B75: opening Search loads sources never loaded; each one landing runs a typed query again.
   // B98: Recommended Sources is asked again too, so a source just added leaves it once it is in the list.
   const follow = followNewSources(ctx, () => {

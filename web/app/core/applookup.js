@@ -34,6 +34,7 @@ import { KEY_PREFIXES } from "./storagekeys.js";
 const str = (v) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 const httpsUrl = (u) => (/^https?:\/\//i.test(str(u)) ? str(u).replace(/^http:/i, "https:") : null);
 const BUNDLE = /^[A-Za-z0-9.-]{1,155}$/;
+export const isBundleId = (id) => BUNDLE.test(str(id));
 
 export const LOOKUP_TTL = 7 * 24 * 3600 * 1000;
 const PREFIX = KEY_PREFIXES.appLookup;
@@ -99,7 +100,8 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
       save();
     } catch { /* asked again next time */ } finally { for (const id of part) busy.delete(id); }
   }
-  return async function load(bundleIds, wait = 3000) {
+  // F618: load.known(id, lower case) -> the kept entry, null when the App Store doesn't know the app, undefined: no answer yet.
+  return Object.assign(async function load(bundleIds, wait = 3000) {
     const ids = [...new Set(bundleIds.map((i) => str(i).toLowerCase()))].filter((i) => BUNDLE.test(i));
     const want = ids.filter((i) => !fresh(i) && !busy.has(i)).sort();
     for (let n = 0; n < want.length; n += BATCH) {
@@ -112,7 +114,7 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
     if (waiting.length) await Promise.race([Promise.all(waiting), new Promise((done) => { timer = setTimeout(done, wait); })]);
     clearTimeout(timer);
     return Object.fromEntries(ids.filter((i) => fresh(i) && kept.get(i)[1]).map((i) => [i, kept.get(i)[1]]));
-  };
+  }, { known: (id) => (fresh(id) ? kept.get(id)[1] : undefined) });
 }
 
 // The device's region from its locale ("en-GB" -> "gb", "zh-Hant-TW" -> "tw"); "us" when it names none.
