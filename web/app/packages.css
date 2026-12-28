@@ -207,6 +207,9 @@ html[data-style="ios26"] .search-field:has(input:not(:placeholder-shown))::befor
 .search-bar:has(input:focus) .search-cancel, .search-bar:has(input:not(:placeholder-shown)) .search-cancel { display: block; }
 .search-note:empty { display: none; }
 .search-note { margin: 30px 20px; }
+/* F617: Clear Filters, under the note of a list the filters left empty. */
+.filters-clear { display: block; margin: -14px auto 30px; }
+.filters-clear[hidden] { display: none; }
 /* F100: Recent's Clear sits at the right of the group header, in the header's own colour and emboss. */
 .search-recent { padding-bottom: 10px; }
 .search-recent .group-header { display: flex; justify-content: space-between; align-items: baseline; }

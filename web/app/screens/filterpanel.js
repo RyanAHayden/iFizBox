@@ -1,6 +1,7 @@
 // The Filter panel (F35; F426a moved it out of screens/search.js): Show Incompatible, Clear Filters, Installed, Price,
 // Source and Section. It drops down from under its page's scope bar and covers only the results (the search field and
-// the segments stay), like a menu. Transform only. A page gives it its own filters, so two pages' never mix.
+// the segments stay), like a menu. Transform only. It changes the object a page gives it; the page stores the choice
+// (F617, searchscope.js sharedFilters).
 // Show Incompatible is the Works on My Phone setting turned round (F17), so Search, Sections and Settings agree.
 import { catalog, ALL } from "../catalog.js";
 import { compatFilterOn } from "../device.js";
@@ -113,8 +114,6 @@ export function openFilterPanel({ filters: f, anchor, alive, changed, closed, so
       const [list, data] = await Promise.all([getBackend().sources(), sectionRows ? null : catalog.partial.sections(ALL)]); // B568
       sources = sourceChoices(list, type, loadOrder());
       if (data) sections = data.sections.map((s) => s.name);
-      // A source picked under the other device type, now hidden: back to All Sources.
-      if (f.source != null && !sources.some((o) => o.value === f.source)) { f.source = null; changed(); }
       if (box.isConnected) draw();
       // F53: AltStore sources seeded by URL (F28) have no name until loaded, as on the Sources tab's first visit
       // (F43): load them (B75: the shared run under the reload bar, screens/sources.js loadNew) and redraw with

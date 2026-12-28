@@ -18,8 +18,10 @@ import { compatFilterOn } from "../device.js";
 import { settings } from "../settings-store.js";
 import { searchable } from "../core/catalog.js";
 import { tweakSourcesOn } from "../core/sources.js"; // F305
-import { openFilterPanel } from "./filterpanel.js";
-import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters } from "./searchscope.js"; // F426c
+import { openFilterPanel, sourceChoices } from "./filterpanel.js";
+import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters, sharedFilters } from "./searchscope.js"; // F426c
+import { clearFiltersButton, FILTERED_NOTE } from "./listfilter.js"; // F617
+import { getBackend } from "../backend.js";
 import { loadNew, onLanded, onSettled, isLoading } from "./sources.js";
 import { grouped, el, segments } from "../nav/ui.js";
 import { discoveryGroup } from "./extras.js";
@@ -33,9 +35,17 @@ import { onPageShow } from "../nav/pagestate.js"; // B172
 export const title = "Search";
 export { SCOPES, scopesFor, scopeIndex, sheetActive };
 
-// The filters, kept for the session like the query: section (a section name or "group:<kind>"), source (a key),
-// installed ("installed" | "not"), price ("free" | "paid"); null is any (searchscope.js).
+// The query is kept for the session; the filters (section, source, installed, price; searchscope.js) are the stored
+// ones every list shares (F617).
 const state = { query: "", seq: 0, filters: emptyFilters() };
+const shared = sharedFilters(state.filters, settings.listFilters);
+// Whether Search can have a saved Source or Section: not a source that is gone or that this device type hides, nor a
+// kind whose segment it hides.
+async function canHave(key, value) {
+  const type = settings.deviceType();
+  if (key === "section") return !(scopeIndex(value) > 0 && !scopesFor(type).includes(SCOPES[scopeIndex(value)]));
+  return sourceChoices(await getBackend().sources(), type).some((s) => s.value === value);
+}
 let drop = null; // Search's open Filter panel (filterpanel.js): { close() }
 let rootInput = null; // the root page's field, for reselect()
 
@@ -109,10 +119,12 @@ export function render(body, route, ctx) {
   const input = bar.input;
   rootInput = input;
 
+  shared.sync(); // F617: chosen on another list before this page was drawn
   // The scope bar: segments, then Filter.
   const scope = el("div", "search-scope");
   const seg = segments(SCOPES, {}, null, (name) => {
     state.filters.section = name === SCOPES[0] ? null : `group:${name}`;
+    shared.save();
     drawScope();
     run();
   });
@@ -122,21 +134,21 @@ export function render(body, route, ctx) {
     if (drop) drop.close();
     else {
       drop = openFilterPanel({ filters: state.filters, anchor: scope, alive: () => /^#\/search\/?$/.test(location.hash),
-        changed: () => { drawScope(); run(); }, closed: () => { drop = null; drawScope(); } });
+        changed: () => { shared.save(); drawScope(); run(); }, closed: () => { drop = null; drawScope(); } });
       drawScope();
     }
   });
   scope.append(seg, filterButton);
   function drawScope() {
     const shown = scopesFor(settings.deviceType());
-    // A Tweaks or Themes scope left from Jailbroken goes back to All once those segments are hidden.
-    if (scopeIndex(state.filters.section) > 0 && !shown.includes(SCOPES[scopeIndex(state.filters.section)])) state.filters.section = null;
+    const at = scopeIndex(shared.used.section);
     seg.show(shown);
-    seg.select(SCOPES[scopeIndex(state.filters.section)] ?? null);
+    // A Tweaks or Themes choice left from Jailbroken shows All while those segments are hidden.
+    seg.select(at > 0 && !shown.includes(SCOPES[at]) ? SCOPES[0] : SCOPES[at] ?? null);
     // While the panel is open the button is a blue Done that puts it away.
     filterButton.textContent = drop ? "Done" : "Filter";
     filterButton.classList.toggle("done", Boolean(drop));
-    filterButton.classList.toggle("selected", !drop && sheetActive(state.filters));
+    filterButton.classList.toggle("selected", !drop && sheetActive(shared.used));
   }
   drawScope();
 
@@ -147,7 +159,8 @@ export function render(body, route, ctx) {
   const results = pinned(body, bar, scope);
   // F100: the Recent table, shown in place of the note while the field is empty.
   const recent = el("div", "search-recent");
-  results.append(note, recent);
+  const clear = clearFiltersButton(); // F617
+  results.append(note, clear, recent);
 
   const list = browse.packageList(results, route, [], { letters: false, noTv: true, olderCopy: true }); // B529: no tvOS pill in Search
   results.append(list.el);
@@ -161,6 +174,11 @@ export function render(body, route, ctx) {
   // again. A page left behind unsubscribes.
   const off = settings.onChange((key) => {
     if (key === "recentSearches") { if (body.isConnected) drawRecent(); else off(); return; }
+    if (key === "listFilters") { // F617: changed on another list, or by Clear Filters
+      if (!body.isConnected) off();
+      else { shared.sync(); if (copies.get(body)?.asked !== askedKey()) { drawScope(); run(); } }
+      return;
+    }
     if (!["worksOnMyPhone", "iosVersion", "arch", "device"].includes(key)) return;
     if (!body.isConnected) { off(); return; }
     if (key === "device") drawScope();
@@ -211,12 +229,16 @@ export function render(body, route, ctx) {
     if (!searchable(q)) {
       list.setItems([]);
       note.textContent = "Package names, descriptions and authors.";
+      clear.hidden = true;
       return;
     }
-    if (!again) note.textContent = "";
-    let rows;
+    if (!again) { note.textContent = ""; clear.hidden = true; }
+    let rows, filtered = false; // filtered: nothing found only because of the filters
     try {
-      rows = await catalog.partial.search(q, searchFilters(state.filters)); // B568: never waits for a slow source
+      const filters = searchFilters(await shared.applied(canHave));
+      drawScope();
+      rows = await catalog.partial.search(q, filters); // B568: never waits for a slow source
+      if (!rows.length && filters) filtered = (await catalog.partial.search(q)).length > 0;
     } catch (e) {
       if (seq === state.seq) note.textContent = e.message;
       return;
@@ -226,7 +248,8 @@ export function render(body, route, ctx) {
     browse.rememberNames(rows);
     list.setItems(rows);
     const loading = catalog.loading();
-    note.textContent = emptyNote(rows.length, isLoading() || loading);
+    note.textContent = filtered ? FILTERED_NOTE : emptyNote(rows.length, isLoading() || loading);
+    clear.hidden = !filtered;
     // B568: a load that ends with nothing new tells no one, so ask for its end.
     // Asked once a load: each ensure() during one reads the source list again.
     if (loading && !rows.length) ending ??= catalog.ensure().then(() => { ending = null; if (body.isConnected) run({ again: true }); }, () => { ending = null; });
@@ -255,6 +278,7 @@ export function showCopy(body) {
   const copy = body && copies.get(body);
   if (!copy) return false;
   rootInput = copy.input;
+  shared.sync();
   if (copy.asked === askedKey() && copy.input.value === state.query) return false;
   copy.bar.set(state.query);
   copy.drawScope();

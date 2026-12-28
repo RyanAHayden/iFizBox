@@ -386,3 +386,10 @@ _Said_: Apple TV
 _On screen_: Your Apple TVs
 _In code_: AppleTV.TV, appletv.pair, appletv.list, appleTv, TVAdvert
 _Avoid_: linked TV, connected TV
+
+**Shared Filters**:
+The Filter panel's Installed, Price, Source and Section choices, one saved set that Search and every list with a Filter button go by; Sort is each list's own
+_Said_: filters saved across all lists
+_On screen_: Filters
+_In code_: settings.listFilters, searchscope.js sharedFilters
+_Avoid_: list filters, page filters
