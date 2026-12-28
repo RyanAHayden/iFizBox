@@ -6,7 +6,7 @@
 //   await downloadFreeProfile({ portal, teamId, appId, log })  the App ID's provisioningProfile, its group assigned
 //       first when the App ID is LiveContainer's or one of its extensions' (appId: listAppIds' or addAppId's)
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { LIVECONTAINER_ID } from "./freeroute.js";
+export const LIVECONTAINER_ID = "com.kdt.livecontainer"; // here, not in freeroute.js, which imports this file
 
 const SIDESTORE_GROUP = "group.com.SideStore.SideStore";
 const ALTSTORE_GROUP = "group.com.rileytestut.AltStore";

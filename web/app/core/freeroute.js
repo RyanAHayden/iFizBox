@@ -36,7 +36,7 @@ import { parseProfile, normalUdid, callWithStall, resignLabel, deviceError } fro
 import { b64encode } from "./gsa.js";
 import { makeKey, makeCsr, makeP12, sameKey, certSerial, newPassword } from "./freecert.js";
 import { NAME } from "../brand.js";
-import { downloadFreeProfile } from "./appgroup.js"; // B778
+import { downloadFreeProfile, LIVECONTAINER_ID } from "./appgroup.js"; // B778
 
 export const SETUP_STEPS = [
   { id: "device", title: "Register This iPhone" },
@@ -321,7 +321,7 @@ export function setupError(e) {
 // F516: LiveContainer as the host of Lite on a free Apple ID (docs/sideload.md, 'LiveContainer as a host (free Apple ID)').
 // The website signs LiveContainer instead of Lite: App ID com.kdt.livecontainer.<TEAM>, and Lite opens through
 // livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app, as ifizbox:// does not reach a guest.
-export const LIVECONTAINER_ID = "com.kdt.livecontainer";
+export { LIVECONTAINER_ID };
 export const LIVECONTAINER_SHARED_GROUPS = 127; // <TEAM>.com.kdt.livecontainer.shared, then .shared.1 to .shared.127
 export const HOSTS = { own: "own", livecontainer: "livecontainer" };
 export const hostOf = (v) => (String(v ?? "").toLowerCase() === HOSTS.livecontainer ? HOSTS.livecontainer : HOSTS.own);
