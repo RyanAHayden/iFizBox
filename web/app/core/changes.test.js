@@ -232,8 +232,8 @@ test("changes store: a transaction the browser aborts is retried once on a fresh
   assert.deepEqual((await store.all()).map((r) => r.id), ["a"]);
 });
 
-test("changes store: a second abort reads as a plain sentence, not 'transaction aborted'", async () => {
-  const store = await openSeenStore({ indexedDB: abortingIndexedDB(2), name: "b496b" });
+test("changes store: every try aborted (B745: four) reads as a plain sentence, not 'transaction aborted'", async () => {
+  const store = await openSeenStore({ indexedDB: abortingIndexedDB(4), name: "b496b" });
   await assert.rejects(recordRefresh(store, [["r1", "a", "1"]], 1000), (e) => !/transaction aborted/.test(e.message) && /Try refreshing/.test(e.message));
 });
 
