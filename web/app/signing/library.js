@@ -12,7 +12,6 @@
 //                                      stays the offline path (Sign (n)'s too, F416).
 import { phaseLabel, deviceError, HANDOFF } from "../core/signing.js";
 import { withKeep } from "../core/keepid.js";
-import { optionsParams } from "../core/myipas.js";
 import { progressHUD } from "../nav/progress.js";
 import { showAlert } from "../nav/alert.js";
 import { askInsecure, bridge, failed, stopNative, untilCancel } from "./common.js";
@@ -52,6 +51,7 @@ async function saveKeptTweaks(file, bundleId, { native, log }) {
   if (!tweaks) return;
   const entry = (await libraryCall("list", {}, undefined, native))?.ipas?.find((e) => e.file === file);
   if (!entry) return;
+  const { optionsParams } = await import("../core/myipas.js"); // not at startup (module-graph.test.js)
   const o = entry.options ?? {};
   await libraryCall("options", { ...optionsParams(entry, { ...o, tweaks }),
     ...(typeof o.keepBundleId === "boolean" ? { keepBundleId: o.keepBundleId } : {}) }, undefined, native);
