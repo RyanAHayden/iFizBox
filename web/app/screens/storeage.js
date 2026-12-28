@@ -19,15 +19,18 @@ export const olderLine = (storeVersion) => `Older than the App Store's ${storeVe
 
 const idOf = (row) => (row?.bundle && isBundleId(row.bundle) ? row.bundle.toLowerCase() : null);
 const call = (fns) => { for (const f of fns) { try { f(); } catch { /* one list's error stops no other */ } } };
+const always = () => true;
 
 // B760: the one way lists ask the App Store: BATCH ids a request and at most `perMinute` requests (Apple allows an
 // address about 20, and app pages ask too), one at a time. Two lines: what rows on screen need (ask/get, newest first,
-// at most `room` ids) and what a filter needs of a whole list (bulk, only while its `wanted()`); a request that the first
-// doesn't fill is filled from the second. `gather` ms: how long a request that isn't full waits for more ids.
+// at most `room` ids) and what a filter or Popular needs of a whole list (bulk/bulkGet, only while its asker's
+// `wanted()`); a request that the first doesn't fill is filled from the second. `gather` ms: how long a request that isn't full waits for more ids.
 // `lookup()` -> core/applookup.js storeRatingsLoader's load (with known).
 export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 30000, tries = 3, gather = 0, room = 4 * BATCH,
   now = () => Date.now(), sleep = (ms) => new Promise((done) => { setTimeout(done, ms)?.unref?.(); }) }) { // unref: a node test's process ends with a pause pending
-  let load = null, near = [], all = [], wanted = () => false, flight = new Set(), running = false, sent = [];
+  let load = null, near = [], all = [], flight = new Set(), running = false, sent = [];
+  const askers = new Map(); // id in the second line -> the wanted() of each who asked for it
+  const wanted = (id) => [...(askers.get(id) ?? [])].some((f) => f());
   const failed = new Map(); // id -> [requests with no answer, when the last was]
   const waiting = new Map(); // id -> what to run once it is answered or given up
   const listeners = new Set();
@@ -60,13 +63,13 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
       if (late) call([...listeners]); // the answers kept from before
       for (;;) {
         prune();
-        if (!near.length && !(all.length && wanted())) break;
+        if (!near.length && !all.some(wanted)) break;
         sent = sent.filter((at) => now() - at < 60000);
         if (sent.length >= perMinute) { await sleep(sent[0] + 60000 - now()); continue; }
         if (gather && near.length && near.length < BATCH) { await new Promise((done) => setTimeout(done, gather)); prune(); }
         const front = near.splice(0, BATCH);
         const taken = new Set(front);
-        if (wanted()) for (const id of all) { if (taken.size >= BATCH) break; taken.add(id); }
+        for (const id of all) { if (taken.size >= BATCH) break; if (wanted(id)) taken.add(id); }
         all = all.filter((id) => !taken.has(id));
         const part = [...taken];
         if (!part.length) continue;
@@ -100,6 +103,17 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
     run().catch(() => {});
   }
 
+  // A whole list's ids, the latest one's first.
+  function bulk(ids, isWanted) {
+    for (const id of ids) (askers.get(id) ?? askers.set(id, new Set()).get(id)).add(isWanted);
+    const first = new Set(ids);
+    all = [...ids, ...all.filter((id) => !first.has(id))];
+    run().catch(() => {});
+  }
+
+  const lower = (ids) => [...new Set((ids ?? []).filter((i) => i && isBundleId(i)).map((i) => String(i).toLowerCase()))];
+  const answers = (list) => Object.fromEntries(list.filter((id) => known(id)).map((id) => [id, known(id)]));
+
   return {
     ready,
     known,
@@ -109,20 +123,30 @@ export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 
     watch(id, done) { if (!queued(id)) return false; listen(id, done); return true; },
     // -> Promise<{ <bundle id, lower case>: the batch lookup's entry }>, the ones the App Store knows.
     get(ids) {
-      const list = [...new Set((ids ?? []).filter((i) => i && isBundleId(i)).map((i) => String(i).toLowerCase()))];
-      const answers = () => Object.fromEntries(list.filter((id) => known(id)).map((id) => [id, known(id)]));
+      const list = lower(ids);
       return new Promise((resolve) => {
-        const check = () => { if (list.every((id) => !waiting.get(id)?.has(check))) resolve(answers()); };
+        const check = () => { if (list.every((id) => !waiting.get(id)?.has(check))) resolve(answers(list)); };
         ask(list, check);
         check();
       });
     },
-    // A filter's whole list, the latest one's ids first.
-    bulk(ids, isWanted) {
-      wanted = isWanted;
-      const first = new Set(ids);
-      all = [...ids, ...all.filter((id) => !first.has(id))];
-      run().catch(() => {});
+    bulk,
+    // B761: get() for more ids than rows on screen: asked as a whole list, and answered with what is in after `ms` at
+    // the latest; the rest are still asked for, and there next time.
+    async bulkGet(ids, ms) {
+      const list = lower(ids);
+      await ready();
+      const settled = () => list.every((id) => !due(id) || givenUp(id));
+      if (!settled()) {
+        await new Promise((resolve) => {
+          const end = () => { clearTimeout(timer); listeners.delete(check); resolve(); };
+          const check = () => { if (settled()) end(); };
+          const timer = setTimeout(end, ms);
+          listeners.add(check);
+          bulk(list.filter(due), always);
+        });
+      }
+      return answers(list);
     },
     givenUp,
     due,

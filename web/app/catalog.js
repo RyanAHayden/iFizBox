@@ -693,7 +693,8 @@ export const storeLookup = () => storeLoaderOf();
 async function storeRatings(q) {
   const ids = await q("storeCandidates");
   if (!ids.length) return {};
-  return (await storeLoaderOf())(ids, RATINGS_WAIT);
+  // B761: in the lists' paced line. Loaded only now: screens/storeage.js imports this file.
+  return (await import("./screens/storeage.js")).storeAsk.bulkGet(ids, RATINGS_WAIT);
 }
 // F514: the App Store's [average, count, name, version] for these bundle IDs (lower case keys), what has answered by
 // `wait` ms; an app the App Store doesn't know is left out.
