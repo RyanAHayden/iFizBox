@@ -483,11 +483,10 @@ final class IPASigner {
                         log("No room for the tweak check")
                     }
                     injected.removeAll { $0 == TweakCheck.inject }
-                    for i in injected {
-                        if options.tweaks?.inject.contains(i) == true { // F620: added is all a sign can say
-                            log("Added \(i.split(separator: "/").last ?? ""): loads when the app opens")
-                        } else { log("Injected \(i)") }
-                    }
+                    // F620: added is all a sign can say of the user's, one the app already loaded by that path included
+                    let user = options.tweaks?.inject ?? []
+                    for i in user { log("Added \(i.split(separator: "/").last ?? ""): loads when the app opens") }
+                    for i in injected where !user.contains(i) { log("Injected \(i)") }
                 }
                 // B425: one with no room for the load command is left as it was
                 if sharedFix, dir.hasSuffix(".appex/"), dir.dropFirst(appDir.count).split(separator: "/").count == 2,

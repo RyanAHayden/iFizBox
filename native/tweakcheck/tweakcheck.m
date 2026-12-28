@@ -61,7 +61,7 @@ static NSString *report(NSArray<NSString *> *paths) {
             [out addObject:[name stringByAppendingString:@": loaded"]];
             continue;
         }
-        char why[200] = "";
+        char why[200] = "It loaded only when asked again.";
         if (!dlopen(path.UTF8String, RTLD_LAZY)) {
             const char *err = dlerror();
             if (err) shortReason(err, why, sizeof why);
