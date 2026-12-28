@@ -37,7 +37,7 @@ test("the .debs' archives: ar, then each compressed tar", () => {
   assert.deepEqual(ellekit.find((e) => e.type === "symlink"), { path: "./var/jb/usr/lib/libsubstrate.dylib", type: "symlink",
     data: new Uint8Array(0), link: "libellekit.dylib" });
   assert.ok(ellekit.some((e) => e.type === "dir" && e.path === "./var/jb/usr/lib"));
-  assert.throws(() => readAr(text("hello")), /no ar header/);
+  assert.throws(() => readAr(text("hello")), /isn't a \.deb file/);
 });
 
 test("xz and lzma decoders round-trip the fixtures' payloads, and refuse damage", () => {

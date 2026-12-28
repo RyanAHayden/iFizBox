@@ -951,7 +951,7 @@ const ascii = (b, s, e) => {
 };
 
 export function readAr(src) {
-  if (ascii(src, 0, 8) !== "!<arch>\n") fail("That isn't a .deb (no ar header).");
+  if (ascii(src, 0, 8) !== "!<arch>\n") fail("That isn't a .deb file.");
   const out = [];
   let pos = 8;
   while (pos + 60 <= src.length) {
