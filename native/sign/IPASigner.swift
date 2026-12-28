@@ -330,8 +330,19 @@ final class IPASigner {
         }
         for name in order { spelling.add(name) }
         let totalBytes = max(1, kept.reduce(UInt64(0)) { $0 + $1.size })
+        var targets = [String: String]() // symlink -> its target
         for e in kept where e.isSymlink && !e.isDirectory {
-            files[e.name] = .symlink(String(decoding: try zip.data(e, limit: 4096), as: UTF8.self), e)
+            targets[e.name] = String(decoding: try zip.data(e, limit: 4096), as: UTF8.self)
+        }
+        // B769: installd refuses an app with a link out of it (InvalidSymlink, LiveExec32's RootFS): such a link is in
+        // neither the zip nor the CodeResources
+        for e in kept where e.isSymlink && !e.isDirectory {
+            let target = targets[e.name]!
+            if SealPath.inside(e.name, appDir) && SealPath.leaves(e.name, appDir, targets) {
+                log("Left out \(SealPath.relative(e.name, to: appDir)): a link out of the app (\(target))")
+            } else {
+                files[e.name] = .symlink(target, e)
+            }
         }
         let read = try readAll(zip, kept.filter { !$0.isDirectory && !$0.isSymlink }, total: totalBytes, progress: progress)
         for (e, r) in read {
@@ -522,7 +533,7 @@ final class IPASigner {
         }
 
         for f in fixedArm64e { log("Fixed the old arm64e slice of \(f)") }
-        for f in thin32.sorted() { log("Skipped \(f): 32-bit only") }
+        if !thin32.isEmpty { log(thin32.count == 1 ? "Kept 1 32-bit file as it is" : "Kept \(thin32.count) 32-bit files as they are") }
         skipped += thin32
         if stop() { throw SignJob.cancelledError }
         // Write: kept entries in their order (copied raw when untouched), then the new files.
