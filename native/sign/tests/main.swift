@@ -1462,5 +1462,113 @@ test("B693: LinkMap fills known apps' links and picks the signature's App Group"
     check(LinkMap.group([], preferred: "group.com.ryha.ifizbox") == "group.com.ryha.ifizbox", "none")
 }
 
+// B777: a tvOS app's icon is only in its asset catalog. A catalog as actool lays one out, as far as the icon needs:
+// a BOM store with the KEYFORMAT block and the FACETKEYS and RENDITIONS trees, and for each image a CSI rendition
+// holding premultiplied BGRA rows in LZFSE chunks ("bvx-" is LZFSE's own stored block, so no compressor is needed).
+func tvCatalog(_ images: [(facet: String, rendition: String, width: Int, height: Int, pixel: (Int, Int) -> [UInt8])]) -> Data {
+    func be(_ v: Int, _ n: Int = 4) -> Data { Data((0..<n).map { UInt8((v >> (8 * (n - 1 - $0))) & 0xFF) }) }
+    func le(_ v: Int, _ n: Int = 4) -> Data { Data((0..<n).map { UInt8((v >> (8 * $0)) & 0xFF) }) }
+    var blocks = [Data()] // block 0 is empty
+    func block(_ d: Data) -> Int { blocks.append(d); return blocks.count - 1 }
+    func tree(_ pairs: [(Data, Data)]) -> Int {
+        var node = be(1, 2) + be(pairs.count, 2) + be(0) + be(0)
+        for (key, value) in pairs { let v = block(value), k = block(key); node += be(v) + be(k) }
+        let leaf = block(node)
+        return block(Data("tree".utf8) + be(1) + be(leaf) + be(4096) + be(pairs.count))
+    }
+    var ids = [String: Int]()
+    for i in images where ids[i.facet] == nil { ids[i.facet] = 100 + ids.count }
+    let format = block(Data("tmfk".utf8) + le(0) + le(2) + le(17) + le(12)) // identifier, scale
+    let facets = tree(ids.sorted { $0.value < $1.value }.map { (Data($0.key.utf8), le(0, 2) + le(0, 2) + le(1, 2) + le(17, 2) + le($0.value, 2)) })
+    let renditions = tree(images.map { i in
+        let row = i.width * 4
+        var chunks = Data()
+        let half = i.height / 2
+        for rows in [0..<half, half..<i.height] {
+            var raw = Data()
+            for y in rows { for x in 0..<i.width { raw += Data(i.pixel(x, y)) } }
+            let packed = Data("bvx-".utf8) + le(raw.count) + raw + Data("bvx$".utf8)
+            chunks += Data("KCBC".utf8) + le(0) + le(0) + le(rows.count) + le(packed.count) + packed
+        }
+        let body = Data("MLEC".utf8) + le(3) + le(4) + le(2) + chunks
+        let tlv = le(1007) + le(4) + le(row)
+        var name = Data(i.rendition.utf8); name.count = 128
+        var csi = Data("ISTC".utf8) + le(1) + le(0) + le(i.width) + le(i.height) + le(100)
+        csi += Data("BGRA".utf8) + le(1) + le(0) + le(0, 2) + le(0, 2) + name
+        csi += le(tlv.count) + le(1) + le(0) + le(body.count) + tlv + body
+        return (le(ids[i.facet]!, 2) + le(1, 2), csi)
+    })
+    let vars: [(String, Int)] = [("KEYFORMAT", format), ("FACETKEYS", facets), ("RENDITIONS", renditions)]
+    var varsData = be(vars.count)
+    for (name, i) in vars { varsData += be(i) + be(name.utf8.count, 1) + Data(name.utf8) }
+    var body = Data(), index = be(blocks.count)
+    for b in blocks { index += be(32 + body.count) + be(b.count); body += b }
+    let head = Data("BOMStore".utf8) + be(1) + be(blocks.count)
+        + be(32 + body.count) + be(index.count) + be(32 + body.count + index.count) + be(varsData.count)
+    return head + body + index + varsData
+}
+
+// An 8-bit RGBA PNG with unfiltered rows, as CarIcon writes it: its size and one pixel.
+func pngPixel(_ png: Data, _ x: Int, _ y: Int) -> (width: Int, height: Int, rgba: [UInt8])? {
+    let b = [UInt8](png)
+    guard b.count > 33, Array(b[0..<4]) == [0x89, 0x50, 0x4E, 0x47] else { return nil }
+    func be(_ at: Int) -> Int { b[at..<at + 4].reduce(0) { $0 << 8 | Int($1) } }
+    let width = be(16), height = be(20)
+    var at = 8, packed = [UInt8]()
+    while at + 12 <= b.count {
+        let n = be(at)
+        if Array(b[at + 4..<at + 8]) == Array("IDAT".utf8) { packed += b[at + 8..<at + 8 + n] }
+        at += 12 + n
+    }
+    var out = [UInt8](repeating: 0, count: (width * 4 + 1) * height)
+    var length = uLongf(out.count)
+    guard uncompress(&out, &length, packed, uLong(packed.count)) == Z_OK else { return nil }
+    let p = y * (width * 4 + 1) + 1 + x * 4
+    return (width, height, Array(out[p..<p + 4]))
+}
+
+test("B777: a tvOS IPA in My IPAs has its asset catalog's app icon") {
+    let green: (Int, Int) -> [UInt8] = { x, _ in x < 8 || x >= 32 ? [255, 0, 0, 255] : [0, 200, 40, 255] } // BGRA
+    let half: (Int, Int) -> [UInt8] = { _, _ in [0, 0, 100, 128] } // premultiplied half-clear red
+    let red: (Int, Int) -> [UInt8] = { _, _ in [0, 0, 255, 255] }
+    let app = "Payload/TV.app/"
+    func ipa(_ name: String, _ car: Data) throws -> URL {
+        let url = work.appendingPathComponent(name)
+        let w = try ZipWriter(url: url)
+        let plist: [String: Any] = ["CFBundleIdentifier": "com.me.tv", "CFBundleName": "TV", "CFBundleShortVersionString": "1.0",
+                                    "CFBundleSupportedPlatforms": ["AppleTVOS"], "CFBundleIcons": ["CFBundlePrimaryIcon": "App Icon"]]
+        try w.add(app + "Info.plist", PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0))
+        try w.add(app + "Assets.car", car)
+        w.close()
+        return url
+    }
+    let lib = IPALibrary(root: work.appendingPathComponent("lib777/Documents"), store: work.appendingPathComponent("lib777/Store"))
+    let car = tvCatalog([("Top Shelf Image", "ZZZZFlattenedImage-1.0.0", 40, 24, red),
+                         ("App Icon/Front/Content", "front.png", 40, 24, red),
+                         ("App Icon", "ZZZZFlattenedImage-1.1.0-gamut0", 40, 24, green)])
+    let a = try lib.add(ipa("tv777.ipa", car), name: "TV.ipa", move: false)
+    let d = try lib.details(a)
+    check(d.platform == "tvos", "platform \(d.platform ?? "nil")")
+    let icon = d.icon ?? Data()
+    check(!icon.isEmpty, "a tvOS app has an icon")
+    let middle = pngPixel(icon, 12, 12), left = pngPixel(icon, 0, 0)
+    check(middle?.width == 24 && middle?.height == 24, "square from the middle: \(middle?.width ?? 0)x\(middle?.height ?? 0)")
+    check(middle?.rgba == [40, 200, 0, 255] && left?.rgba == [40, 200, 0, 255], "the flattened app icon, sides cut: \(middle?.rgba ?? []) \(left?.rgba ?? [])")
+    let b = try lib.add(ipa("tvhalf777.ipa", tvCatalog([("App Icon", "ZZZZFlattenedImage-1.0.0", 8, 8, half)])), name: "Half.ipa", move: false)
+    let clear = pngPixel(try lib.details(b).icon ?? Data(), 1, 1)
+    check(clear?.rgba == [199, 0, 0, 128], "straight alpha in the PNG: \(clear?.rgba ?? [])")
+    let c = try lib.add(ipa("tvbad777.ipa", Data("BOMStore".utf8) + Data(repeating: 0xFF, count: 40)), name: "Bad.ipa", move: false)
+    let bad = try lib.details(c)
+    check(bad.error == nil && bad.icon == nil, "a catalog that doesn't read: listed, no icon")
+
+    // a description cached before the icon was read from the catalog (platform set, no icon) is read again
+    let cache = work.appendingPathComponent("lib777/Store/TV.ipa.json")
+    var old = try JSONSerialization.jsonObject(with: Data(contentsOf: cache)) as? [String: Any] ?? [:]
+    old["icon"] = nil
+    old["catalogIcon"] = nil
+    try JSONSerialization.data(withJSONObject: old).write(to: cache)
+    check(try lib.details(a).icon != nil, "cached before: read again")
+}
+
 print(failures == 0 ? "all passed" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

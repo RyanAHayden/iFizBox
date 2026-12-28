@@ -30,6 +30,8 @@ struct AppDetails {
     var checksAppID = false            // B662b: its executable has Inspect.appIDCheckMarkers (it refuses another app's App ID)
     var links = AppLinks()             // F600a: its applinks: domains and URL schemes (LinkMap)
     var platform = ""                  // B773: "tvos" for an Apple TV app (TVSign.isTVApp), else ""
+    var appDir = ""                    // "Payload/<App>.app/"
+    var iconAsset: String? = nil       // B777: a tvOS app's icon in Assets.car ("App Icon")
 
     var json: [String: Any] {
         ["name": name, "bundleId": bundleID, "version": version, "minimumOS": minimumOS, "size": size,
@@ -123,6 +125,8 @@ enum Inspect {
             size: zip.entries.reduce(0) { $0 + $1.size }, checksAppID: checks)
         d.links = LinkMap.links(entitlements: ents, info: pl)
         d.platform = TVSign.isTVApp(pl) ? "tvos" : ""
+        d.appDir = appDir
+        d.iconAsset = (pl["CFBundleIcons"] as? [String: Any])?["CFBundlePrimaryIcon"] as? String
         return d
     }
 
@@ -145,6 +149,16 @@ enum Inspect {
     static func checksAppID(_ bin: Data, bundleID: String = "") -> Bool {
         appIDCheckBundleIDs.contains(bundleID.lowercased())
             || appIDCheckMarkers.contains { bin.range(of: Data($0.utf8)) != nil }
+    }
+
+    // The icon to show for an IPA: a tvOS app's from its asset catalog (B777, CarIcon), else the loose PNG.
+    static func iconData(_ d: AppDetails, ipa url: URL) -> Data? {
+        guard let zip = try? ZipReader(url: url) else { return nil }
+        if d.platform == "tvos", let asset = d.iconAsset,
+           let e = zip.entries.first(where: { $0.name == d.appDir + "Assets.car" }),
+           let car = try? zip.data(e, limit: 128 << 20), let png = CarIcon.png(car, name: asset) { return png }
+        guard let path = d.iconPath, let e = zip.entries.first(where: { $0.name == path }) else { return nil }
+        return try? zip.data(e, limit: 4 << 20)
     }
 
     // The app's icon PNG: the names Info.plist lists (CFBundleIcons...CFBundleIconFiles, CFBundleIconFiles), with
