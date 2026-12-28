@@ -5,6 +5,7 @@
 // haptic ticks (on touch-down in the app, on release in Safari, the earliest it allows). Moved by transform (the height changes only when the content does).
 import { haptic } from "./haptic.js";
 import { installSlides } from "./slide.js";
+import { followTouch } from "./followtouch.js";
 
 // B705: iOS 6 draws UIScrollerIndicatorWhite (white at 50%, no ring) on a dark scroller and Default (black at 50%) on a
 // light one. Dark: the console / install progress page (.console) and every page while the dark theme is on.
@@ -176,6 +177,7 @@ export function initScroller(screens) {
   // than SLOP px first is an ordinary scroll, left to the browser.
   const HOLD = 300, SLOP = 8;
   let pending = null; // { id, x, y, timer } a touch that may become a grab
+  let unfollow = () => {}; // B774: takes that touch's listeners off the element it started on
   const onBar = (x, y) => {
     if (!sb.classList.contains("on") || !body) return false;
     const r = sb.getBoundingClientRect();
@@ -205,13 +207,15 @@ export function initScroller(screens) {
     pending = { id: t.identifier, x: t.clientX, y: t.clientY, timer: setTimeout(() => {
       if (pending) { const y = pending.y; pending = null; startGrab(y); }
     }, HOLD) };
+    unfollow();
+    unfollow = followTouch(e.target, document, { touchmove: move, touchend: end, touchcancel: end }, { passive: false });
   }, { capture: true, passive: true });
-  document.addEventListener("touchmove", (e) => {
+  const move = (e) => {
     const t = [...e.touches].find((x) => pending ? x.identifier === pending.id : true);
     if (!t) return;
     if (pending) {
       if (Math.hypot(t.clientX - pending.x, t.clientY - pending.y) > SLOP) {
-        clearTimeout(pending.timer); pending = null; document.documentElement.classList.remove("bar-touch"); fadeSoon();
+        clearTimeout(pending.timer); pending = null; unfollow(); document.documentElement.classList.remove("bar-touch"); fadeSoon();
       }
       return;
     }
@@ -223,8 +227,10 @@ export function initScroller(screens) {
     const now = performance.now();
     samples.push([now, body.scrollTop]);
     while (samples.length > 2 && now - samples[0][0] > 80) samples.shift();
-  }, { capture: true, passive: false });
+  };
+  document.addEventListener("touchmove", move, { capture: true, passive: false });
   const end = (e) => {
+    unfollow();
     if (pending) { clearTimeout(pending.timer); pending = null; }
     document.documentElement.classList.remove("bar-touch");
     if (grab === null) { if (sb.classList.contains("on")) fadeSoon(); return; }

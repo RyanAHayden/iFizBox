@@ -37,6 +37,7 @@
 // refresh) and by Changes' Refresh, which refreshes without that count.
 
 import { haptic, hapticTick, bridgeHaptics } from "./haptic.js";
+import { followTouch } from "./followtouch.js";
 
 export const TRIGGER = 60;  // points of pull where it arms (the 4S's Twitter: about the area's own height)
 export const AREA_H = 480;   // the area is this tall, its contents at its foot, so a long pull still shows its colour
@@ -299,12 +300,15 @@ export function pullToRefresh(scroller, opts = {}) {
     else show(false);
   };
   const release = () => { if (g?.mode === "script") scroller.style.overflowY = ""; };
+  let unfollow = () => {}; // B774: takes this gesture's listeners off the touched element
 
   scroller.addEventListener("touchstart", (e) => {
     if (e.touches.length !== 1) {
-      if (g) { tracker.cancel(); release(); if (g.mode === "script") springBack(g.pull); g = null; }
+      if (g) { unfollow(); tracker.cancel(); release(); if (g.mode === "script") springBack(g.pull); g = null; }
       return;
     }
+    unfollow();
+    unfollow = followTouch(e.target, scroller, { touchmove: move, touchend: end, touchcancel: end });
     const y = e.touches[0].clientY;
     const top = scroller.scrollTop;
     g = { y, base: top <= 0 ? y : null, mode: nativeBounce ? "native" : "?", pull: 0, ready: false };
@@ -316,7 +320,7 @@ export function pullToRefresh(scroller, opts = {}) {
   }, { passive: true });
 
   // A pull while a refresh runs is never stopped: it shows the spinner, and the tracker keeps it from arming.
-  scroller.addEventListener("touchmove", (e) => {
+  const move = (e) => {
     if (!g || g.mode === "native") return;
     const y = e.touches[0]?.clientY;
     if (y == null) return;
@@ -342,7 +346,8 @@ export function pullToRefresh(scroller, opts = {}) {
     place(g.pull);
     show(g.pull > 0);
     tracker.move(g.pull);
-  }, { passive: true });
+  };
+  scroller.addEventListener("touchmove", move, { passive: true });
 
   // The native way: scrollTop under 0 is the rubber band. Nothing is moved by script: the area scrolls with the
   // content, inside the scroller.
@@ -365,6 +370,7 @@ export function pullToRefresh(scroller, opts = {}) {
   // Every lift springs the list straight back to its top, armed or not, refreshing or not: nothing is held open.
   const end = (e) => {
     if (!g) return;
+    unfollow();
     const was = g;
     // An armed release: freeze the look before end() turns the tracker to "refreshing" (the area is still on screen).
     if (e.type === "touchcancel") tracker.cancel();
