@@ -73,10 +73,10 @@ function showAddQR(link) {
 
 // ---- Share (F76): the nav bar's Share button on a source's page and an app's page ---------------------------------
 //
-// The iOS 6 share sheet (nav/sharesheet.js) takes the Open In group's place there: Copy Link (the source's URL), Add
-// on Another Device (the QR code of the /add link), then the apps that take the source (core/handoff.js
-// sourceLinks), under the same rule as openInGroup: APT managers only for a phone set to Jailbroken. An app's page
-// lists them too: they add its source to that app (iFizBox's own Install stays the way to install it here).
+// The iOS 6 share sheet (nav/sharesheet.js) takes the Open In group's place there: Share iFizBox link, Copy Source
+// Link, Add on Another Device (the QR code of the /add link). A source's sheet ends there (B767a). An app page's goes
+// on with the apps that take its source (core/handoff.js sourceLinks), under the same rule as openInGroup: APT
+// managers only for a phone set to Jailbroken (iFizBox's own Install stays the way to install it here).
 
 // Each app's tile: its real icon once app-icons.js has fetched it, until then (and for apps without one) its initial on
 // a colour close to its icon's.
@@ -151,9 +151,9 @@ export function shareItems(source, { app = false, appId = null, appName = "", ap
   if (own) items.push({ kind: "link", label: `Share ${NAME} link`, url: own, letter: NAME.charAt(0).toUpperCase(), color: "#2a6be0", image: ownIconFile() });
   if (url) items.push({ kind: "copy", label: "Copy Source Link", text: url });
   if (add) items.push({ kind: "qr", label: "Add on Another Device", link: add });
-  // An app's page lists them too (user 2026-11-17): they add the app's source to that app.
+  // B767a: a source's sheet stops here; only an app's lists the apps that take its source (user 2026-11-17).
   const apt = formatOf(source) === "apt";
-  if (apt && !jailbroken) return items;
+  if (!app || (apt && !jailbroken)) return items;
   for (const l of sourceLinks(source)) if (!(mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app))) items.push({ kind: "open", label: l.app, url: l.url, ...tileOf(l.app) });
   return items;
 }

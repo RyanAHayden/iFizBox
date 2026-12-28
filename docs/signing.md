@@ -91,7 +91,7 @@ iOS's install prompt.
   (headers sent part-way don't reset it), then HEAD/GET pairs again. A link whose upload finished 300 s after the
   Install tap still got its app. Each retry is a new request, so the Worker's 2-minute wait per request never runs out.
   Download IPA is its own row. No hand-offs follow Install (no Open in iFizBox, no Get in AltStore / SideStore /
-  Feather); the nav bar's Share offers the source to those sideloaders. The app opens a
+  Feather); an app page's Share offers the source to those sideloaders. The app opens a
   `ifizbox://install?url=<ipa>&name=…` link (`incoming.js`: Install IPAs, "Install IPA", then `signAndInstall`) for
   links already out there. A source's own signed link (`itms-services`) installs straight away. Nothing queues
   on the website (the install queue is the sideload app's).
