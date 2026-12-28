@@ -9,7 +9,8 @@
 //     command between them at @rpath (CydiaSubstrate and libsubstrate at the bundled CydiaSubstrate.framework, or at
 //     ElleKit's libellekit.dylib). `files` go into the app (paths under it: Frameworks/…, X.bundle/…); `inject`
 //     is what the main executable gets as LC_LOAD_WEAK_DYLIB. `missing` names what a tweak links that nobody added
-//     (["CydiaSubstrate"]: add ElleKit's .deb); a sign with something missing is refused (tweakProblem).
+//     (["CydiaSubstrate"]: add ElleKit's .deb); `unmet` names, per added file, any other library it links that is
+//     neither iOS's nor added. A sign with either is refused (tweakProblem).
 //   withElleKit(items, ellekitDeb) -> prepared   prepareTweaks, and when CydiaSubstrate is missing, again with the
 //     bundled ElleKit (ELLEKIT: a pinned .deb in vendor/ellekit, SHA-256 checked by checkElleKit) put first, so its
 //     libellekit.dylib stands in; `bundled` names it ("ElleKit 1.2"), `names` stay the user's.
@@ -279,11 +280,32 @@ function unpackZip(data, name) {
 
 const SUBSTRATE_RE = /(^|\/)(CydiaSubstrate\.framework\/CydiaSubstrate|libsubstrate\.dylib|libellekit\.dylib|libhooker\.dylib|libblackjack\.dylib)$/;
 
+// B756: dyld closes the app at launch over a library it can't find, weak-loaded tweak or not, so a tweak may only
+// link what iOS has or what goes into the app. Apple's are the paths under /System/ and /usr/lib/ (with Swift's
+// runtime, also at @rpath). Jailbreaks put libraries in /usr/lib/ too: Apple ships no framework there, and the
+// best-known jailbreak dylibs are named (others under /usr/lib/ pass).
+const JAILBREAK_LIB = /^\/usr\/lib\/(.*\.framework\/|lib(activator|applist|colorpicker|flipswitch|mryipc|rocketbootstrap|roothide)\.dylib$)/;
+const fromIOS = (p) => (/^\/(System|usr\/lib)\//.test(p) && !JAILBREAK_LIB.test(p)) || /^@rpath\/libswift\w*\.dylib$/.test(p);
+// Where a relative load path lands in the app ("Frameworks/X.dylib"), for the file at `from`; null when absolute.
+function inApp(p, from) {
+  const m = /^@(rpath|executable_path|loader_path)\/(.+)$/.exec(p);
+  if (!m) return null;
+  const dir = m[1] === "rpath" ? "Frameworks/" : m[1] === "loader_path" ? from.replace(/[^/]*$/, "") : "";
+  return dir + m[2];
+}
+
+const andList = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
+
 // What problem stops a sign, in words; null when there's none.
 export function tweakProblem(prepared) {
-  if (!prepared?.missing?.length) return null;
-  const who = prepared.missingBy?.length ? prepared.missingBy.join(", ") : "A tweak";
-  return `${who} needs CydiaSubstrate, which isn't among the tweaks. Add ElleKit's .deb (or a CydiaSubstrate.framework) too.`;
+  if (prepared?.missing?.length) {
+    const who = prepared.missingBy?.length ? prepared.missingBy.join(", ") : "A tweak";
+    return `${who} needs CydiaSubstrate, which isn't among the tweaks. Add ElleKit's .deb (or a CydiaSubstrate.framework) too.`;
+  }
+  if (!prepared?.unmet?.length) return null;
+  const needs = prepared.unmet.map((u) => `${u.tweak} needs ${andList(u.libraries)}`);
+  const one = prepared.unmet.length === 1 && prepared.unmet[0].libraries.length === 1;
+  return `${needs.join("; ")}, which ${one ? "isn't" : "aren't"} among the tweaks. Add what's missing too, or remove the tweak.`;
 }
 
 // The user's files -> the plan. Later files win over earlier ones at the same path.
@@ -315,7 +337,8 @@ export function prepareTweaks(items) {
   const dylibs = new Set(all.filter((f) => /^Frameworks\/[^/]+\.dylib$/.test(f.path)).map((f) => base(f.path)));
   const hasSubstrate = all.some((f) => f.path === "Frameworks/CydiaSubstrate.framework/CydiaSubstrate");
   const substrate = hasSubstrate ? SUBSTRATE : dylibs.has("libellekit.dylib") ? "@rpath/libellekit.dylib" : null;
-  const missingBy = new Set();
+  const missingBy = new Set(), unmet = new Map(); // unmet: the added file -> the libraries it lacks
+  const paths = new Set(all.map((f) => f.path));
   // where a load command should point, or null to leave it
   const target = (p) => {
     const fw = /([^/]+)\.framework\/([^/]+)$/.exec(p);
@@ -332,6 +355,10 @@ export function prepareTweaks(items) {
     f.data = rewriteDylibs(f.data, (p) => {
       const t = target(p);
       if (t === false) { lacks = true; return null; }
+      if (t === null && !fromIOS(p) && !paths.has(inApp(p, f.path))) {
+        const lib = /[^/]+\.framework(?=\/)/.exec(p)?.[0] ?? base(p);
+        unmet.set(f.from, (unmet.get(f.from) ?? new Set()).add(lib));
+      }
       return t === own ? null : t;
     }, { id: idOf(f.data) !== null && own ? own : null, what: base(f.path) });
     if (lacks) missingBy.add(f.from);
@@ -345,6 +372,7 @@ export function prepareTweaks(items) {
     ignored,
     missing: missingBy.size ? ["CydiaSubstrate"] : [],
     missingBy: [...missingBy],
+    unmet: [...unmet].map(([tweak, libs]) => ({ tweak, libraries: [...libs] })),
   };
 }
 

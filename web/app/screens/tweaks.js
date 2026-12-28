@@ -63,7 +63,10 @@ export async function saveTweaks(bundleId, items, { store = tweakStore } = {}) {
 // `ellekit`: the checked bundled .deb (loadElleKit), or null to refuse a missing CydiaSubstrate.
 export function prepareItems(items, ellekit = null) {
   if (!items.length) return null;
-  const p = ellekit ? withElleKit(items, ellekit) : prepareTweaks(items);
+  return checked(ellekit ? withElleKit(items, ellekit) : prepareTweaks(items));
+}
+
+function checked(p) {
   const why = tweakProblem(p);
   if (why) throw new Error(why);
   return p;
@@ -92,7 +95,7 @@ export function loadElleKit({ fetch: get = globalThis.fetch } = {}) {
 export async function preparedItems(items, { ellekit = loadElleKit } = {}) {
   if (!items.length) return null;
   const p = prepareTweaks(items);
-  if (!needsElleKit(p)) return p;
+  if (!needsElleKit(p)) return checked(p);
   return prepareItems(items, await ellekit());
 }
 
