@@ -162,19 +162,17 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
   const record = { originalBundleId: signed.originalBundleId ?? app.bundleId, name: signed.name ?? app.name,
     version: signed.version ?? app.version, expires: signed.expires ?? null, file, id: app.row?.id, key: app.row?.key };
   const bundleID = signed.bundleId ?? app.bundleId;
-  let old = null;
-  const state = writeState((s) => {
-    old = s.installs[tv.id]?.[bundleID]?.file;
+  writeState((s) => {
     (s.installs[tv.id] ??= {})[bundleID] = record;
     const apps = (s.apps[tv.id] ??= []).filter((a) => a.bundleID !== bundleID);
     s.apps[tv.id] = [...apps, { bundleID, name: record.name, version: record.version }];
   }, deps.storage);
-  // the version it replaces leaves My IPAs, unless another TV's app still re-signs from it
-  if (old && old !== file && !Object.values(state.installs).some((m) => Object.values(m).some((r) => r.file === old))) {
-    await deps.library("delete", { file: old }).catch(() => {});
-  }
   return record;
 }
+
+/** What Re-sign Apps Now installs again: what iFizBox installed and the TV still has, as last seen. */
+export const resignable = (apps, installs = {}) =>
+  Object.entries(installs).filter(([b]) => !apps || apps.some((a) => a.bundleID === b)).map(([b, r]) => resignOf(b, r));
 
 const updateOf = (a) => ({ name: a.row.name, bundleId: a.row.bundle ?? a.row.id, version: a.row.version, row: a.row });
 export const resignOf = (bundleID, r) => ({ name: r.name, bundleId: r.originalBundleId ?? bundleID, version: r.version,
@@ -230,11 +228,12 @@ export async function pairTv(tv, { tvs, alert = showAlert, hud = liveHUD }) {
       return null;
     }
     const typed = tvCode(a.value);
-    if (typed && (await tvs.code(typed))) {
+    if (!typed) message = "Type the 6 digits the Apple TV shows.";
+    else if (await tvs.code(typed)) {
       wheel = hud("Pairing…");
       await done;
       wheel.hide();
-    } else message = "Type the 6 digits the Apple TV shows.";
+    } else message = "The Apple TV didn't take the code. Try again, or Cancel and start over.";
   }
   if (failed) {
     await alert({ title: "Pairing Failed", message: errorWords(failed), buttons: ["OK"] });
@@ -374,10 +373,10 @@ function tvPage(page, id) {
       out.push(grouped([{ header: "Installed", rows: [{ label: none ? "No Apps Yet" : problem ? "Not Known Yet" : "Loading…" }],
         footer: none ? "Apps for Apple TV from your sources show here once installed." : null }]));
     }
-    const records = Object.entries(state.installs[id] ?? {});
+    const records = resignable(state.apps[id], state.installs[id]);
     out.push(grouped([
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
-      ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records.map(([b, r]) => resignOf(b, r)), "Done") }],
+      ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
         footer: "Signs and installs them again, so they don't expire." }] : []),
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));

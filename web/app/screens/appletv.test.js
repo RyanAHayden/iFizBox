@@ -1,9 +1,9 @@
 // F612c: the Apple TV pages' own logic: what they list, the install run and the pairing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, pairTv, readState, resignOf, sendApp,
-  tileSubtitle, writeState } from "./appletv.js";
-import { nav } from "./home.js";
+import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, pairTv, readState, resignable, resignOf,
+  sendApp, tileSubtitle, writeState } from "./appletv.js";
+import { appleTvRow, nav } from "./home.js";
 import { lazyFor } from "../router.js";
 import { KEYS } from "../core/storagekeys.js";
 
@@ -92,7 +92,14 @@ function fakeDeps({ status = { identity: { name: "Mine" } }, files = [] } = {}) 
 }
 const app = { name: "Stremio", bundleId: "com.stremio.tv", version: "2.2.0", row: { id: "stremio", key: "k" } };
 
-test("an update downloads the tvOS build, signs, installs, remembers it and drops the old IPA", async () => {
+test("Re-sign leaves out an app deleted from the TV; the tile is the sideload build's only", () => {
+  const installs = { a: { name: "A" }, gone: { name: "Gone" } };
+  assert.deepEqual(resignable([{ bundleID: "a" }], installs).map((x) => x.name), ["A"]);
+  assert.equal(appleTvRow("jailbreak"), null);
+  assert.equal(appleTvRow("site"), null);
+});
+
+test("an update downloads the tvOS build, signs, installs and remembers it, keeping the old IPA", async () => {
   const deps = fakeDeps();
   writeState((s) => { s.installs.tv1 = { "com.stremio.tv": { file: "old.ipa" } }; }, deps.storage);
   const steps = [];
@@ -101,7 +108,6 @@ test("an update downloads the tvOS build, signs, installs, remembers it and drop
     ["library.add", { url: "https://x/tv.ipa" }],
     ["sign", "tv1", { file: "new.ipa" }],
     ["install", "tv1", "/signed.ipa"],
-    ["library.delete", { file: "old.ipa" }],
   ]);
   assert.ok(steps.includes("Signing Stremio 50%"));
   assert.ok(steps.includes("Sending to Den 25%"));
@@ -112,14 +118,10 @@ test("an update downloads the tvOS build, signs, installs, remembers it and drop
   assert.deepEqual(state.apps.tv1, [{ bundleID: "com.stremio.tv", name: "Stremio", version: "2.2.0" }]);
 });
 
-test("a re-sign signs from the IPA still in My IPAs, and keeps one another TV uses", async () => {
+test("a re-sign signs from the IPA still in My IPAs", async () => {
   const deps = fakeDeps({ files: ["kept.ipa"] });
   await sendApp(TV, resignOf("com.stremio.tv", { name: "Stremio", version: "2.2.0", file: "kept.ipa" }), undefined, deps);
   assert.deepEqual(deps.calls.map((c) => c[0]), ["library.list", "sign", "install"]);
-  const two = fakeDeps();
-  writeState((s) => { s.installs = { tv1: { "com.stremio.tv": { file: "old.ipa" } }, tv2: { "com.stremio.tv": { file: "old.ipa" } } }; }, two.storage);
-  await sendApp(TV, app, undefined, two);
-  assert.ok(!two.calls.some((c) => c[0] === "library.delete"));
 });
 
 test("no signing identity says where to set it up; a closed free Apple ID sign-in installs nothing", async () => {
