@@ -617,10 +617,16 @@ html[data-theme="dark"] .price-btn.version-mark.added { color: var(--subtitle); 
 .search-root:has(> .installed-scope) > .section-index { top: calc(var(--nav-h) + var(--strip-room, 0px) + 88px + 6px); }
 .search-root:has(> .installed-search):not(:has(> .installed-scope)) > .section-index { top: calc(var(--nav-h) + var(--strip-room, 0px) + 44px + 6px); }
 body.qr-stripped .section-index { --strip-room: 30px; }
+/* F615: the apps list's rows are a plain table's: their pill, badge and chevron end before the index too. */
+.search-root:has(> .installed-search) > .search-results[data-section-index] > .table > .cell > .cell-inner { padding-right: 26px; }
+.search-root:has(> .installed-search) > .search-results[data-section-index] > .table > .cell > .del-confirm { right: 26px; } /* its red Delete too */
+/* F615: while the apps list is managed its index is off to the right, sliding as the rows' circles do. */
+.section-index { transition: transform .3s ease-in-out, opacity .3s ease-in-out; }
+.section-index.away { transform: translateX(200%); opacity: 0; pointer-events: none; }
 /* On a phone on its side there is no room for 27 letters below the bars: they close up, inside the index's touch area. */
-:is(.page-body:has(> .browse-scope) ~ .section-index, .search-root:has(> .list-scope) > .section-index) > span { min-height: 0; }
+:is(.page-body:has(> .browse-scope) ~ .section-index, .search-root:has(> .list-scope) > .section-index, .search-root:has(> .installed-search) > .section-index) > span { min-height: 0; }
 @media (max-height: 460px) {
-  :is(.page-body:has(> .browse-scope) ~ .section-index, .search-root:has(> .list-scope) > .section-index) { font-size: 7px; }
+  :is(.page-body:has(> .browse-scope) ~ .section-index, .search-root:has(> .list-scope) > .section-index, .search-root:has(> .installed-search) > .section-index) { font-size: 7px; }
 }
 html.has-reload .section-index { bottom: calc(var(--tab-h) + 44px + 6px); }
 :is(.page-body, .search-results)[data-section-index] .pkg-row > .cell-inner { padding-right: 26px; } /* rows end before the index, as UITableView's */

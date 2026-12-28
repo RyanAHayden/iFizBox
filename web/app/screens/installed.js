@@ -68,6 +68,7 @@ import { DETAILS_TITLE } from "./details.js"; // B417
 import { isAltKey, sameEntry } from "../core/altstore.js"; // B417; B562
 import { grouped, plain, placeholder, segments, barButton, note } from "../nav/ui.js";
 import { searchBar, pinned, scrollerOf } from "../nav/searchbar.js";
+import { createSectionIndex, tableList } from "../nav/sectionindex.js"; // F615
 import { format, mounted, parse } from "../router.js";
 import { catalog, ALL } from "../catalog.js";
 import { showAlert } from "../nav/alert.js";
@@ -141,7 +142,7 @@ const newDpkgView = () => ({ kind: "dpkg", route: null, list: null, results: nul
   mode: "user", type: "All", query: "", tail: [], rows: undefined, appCount: 0, wish: null });
 const newAppView = () => ({ kind: "apps", route: null, results: null, seq: 0, editing: false, mode: "user", query: "", tail: [],
   last: null, managing: false, selected: new Set(), manageRows: [], signed: null, installedIds: null, tweakUps: null,
-  right: null, summary: null, wish: null, hash: null });
+  right: null, summary: null, wish: null, hash: null, ul: null, shown: 0, index: null }); // F615: ul to index
 const dpkgViews = pageViews(newDpkgView);
 const appViews = pageViews(newAppView);
 // The views nav() made last: the one the next render() takes, and what pageStates() and the exported helpers' defaults
@@ -885,7 +886,33 @@ function drawAppList(appView) {
   if (recordsApps() && appView.tweakUps?.length) appView.tail.unshift(tweakUpdatesTable(appView)); // F302a
   if (recordsApps() && appView.managing) appView.tail.unshift(manageSummaryLine(appView));
   (appView.results?.parentNode === body ? appView.results : body).append(...appView.tail);
+  Object.assign(appView, { ul, shown: rows.length + extra.length });
+  syncIndex(appView);
   syncManage(appView);
+}
+
+// F615: a search that leaves fewer rows than this (about a screen's) has no use for the A–Z index.
+export const INDEX_MIN_FOUND = 10;
+
+// Whether the apps list has its A–Z index: the root's list under letters (not Recent's days, nor the jailbreak app's
+// Apps page, which is under none), not searched down to a few rows.
+export function wantsIndex(view, mode = detectMode()) {
+  if (!recordsApps(mode) || view.mode === "recent") return false;
+  return !view.query?.trim() || view.shown >= INDEX_MIN_FOUND;
+}
+
+// The index made, kept or removed for the list on screen. It is kept over a redraw, so a finger on it stays on it;
+// Manage only slides it off (packages.css .away), the rows and the search bar staying as wide as they are.
+function syncIndex(view) {
+  const scroller = view.results, page = scroller?.parentElement;
+  const lettered = page && wantsIndex(view) && view.ul?.querySelector(":scope > .section-header");
+  if (view.index && (!lettered || view.index.scroller !== scroller || view.index.el.parentNode !== page)) {
+    view.index.destroy();
+    view.index = null;
+  }
+  if (!lettered) return;
+  view.index ??= { scroller, ...createSectionIndex(scroller, tableList(scroller, () => view.ul)) };
+  view.index.el.classList.toggle("away", view.managing);
 }
 
 // The apps list's table: the sections' rows, F91's extra rows, then `more` (the site's dpkg row). B36: every app row
@@ -1746,6 +1773,7 @@ export function setManaging(on, view = latest.apps) {
   }
   if (!on) { view.summary?.remove(); view.summary = null; }
   for (const li of view.body?.querySelectorAll(".install-ipas-row") ?? []) li.hidden = Boolean(on); // F269
+  view.index?.el.classList.toggle("away", view.managing); // F615
   syncManage(view);
   if (view === wishView) return;
   import("./queue.js").then((q) => q.setAppChromeManaging(on), () => {}); // B81: Manage on hides Queue

@@ -6,6 +6,19 @@ import { haptic } from "./haptic.js";
 
 const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
+// A plain table (nav/ui.js) with letter headers as createSectionIndex's `list` (a virtualised one has its own
+// headerTops, nav/vlist.js). `table()` is the one on screen: a list drawn again is a new element. Other headers are
+// left out. Measured from the row under each header, as a header stuck to the top reports where it is stuck.
+export function tableList(scroller, table) {
+  return {
+    headerTops: () => {
+      const heads = [...(table()?.querySelectorAll(":scope > .section-header") ?? [])].filter((h) => LETTERS.includes(h.textContent));
+      const start = scroller.getBoundingClientRect().top + parseFloat(getComputedStyle(scroller).paddingTop || 0) - scroller.scrollTop;
+      return heads.map((h) => ({ text: h.textContent, top: h.nextElementSibling.getBoundingClientRect().top - h.offsetHeight - start }));
+    },
+  };
+}
+
 export function createSectionIndex(scroller, list) {
   const page = scroller.parentElement;
   const el = document.createElement("div");
