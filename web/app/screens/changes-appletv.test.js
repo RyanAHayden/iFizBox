@@ -140,6 +140,28 @@ test("one app's failure leaves the others", async () => {
   assert.equal(calls.filter((c) => c === "install").length, 1);
 });
 
+test("F627: a TV out of reach leaves notifications asking for iFizBox to be opened", async () => {
+  const { deps, calls } = setup({ reachable: false, installs: [app("one", LATER)] });
+  const sent = [];
+  deps.tvs.remind = async (notes) => sent.push(notes);
+  assert.equal(await autoResign(deps, opts), 0);
+  assert.deepEqual(calls, []);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].length > 0);
+  assert.equal(sent[0][0].url, "#/home/appletv/a");
+  assert.match(sent[0][0].body, /^one stops opening on Den /);
+});
+
+test("F627: a re-sign moves the notifications to the new expiry; a failure to schedule doesn't stop it", async () => {
+  const { deps } = setup();
+  const sent = [];
+  deps.tvs.remind = async (notes) => { sent.push(notes); throw new Error("no"); };
+  assert.equal(await autoResign(deps, opts), 1);
+  assert.ok(sent.at(-1).every((n) => n.at > Date.parse("2026-12-31T00:00:00Z")));
+  assert.match(resignFooter(false, true), /notification/);
+  assert.doesNotMatch(resignFooter(false), /notification/);
+});
+
 test("the user's run waits for the app being re-signed, and the rest is left to a later time", async () => {
   const { deps, calls } = setup({ installs: [app("one", SOON), app("two", SOON)] });
   let release;

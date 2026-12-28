@@ -95,6 +95,7 @@ export function init(ctx) {
     resignTvApps();
     globalThis.document?.addEventListener("visibilitychange", resignTvApps);
     setInterval(resignTvApps, RESIGN_EVERY_MS)?.unref?.();
+    settings.onChange((key) => { if (key === "resignReminder") resignTvApps(); }); // F627: its notifications follow
   }
   // At launch, only with a status file: without one there are no upgrades, and no reason to load every source.
   // Without one (the site, the sideload app) the remembered apps count, and iFizBox itself in the app: badge at

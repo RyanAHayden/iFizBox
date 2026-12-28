@@ -18,6 +18,7 @@ import { freeProfile, phaseLabel, resignWindow, RESIGN_WINDOW } from "../core/si
 import { settings } from "../settings-store.js";
 import { compareVersions } from "../core/apt.js";
 import { tvBuilds } from "../core/appbuilds.js";
+import { tvReminders } from "../core/tvreminders.js";
 import { KEYS } from "../core/storagekeys.js";
 import { iconBox, keyedToken } from "./browse.js";
 import { NAME } from "../brand.js";
@@ -197,6 +198,7 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
     s.apps[tv.id] = [...apps, { bundleID, name: record.name, version: record.version }];
   }, deps.storage);
   changed();
+  await remindTvApps(deps);
   return record;
 }
 
@@ -204,10 +206,16 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
 export const resignable = (apps, installs = {}) =>
   Object.entries(installs).filter(([b]) => !apps || apps.some((a) => a.bundleID === b)).map(([b, r]) => resignOf(b, r));
 
-/** F612e: under Re-sign Apps Now; signed out, the row above is the fix. */
-export const resignFooter = (signedOut) => signedOut
+/** F612e: under Re-sign Apps Now; signed out, the row above is the fix. F627: `reminds`: Re-sign Reminder is on. */
+export const resignFooter = (signedOut, reminds = false) => signedOut
   ? "Apps can't be re-signed automatically until you sign in to your Apple ID. Tap Re-sign Apps Now to sign in."
-  : `Apps are also re-signed before they expire, while ${NAME} is open on the same Wi-Fi as this Apple TV.`;
+  : `Apps are also re-signed before they expire, while ${NAME} is open on the same Wi-Fi as this Apple TV.${reminds ? " A notification tells you when to open it." : ""}`;
+
+/** F627: schedules the "open iFizBox to re-sign" notifications again from what the TVs have now. */
+export async function remindTvApps(deps = defaultDeps(), { days = resignWindow((k) => settings.get(k)), now = Date.now() } = {}) {
+  const notes = tvReminders(readState(deps.storage), { days, now, href: tvHref });
+  try { await deps.tvs.remind?.(notes); } catch (e) { console.warn(`Apple TV reminders: ${e?.message ?? e}`); }
+}
 
 export async function needsSignIn(native, session = async () => (await import("../signing/freeappid.js")).liveSession()) {
   return freeProfile(await native.call("signing.status", {})) && !(await session());
@@ -272,7 +280,8 @@ const quietDeps = () => ({ ...defaultDeps(), signIn: async () => false, alert: a
 /** Signs and installs again what is about to expire on each TV in reach. One at a time. -> how many. */
 export function autoResign(deps = quietDeps(), { days = resignWindow((k) => settings.get(k)) || RESIGN_WINDOW, now = Date.now() } = {}) {
   if (running) return Promise.resolve(0);
-  auto ??= resignAll(deps, days, now).finally(() => { auto = null; });
+  // F627: every launch and return comes through here, so the notifications follow what is left to do
+  auto ??= resignAll(deps, days, now).finally(() => { auto = null; return remindTvApps(deps, { now }); });
   return auto;
 }
 
@@ -530,7 +539,7 @@ function tvPage(page, id) {
     out.push(grouped([
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
       ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
-        footer: resignFooter(signedOut) }] : []),
+        footer: resignFooter(signedOut, resignWindow((k) => settings.get(k)) > 0) }] : []),
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));
     page.replaceChildren(...out);
@@ -543,6 +552,7 @@ function tvPage(page, id) {
     try {
       const left = await tvs.forget(id);
       writeState((s) => { s.tvs = left; delete s.apps[id]; delete s.installs[id]; delete s.updates[id]; });
+      remindTvApps();
     } catch (e) {
       await showAlert({ title: "Not Forgotten", message: errorWords(e), buttons: ["OK"] });
       return;
