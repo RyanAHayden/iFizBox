@@ -405,8 +405,53 @@ async function page(t, tag) {
   const look = () => ({ spinner: area.classList.contains("refreshing"), armed: area.classList.contains("armed"),
     title: title.textContent, shown: clip.classList.contains("on") });
   const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
-  return { t, fire, scroll, rows, look, flush, scroller, area, clip, get refreshes() { return refreshes; } };
+  return { t, on, fire, scroll, rows, look, flush, scroller, area, clip, get refreshes() { return refreshes; } };
 }
+
+// B774: a row that hears its own touches. `attached` false = a redraw took it out, so nothing bubbles to the scroller.
+function touchedRow(p) {
+  const own = {};
+  const target = {
+    attached: true,
+    addEventListener: (type, f) => { own[type] = f; },
+    removeEventListener: (type, f) => { if (own[type] === f) delete own[type]; },
+  };
+  const fire = (type, y, fingers = 1) => {
+    const e = { type, target, touches: y == null ? [] : Array(fingers).fill({ clientY: y }),
+      composedPath: () => (target.attached ? [target, p.scroller] : [target]) };
+    own[type]?.(e);
+    if (target.attached) p.on[type]?.(e);
+  };
+  return { own, target, fire };
+}
+
+for (const stop of ["touchend", "touchcancel"]) {
+  test(`B774: the touched row is redrawn away mid-pull: the pull goes on and ${stop} still releases it`, async (t) => {
+    const p = await page(t, `detached-${stop}`);
+    const { own, target, fire } = touchedRow(p);
+    fire("touchstart", 100);
+    fire("touchmove", 112);
+    fire("touchmove", 300);
+    assert.equal(p.scroller.style.overflowY, "hidden");
+    target.attached = false;
+    fire("touchmove", 400);
+    assert.equal(p.look().armed, true, "still follows the finger");
+    fire(stop);
+    await p.flush();
+    assert.equal(p.scroller.style.overflowY, "", "the list scrolls again");
+    assert.deepEqual(p.rows(), ["", ""], "and is back at its top");
+    assert.equal(p.refreshes, stop === "touchend" ? 1 : 0);
+    assert.deepEqual(own, {}, "listeners taken off");
+  });
+}
+
+test("B774: a second finger ends the pull and takes the row's listeners off", async (t) => {
+  const p = await page(t, "detached-two");
+  const { own, fire } = touchedRow(p);
+  fire("touchstart", 100);
+  fire("touchstart", 100, 2);
+  assert.deepEqual(own, {});
+});
 
 test("native rubber band: an armed release lets the list spring back, the hidden area spins; a second pull shows it", async (t) => {
   const p = await page(t, "native");
