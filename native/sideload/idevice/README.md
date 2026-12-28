@@ -56,12 +56,13 @@ app; the step's time limit then starts again. The copy's speed in front and in t
 
 ## Apple TV
 
-The sideload build can also install on an Apple TV over Wi-Fi, with no computer. Seen working on an Apple TV 4K
-(2nd generation, AppleTV11,1) on tvOS 26.5, from an iPhone 15 Pro.
+The sideload build has bridge calls that install on an Apple TV over Wi-Fi; no screen uses them yet. Seen working
+on an Apple TV 4K (2nd generation, AppleTV11,1) on tvOS 26.5, from an iPhone 15 Pro, with the calls made over Web
+Inspector.
 
-- **Pair**: on the TV, open Settings > Remotes and Devices > Remote App and Devices. The app enters the 6-digit code
-  that screen shows. The bridge calls are `appletv.*`, listed at the top of `../../Sources/AppleTV.swift`.
-- **Apps and sign**: the app lists the TV's apps, then signs a tvOS IPA (`appletv.sign`, in
+- **Pair**: on the TV, open Settings > Remotes and Devices > Remote App and Devices; `appletv.code` takes the
+  6-digit code that screen shows. The calls are `appletv.*`, listed at the top of `../../Sources/AppleTV.swift`.
+- **Apps and sign**: `appletv.apps` lists the TV's apps; a tvOS IPA is signed (`appletv.sign`, in
   `../../Sources/AppleTVSign.swift`) with the imported paid certificate and an App Store Connect API key. Signing
   registers the TV in the developer account.
 - **Install**: AFC upload, then installation_proxy. The installed app opens.
