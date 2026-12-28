@@ -13,7 +13,7 @@
 //   appletv.apps {id}          {apps: [{bundleID, name, version}]}
 //   appletv.install {id, path} emits [{step: "upload"|"install", done: 0...1}]; answers {ok: true}
 //   appletv.forget {id}        -> appletv.list
-// Not yet seen working against a real Apple TV.
+// Seen working on a real Apple TV 4K (tvOS 26.5): pair, apps, sign, install, launch (sideload/idevice/README.md).
 import Foundation
 import IDeviceFFI
 import Security
@@ -436,7 +436,7 @@ enum AppleTV {
         b.on("appletv.nearby") { c in run(c) { ["tvs": try nearby()] } }
         b.on("appletv.apps") { c in run(c) { ["apps": try apps(try text(c, "id"))] } }
         b.on("appletv.pair") { c in
-            let wait = newWait { c.emit([["step": "code"]]) }
+            let wait = newWait { c.emitOnMain([["step": "code"]]) } // asked on idevice's thread: WebKit is main only
             run(c, on: pairQueue) { try pair(try text(c, "id"), wait: wait).info }
         }
         b.on("appletv.code") { c in IDeviceBridge.quick(c) { ["ok": giveCode(c.params["code"] as? String ?? "")] } }
@@ -454,7 +454,7 @@ enum AppleTV {
                     let now = Int(done * 100)
                     guard now != last else { return }
                     last = now
-                    c.emit([["step": step, "done": done]])
+                    c.emitOnMain([["step": step, "done": done]])
                 }
                 return ["ok": true]
             }
