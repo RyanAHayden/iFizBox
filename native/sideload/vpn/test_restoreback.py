@@ -32,6 +32,11 @@ class Returns(unittest.TestCase):
         cls.env = env
         with open(os.path.join(HERE, "App", "RestoreBack.swift")) as f:
             src = f.read().replace("import UIKit\n", "")  # stubs.swift has what it uses of UIKit
+        # a var here, so a case can put the look's next turn out of reach
+        again = "static let again: TimeInterval"
+        if again not in src:
+            raise AssertionError("RestoreBack.swift no longer declares " + repr(again))
+        src = src.replace(again, "static var again: TimeInterval")
         back = os.path.join(cls.tmp, "RestoreBack.swift")
         with open(back, "w") as f:
             f.write(src)
@@ -79,13 +84,13 @@ class Returns(unittest.TestCase):
 
     def test_runs_as_soon_as_active(self):
         """B736b: the return's look comes before iOS calls the app active; becoming active looks again at once."""
-        self.check("activeLateBack", "back atOnce")
+        self.check("activeLateBack", "back")
 
     def test_asks_as_soon_as_active(self):
-        self.check("activeLateAsk", "ask atOnce")
+        self.check("activeLateAsk", "ask")
 
     def test_active_while_the_look_reads(self):
-        self.check("activeMidLook", "back atOnce")
+        self.check("activeMidLook", "back")
 
     def test_killed(self):
         self.assertEqual(self.outcome("killed", "killed"), "")
