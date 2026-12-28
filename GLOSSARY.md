@@ -400,3 +400,8 @@ _Said_: tvOS provisioning profile
 _On screen_: tvOS profile
 _In code_: TVSign, appletv.sign, tvProfile, tvFreeProfile
 _Avoid_: tvOS certificate
+
+**App Store lookup pacing**:
+Lists ask the App Store about their apps a few dozen at a time and no faster than Apple allows, the rows on screen first
+_In code_: storeQueue, storeAsk, olderWatcher
+_Avoid_: App Store queue

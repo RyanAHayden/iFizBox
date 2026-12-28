@@ -25,8 +25,8 @@ import { showSheet } from "../nav/sheet.js";
 import { format, settingsRoute } from "../router.js";
 import { getBackend } from "../backend.js";
 import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
-import { catalog, ALL, storeInfo } from "../catalog.js";
-import { olderWatcher, olderLine, outdated } from "./storeage.js"; // F514, F618
+import { catalog, ALL } from "../catalog.js";
+import { olderWatcher, olderLine, outdated, storeAsk } from "./storeage.js"; // F514, F618, B760
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
 import { canisterNotice, runCanisterAction } from "./canisterpage.js"; // F611
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
@@ -428,7 +428,7 @@ function paintArt(r, item) {
 function paintAppBadge(row, item) {
   const ask = appBadgeItem(item);
   if (!ask || item.icon && appIndex().failed(item.icon)) return;
-  badgeCategories([ask]).then((got) => {
+  badgeCategories([ask], { store: storeAsk.get }).then((got) => { // B760: rows ask together, at Apple's pace
     const name = got.get(ask.bundleId.toLowerCase());
     const url = name && badgeUrl(name);
     if (!url || row._item !== item) return; // none, or the row was recycled
@@ -582,8 +582,12 @@ async function retryIcon(row, item, tried) {
   loadIcon(row, item, tried);
   const bundle = iconBundle(item);
   if (!bundle || row._.img.dataset.url) return;
-  await feedIds([bundle]).catch(() => {});
-  if (row._item === item && !row._.img.dataset.url) loadIcon(row, item, tried);
+  const again = () => { if (row._item === item && !row._.img.dataset.url) loadIcon(row, item, tried); };
+  await feedIds([bundle], { store: async () => ({}) }).catch(() => {}); // the sources first: no waiting for Apple
+  again();
+  if (row._item !== item || row._.img.dataset.url) return;
+  appIndex().addStore(await storeAsk.get([bundle])); // B760: in turn with every other row's
+  again();
 }
 
 // F566: the row's own picture, hidden until decoded, then faded in (icon-fade.js); one shown before appears at once.
@@ -613,19 +617,19 @@ export function packageList(body, route, rows, { letters = true, decorate = null
   startIndex(); // F585: the index holds every source's apps, records and App Store answers before the icons are asked
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
   let swipe = null; // F193: a recycled row drops any swipe it was in
-  // F618 `hides`: a list that leaves outdated apps out (storeage.js outdated). With that on there is nothing to mark, and
-  // asking for every row at once would use up the lookups the filter paces.
-  const older = olderCopy ? olderWatcher((ids) => (hides && outdated.active() ? null : storeInfo(ids)), () => list.refresh()) : null;
+  // F618 `hides`: a list that leaves outdated apps out (storeage.js outdated). With that on there is nothing to mark.
+  const older = olderCopy ? olderWatcher(storeAsk, () => list.refresh()) : null;
+  const marks = () => !(hides && outdated.active());
   const list = createVList(body, {
     items, rowHeight: wide ? WIDE_ROW_HEIGHT : ROW_HEIGHT, headerHeight: 23,
     createRow: wide ? createWideRow : createRow,
-    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (noTv) row._.tv.hidden = true; decorate?.(row, item); if (older) paintOlder(row, older.versionOf(item)); }, // B529: Search shows no tvOS pill
+    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (noTv) row._.tv.hidden = true; decorate?.(row, item); if (older) { if (marks()) older.see(item); paintOlder(row, older.versionOf(item)); } }, // B529: Search shows no tvOS pill
     idle: loadIcon,
   });
-  if (older) { // F514: asked for what is drawn, again whenever the list changes
-    older.take(rows);
+  if (older) { // F514: asked for what is drawn (B760), the rows around it in the same request
+    older.list(rows);
     const set = list.setItems;
-    list.setItems = (next) => { set(next); older.take(next); };
+    list.setItems = (next) => { older.list(next); set(next); };
   }
   list.el.classList.add("pkg-vlist"); // placeholder rows show through wherever real rows aren't drawn yet
   list.el.classList.toggle("wide", wide); // F348: the placeholders at the wide rows' height

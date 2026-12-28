@@ -1,7 +1,7 @@
 // F514: an AltStore app whose source copy is a whole major version behind the App Store's (BeReal 0.31 vs 3.x): in a
 // list its version is red and "Older than the App Store's 3.2" stands under its name (the app page says it in a footer,
 // altstore.js). The App Store's version comes with the batch lookup (core/applookup.js storeRatingsLoader), asked for the
-// rows a list holds once they are drawn; the rows are drawn again when the answer is in.
+// rows of a list as they are drawn, through one paced queue (B760); the rows are drawn again when the answer is in.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { majorsBehind, isBundleId, BATCH } from "../core/applookup.js";
 import { storeLookup } from "../catalog.js";
@@ -17,52 +17,38 @@ export function olderThanStore(row, info) {
 
 export const olderLine = (storeVersion) => `Older than the App Store's ${storeVersion}`;
 
-// Wires a list to the App Store: -> { take(rows), versionOf(row) }. `load(bundleIds)` answers the batch lookup's entries by
-// lower-case bundle ID; `done` runs when answers came in (draw the rows again). Kept by bundle ID, judged per row: two
-// sources list one app in two versions.
-export function olderWatcher(load, done, retry = (f) => setTimeout(f, 5000)) {
-  const known = new Map(); // lower-case bundle ID -> the App Store's entry
-  const asked = new Set();
-  const retried = new Set(); // asked again once after a slow answer
-  return {
-    versionOf: (row) => (row?.bundle ? olderThanStore(row, known.get(row.bundle.toLowerCase())) : null),
-    async take(rows) {
-      const ids = [...new Set(rows.filter((r) => r?.bundle).map((r) => r.bundle.toLowerCase()))].filter((i) => !asked.has(i));
-      if (!ids.length) return;
-      for (const i of ids) asked.add(i);
-      let got = null;
-      try { got = await load(ids); } catch { /* asked again with the next rows */ }
-      if (!got) { for (const i of ids) asked.delete(i); return; }
-      let any = false;
-      for (const i of ids) if (got[i]) { known.set(i, got[i]); any = true; }
-      if (any) done();
-      // A slow answer comes back as nothing: the loader keeps it when it lands, so ask once more a little later.
-      const late = rows.filter((r) => r?.bundle && ids.includes(r.bundle.toLowerCase()) && !got[r.bundle.toLowerCase()] && !retried.has(r.bundle.toLowerCase()));
-      if (late.length && retry) {
-        for (const r of late) { retried.add(r.bundle.toLowerCase()); asked.delete(r.bundle.toLowerCase()); }
-        retry(() => this.take(late));
-      }
-    },
-  };
-}
+const idOf = (row) => (row?.bundle && isBundleId(row.bundle) ? row.bundle.toLowerCase() : null);
+const call = (fns) => { for (const f of fns) { try { f(); } catch { /* one list's error stops no other */ } } };
 
-// F618: Hide Outdated Apps (the Filter panel's switch, one of the shared list filters): an app olderThanStore is left out
-// of a list. A filter needs the App Store's version of every app in the list, not only of the rows on screen, so the
-// ones with no kept answer are asked for in the background, BATCH a request and at most `perMinute` requests (Apple
-// allows an address about 20, and app pages ask too), the latest list's first. Apps with no answer (yet) stay.
-//   -> { active(), ready(), rows(rows, limit), subscribe(f) -> unsubscribe }; f() runs as answers come in.
-// `lookup()` -> core/applookup.js storeRatingsLoader's load (with known), `active()` -> the switch is on.
-export function outdatedFilter({ lookup, active, perMinute = 15, wait = 30000, retryAfter = 30000, tries = 3,
-  now = () => Date.now(), sleep = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
-  let load = null, queue = [], running = false, sent = [];
+// B760: the one way lists ask the App Store: BATCH ids a request and at most `perMinute` requests (Apple allows an
+// address about 20, and app pages ask too), one at a time. Two lines: what rows on screen need (ask/get, newest first,
+// at most `room` ids) and what a filter needs of a whole list (bulk, only while its `wanted()`); a request that the first
+// doesn't fill is filled from the second. `gather` ms: how long a request that isn't full waits for more ids.
+// `lookup()` -> core/applookup.js storeRatingsLoader's load (with known).
+export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 30000, tries = 3, gather = 0, room = 4 * BATCH,
+  now = () => Date.now(), sleep = (ms) => new Promise((done) => { setTimeout(done, ms)?.unref?.(); }) }) { // unref: a node test's process ends with a pause pending
+  let load = null, near = [], all = [], wanted = () => false, flight = new Set(), running = false, sent = [];
   const failed = new Map(); // id -> [requests with no answer, when the last was]
+  const waiting = new Map(); // id -> what to run once it is answered or given up
   const listeners = new Set();
-  const idOf = (row) => (row?.bundle && isBundleId(row.bundle) ? row.bundle.toLowerCase() : null);
   const known = (id) => load?.known(id);
   const due = (id) => !load || load.due(id);
   const givenUp = (id) => (failed.get(id)?.[0] ?? 0) >= tries && now() - failed.get(id)[1] < 10 * 60000;
-  const tell = () => { for (const f of [...listeners]) { try { f(); } catch { /* one list's error stops no other */ } } };
+  const queued = (id) => flight.has(id) || near.includes(id);
   const ready = async () => { try { load ??= await lookup(); } catch { /* asked again next time */ } };
+  const listen = (id, f) => { if (f) (waiting.get(id) ?? waiting.set(id, new Set()).get(id)).add(f); };
+  const settle = (ids) => {
+    const fns = new Set();
+    for (const id of ids) { for (const f of waiting.get(id) ?? []) fns.add(f); waiting.delete(id); }
+    call(fns);
+  };
+  // answered meanwhile (another lookup, or the answers kept from before): out of both lines
+  const prune = () => {
+    const answered = near.filter((id) => !due(id));
+    near = near.filter(due);
+    all = all.filter(due);
+    settle(answered);
+  };
 
   async function run() {
     if (running) return;
@@ -70,51 +56,137 @@ export function outdatedFilter({ lookup, active, perMinute = 15, wait = 30000, r
     try {
       const late = !load;
       await ready();
-      if (!load) return;
-      if (late) tell(); // the answers kept from before
-      while (active()) {
-        queue = queue.filter(due);
-        if (!queue.length) break;
+      if (!load) { settle(near.splice(0)); return; }
+      if (late) call([...listeners]); // the answers kept from before
+      for (;;) {
+        prune();
+        if (!near.length && !(all.length && wanted())) break;
         sent = sent.filter((at) => now() - at < 60000);
         if (sent.length >= perMinute) { await sleep(sent[0] + 60000 - now()); continue; }
-        const part = queue.splice(0, BATCH);
+        if (gather && near.length && near.length < BATCH) { await new Promise((done) => setTimeout(done, gather)); prune(); }
+        const front = near.splice(0, BATCH);
+        const taken = new Set(front);
+        if (wanted()) for (const id of all) { if (taken.size >= BATCH) break; taken.add(id); }
+        all = all.filter((id) => !taken.has(id));
+        const part = [...taken];
+        if (!part.length) continue;
+        flight = taken;
         sent.push(now());
         await load(part, wait);
+        flight = new Set();
         const missed = part.filter(due);
-        if (missed.length < part.length) tell();
-        if (!missed.length) continue;
         for (const id of missed) failed.set(id, [givenUp(id) ? tries : ((failed.get(id)?.[0] ?? 0) % tries) + 1, now()]);
-        queue.push(...missed.filter((id) => !givenUp(id)));
-        await sleep(retryAfter); // offline, or Apple is refusing: don't keep asking
+        // back in line: a row's (or one a row has since waited on) in the first line, a filter's in its own
+        const first = new Set(front);
+        for (const id of missed.filter((i) => !givenUp(i))) {
+          if (!first.has(id) && !waiting.has(id)) all.push(id);
+          else if (!near.includes(id)) near.push(id);
+        }
+        settle(part.filter((id) => !due(id) || givenUp(id)));
+        if (missed.length < part.length) call([...listeners]);
+        if (missed.length) await sleep(retryAfter); // offline, or Apple is refusing: don't keep asking
       }
-    } finally { running = false; }
+    } finally { running = false; flight = new Set(); }
+  }
+
+  // Asks for these (lower case) for rows on screen, ahead of what was asked before; `done` runs as they are answered.
+  function ask(ids, done) {
+    const fresh = [...new Set(ids)].filter((id) => due(id) && !givenUp(id));
+    if (!fresh.length) return;
+    for (const id of fresh) listen(id, done);
+    const front = fresh.filter((id) => !flight.has(id)), first = new Set(front);
+    near = [...front, ...near.filter((id) => !first.has(id))];
+    if (near.length > room) settle(near.splice(room)); // scrolled far past: asked again if seen again
+    run().catch(() => {});
   }
 
   return {
-    active,
     ready,
+    known,
+    ask,
+    wants: (id) => due(id) && !givenUp(id) && !queued(id),
+    // true: `id` is on its way already, and `done` runs when it is in.
+    watch(id, done) { if (!queued(id)) return false; listen(id, done); return true; },
+    // -> Promise<{ <bundle id, lower case>: the batch lookup's entry }>, the ones the App Store knows.
+    get(ids) {
+      const list = [...new Set((ids ?? []).filter((i) => i && isBundleId(i)).map((i) => String(i).toLowerCase()))];
+      const answers = () => Object.fromEntries(list.filter((id) => known(id)).map((id) => [id, known(id)]));
+      return new Promise((resolve) => {
+        const check = () => { if (list.every((id) => !waiting.get(id)?.has(check))) resolve(answers()); };
+        ask(list, check);
+        check();
+      });
+    },
+    // A filter's whole list, the latest one's ids first.
+    bulk(ids, isWanted) {
+      wanted = isWanted;
+      const first = new Set(ids);
+      all = [...ids, ...all.filter((id) => !first.has(id))];
+      run().catch(() => {});
+    },
+    givenUp,
+    due,
+    subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
+  };
+}
+
+// The app's one queue: every list, badge and row picture asks through it.
+export const storeAsk = storeQueue({ lookup: storeLookup, gather: 200 });
+
+// F514, B760: a list's older-version marks: -> { list(rows), see(row), versionOf(row) }. Only rows that are drawn are
+// asked for (`see`), each with the rows around it to fill the request; `done` runs when answers came in (draw the rows
+// again). Judged per row: two sources list one app in two versions.
+export function olderWatcher(queue, done) {
+  let rows = [], at = null;
+  return {
+    list(next) { rows = next; at = null; },
+    versionOf: (row) => (idOf(row) ? olderThanStore(row, queue.known(idOf(row))) : null),
+    see(row) {
+      const id = idOf(row);
+      if (!id || queue.watch(id, done) || !queue.wants(id)) return;
+      at ??= new Map(rows.map((r, i) => [r, i]));
+      const i = at.get(row);
+      const ids = new Set([id]);
+      for (let d = 1; i != null && d < 4 * BATCH && ids.size < BATCH && (i + d < rows.length || i >= d); d++) {
+        for (const r of [rows[i + d], rows[i - d]]) {
+          const near = idOf(r);
+          if (near && ids.size < BATCH && queue.wants(near)) ids.add(near);
+        }
+      }
+      queue.ask([...ids], done);
+    },
+  };
+}
+
+// F618: Hide Outdated Apps (the Filter panel's switch, one of the shared list filters): an app olderThanStore is left out
+// of a list. A filter needs the App Store's version of every app in the list, not only of the rows on screen, so the
+// ones with no kept answer are asked for in the background, through the paced queue (storeQueue), the latest list's
+// first. Apps with no answer (yet) stay.
+//   -> { active(), ready(), rows(rows, limit), subscribe(f) -> unsubscribe }; f() runs as answers come in.
+// `active()` -> the switch is on; `queue`: the app's one, else its own from the other options.
+export function outdatedFilter({ active, queue = null, ...options }) {
+  queue ??= storeQueue(options);
+  return {
+    active,
+    ready: queue.ready,
     // `rows` without the outdated ones, the first `limit` of them; asks for those of them with no answer yet.
     rows(rows, limit = Infinity) {
       if (!active()) return limit < rows.length ? rows.slice(0, limit) : rows;
       const hidden = [];
       let out = rows.filter((r) => {
-        const id = idOf(r), old = id && olderThanStore(r, known(id));
+        const id = idOf(r), old = id && olderThanStore(r, queue.known(id));
         if (old) hidden.push(r);
         return !old;
       });
       if (limit < out.length) out = out.slice(0, limit);
       // the hidden ones too: an old answer is asked for again, or they would stay hidden on it
-      const ask = [...new Set([...out, ...hidden].map(idOf).filter((id) => id && due(id) && !givenUp(id)))];
-      if (ask.length) {
-        const first = new Set(ask);
-        queue = [...ask, ...queue.filter((id) => !first.has(id))];
-        run().catch(() => {});
-      }
+      const ask = [...new Set([...out, ...hidden].map(idOf).filter((id) => id && queue.due(id) && !queue.givenUp(id)))];
+      if (ask.length) queue.bulk(ask, active);
       return out;
     },
-    subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
+    subscribe: queue.subscribe,
   };
 }
 
 // The app's one: every list with a Filter button goes by it.
-export const outdated = outdatedFilter({ lookup: storeLookup, active: () => settings.listFilters.get().hideOutdated === true });
+export const outdated = outdatedFilter({ queue: storeAsk, active: () => settings.listFilters.get().hideOutdated === true });
