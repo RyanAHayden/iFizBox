@@ -89,7 +89,7 @@ import { wishRows, wishCount, WISH_EMPTY } from "../core/wishlist.js";
 import { compareNames, indexLetter } from "../core/catalog.js";
 import { NAME } from "../brand.js";
 import { showActionSheet } from "../nav/actionsheet.js";
-import { longPress } from "../nav/menu.js";
+import { longPress, showMenu } from "../nav/menu.js";
 import { guarded } from "../nav/tapguard.js";
 import { libraryCall } from "../signing/library.js";
 import { resignJob, appJob, listedOf, markedResignJob, markedVersionOnSource, markedResignProblem } from "../core/appqueue.js";
@@ -122,7 +122,7 @@ import { collapse } from "../nav/ui.js"; // B332
 // over the record. A real uninstall is confirmed by an iOS 6 action sheet first (deleteAction, confirmDelete).
 
 // B36: every row on the apps list opens its Details (B417: one page, drawn from its source, or from the record while the
-// source loads or where none lists the app), a hold opens an action sheet (Open, Re-sign, Save Signed IPA, Remove: what applies) and a left
+// source loads or where none lists the app), a hold opens a popup menu (Open, Re-sign, Save Signed IPA, Delete or Remove from List) and a left
 // swipe shows Delete on every row but iFizBox's own: Delete on a signed app the list doesn't remember (F91's extra
 // rows) forgets it as Settings > Signed Apps does (signing.forget), on a remembered one removeInstall as before.
 
@@ -917,7 +917,7 @@ function syncIndex(view) {
 
 // The apps list's table: the sections' rows, F91's extra rows, then `more` (the site's dpkg row). B36: every app row
 // is a link (its Details, so it highlights on press), carries its signing.installed
-// record, swipes to Delete (not iFizBox's own) and holds for the sheet (`hold`: attachRowHold's options).
+// record, swipes to Delete (not iFizBox's own) and holds for the menu (`hold`: attachRowHold's options).
 // F222: `manage` (the root without a jailbreak) gives each row Manage can pick its select circle.
 // `view`: the page's apps view (C25), whose Edit, Manage and picks the rows follow.
 export function appListElement(appSecs, extra, { route, cands = new Map(), signed = null, more = [], view = latest.apps, editing = view.editing,
@@ -1321,7 +1321,7 @@ export const OPEN = "Open", RESIGN = "Re-sign", SAVE_IPA = "Save Signed IPA", RE
 export const HOME_SCREEN = "Deleting the app itself is done from the Home Screen.";
 
 // What a row's Delete is in this mode, or null (iFizBox's own row):
-//   { kind: "uninstall" | "forget" | "installed", label (the swipe's and the hold sheet's button), button (the confirm
+//   { kind: "uninstall" | "forget" | "installed", label (the swipe's button and the hold menu's item), button (the confirm
 //     sheet's red button), note (the confirm sheet's one line, or null) }
 // "uninstall": the jailbreak app and the helper sees the app installed (`actual`, I4). "installed": the sideload app's
 // shell says iOS still has it (`installed` true, signing.isInstalled), so Remove from List only explains. "forget":
@@ -1358,9 +1358,9 @@ export function statusText(line) {
   return m ? m[1] : null;
 }
 
-// The swipe's or the sheet's Delete: the iOS 6 action sheet ('Delete <App>' red, Cancel), then the uninstall. Remove
-// from List drops the record at once, with no sheet: it only forgets iFizBox's record, and the swipe's red button or the
-// hold sheet's was the choice already (Manage's Delete keeps its own confirm). "installed" only explains (an alert).
+// The swipe's, the hold menu's or the Modify sheet's Delete: the iOS 6 action sheet ('Delete <App>' red, Cancel), then
+// the uninstall. Remove from List drops the record at once, with no sheet: it only forgets iFizBox's record, and picking
+// it was the choice already (Manage's Delete keeps its own confirm). "installed" only explains (an alert).
 // -> true when it went ahead.
 export async function confirmDelete(r, { mode = detectMode(), sheet = showActionSheet, alert = showAlert, run = runDelete, li = null, after = null } = {}) {
   const a = deleteAction(r, { mode });
@@ -1405,7 +1405,7 @@ async function runDelete(a, r, { li = null, after = null } = {}) {
   after?.();
 }
 
-// The hold sheet's buttons for a row, in order. Open and Re-sign need the sideload app (signing.openApp,
+// The hold menu's items (and the Modify sheet's buttons) for a row, in order. Open and Re-sign need the sideload app (signing.openApp,
 // signing.resign); Re-sign only for an app iFizBox signed; Save Signed IPA when My IPAs keeps a signed copy (`ipa`).
 export function appActions(r, { mode = detectMode(), ipa = null } = {}) {
   const out = [];
@@ -1444,7 +1444,7 @@ export async function forgetApp(r, native = nativeBridge(), remove = async (id) 
   await remove(r.id);
 }
 
-// What a sheet button does. `li`: the row, when the sheet came from the list (Remove fades it out).
+// What a menu item or sheet button does. `li`: the row, when it came from the list (Remove fades it out).
 async function runAppAction(label, r, { ipa = null, li = null, after = null } = {}) {
   const native = nativeBridge();
   try {
@@ -1464,7 +1464,7 @@ async function runAppAction(label, r, { ipa = null, li = null, after = null } = 
   }
 }
 
-// The hold's action sheet for a row -> the button chosen, or null (Cancel, or nothing applies).
+// The Details page's action sheet for a record -> the button chosen, or null (Cancel, or nothing applies).
 export async function appSheet(r, { mode = detectMode(), sheet = showActionSheet, findIpa = keptIpa, act = runAppAction, li = null, after = null } = {}) {
   const ipa = mode === "sideload" ? await findIpa(r) : null;
   const buttons = appActions(r, { mode, ipa });
@@ -1475,13 +1475,23 @@ export async function appSheet(r, { mode = detectMode(), sheet = showActionSheet
   return buttons[i];
 }
 
-// A hold on a row (nav/menu.js longPress, HOLD_MS) opens its sheet; not while editing or while it shows Delete.
+// B768: a row's popup callout at the finger (`x`), as a Changes row's: appActions' buttons, no Cancel (a touch outside
+// closes it). Nothing when the row was removed or redrawn while the kept IPA was looked up.
+async function appRowMenu(li, { x = null, mode = detectMode(), findIpa = keptIpa, act = runAppAction, menu = showMenu } = {}) {
+  const r = li._app;
+  const ipa = mode === "sideload" ? await findIpa(r) : null;
+  if (!li.isConnected || li._app !== r) return;
+  const labels = appActions(r, { mode, ipa });
+  if (labels.length) menu(li, labels.map((label) => ({ label, onClick: () => act(label, r, { ipa, li }) })), { x });
+}
+
+// A hold on a row (nav/menu.js longPress, HOLD_MS) opens its menu; not while editing or while it shows Delete.
 // `view`: the page's apps view (C25).
 export function attachRowHold(ul, { view = latest.apps, ...opts } = {}) {
-  longPress(ul, ".installed-app", (li) => {
+  longPress(ul, ".installed-app", (li, e) => {
     if (view.editing || view.managing || li.classList.contains("armed") || !li._app) return;
     li.querySelector(".cell-inner")?.classList.remove("is-pressed");
-    appSheet(li._app, { li, ...opts });
+    appRowMenu(li, { x: e.clientX, ...opts });
   });
 }
 
@@ -1588,8 +1598,8 @@ async function drawRecordPage(body, view, r, { loading, stale }) {
   decorateRecordNav(body, r, loading); // F507
 }
 
-// The nav bar: Details with Modify, as an installed app's page says; a page drawn from the record offers the hold sheet's
-// actions there, a source's its own (browse.js).
+// The nav bar: Details with Modify, as an installed app's page says; a page drawn from the record offers a row's hold
+// actions there in a sheet, a source's its own (browse.js).
 function installedAppNav(route) {
   const own = browse.packageNav(route);
   const sheetOf = (b) => {

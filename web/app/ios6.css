@@ -668,8 +668,9 @@ html[data-theme="dark"] { background: var(--dk-ground); }
 }
 .queue-hint-arrow { background: var(--callout-edge); }
 .queue-hint-arrow::before { content: ""; background: var(--callout-arrow); }
-.cell.is-held > .cell-inner, .cell.is-held > .cell-inner * { background-color: transparent; color: #fff; }
+.cell.is-held > .cell-inner, .cell.is-held > .cell-inner *:not(:where(.cell-icon)) { background-color: transparent; color: #fff; } /* B768: an icon keeps its tile */
 .cell.is-held > .cell-inner { background: var(--select); }
+.cell.is-held > .cell-inner.chevron::after { background-image: var(--chevron-pressed); }
 /* F192: a held package row (browse.js) keeps the blue selection under its callout; its icon keeps its own colours. */
 .pkg-row.is-held > .cell-inner { background: var(--select); }
 .pkg-row.is-held > .cell-inner .pkg-text, .pkg-row.is-held > .cell-inner .pkg-text * { color: #fff; } /* over queue.css's Queued for */
