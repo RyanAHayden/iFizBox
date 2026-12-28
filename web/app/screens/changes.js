@@ -359,6 +359,7 @@ export async function queueUpgrades(available = [], { pkgOf = (id, key) => catal
     // B562: a remembered app's job comes from its own entry in its own source, not All Sources' copy of the bundle ID
     const p = await Promise.resolve().then(() => pkgOf(r.entry || sid, r.remembered && r.key ? r.key : undefined)).catch(() => null);
     let job = p ? appJob(p, { installed: r.installed ?? null, version: r.version ?? null }) : null;
+    if (!job && p?.row?.tvos === true) continue; // F612d: for Apple TV only: the row's own IPA isn't queued either
     if (!job && typeof r.ipa === "string" && /^https?:\/\//.test(r.ipa)) {
       job = { id: r.id, name: r.name ?? null, version: r.version ?? null, installed: r.installed ?? null, url: r.ipa, size: null,
         icon: r.icon ?? null, key: r.key ?? null };

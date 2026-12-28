@@ -16,6 +16,7 @@ import { libraryCall } from "../signing/library.js";
 import { appleTv, tvCode, tvFreeSign } from "../core/appletv.js";
 import { freeProfile, phaseLabel } from "../core/signing.js";
 import { compareVersions } from "../core/apt.js";
+import { tvBuilds } from "../core/appbuilds.js";
 import { KEYS } from "../core/storagekeys.js";
 import { iconBox } from "./browse.js";
 
@@ -108,13 +109,18 @@ const defaultDeps = (native = nativeBridge()) => ({
   signIn: async () => (await import("../signing/freesignin.js")).openSignIn(),
   history: (id, key) => catalog.history(id, key),
   storage: globalThis.localStorage,
+  alert: showAlert,
+  go,
 });
+
+// F612d: an app signed under the App Store YouTube's own ID (not a free Apple ID's, which adds the team's).
+const YOUTUBE_ID = "com.google.ios.youtube";
 
 // The newest tvOS build's download for a catalog row.
 async function downloadOf(app, deps) {
   if (app.url) return app.url;
   const h = app.row ? await deps.history(app.row.id, app.row.key) : null;
-  const v = h?.versions?.find((x) => x.platform === "tvos" && x.downloadURL);
+  const v = tvBuilds(h?.versions).newest;
   if (!v) throw new Error("None of your sources has a tvOS download of this app any more.");
   return v.downloadURL;
 }
@@ -156,12 +162,19 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
     if (e?.kind === "session") session?.end?.();
     throw e;
   }
+  const bundleID = signed.bundleId ?? app.bundleId;
+  if (bundleID === YOUTUBE_ID && !readState(deps.storage).installs[tv.id]?.[bundleID]) {
+    step(null); // the question, not the HUD
+    const a = await deps.alert({ title: "YouTube Is on This Apple TV",
+      message: `${app.name} uses the App Store YouTube's ID, so ${tv.name} can't keep both. Delete YouTube on the Apple TV, then install.`,
+      buttons: ["I Deleted It", "Cancel"], cancel: 1 });
+    if (a.index !== 0) return null;
+  }
   step(`Sending to ${tv.name}…`);
   await deps.tvs.install(tv.id, signed.path,
     (s, done) => step(percent(s === "upload" ? `Sending to ${tv.name}` : "Installing", done)));
   const record = { originalBundleId: signed.originalBundleId ?? app.bundleId, name: signed.name ?? app.name,
     version: signed.version ?? app.version, expires: signed.expires ?? null, file, id: app.row?.id, key: app.row?.key };
-  const bundleID = signed.bundleId ?? app.bundleId;
   writeState((s) => {
     (s.installs[tv.id] ??= {})[bundleID] = record;
     const apps = (s.apps[tv.id] ??= []).filter((a) => a.bundleID !== bundleID);
@@ -202,6 +215,56 @@ async function run(tv, apps, done = "Installed", send = sendApp) {
     await showAlert({ title: `${name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
   } finally {
     running = false;
+  }
+}
+
+// ---- From an app's Details page (F612d) ----------------------------------------------------------------------
+
+// The TV already has this version: nothing to send. A copy iFizBox installed counts until it expires; one it didn't,
+// by the bundle ID, except YouTube's own (that is the App Store's app: the question in sendApp() is for it).
+async function hasAlready(tv, app, deps) {
+  const found = Object.entries(readState(deps.storage).installs[tv.id] ?? {}).find(([, r]) => r.originalBundleId === app.bundleId);
+  if (found && Date.parse(found[1].expires) <= Date.now()) return false;
+  const id = found ? found[0] : app.bundleId;
+  if (!found && id === YOUTUBE_ID) return false;
+  const apps = await deps.tvs.apps(tv.id).catch(() => null); // not answering: the install says why
+  return Boolean(apps?.some((a) => a.bundleID === id && a.version === app.version));
+}
+
+let asking = false;
+/** Install on an Apple TV: which one (or pair one first), then sendApp() under a HUD. `app` as sendApp's. */
+export async function installOnTv(app, deps = defaultDeps(), hud = run) {
+  if (asking) return;
+  asking = true;
+  try {
+    let paired;
+    try {
+      paired = await deps.tvs.list();
+    } catch (e) {
+      await deps.alert({ title: `${app.name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
+      return;
+    }
+    writeState((s) => { s.tvs = paired; }, deps.storage);
+    if (!paired.length) {
+      const a = await deps.alert({ title: "No Apple TV Paired", message: `${app.name} runs on Apple TV. Pair one to install it.`,
+        buttons: ["Pair Apple TV", "Cancel"], cancel: 1 });
+      if (a.index === 0) deps.go(PAIR);
+      return;
+    }
+    let tv = paired[0];
+    if (paired.length > 1) {
+      const a = await deps.alert({ title: `Install ${app.name}`, message: "On which Apple TV?",
+        buttons: [...paired.map((t) => t.name), "Cancel"], cancel: paired.length });
+      tv = paired[a.index];
+      if (!tv) return;
+    }
+    if (await hasAlready(tv, app, deps)) {
+      await deps.alert({ title: `${app.name} Is Up to Date`, message: `${tv.name} already has ${app.version}.`, buttons: ["OK"] });
+      return;
+    }
+    await hud(tv, [app], "Installed", (t, a, step) => sendApp(t, a, step, deps));
+  } finally {
+    asking = false;
   }
 }
 

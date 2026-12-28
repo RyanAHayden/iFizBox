@@ -123,6 +123,31 @@ function parse(raw, now) {
   } catch { return null; }
 }
 
+// B517: an IPA's own platform (kept on the device once checked) wins over the source's: the entries of `versions`
+// with it applied (an entry that does not change stays the same object). `infoOf(url)` -> info | null. Here, and not in
+// core/appbuilds.js (which re-exports it), so the queue (core/appqueue.js, loaded at startup) can ask too.
+export const deviceInfo = (url) => { try { return savedInfo(globalThis.localStorage, url); } catch { return null; } };
+export function withKnownPlatforms(versions, infoOf = deviceInfo) {
+  const list = Array.isArray(versions) ? versions : [];
+  return list.map((x) => {
+    const p = x?.downloadURL ? infoOf(x.downloadURL)?.platform : null;
+    if (p === "tvos" && x.platform !== "tvos") return { ...x, platform: "tvos" };
+    if (p === "ios" && x.platform === "tvos") { const { platform, ...rest } = x; return rest; }
+    return x;
+  });
+}
+
+// F612d: the builds an iPhone may install. `rowTv`: the app's row says tvOS (the source, or its newest IPA): then an
+// unread build counts only as a sibling of a tvOS one (same version, another IPA), so a tvOS-only app whose older IPAs
+// were never read has none, and a source that lists both without saying which keeps the iPhone's.
+export function phoneBuilds(versions, rowTv = false, infoOf = deviceInfo) {
+  const list = withKnownPlatforms(versions, infoOf);
+  const phone = list.filter((x) => x.platform !== "tvos");
+  if (!rowTv) return phone;
+  return phone.filter((x) => infoOf(x.downloadURL)?.platform === "ios"
+    || list.some((y) => y.platform === "tvos" && y.version === x.version));
+}
+
 export function savedInfo(store, url, now = Date.now()) {
   const u = httpUrl(url);
   if (!u || !store) return null;
