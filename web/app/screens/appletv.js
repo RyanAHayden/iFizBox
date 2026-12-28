@@ -20,6 +20,7 @@ import { compareVersions } from "../core/apt.js";
 import { tvBuilds } from "../core/appbuilds.js";
 import { KEYS } from "../core/storagekeys.js";
 import { iconBox } from "./browse.js";
+import { NAME } from "../brand.js";
 
 loadStyle("myipas.css"); // .price-btn
 
@@ -206,7 +207,7 @@ export const resignable = (apps, installs = {}) =>
 /** F612e: under Re-sign Apps Now; signed out, the row above is the fix. */
 export const resignFooter = (signedOut) => signedOut
   ? "Apps can't be re-signed automatically until you sign in to your Apple ID. Tap Re-sign Apps Now to sign in."
-  : "Apps are also re-signed before they expire, while iFizBox is open on the same Wi-Fi as this Apple TV.";
+  : `Apps are also re-signed before they expire, while ${NAME} is open on the same Wi-Fi as this Apple TV.`;
 
 export async function needsSignIn(native, session = async () => (await import("../signing/freeappid.js")).liveSession()) {
   return freeProfile(await native.call("signing.status", {})) && !(await session());
