@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCatalog } from "./catalog.js";
 import { appJob, libraryJob, savedResignJob, withInstalledId } from "./appqueue.js";
-import { HOLD, holdActions, installedIdOf } from "./myipas.js";
+import { HOLD, holdActions, installedIdOf, savedIpa, saveInstalledIpa } from "./myipas.js";
 import { ipaDetailRows, queueLibraryInstall, signMany } from "../screens/myipas.js";
 import { tvBuilds } from "./appbuilds.js";
 import { phoneBuilds } from "./ipainfo.js";
@@ -117,6 +117,23 @@ test("a Re-sign or an upgrade never takes its saved IPA or Sign Options from a t
   const up = withInstalledId({ id: "com.stremio.pal", url: "https://cdn.example/x.ipa", installed: "2.0" },
     { signed: [{ bundleId: "com.me.stremio", originalBundleId: "com.stremio.pal" }], saved: [tv] });
   assert.equal(up.options.name, null);
+});
+
+// B776: the tvOS and the iPhone IPA of one app and version: the iPhone's install keeps its own copy and Sign Options.
+test("a Custom Install of the iPhone build saves its own IPA beside a tvOS one of the same app and version", async () => {
+  const iphone = { ...tvIpa, file: "Stremio phone.ipa", platform: undefined };
+  assert.equal(savedIpa([tvIpa, iphone], { bundleId: "com.stremio.pal", version: "2.1" })?.file, "Stremio phone.ipa");
+  const calls = [];
+  const call = async (m, p) => {
+    calls.push([m, p.file ?? p.url ?? null]);
+    if (m === "library.list") return { ipas: [tvIpa] };
+    if (m === "library.add") return { file: iphone.file, ipas: [tvIpa, iphone] };
+    return { ...iphone, options: p };
+  };
+  const url = "https://cdn.example/s-ios.ipa";
+  const r = await saveInstalledIpa({ url, bundleId: "com.stremio.pal", version: "2.1", edits: { name: "Mine" } }, { call });
+  assert.equal(r.added, true);
+  assert.deepEqual(calls, [["library.list", null], ["library.add", url], ["library.options", "Stremio phone.ipa"]]);
 });
 
 const memory = () => {
