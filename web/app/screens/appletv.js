@@ -18,7 +18,7 @@ import { freeProfile, phaseLabel } from "../core/signing.js";
 import { compareVersions } from "../core/apt.js";
 import { tvBuilds } from "../core/appbuilds.js";
 import { KEYS } from "../core/storagekeys.js";
-import { iconBox } from "./browse.js";
+import { iconBox, keyedToken } from "./browse.js";
 
 loadStyle("myipas.css"); // .price-btn
 
@@ -26,7 +26,7 @@ export const HOME_SUBTITLE = "Install apps on your Apple TV";
 const ROOT = format({ tab: "home", path: ["appletv"] });
 const PAIR = format({ tab: "home", path: ["appletv", "pair"] });
 const tvHref = (id) => format({ tab: "home", path: ["appletv", id] });
-const pkgHref = (id) => format({ tab: "home", path: ["browse", `package:${id}`] });
+const pkgHref = (row) => format({ tab: "home", path: ["browse", keyedToken(row.id, row.ownSource ? row.key : null)] }); // F624a
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- What is remembered ------------------------------------------------------------------------------------
@@ -49,8 +49,8 @@ export function writeState(change, storage = globalThis.localStorage) {
 const MODELS = { "AppleTV5,3": "Apple TV HD", "AppleTV6,2": "Apple TV 4K", "AppleTV11,1": "Apple TV 4K", "AppleTV14,1": "Apple TV 4K" };
 export const modelName = (model) => MODELS[model] ?? (model || "Apple TV");
 
-/** The sources' apps with tvOS builds only (catalog rows). */
-export const tvRows = (rows) => (rows ?? []).filter((r) => r.tvos === true);
+/** The sources' apps with a tvOS build (catalog rows), each with that build's version, not the iPhone's (F624a). */
+export const tvRows = (rows) => (rows ?? []).filter((r) => r.tv).map((r) => ({ ...r, version: r.tv }));
 
 /**
  * The TV's apps iFizBox knows: those it installed (their record) and those a source's tvOS app matches.
@@ -334,7 +334,7 @@ function onReturn(page, href, again) {
 
 // The sources' tvOS apps: what the catalog has now, then again once every source has loaded.
 async function loadRows(show) {
-  const read = () => catalog.partial.list("*", "*").then(tvRows).catch(() => []);
+  const read = () => catalog.partial.collection("tvos").then(tvRows).catch(() => []); // F624a
   const now = await read();
   if (now.length) show(now);
   await catalog.ensure().catch(() => {});
@@ -358,7 +358,7 @@ function group(header, items, footer = null) {
 function appCell(a, subtitle, button = null) {
   const li = el("li", "cell browse-icon-row");
   const link = el("a", "cell-inner");
-  if (a.row) { link.href = pkgHref(a.row.id); if (!button) link.classList.add("chevron"); }
+  if (a.row) { link.href = pkgHref(a.row);if (!button) link.classList.add("chevron"); }
   link.append(iconBox(a.row ?? { id: a.bundleID, name: a.name }, "cell-icon"));
   const text = el("span", "cell-text");
   text.append(el("span", "cell-label", a.name), el("span", "cell-subtitle", subtitle));

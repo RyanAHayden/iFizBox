@@ -481,7 +481,8 @@ function bindRow(row, item, route) {
   row._item = item;
   row.dataset.id = item.id;
   // B562: a remembered app's upgrade opens its own entry in its own source, not another app under the bundle ID
-  r.a.href = deeper(route, item.remembered && item.key ? keyedToken(item.entry ?? item.id, item.key) : token("package", item.id));
+  // F624a: `ownSource`, a tvOS copy that All Sources shows another app for, does too
+  r.a.href = deeper(route, (item.remembered || item.ownSource) && item.key ? keyedToken(item.entry ?? item.id, item.key) : token("package", item.id));
   r.name.textContent = item.name;
   r.version.textContent = item.version;
   r.tv.hidden = !item.tvos;
@@ -3104,7 +3105,8 @@ async function drawFeatured(page, turn) {
       catalog.partial.fresh("new").catch(() => []),
       page.groups ? catalog.partial.categories().catch(() => []) : [],
     ]);
-    const subs = page.groups ? subCollectionsFor(jailbroken) : [];
+    // F624a: the sideload build also counts the tvOS category
+    const subs = page.groups ? [...subCollectionsFor(jailbroken), ...(detectMode() === "sideload" ? [{ id: "tvos" }] : [])] : [];
     const sizes = Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.partial.collection(s.id).catch(() => [])).length])));
     return { popular, featured, fresh, cats, sizes };
   };

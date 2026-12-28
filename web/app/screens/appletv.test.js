@@ -12,8 +12,8 @@ const memory = () => {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
 };
 const rows = [
-  { id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true },
-  { id: "kodi", bundle: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2", tvos: true },
+  { id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true, tv: "2.2.0" },
+  { id: "kodi", bundle: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2", tvos: true, tv: "21.2" },
   { id: "phone", bundle: "com.example.phone", name: "Phone App", version: "1.0" },
 ];
 const NOW = Date.parse("2026-12-28T12:00:00Z");
