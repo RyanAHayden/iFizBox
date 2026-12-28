@@ -56,7 +56,7 @@ app; the step's time limit then starts again. The copy's speed in front and in t
 
 ## Apple TV
 
-The sideload build has bridge calls that install on an Apple TV over Wi-Fi; no screen uses them yet. Seen working
+The sideload build has bridge calls that install on an Apple TV over Wi-Fi; the Apple TV pages use them. Seen working
 on an Apple TV 4K (2nd generation, AppleTV11,1) on tvOS 26.5, from an iPhone 15 Pro, with the calls made over Web
 Inspector.
 
@@ -66,6 +66,8 @@ Inspector.
   `../../Sources/AppleTVSign.swift`) with the imported paid certificate and an App Store Connect API key. Signing
   registers the TV in the developer account.
 - **Install**: AFC upload, then installation_proxy. The installed app opens.
+- **Open**: appletv.launch starts an installed app through CoreDevice's app service (idevice feature `core_device`);
+  appletv.apps also reads the TV's tvOS version from lockdown. Neither has been seen working on a real Apple TV yet.
 - **Developer Mode on the TV**: not known yet, so it is not stated either way.
 - **Free Apple ID route**: not tried on a real Apple TV.
 - **Test IPA**: `tvtest/` is a small tvOS test app. `tvtest/build.py OUT.ipa` builds an unsigned IPA on Linux with
