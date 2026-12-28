@@ -1,8 +1,10 @@
 // F612a: signs a tvOS IPA on this iPhone for a paired Apple TV, for appletv.install to send. Sideload build only.
 //   appletv.sign {id, file | path, profile?, ...sign options} emits [{step: "sign", done: 0...1}];
-//                  answers {path, bundleId, originalBundleId, name, version, expires}
+//                  answers {path, bundleId, originalBundleId, name, version, expires, missingExtensionAppIds}
 //     id       the paired TV; file a My IPAs file name, or path a file of the app's own
 //     profile  (base64) a tvOS profile: the free Apple ID's, fetched by the page (web/app/core/appletv.js)
+//     extensionProfiles  ([base64]) F621: the free Apple ID's profiles for the extensions' own App IDs; an extension
+//              with none (given or kept) is left out, its App ID in missingExtensionAppIds
 // The profile, the first there is: the one given; with an App Store Connect key, the one made for this app
 // (ASC.tvProfile, which registers the TV); else one kept from earlier or the imported one, if it is a tvOS profile
 // with this TV and certificate (sign/TVSign.swift).
@@ -40,15 +42,27 @@ enum AppleTVSign {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         let out = outDir.appendingPathComponent("\(SignBridge.token()).ipa")
         var last = -1
-        let app = try TVSign.sign(ipa, to: out, profile: profile, identity: identity, options: options) { _, done in
+        let extensions = try extensionProfiles(c, tv: tv, certificate: identity.certificate)
+        let app = try TVSign.sign(ipa, to: out, profile: profile, extensions: extensions, identity: identity, options: options) { _, done in
             let now = Int(done * 100)
             guard now != last else { return }
             last = now
             c.emitOnMain([["step": "sign", "done": done]])
         }
-        let expires: Any = profile.signatureExpiry(certificate: identity.certificate).map { ISO8601DateFormatter().string(from: $0) } ?? NSNull()
+        let expires: Any = TVSign.expiry(app, profile: profile, extensions: extensions, certificate: identity.certificate)
+            .map { ISO8601DateFormatter().string(from: $0) } ?? NSNull()
         return ["path": out.path, "bundleId": app.bundleID, "originalBundleId": app.originalBundleID, "name": app.name,
-                "version": app.version, "expires": expires]
+                "version": app.version, "expires": expires, "missingExtensionAppIds": app.missingExtensionAppIDs]
+    }
+
+    // F621: the free Apple ID's extensions' profiles: those given (kept for the next re-sign) and those kept earlier.
+    private static func extensionProfiles(_ c: Bridge.Call, tv: AppleTV.TV, certificate: Data) throws -> [Profile] {
+        let given = try (c.params["extensionProfiles"] as? [String] ?? []).map { text -> Profile in
+            guard let data = Data(base64Encoded: text) else { throw SignError("bad_profile", "That file isn't a provisioning profile.") }
+            return try Profile(data)
+        }
+        for p in TVSign.usable(given, udid: tv.udid, certificate: certificate) { try? TVSign.keep(p, in: profilesDir) }
+        return TVSign.usable(given + TVSign.kept(in: profilesDir), udid: tv.udid, certificate: certificate)
     }
 
     private static func input(_ c: Bridge.Call) throws -> URL {

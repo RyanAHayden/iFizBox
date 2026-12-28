@@ -8,20 +8,41 @@ import { b64encode } from "./gsa.js";
 /**
  * F612a: the free Apple ID's tvOS profile (base64, for sign()) for one app on a paired TV: registers the TV in the
  * account as a tvOS device, makes or reuses the app's App ID and downloads its profile. `portal` is gsa.js DevPortal.
+ * F621: an extension's own App ID is given as `identifier` (the shell's, never worked out here).
  */
-export async function tvFreeProfile({ portal, teamId, tv, bundleId, name = "App" }) {
+export async function tvFreeProfile({ portal, teamId, tv, bundleId, identifier = freeAppId(bundleId, teamId), name = "App" }) {
   const same = (u) => String(u ?? "").toLowerCase() === String(tv.udid).toLowerCase();
   const tvos = { tvos: true };
   if (!(await portal.listDevices(teamId, tvos)).some((d) => same(d.deviceNumber))) {
     await portal.addDevice(teamId, tv.udid, tv.name || "Apple TV", tvos);
   }
   const { appIds } = await portal.listAppIds(teamId);
-  const { appId } = await ensureAppId({ portal, teamId, appIds, identifier: freeAppId(bundleId, teamId), name });
+  const { appId } = await ensureAppId({ portal, teamId, appIds, identifier, name });
   const got = (await portal.downloadProfile(teamId, appId.appIdId, tvos))?.encodedProfile;
   if (!got) throw new Error("Apple sent no profile.");
   const data = new Uint8Array(got);
   if (!parseProfile(data).udids.some(same)) throw new Error("Apple's profile doesn't list this Apple TV yet. Try again in a minute.");
   return b64encode(data);
+}
+
+/**
+ * F621: sign() for a free Apple ID, extensions (Top Shelf) kept: the app's tvOS profile, then, for the extensions the
+ * shell says it left out, an App ID and profile each, and signed again. One Apple refuses is logged and left out; an
+ * ended session stops. `tvs` is appleTv(native); `bundleId` the app's; the rest as sign() and tvFreeProfile().
+ */
+export async function tvFreeSign({ tvs, portal, teamId, tv, what, bundleId, name = "App", onStep, log = () => {} }) {
+  const profile = await tvFreeProfile({ portal, teamId, tv, bundleId, name });
+  const signed = await tvs.sign(tv.id, { ...what, profile }, onStep);
+  const extensionProfiles = [];
+  for (const identifier of signed.missingExtensionAppIds ?? []) {
+    try {
+      extensionProfiles.push(await tvFreeProfile({ portal, teamId, tv, identifier, name }));
+    } catch (e) {
+      if (e?.kind === "session") throw e;
+      log(`No profile for ${identifier}: ${e?.message ?? e}`);
+    }
+  }
+  return extensionProfiles.length ? tvs.sign(tv.id, { ...what, profile, extensionProfiles }, onStep) : signed;
 }
 
 /** The code an Apple TV shows, as typed: its 6 digits, else null (the app takes nothing else). */
@@ -45,7 +66,8 @@ export function appleTv(native) {
     apps: async (id) => (await native.call("appletv.apps", { id })).apps,
     /**
      * F612a: signs a tvOS IPA for the TV: `what` is {file} (a My IPAs file) or {path}, with {profile} (tvFreeProfile)
-     * for a free Apple ID; `onStep("sign", 0...1)`. -> {path, bundleId, originalBundleId, name, version, expires}
+     * for a free Apple ID (tvFreeSign does both, extensions too); `onStep("sign", 0...1)`.
+     * -> {path, bundleId, originalBundleId, name, version, expires, missingExtensionAppIds}
      */
     sign: (id, what, onStep = () => {}) => native.call("appletv.sign", { id, ...what }, (ev) => { if (ev?.step) onStep(ev.step, ev.done); }),
     /** Installs a signed tvOS IPA, a file of the app's own; `onStep("upload"|"install", 0...1)`. */

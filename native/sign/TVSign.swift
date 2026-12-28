@@ -108,6 +108,21 @@ enum TVSign {
             ?? imported.flatMap { problem($0, udid: udid, certificate: certificate) == nil ? $0 : nil }
     }
 
+    // ---- F621: a free Apple ID's extensions, each with the profile of its own App ID (F463)
+
+    /// Those of `profiles` that can sign for this TV with this certificate; the signer takes each extension's by App ID.
+    static func usable(_ profiles: [Profile], udid: String, certificate: Data, now: Date = Date()) -> [Profile] {
+        profiles.filter { problem($0, udid: udid, certificate: certificate, now: now) == nil }
+    }
+
+    /// When the signed app stops opening: the first of its profile and its extensions' to run out (F463c).
+    static func expiry(_ signed: SignedApp, profile: Profile, extensions: [Profile], certificate: Data) -> Date? {
+        let used = signed.extensionAppIDs.compactMap { id -> Profile? in
+            extensions.filter { "\($0.team).\($0.appID)" == id }.max { ($0.expires ?? .distantPast) < ($1.expires ?? .distantPast) }
+        }
+        return ([profile] + used).compactMap { $0.signatureExpiry(certificate: certificate) }.min()
+    }
+
     // ---- the profiles kept for re-signing (the free Apple ID's last a week; no sign-in is needed to use one again)
 
     static func keep(_ p: Profile, in dir: URL) throws {
@@ -144,11 +159,16 @@ enum TVSign {
 
     /// Signs a tvOS IPA with `profile`. The iPhone's own steps (the profiles made per app, the check for an app it would
     /// replace, the links and icons kept) stay out: the app goes to the TV.
-    static func sign(_ ipa: URL, to output: URL, profile: Profile, identity: SigningIdentity, options: SignOptions,
-                     progress: ((String, Double) -> Void)? = nil) throws -> SignedApp {
+    /// F621: `extensions`, under a free Apple ID's profile: each extension signs with the one for its own App ID, and
+    /// those with none are left out and named in the answer's missingExtensionAppIDs.
+    static func sign(_ ipa: URL, to output: URL, profile: Profile, extensions: [Profile] = [], identity: SigningIdentity,
+                     options: SignOptions, progress: ((String, Double) -> Void)? = nil) throws -> SignedApp {
         guard isTVApp(try appInfo(ipa)) else { throw SignError("not_tv_app", "This app isn't built for Apple TV.") }
         let signer = IPASigner(profile: profile, identity: identity)
         signer.otherDevice = true
+        signer.otherDeviceExtensionProfile = { appID, held, certificate in
+            FreeAppID.usable(appID, among: extensions, held: held, certificate: certificate)
+        }
         signer.options = options
         return try signer.sign(ipa, to: output, progress: progress)
     }
