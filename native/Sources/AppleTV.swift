@@ -432,6 +432,7 @@ enum AppleTV {
     // ---- The bridge
 
     static func register(_ b: Bridge) {
+        AppleTVReminder.register(b) // F627: appletv.remind (AppleTVReminder.swift)
         b.on("appletv.list") { c in IDeviceBridge.quick(c) { ["tvs": paired().map { $0.info }] } }
         b.on("appletv.nearby") { c in run(c) { ["tvs": try nearby()] } }
         b.on("appletv.apps") { c in run(c) { ["apps": try apps(try text(c, "id"))] } }

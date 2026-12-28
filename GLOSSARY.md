@@ -405,3 +405,10 @@ _Avoid_: tvOS certificate
 Lists ask the App Store about their apps a few dozen at a time and no faster than Apple allows, the rows on screen first
 _In code_: storeQueue, storeAsk, olderWatcher
 _Avoid_: App Store queue
+
+**Apple TV reminder**:
+The notification that asks for the app to be opened on the Apple TV's Wi-Fi before an app on that TV expires
+_Said_: notification
+_On screen_: Re-sign Apple TV Apps
+_In code_: tvReminders, appletv.remind, AppleTVReminder, remindTvApps
+_Avoid_: background re-sign
