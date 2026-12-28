@@ -489,6 +489,14 @@ export function appChromeState({ size = 0, confirmOpen = false, running = false,
 export const queuedBesideRun = (list, runIds) => (runIds ? (list ?? []).filter((j) => !runIds.has(j.id)) : []);
 let appRunIds = null;
 
+// B743c: whether the run going on holds this job, and a listener for every change of the run's state.
+export const appRunHolds = (id) => appRunning && Boolean(appRunIds?.has(id));
+const appRunListeners = new Set();
+export function onAppRunChange(f) {
+  appRunListeners.add(f);
+  return () => appRunListeners.delete(f);
+}
+
 export function initAppQueueChrome(ctx, { queue = appQueue } = {}) {
   appChrome.ctx = ctx;
   appChrome.queue = queue;
@@ -518,6 +526,7 @@ const installedRootLeft = () => installedRoot?.left?.() ?? null;
 
 // `left`: the root's left slot (tests pass their own). -> the state drawn.
 export function updateAppChrome({ left, open = () => openAppConfirm(appChrome.queue) } = {}) {
+  for (const f of appRunListeners) f();
   if (!appChrome.ctx && !left) return null; // not started (the jailbreak app: updateChrome follows apt's queue)
   left ??= installedRootLeft();
   const s = appChromeState({ size: appChrome.queue.size, confirmOpen: Boolean(appConfirm) || Boolean(appChrome.starting),
