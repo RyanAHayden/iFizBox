@@ -1212,8 +1212,8 @@ export function createCatalog() {
     }
     return out;
   }
-  function roulette({ per } = {}) {
-    return roulettePool(visibleOf(ALL), { jailbroken: !appsOnly, per }).map((t) => ({ ...t, rows: t.rows.map(slim) }));
+  function roulette({ per, genres = null } = {}) {
+    return roulettePool(visibleOf(ALL), { jailbroken: !appsOnly, per, genres }).map((t) => ({ ...t, rows: t.rows.map(slim) }));
   }
 
   // Which of `names` the catalog has (for linking Depends on the package page): on a source, or installed (its
