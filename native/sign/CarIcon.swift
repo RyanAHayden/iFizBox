@@ -1,7 +1,7 @@
 // B777: a tvOS app's icon. Apple TV apps ship no loose icon PNG: the icon is a stack of layers in Assets.car, and
 // actool keeps a flattened picture of the stack beside them ("ZZZZFlattenedImage-…", premultiplied BGRA rows in
 // LZFSE chunks). This reads that picture out of the catalog (a BOM store, as native/carfile.py reads) and gives it
-// back as a square PNG, cut from the middle of the wide tvOS shape. The IPA is anyone's file: every read is bounded,
+// back as a square PNG (the wide tvOS shape cut or filled to fit). The IPA is anyone's file: every read is bounded,
 // and a catalog that doesn't read gives no icon.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
@@ -149,15 +149,30 @@ struct CarIcon {
         #endif
     }
 
-    // The middle square of premultiplied BGRA rows, as an RGBA PNG.
+    // How wide, around the middle, the art is: the columns that differ from their row's left or right edge.
+    private static func artWidth(_ pixels: [UInt8], row: Int, width: Int, height: Int) -> Int {
+        func differs(_ a: Int, _ b: Int) -> Bool { (0..<4).reduce(0) { $0 + abs(Int(pixels[a + $1]) - Int(pixels[b + $1])) } > 48 }
+        var reach = 0 // from the middle, in half pixels
+        for y in 0..<height {
+            let first = y * row, last = first + (width - 1) * 4
+            for x in 0..<width where abs(2 * x + 1 - width) + 1 > reach {
+                if differs(first + x * 4, first) && differs(first + x * 4, last) { reach = abs(2 * x + 1 - width) + 1 }
+            }
+        }
+        return reach
+    }
+
+    // Premultiplied BGRA rows as a square RGBA PNG: the middle, as tall as the picture, or wider where the art is (a
+    // wordmark stays whole); the rows above and below are then the picture's first and last ones again.
     private static func square(_ pixels: [UInt8], row: Int, width: Int, height: Int) -> Data? {
-        let side = min(width, height), left = (width - side) / 2, top = (height - side) / 2
+        let art = artWidth(pixels, row: row, width: width, height: height)
+        let side = min(width, max(height, art + art / 10)), left = (width - side) / 2, top = (height - side) / 2
         var raw = [UInt8]()
         raw.reserveCapacity((side * 4 + 1) * side)
         for y in top..<top + side {
             raw.append(0) // the row's filter: none
             for x in left..<left + side {
-                let p = y * row + x * 4
+                let p = min(height - 1, max(0, y)) * row + x * 4
                 let a = Int(pixels[p + 3])
                 for c in [2, 1, 0] { raw.append(a == 0 ? 0 : UInt8(min(255, Int(pixels[p + c]) * 255 / a))) }
                 raw.append(pixels[p + 3])

@@ -1528,7 +1528,8 @@ func pngPixel(_ png: Data, _ x: Int, _ y: Int) -> (width: Int, height: Int, rgba
 }
 
 test("B777: a tvOS IPA in My IPAs has its asset catalog's app icon") {
-    let green: (Int, Int) -> [UInt8] = { x, _ in x < 8 || x >= 32 ? [255, 0, 0, 255] : [0, 200, 40, 255] } // BGRA
+    let green: (Int, Int) -> [UInt8] = { x, y in (16..<24).contains(x) && (8..<16).contains(y) ? [255, 0, 0, 255] : [0, 200, 40, 255] } // BGRA
+    let wordmark: (Int, Int) -> [UInt8] = { x, y in (4..<36).contains(x) && (8..<16).contains(y) ? [255, 0, 0, 255] : [0, 200, 40, 255] }
     let half: (Int, Int) -> [UInt8] = { _, _ in [0, 0, 100, 128] } // premultiplied half-clear red
     let red: (Int, Int) -> [UInt8] = { _, _ in [0, 0, 255, 255] }
     let app = "Payload/TV.app/"
@@ -1553,7 +1554,12 @@ test("B777: a tvOS IPA in My IPAs has its asset catalog's app icon") {
     check(!icon.isEmpty, "a tvOS app has an icon")
     let middle = pngPixel(icon, 12, 12), left = pngPixel(icon, 0, 0)
     check(middle?.width == 24 && middle?.height == 24, "square from the middle: \(middle?.width ?? 0)x\(middle?.height ?? 0)")
-    check(middle?.rgba == [40, 200, 0, 255] && left?.rgba == [40, 200, 0, 255], "the flattened app icon, sides cut: \(middle?.rgba ?? []) \(left?.rgba ?? [])")
+    check(middle?.rgba == [0, 0, 255, 255] && left?.rgba == [40, 200, 0, 255], "the flattened app icon, sides cut: \(middle?.rgba ?? []) \(left?.rgba ?? [])")
+    let w = try lib.add(ipa("tvwide777.ipa", tvCatalog([("App Icon", "ZZZZFlattenedImage-1.0.0", 40, 24, wordmark)])), name: "Wide.ipa", move: false)
+    let wide = try lib.details(w).icon ?? Data()
+    let end = pngPixel(wide, 2, 17), above = pngPixel(wide, 2, 0)
+    check(end?.width == 35 && end?.rgba == [0, 0, 255, 255] && above?.rgba == [40, 200, 0, 255],
+          "a wide mark stays whole, filled above and below: \(end?.width ?? 0) \(end?.rgba ?? []) \(above?.rgba ?? [])")
     let b = try lib.add(ipa("tvhalf777.ipa", tvCatalog([("App Icon", "ZZZZFlattenedImage-1.0.0", 8, 8, half)])), name: "Half.ipa", move: false)
     let clear = pngPixel(try lib.details(b).icon ?? Data(), 1, 1)
     check(clear?.rgba == [199, 0, 0, 128], "straight alpha in the PNG: \(clear?.rgba ?? [])")
