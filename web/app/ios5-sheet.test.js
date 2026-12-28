@@ -1,18 +1,19 @@
-// F539: iOS 5 shares through the action sheet (ios5-sheet.css), not iOS 6's icon grid.
+// F539, B767b: iOS 5 shares through iOS 6's icon grid (the share page), with ios5-sheet.css's action sheet colours.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("./ios5-sheet.css", import.meta.url), "utf8");
 const era = readFileSync(new URL("./era-css.js", import.meta.url), "utf8");
+const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-test("iOS 5 asks for the action share layout", () => {
-  assert.match(css, /html\[data-style="ios5"\] \{ --share-layout: action; \}/);
+test("iOS 5 keeps the share grid: no action share layout, no icons hidden in action sheets", () => {
+  assert.doesNotMatch(rules, /--share-layout/);
+  assert.doesNotMatch(rules, /has-icon/);
 });
 
-test("the light sheet runs #878a92 to #60656f and the items show labels only", () => {
-  assert.match(css, /\.action-sheet \{ background: linear-gradient\(#878a92, #60656f\)/);
-  assert.match(css, /\.action-icon \{ display: none; \}/);
+test("the light action sheet runs #878a92 to #60656f", () => {
+  assert.match(rules, /\.action-sheet \{ background: linear-gradient\(#878a92, #60656f\)/);
 });
 
 test("the apps load ios5-sheet.css", () => {
