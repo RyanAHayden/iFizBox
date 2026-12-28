@@ -49,6 +49,7 @@ import { markiFizBoxInstalled, browsingLocked, askToBrowse } from "../websign-ga
 import { guideRows, JAILBREAK_INFO_URL, isLite } from "./guide-index.js";
 const guides = lazyNs("guides");
 const donate = lazyNs("donate"); // F464: the Donate page (#/home/donate), loaded when its route opens
+const appletv = lazyNs("appletv"); // F612c: the Apple TV pages (#/home/appletv), sideload build
 // F464: Home's and Credits' row to it.
 export const DONATE_ROW = { label: "Donate", href: "#/home/donate" };
 import * as why from "./why.js"; // F303: Why <NAME> (#/home/why)
@@ -278,6 +279,7 @@ export function browsePage(path) {
 const ROUTES = [
   { match: "credits", nav: () => ({ title: "Credits" }), render: (body) => renderCredits(body) },
   { match: "donate", nav: () => ({ title: "Donate" }), render: (body) => { body.append(wrap(grouped(donate.donateSections()))); } }, // F464
+  { match: "appletv", nav: (route) => appletv.nav(route), render: (body, route) => { appletv.render(body, route); } }, // F612c
   { match: "guides", nav: (route) => guides.nav(route, guidesLite()), render: (body, route) => { guides.render(body, route, { lite: guidesLite() }); } }, // F157
   { match: "help", nav: () => ({ title: "Help" }), render: (body) => renderHelp(body) },
   { match: "why", nav: () => why.nav(), render: (body) => { why.render(body, { mode: settings.mode, install: () => installiFizBox() }); } }, // F303
@@ -512,6 +514,24 @@ function tile({ label, href, glyph, external = false, subtitle = null, lead = nu
   } else a.append(el("span", "cell-label", label));
   li.append(a);
   return li;
+}
+
+// F612c: the Apple TV tile, the sideload build only (the other builds refuse the appletv.* calls). Its line under the
+// name (the paired TVs and their updates) is screens/appletv.js's, filled in once that is loaded, and again on each
+// return to Home.
+export function appleTvRow(mode, subtitle = () => load("appletv").then((m) => m.homeSubtitle())) {
+  if (mode !== "sideload") return null;
+  const row = tileRow("stack appletv", tile({ label: "Apple TV", subtitle: "Install apps on your Apple TV",
+    href: format({ tab: "home", path: ["appletv"] }), glyph: "appletv" }));
+  const line = () => row.querySelector(".cell-subtitle");
+  const fill = () => subtitle().then((t) => { line().textContent = t; }).catch(() => {}); // no bridge: the plain line
+  const onHash = () => {
+    if (!row.isConnected) return removeEventListener("hashchange", onHash);
+    if (/^#\/home\/?$/.test(location.hash)) fill();
+  };
+  globalThis.addEventListener?.("hashchange", onHash);
+  fill();
+  return row;
 }
 
 function tileRow(cls, ...tiles) {
@@ -802,6 +822,8 @@ function renderRoot(body) {
     href: format({ tab: "home", path: ["browse"] }), glyph: "browse" }));
   const ipasRow = ipas ? tileRow("halves", tile({ label: ipas.label, href: ipas.href, glyph: "install" })) : null;
 
+  const tvRow = appleTvRow(settings.mode);
+
   const stateRow = tileRow("green", tile(MORE_SOURCES_TILE));
   // Locked Home (the website before iFizBox is installed): Signing full width at the top, Browse down among the
   // locked rows (user 2026-11-18); unlocked, Browse is the first row under GitHub | Discord.
@@ -820,6 +842,7 @@ function renderRoot(body) {
     ...(debRow ? [debRow] : []),
     ...(lockedNow ? [browseRow] : []),
     ...(ipasRow ? [ipasRow] : []),
+    ...(tvRow ? [tvRow] : []),
     stateRow,
   );
   body.append(home);

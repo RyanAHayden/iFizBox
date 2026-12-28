@@ -38,6 +38,7 @@ export const KEYS = Object.freeze({
 
   // Everything else
   account: "ifizbox.account",
+  appleTv: "ifizbox.appletv", // F612c: the paired TVs as last seen, and what was installed on them
   asc: "ifizbox.asc",
   ascProfiles: "ifizbox.asc.profiles",
   bringCertificate: "ifizbox.bringCertificate",
