@@ -1154,6 +1154,7 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     list?.setItems([]);
     none.textContent = e.message;
     none.hidden = false;
+    clear.hidden = true;
   };
   const draw = (top = false) => {
     const q = bar.input.value;
@@ -1222,7 +1223,7 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     if (!["worksOnMyPhone", "iosVersion", "arch", "device", "listFilters"].includes(key)) return;
     if (!body.isConnected) { off(); return; }
     if (key === "listFilters") { if (scope.sync() && refined) refine(true); return; } // F617
-    if (key === "device") scope.draw();
+    if (key === "device") { scope.forget(); scope.draw(); }
     load();
   });
   await load();
@@ -2900,6 +2901,7 @@ export function renderBrowseHome(body, route, opts = {}) {
     if (!body.isConnected || body._browsePage !== page) { off(); return; }
     if (page.filter === "featured") return;
     if (key === "listFilters") { if (page.scope?.sync()) drawFilterList(page, ++page.turn, true, true); return; } // F617
+    if (key === "device") for (const s of Object.values(page.scopes)) s.forget(); // F617
     page.view = viewOf(page);
     drawFilterList(page, ++page.turn, true);
   });

@@ -13,7 +13,7 @@
 // Search or when a result is opened; core/settings.js recentSearches) with Clear in its header; a tap runs one again.
 import * as browse from "./browse.js";
 import { appIndex } from "./appindex-feed.js";
-import { catalog } from "../catalog.js";
+import { catalog, ALL } from "../catalog.js";
 import { compatFilterOn } from "../device.js";
 import { settings } from "../settings-store.js";
 import { searchable } from "../core/catalog.js";
@@ -39,12 +39,15 @@ export { SCOPES, scopesFor, scopeIndex, sheetActive };
 // ones every list shares (F617).
 const state = { query: "", seq: 0, filters: emptyFilters() };
 const shared = sharedFilters(state.filters, settings.listFilters);
-// Whether Search can have a saved Source or Section: not a source that is gone or that this device type hides, nor a
-// kind whose segment it hides.
+// Whether Search can have a Source or Section: not a source that is gone or that this device type hides, a kind whose
+// segment it hides, nor a section no package is in.
 async function canHave(key, value) {
   const type = settings.deviceType();
-  if (key === "section") return !(scopeIndex(value) > 0 && !scopesFor(type).includes(SCOPES[scopeIndex(value)]));
-  return sourceChoices(await getBackend().sources(), type).some((s) => s.value === value);
+  if (key === "source") return sourceChoices(await getBackend().sources(), type).some((s) => s.value === value);
+  const at = scopeIndex(value);
+  if (at > 0) return scopesFor(type).includes(SCOPES[at]);
+  if (value.startsWith("group:")) return true;
+  return (await catalog.partial.sections(ALL)).sections.some((s) => s.name === value);
 }
 let drop = null; // Search's open Filter panel (filterpanel.js): { close() }
 let rootInput = null; // the root page's field, for reselect()
@@ -176,7 +179,7 @@ export function render(body, route, ctx) {
     if (key === "recentSearches") { if (body.isConnected) drawRecent(); else off(); return; }
     if (key === "listFilters") { // F617: changed on another list, or by Clear Filters
       if (!body.isConnected) off();
-      else { shared.sync(); if (copies.get(body)?.asked !== askedKey()) { drawScope(); run(); } }
+      else if (!shared.saving) { shared.sync(); if (copies.get(body)?.asked !== askedKey()) { drawScope(); run(); } }
       return;
     }
     if (!["worksOnMyPhone", "iosVersion", "arch", "device"].includes(key)) return;
@@ -235,7 +238,7 @@ export function render(body, route, ctx) {
     if (!again) { note.textContent = ""; clear.hidden = true; }
     let rows, filtered = false; // filtered: nothing found only because of the filters
     try {
-      const filters = searchFilters(await shared.applied(canHave));
+      const filters = searchFilters(await shared.applied(canHave, { always: true }));
       drawScope();
       rows = await catalog.partial.search(q, filters); // B568: never waits for a slow source
       if (!rows.length && filters) filtered = (await catalog.partial.search(q)).length > 0;

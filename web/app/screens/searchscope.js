@@ -34,6 +34,9 @@ export function sharedFilters(filters, store) {
   const picked = {};
   const shared = {
     used: null,
+    saving: false, // while save() tells the store, so this list's own listener can stand aside
+    // The device type changed: what was picked here may not be had any more.
+    forget() { for (const k of Object.keys(picked)) delete picked[k]; },
     // Takes the stored choices -> true when they differed from this list's.
     sync() {
       const saved = store.get();
@@ -52,13 +55,15 @@ export function sharedFilters(filters, store) {
       const saved = store.get();
       for (const k of ["source", "section"]) if (filters[k] !== saved[k]) picked[k] = filters[k];
       shared.used = { ...filters };
-      store.set(filters);
+      shared.saving = true;
+      try { store.set(filters); } finally { shared.saving = false; }
     },
-    // What this list goes by; `has(key, value)` -> whether it has any package of that Source or Section.
-    async applied(has) {
+    // What this list goes by; `has(key, value)` -> whether it has any package of that Source or Section. `always`
+    // (Search): a value picked here is checked too.
+    async applied(has, { always = false } = {}) {
       const out = { ...filters };
       for (const k of ["source", "section"]) {
-        if (out[k] != null && picked[k] !== out[k] && !(await has(k, out[k]))) out[k] = null;
+        if (out[k] != null && (always || picked[k] !== out[k]) && !(await has(k, out[k]))) out[k] = null;
       }
       // a newer choice made meanwhile keeps its own
       if (Object.keys(emptyFilters()).every((k) => filters[k] === out[k] || out[k] == null)) shared.used = out;

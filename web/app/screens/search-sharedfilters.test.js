@@ -112,6 +112,41 @@ test("a Source or Section the list can't have is ignored there, and stays saved"
   assert.deepEqual(settings.listFilters.get(), { section: "Fonts", source: "gone", installed: null, price: null });
 });
 
+test("Search ignores a section no package is in and a source that is gone; Clear Filters when emptied", async () => {
+  catalog.partial.sections = async () => real.sections("*");
+  globalThis.location.hash = "#/search";
+  const body = mount();
+  search.render(body, { tab: "search", path: [] }, {});
+  const h = () => Number.parseInt(body.querySelector(".pkg-vlist").style.height, 10);
+  body.querySelector("input").value = "pkg";
+  settings.listFilters.set({ section: "Fonts", source: "gone" });
+  await settle();
+  assert.equal(h(), 3 * ROW);
+  assert.equal(body.querySelector(".filters-clear").hidden, true);
+  settings.listFilters.set({ installed: "installed" });
+  await settle();
+  assert.equal(body.querySelector(".search-note").textContent, "No packages match your filters.");
+  body.querySelector(".filters-clear").click();
+  await settle();
+  assert.equal(h(), 3 * ROW);
+  assert.equal(body.querySelector(".filters-clear").hidden, true);
+  globalThis.location.hash = "#/home/browse/new";
+});
+
+test("Search checks a value picked there again (the device type changed, the source went); a list keeps it", async () => {
+  let saved = emptyFilters();
+  const page = emptyFilters();
+  const shared = sharedFilters(page, { get: () => saved, set: (f) => { saved = { ...f }; } });
+  page.source = "A";
+  shared.save();
+  const gone = async () => false;
+  assert.equal((await shared.applied(gone)).source, "A", "asked for on this list");
+  assert.equal((await shared.applied(gone, { always: true })).source, null);
+  shared.forget();
+  assert.equal((await shared.applied(gone)).source, null);
+  assert.equal(saved.source, "A", "stays saved");
+});
+
 test("a list the filters empty has Clear Filters under its note", async () => {
   settings.listFilters.set({ price: "paid" });
   const p = await list(listed("x.zed", "x.net"));

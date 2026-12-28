@@ -116,7 +116,7 @@ export function listScope({ order, withSegments = true, rows, changed }) {
     button.classList.toggle("selected", !drop && filterOn(used, withSegments));
   }
   draw();
-  return { el: scope, filters, get used() { return shared.used; }, close: () => drop?.close(), draw,
+  return { el: scope, filters, get used() { return shared.used; }, close: () => drop?.close(), draw, forget: shared.forget,
     sync: () => { const differed = shared.sync(); if (differed) draw(); return differed; },
     applied: async (has) => { const out = await shared.applied(has); draw(); return { ...out, sort: filters.sort }; } };
 }
