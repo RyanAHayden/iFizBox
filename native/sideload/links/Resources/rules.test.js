@@ -24,15 +24,33 @@ test("YouTube: videos by ID, from every host", () => {
   assert.equal(to("https://www.youtube.com/@channel", map), "youtube://www.youtube.com/@channel");
 });
 
-test("Facebook: any page opens in the app through facewebmodal", () => {
-  const fb = { apps: { "com.facebook.Facebook": { domains: ["*.facebook.com", "fb.com", "*.fb.com"], schemes: ["fbapi", "fb", "facebook"] } } };
-  const enc = encodeURIComponent;
-  for (const u of ["https://www.facebook.com/marketplace/item/1234567890/", "https://m.facebook.com/story.php?story_fbid=1&id=2",
-    "https://facebook.com/groups/abc/posts/99"]) {
-    assert.equal(to(u, fb), `fb://facewebmodal/f?href=${enc(u)}`, u);
-  }
-  assert.equal(to("https://fb.com/zuck", fb), `fb://facewebmodal/f?href=${enc("https://fb.com/zuck")}`);
+// B717: tried on the 15 Pro (Facebook 591): only marketplace_product_details and profile/<id> open the page;
+// facewebmodal, marketplace/item and every post form leave the app on a feed or where it was.
+const fb = { apps: { "com.facebook.Facebook": { domains: ["*.facebook.com", "fb.com", "*.fb.com"], schemes: ["fbapi", "fb", "facebook"] } } };
+const item = "fb://marketplace_product_details?id=1045570328187730";
+
+test("Facebook: a Marketplace item and a profile.php page open by their ID", () => {
+  assert.equal(to("https://www.facebook.com/marketplace/item/1045570328187730/", fb), item);
+  assert.equal(to("https://m.facebook.com/marketplace/item/1045570328187730?ref=share", fb), item);
+  assert.equal(to("https://www.facebook.com/profile.php?id=100044561550831", fb), "fb://profile/100044561550831");
   assert.equal(to("https://www.facebook.com/", fb), "fb://");
+});
+
+test("Facebook: a share or name link opens what the page's own app link names", () => {
+  const via = (u, appLink) => globalThis.ifizboxLinkMatch(u, fb, appLink)?.target ?? null;
+  assert.equal(via("https://m.facebook.com/share/1Jo2pBzFVg/", "fb://marketplace_product_details/?id=1045570328187730"), item);
+  assert.equal(via("https://m.facebook.com/NASA/", "fb://profile/100044561550831"), "fb://profile/100044561550831");
+  assert.equal(via("https://m.facebook.com/x/", "fb://somethingelse/1"), null);
+  // the page's own meta, when content.js runs
+  globalThis.document = { querySelector: () => ({ content: "fb://profile/4" }) };
+  try { assert.equal(to("https://www.facebook.com/zuck", fb), "fb://profile/4"); } finally { delete globalThis.document; }
+});
+
+test("Facebook: a page no link form opens (a post, a group) is left in Safari", () => {
+  for (const u of ["https://m.facebook.com/story.php?story_fbid=1&id=2", "https://www.facebook.com/NASA/posts/1711555837006452/",
+    "https://facebook.com/groups/abc/posts/99", "https://fb.com/zuck"]) {
+    assert.equal(to(u, fb), null, u);
+  }
 });
 
 // B714: on the 15 Pro, instagram://media?id= opens the post, but instagram://www.instagram.com/share/<token> opens

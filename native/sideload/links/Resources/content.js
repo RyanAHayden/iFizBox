@@ -17,11 +17,13 @@
   try { if (sessionStorage.getItem(tried) === here) skipped = true; } catch { return; }
   try { if (document.referrer && new URL(document.referrer).hostname === location.hostname) skipped = true; } catch {}
   browser.runtime.sendMessage({ type: "map" }).then((map) => {
-    if (map?.banner !== false) globalThis.ifizboxBanner.run(map, true); // F604: the app's switch turns the banner off
-    const m = globalThis.ifizboxLinkMatch(here, map);
+    // B717: a link may come from the page's own meta tag (rules.js), so match only once the page is parsed.
+    const find = () => globalThis.ifizboxLinkMatch(here, map);
+    const banner = () => { if (map?.banner !== false) globalThis.ifizboxBanner.run(map, true); }; // F604: the app's switch turns the banner off
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", banner, { once: true }); else banner();
     // B722: the page's own "Open <app>" button, top "Open" banner and App Store links lead to the App Store when the app
     // is re-signed (no universal-link claim): a tap on one opens the app's link instead.
-    if (m) document.addEventListener("click", (ev) => {
+    document.addEventListener("click", (ev) => {
       const el = ev.target?.closest?.("a,button,[role=button]");
       if (!el) return;
       const text = String(el.textContent ?? "").trim();
@@ -29,11 +31,15 @@
       // B723: Instagram's real "Open app" link goes to applink.instagram.com (a universal link, which a re-signed app doesn't claim)
       const store = /^https?:\/\/((apps|itunes)\.apple\.com|applink\.instagram\.com)\//i.test(href) || /^itms-apps?:/i.test(href);
       if (!store && !/^open(\s+(in\s+)?(the\s+)?[^\s]+(\s+app)?)?$/i.test(text)) return;
+      const m = find();
+      if (!m) return;
       ev.preventDefault(); ev.stopImmediatePropagation();
       location.assign(m.target);
     }, true);
-    if (skipped || !m) return;
+    if (skipped) return;
     const open = () => {
+      const m = find();
+      if (!m) return;
       try { sessionStorage.setItem(tried, here); } catch { return; }
       location.assign(m.target);
     };
