@@ -40,7 +40,10 @@ enum GroupFix {
     static func plan(original: [String: Any]?, profile: [String: Any], previous: Data? = nil, keychainGroups: [String] = []) -> Plan? {
         let prev = previous.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] } ?? [:]
         let o = original ?? [:]
-        let have = strings(profile["com.apple.security.application-groups"])
+        // B778: the team's store group (core/appgroup.js) is one the app finds by its own name; no older sign mapped to it
+        let have = strings(profile["com.apple.security.application-groups"]).filter {
+            $0.range(of: #"^group\.com\.(SideStore\.SideStore|rileytestut\.AltStore)\.[A-Z0-9]{10}$"#, options: .regularExpression) == nil
+        }
         var groups = [String]()
         for g in strings(o["com.apple.security.application-groups"]) + strings(prev["groups"]) where !have.contains(g) && !groups.contains(g) {
             groups.append(g)

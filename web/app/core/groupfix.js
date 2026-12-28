@@ -32,6 +32,7 @@ export const GROUPFIX = Object.freeze({
 
 const APP_GROUPS = "com.apple.security.application-groups";
 const KEYCHAIN = "keychain-access-groups";
+const STORE_GROUP = /^group\.com\.(SideStore\.SideStore|rileytestut\.AltStore)\.[A-Z0-9]{10}$/;
 const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === "string" && s) : []);
 
 export function machoEntitlements(bin) {
@@ -93,7 +94,8 @@ export function entitlementsRead(read) {
 // every app under that App ID shares): the dylib keeps the app's passwords there, so another app clearing its
 // keychain can't sign it out. Every app gets the fix then, even one whose original names no groups.
 export function groupFixPlan(original, profileEnts = {}, previous = null, keychainGroups = []) {
-  const have = strings(profileEnts?.[APP_GROUPS]);
+  // B778: the team's store group (core/appgroup.js) is one the app finds by its own name; no older sign mapped to it
+  const have = strings(profileEnts?.[APP_GROUPS]).filter((g) => !STORE_GROUP.test(g));
   const groups = [...new Set([...strings(original?.[APP_GROUPS]), ...strings(previous?.groups)])].filter((g) => !have.includes(g));
   const keychain = strings(original?.[KEYCHAIN]).length > 0 || previous?.keychain === true;
   const kc = strings(keychainGroups);
