@@ -39,6 +39,35 @@ enum SealPath {
         path.unicodeScalars.starts(with: dir.unicodeScalars)
             ? String(path.unicodeScalars.dropFirst(dir.unicodeScalars.count)) : String(path.dropFirst(dir.count))
     }
+
+    // B769: does the symlink at `path`, in the app folder `app` ("…/"), lead out of it: an absolute target, or ".."s
+    // that climb above it, the other links on the way followed (`links`: path -> target)? One whose target is missing,
+    // or that goes round in circles, stays inside.
+    static func leaves(_ path: String, _ app: String, _ links: [String: String]) -> Bool {
+        func parts(_ s: String) -> [String] { s.unicodeScalars.split(separator: "/").map { String($0) } }
+        var at = Array(parts(relative(path, to: app)).dropLast()) // the folder the target starts from
+        var target = links[path] ?? ""
+        var rest = [String]()
+        for _ in 0..<32 {
+            if target.unicodeScalars.first == "/" { return true }
+            rest = parts(target) + rest
+            var next: String?
+            while next == nil, !rest.isEmpty {
+                let p = rest.removeFirst()
+                if p == ".." {
+                    if at.isEmpty { return true }
+                    at.removeLast()
+                } else if p != "." {
+                    at.append(p)
+                    next = links[app + at.joined(separator: "/")]
+                }
+            }
+            guard let t = next else { return false }
+            at.removeLast()
+            target = t
+        }
+        return false
+    }
 }
 
 // APFS takes the composed and decomposed spellings of a name (é) as one, and keeps the first it was given; the

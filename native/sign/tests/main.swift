@@ -618,7 +618,7 @@ test("B162: a loose 32-bit-only Mach-O is sealed as a resource, not an error") {
     let out = work.appendingPathComponent("thin32-signed.ipa")
     let app = try signer.sign(input, to: out)
     check(app.skipped == ["modules/fat32_libretro_ios.dylib", "modules/old_libretro_ios.dylib"], "skipped \(app.skipped)")
-    check(logged.contains("Skipped modules/old_libretro_ios.dylib: 32-bit only"), "log \(logged)")
+    check(logged.contains("Kept 2 32-bit files as they are") && !logged.contains { $0.contains("32-bit only") }, "log \(logged)")
     let f = try entries(out), orig = try entries(input)
     let a = "Payload/Fixture.app/"
     for rel in ["modules/old_libretro_ios.dylib", "modules/fat32_libretro_ios.dylib"] {
@@ -664,6 +664,31 @@ test("B585: a nested bundle's 32-bit-only executable is sealed as a resource; th
         _ = try signer.sign(fixtures.appendingPathComponent("main32.ipa"), to: work.appendingPathComponent("main32-signed.ipa"))
         check(false, "a 32-bit-only main executable must fail")
     } catch let e as SignError { check(e.code == "bad_macho", "a 32-bit-only main executable still fails: \(e)") }
+}
+
+test("B769: a symlink that leaves the app is left out; the ones inside it stay") {
+    let profile = try Profile(try fixture("profile.mobileprovision"))
+    let signer = IPASigner(profile: profile, identity: identity)
+    var logged = [String]()
+    signer.log = { logged.append($0) }
+    let input = fixtures.appendingPathComponent("links.ipa")
+    let out = work.appendingPathComponent("links-signed.ipa")
+    let app = try signer.sign(input, to: out)
+    let f = try entries(out), orig = try entries(input)
+    let a = "Payload/Fixture.app/"
+    let files2 = try PropertyListSerialization.propertyList(from: f[a + "_CodeSignature/CodeResources"]!, format: nil) as! [String: Any]
+    let sealed = files2["files2"] as! [String: Any]
+    for rel in ["RootFS/private/var/db/timezone/localtime", "RootFS/private/var/escape", "hop"] {
+        check(f[a + rel] == nil, "\(rel) left out of the IPA")
+        check(sealed[rel] == nil, "\(rel) left out of the seal")
+        check(logged.filter { $0.contains(rel) }.count == 1, "\(rel) named in the log once: \(logged)")
+    }
+    for rel in ["link.txt", "RootFS/up", "RootFS/tmp", "RootFS/private/var/logs/ramrod", "PlugIns/Share.appex/hello"] {
+        check(f[a + rel] != nil && f[a + rel] == orig[a + rel], "\(rel) kept")
+        check((sealed[rel] as? [String: Any])?["symlink"] != nil, "\(rel) sealed as a link")
+    }
+    check(app.skipped == ["RootFS/usr/lib/fat32.dylib", "RootFS/usr/lib/old.dylib"], "skipped \(app.skipped)")
+    for rel in app.skipped { check(f[a + rel] != nil && f[a + rel] == orig[a + rel], "\(rel) byte-identical") }
 }
 
 test("HTTP requests and ranges") {

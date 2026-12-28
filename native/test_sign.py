@@ -117,9 +117,10 @@ def fat32():
     return bytes(body)
 
 
-def rich_ipa(main_binary=None, kit=None, loose=None, extra=None, share=None, share_point=None):
+def rich_ipa(main_binary=None, kit=None, loose=None, extra=None, share=None, share_point=None, links=None):
     """An app with a framework, a loose dylib, a share extension, localisations, a symlink and leftovers of an old
-    signature. `extra`: more files under the app, {relative path: data}, put executable."""
+    signature. `extra`: more files under the app, {relative path: data}, put executable. `links`: more symlinks,
+    {relative path: target}."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         def put(name, data, mode=0o100644):
@@ -150,6 +151,8 @@ def rich_ipa(main_binary=None, kit=None, loose=None, extra=None, share=None, sha
         put(A + "PlugIns/Share.appex/Share", share or macho(), 0o100755)
         for rel, data in (extra or {}).items():
             put(A + rel, data, 0o100755)
+        for rel, target in (links or {}).items():
+            put(A + rel, target.encode(), 0o120777)
         put("iTunesMetadata.plist", plistlib.dumps({"itemName": "Fixture"}))
     return buf.getvalue()
 
@@ -340,6 +343,15 @@ class OnDeviceSigner(unittest.TestCase):
         w("kit32.ipa", rich_ipa(kit=armv7(6)))
         w("kitfat32.ipa", rich_ipa(kit=fat32()))
         w("main32.ipa", rich_ipa(main_binary=armv7(2)))
+        # B769: LiveExec32's RootFS has symlinks; installd refuses one that leaves the app (InvalidSymlink)
+        w("links.ipa", rich_ipa(extra={"RootFS/usr/lib/old.dylib": armv7(), "RootFS/usr/lib/fat32.dylib": fat32()}, links={
+            "RootFS/private/var/db/timezone/localtime": "/var/db/timezone/zoneinfo/US/Pacific",  # absolute
+            "RootFS/private/var/escape": "../../../../x",                                       # above the .app
+            "RootFS/up": "..",                                                                  # the .app itself
+            "hop": "RootFS/up/..",                                         # above the .app, through another link
+            "RootFS/tmp": "private/var/tmp",                                                    # inside, dangling
+            "RootFS/private/var/logs/ramrod": "../../../mnt5",                                  # inside, dangling
+            "PlugIns/Share.appex/hello": "../../hello.txt"}))            # out of the extension, inside the app
         w("odd-names.ipa", odd_names_ipa())
         w("unsigned.macho", macho())
         w("fat.macho", fat())
