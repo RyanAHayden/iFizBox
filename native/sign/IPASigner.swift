@@ -372,7 +372,9 @@ final class IPASigner {
         let keptOwn = profile.entitlements(for: entID, keptID: keep ? newID : nil, ownGroups: ownKeychain)["keychain-access-groups"] as? [String] ?? []
         let ownKept = keptOwn.filter { !(appEnts["keychain-access-groups"] as? [String] ?? []).contains($0) }
         if !ownKept.isEmpty { log("Keychain groups kept: \(ownKept.joined(separator: ", "))") }
-        if oldID == SignOptions.selfBundleID {
+        if otherDevice { // F612a: the group fix and the tweak check below are iOS dylibs, which tvOS doesn't load
+            log(GroupFix.logLine(nil, none: "signed for another device"))
+        } else if oldID == SignOptions.selfBundleID {
             log(GroupFix.logLine(nil, none: "\(Brand.name)'s own IPA"))
         } else if let exe = main.plist["CFBundleExecutable"] as? String, files[appDir + exe] != nil {
             let plan = GroupFix.plan(original: Inspect.entitlements(try contents(appDir + exe, files, zip)), profile: appEnts,
@@ -391,7 +393,7 @@ final class IPASigner {
             log(GroupFix.logLine(nil, none: "the app's executable is missing"))
         }
         // F620: the user's own tweaks get the check that says, in the app, which of them loaded
-        if oldID != SignOptions.selfBundleID, let dylib = TweakCheck.dylib() {
+        if !otherDevice, oldID != SignOptions.selfBundleID, let dylib = TweakCheck.dylib() {
             tweaks = try TweakCheck.adding(to: tweaks, user: options.tweaks, dylib: dylib)
         }
         // F288: the tweaks' files go in (over any the app has at those paths); their frameworks are bundles to sign

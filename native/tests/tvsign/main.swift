@@ -76,6 +76,12 @@ check(TVSign.pick([wild, tv], udid: udid, certificate: cert, bundleID: "com.me.f
 check(TVSign.pick([try profile("tv-long"), tv], udid: udid, certificate: cert, bundleID: "com.me.fixture")?.data == (try fixture("tv-long.mobileprovision")), "the one good longest")
 check(TVSign.pick([try profile("phone"), try profile("tv-expired")], udid: udid, certificate: cert, bundleID: "com.me.fixture") == nil, "none usable")
 
+let other = try profile("tv-other")
+check(TVSign.held(kept: [other], imported: nil, udid: udid, certificate: cert, bundleID: "com.me.fixture") == nil, "another app's kept profile isn't taken")
+check(TVSign.held(kept: [], imported: other, udid: udid, certificate: cert, bundleID: "com.me.fixture")?.data == other.data, "the imported one is, as on the iPhone")
+check(TVSign.held(kept: [tv], imported: other, udid: udid, certificate: cert, bundleID: "com.me.fixture")?.data == tv.data, "the app's own before it")
+check(TVSign.held(kept: [], imported: phone, udid: udid, certificate: cert, bundleID: "com.me.fixture") == nil, "the iPhone's profile isn't")
+
 let dir = work.appendingPathComponent("kept")
 check(TVSign.kept(in: dir).isEmpty, "none kept")
 try TVSign.keep(tv, in: dir)
@@ -96,11 +102,15 @@ IPASigner.appProfile = { _, _, p, _ in check(false, "a free Apple ID's iPhone pr
 IPASigner.idHolder = { _, _ in "Another App" }
 IPASigner.signedLinks = { _, _ in check(false, "the TV app's links were kept on the iPhone") }
 
+GroupFix.dylib = { check(false, "the iOS group fix was put in a TV app"); return nil }
+TweakCheck.dylib = { check(false, "the iOS tweak check was put in a TV app"); return nil }
+
 func entry(_ ipa: URL, _ name: String) throws -> Data? {
     let zip = try ZipReader(url: ipa)
     return try zip.entries.first { $0.name == name }.map { try zip.data($0, limit: 16 << 20) }
 }
-for (name, p, expected) in [("tv", tv, "com.me.fixture"), ("free", free, "com.me.fixture.\(free.team)")] {
+// ("other": another App ID over a kept bundle ID, two keychain groups, which on the iPhone brings the group fix)
+for (name, p, expected) in [("tv", tv, "com.me.fixture"), ("other", other, "com.me.fixture"),("free", free, "com.me.fixture.\(free.team)")] {
     let out = work.appendingPathComponent("\(name).ipa")
     do {
         let app = try TVSign.sign(fixtures.appendingPathComponent("tvos.ipa"), to: out, profile: p, identity: identity, options: SignOptions())

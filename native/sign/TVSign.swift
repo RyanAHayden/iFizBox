@@ -101,6 +101,13 @@ enum TVSign {
             }
     }
 
+    /// Without a key: a kept profile for this app, else the imported one, whatever its App ID, as the iPhone's signing
+    /// takes it (the app's bundle ID stays under Keep Bundle IDs).
+    static func held(kept: [Profile], imported: Profile?, udid: String, certificate: Data, bundleID: String) -> Profile? {
+        pick(kept + (imported.map { [$0] } ?? []), udid: udid, certificate: certificate, bundleID: bundleID)
+            ?? imported.flatMap { problem($0, udid: udid, certificate: certificate) == nil ? $0 : nil }
+    }
+
     // ---- the profiles kept for re-signing (the free Apple ID's last a week; no sign-in is needed to use one again)
 
     static func keep(_ p: Profile, in dir: URL) throws {

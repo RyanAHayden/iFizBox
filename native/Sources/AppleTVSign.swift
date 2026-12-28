@@ -80,8 +80,8 @@ enum AppleTVSign {
                 }
             } catch let f as ASC.Failure { throw SignError("asc", f.message) }
         }
-        let held = TVSign.kept(in: profilesDir) + (base.map { [$0] } ?? [])
-        if let p = TVSign.pick(held, udid: tv.udid, certificate: certificate, bundleID: bundleID) { return p }
+        if let p = TVSign.held(kept: TVSign.kept(in: profilesDir), imported: base, udid: tv.udid, certificate: certificate,
+                               bundleID: bundleID) { return p }
         throw SignError("no_tv_profile", "No tvOS profile for \(tv.name): sign in with a free Apple ID, or add an App Store Connect API key.")
     }
 }
