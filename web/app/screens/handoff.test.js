@@ -10,14 +10,26 @@ const APT = { key: "deb:https://repo.example/:./", uri: "https://repo.example/",
 const ALT = { key: "alt:https://alt.example/apps.json", kind: "altstore", uri: "https://alt.example/apps.json" };
 const kinds = (items) => items.filter((i) => i.kind !== "link").map((i) => (i.kind === "open" ? i.label : i.kind));
 
-test("an AltStore source: the own link, Copy Source Link, Add on Another Device, then every AltStore-format sideloader", () => {
-  const items = shareItems(ALT, { origin: ORIGIN, jailbroken: false });
-  assert.deepEqual(kinds(items), ["copy", "qr", "AltStore Classic", "AltStore", "SideStore", "Feather", "LiveContainer", "StikStore", "TrollApps"]);
-  assert.equal(items[0].kind, "link", "the own link tile is first");
-  assert.equal(items[1].label, "Copy Source Link");
+const THREE = [`Share ${NAME} link`, "Copy Source Link", "Add on Another Device"];
+const labels = (items) => items.map((i) => i.label);
+
+test("B767a: a source's share is three entries, AltStore or APT, in every build", () => {
+  for (const source of [ALT, APT, { ...ALT, format: "esign" }, { ...ALT, format: "scarlet" }, { ...ALT, format: "gbox" }]) {
+    for (const jailbroken of [true, false]) {
+      for (const mode of ["site", "sideload", "jailbreak"]) {
+        assert.deepEqual(labels(shareItems(source, { origin: ORIGIN, jailbroken, mode })), THREE, `${source.key} ${source.format} ${jailbroken} ${mode}`);
+      }
+    }
+  }
+  const items = shareItems(ALT, { origin: ORIGIN });
   assert.equal(items[1].text, "https://alt.example/apps.json");
-  assert.equal(items[2].label, "Add on Another Device");
   assert.equal(items[2].link, `${ORIGIN}/add?url=${encodeURIComponent("https://alt.example/apps.json")}`);
+  assert.equal(shareItems(APT, { origin: ORIGIN }).find((i) => i.kind === "copy").text, "https://repo.example/");
+});
+
+test("an app's page: the three entries, then every AltStore-format sideloader", () => {
+  const items = shareItems(ALT, { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false });
+  assert.deepEqual(kinds(items), ["copy", "qr", "AltStore Classic", "AltStore", "SideStore", "Feather", "LiveContainer", "StikStore", "TrollApps"]);
   assert.equal(items.find((i) => i.label === "SideStore").url, `sidestore://source?url=${encodeURIComponent(ALT.uri)}`);
   for (const i of items.slice(3)) {
     assert.match(i.letter, /^[A-Z]$/);
@@ -25,24 +37,19 @@ test("an AltStore source: the own link, Copy Source Link, Add on Another Device,
   }
 });
 
-test("an APT source: the four managers on a jailbroken phone, only the link and QR code on one that isn't", () => {
-  assert.deepEqual(kinds(shareItems(APT, { origin: ORIGIN, jailbroken: true })), ["copy", "qr", "Cydia", "Sileo", "Zebra", "Irisin"]);
-  assert.deepEqual(kinds(shareItems(APT, { origin: ORIGIN, jailbroken: false })), ["copy", "qr"]);
-  assert.equal(shareItems(APT, { origin: ORIGIN, jailbroken: true }).find((i) => i.kind === "copy").text, "https://repo.example/");
+test("an app's page, APT source: the four managers on a jailbroken phone, none on one that isn't", () => {
+  const app = { app: true, origin: ORIGIN };
+  assert.deepEqual(kinds(shareItems(APT, { ...app, jailbroken: true })), ["copy", "qr", "Cydia", "Sileo", "Zebra", "Irisin"]);
+  assert.deepEqual(kinds(shareItems(APT, { ...app, jailbroken: false })), ["copy", "qr"]);
   // A dist repo: only Irisin takes a suite.
   const dist = { key: "deb:https://apt.procurs.us/:iphoneos-arm64/1900", uri: "https://apt.procurs.us/", dist: "iphoneos-arm64/1900", components: ["main"] };
-  assert.deepEqual(kinds(shareItems(dist, { origin: ORIGIN, jailbroken: true })), ["copy", "qr", "Irisin"]);
+  assert.deepEqual(kinds(shareItems(dist, { ...app, jailbroken: true })), ["copy", "qr", "Irisin"]);
 });
 
-test("an app's page: Copy Link, Add on Another Device, then the apps that take its source", () => {
-  assert.deepEqual(kinds(shareItems(ALT, { app: true, origin: ORIGIN, jailbroken: true })), kinds(shareItems(ALT, { origin: ORIGIN, jailbroken: true })));
-  assert.deepEqual(kinds(shareItems(ALT, { app: true, origin: ORIGIN })).slice(0, 2), ["copy", "qr"]);
-});
-
-test("other IPA formats get their own app first; nothing to share without an http URL", () => {
+test("an app's page: other IPA formats get their own app first; nothing to share without an http URL", () => {
   const esign = { ...ALT, format: "esign" };
-  assert.deepEqual(kinds(shareItems(esign, { origin: ORIGIN })).slice(0, 4), ["copy", "qr", "ESign", "AltStore Classic"]);
-  assert.deepEqual(kinds(shareItems({ ...ALT, format: "scarlet" }, { origin: ORIGIN })), ["copy", "qr", "Scarlet"]);
+  assert.deepEqual(kinds(shareItems(esign, { app: true, origin: ORIGIN })).slice(0, 4), ["copy", "qr", "ESign", "AltStore Classic"]);
+  assert.deepEqual(kinds(shareItems({ ...ALT, format: "scarlet" }, { app: true, origin: ORIGIN })), ["copy", "qr", "Scarlet"]);
   assert.deepEqual(shareItems({ key: "deb:file:///x:./", uri: "file:///x/" }, { origin: ORIGIN, jailbroken: true }), []);
   assert.deepEqual(shareItems(null), []);
   assert.equal(sourceUrlOf({ uri: "javascript:alert(1)" }), null);
@@ -62,23 +69,21 @@ test("F194: the jailbreak build lists no sideload-tool hand-offs; the sideload I
   for (const app of SIDELOADERS) assert.ok(SIDELOAD_TOOLS.has(app), app);
   for (const app of ["Cydia", "Sileo", "Zebra", "Irisin"]) assert.ok(!SIDELOAD_TOOLS.has(app), app);
   for (const source of [ALT, { ...ALT, format: "esign" }, { ...ALT, format: "scarlet" }, { ...ALT, format: "gbox" }]) {
-    for (const app of [false, true]) {
-      const jb = shareItems(source, { app, origin: ORIGIN, jailbroken: true, mode: "jailbreak" });
-      assert.deepEqual(kinds(jb), ["copy", "qr"], `${source.format ?? "altstore"} app=${app}: Copy Link and the QR code only`);
-      for (const mode of ["sideload", "site"]) {
-        const opens = shareItems(source, { app, origin: ORIGIN, jailbroken: true, mode }).filter((i) => i.kind === "open");
-        assert.ok(opens.length > 0, `${mode} keeps them`);
-        assert.ok(opens.every((i) => SIDELOAD_TOOLS.has(i.label)));
-      }
+    const jb = shareItems(source, { app: true, origin: ORIGIN, jailbroken: true, mode: "jailbreak" });
+    assert.deepEqual(kinds(jb), ["copy", "qr"], `${source.format ?? "altstore"}: Copy Link and the QR code only`);
+    for (const mode of ["sideload", "site"]) {
+      const opens = shareItems(source, { app: true, origin: ORIGIN, jailbroken: true, mode }).filter((i) => i.kind === "open");
+      assert.ok(opens.length > 0, `${mode} keeps them`);
+      assert.ok(opens.every((i) => SIDELOAD_TOOLS.has(i.label)));
     }
   }
-  // The full list on the sideload IPA, as on the website.
-  assert.deepEqual(kinds(shareItems(ALT, { origin: ORIGIN, jailbroken: false, mode: "sideload" })),
+  // The full list on an app page in the sideload IPA, as on the website.
+  assert.deepEqual(kinds(shareItems(ALT, { app: true, origin: ORIGIN, jailbroken: false, mode: "sideload" })),
     ["copy", "qr", "AltStore Classic", "AltStore", "SideStore", "Feather", "LiveContainer", "StikStore", "TrollApps"]);
   // The APT managers stay in the jailbreak build.
-  assert.deepEqual(kinds(shareItems(APT, { origin: ORIGIN, jailbroken: true, mode: "jailbreak" })), ["copy", "qr", "Cydia", "Sileo", "Zebra", "Irisin"]);
+  assert.deepEqual(kinds(shareItems(APT, { app: true, origin: ORIGIN, jailbroken: true, mode: "jailbreak" })), ["copy", "qr", "Cydia", "Sileo", "Zebra", "Irisin"]);
   // With no mode given it is the page's own (core/settings.js detectMode): no native bridge here, so the website's.
-  assert.deepEqual(kinds(shareItems(ALT, { origin: ORIGIN })), kinds(shareItems(ALT, { origin: ORIGIN, mode: "site" })));
+  assert.deepEqual(kinds(shareItems(ALT, { app: true, origin: ORIGIN })), kinds(shareItems(ALT, { app: true, origin: ORIGIN, mode: "site" })));
 });
 
 const fakeDom = () => (globalThis.document = fakeDocument()).body;
