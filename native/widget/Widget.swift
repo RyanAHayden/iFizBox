@@ -91,9 +91,12 @@ struct UpdatesWidget: Widget {
             UpdatesView(entry: entry).widgetBackground()
         }
         .configurationDisplayName("Updates")
-        .description("How many updates \(Brand.name) has found.")
+        .description(summary)
         .supportedFamilies(families)
     }
+
+    // A String, not a literal: iOS 15's WidgetKit traps on an interpolated localized key here (B770).
+    var summary: String { "How many updates \(Brand.name) has found." }
 
     var families: [WidgetFamily] {
         if #available(iOS 16.0, *) { return [.systemSmall, .accessoryCircular, .accessoryInline] }
