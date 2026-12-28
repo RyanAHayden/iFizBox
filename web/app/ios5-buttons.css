@@ -63,7 +63,7 @@ html[data-style="ios5"][data-theme="dark"] {
 html[data-style="ios5"][data-theme="dark"] .bar-button:not(.back):not(.done),
 html[data-style="ios5"][data-theme="dark"] .search-cancel,
 html[data-style="ios5"][data-theme="dark"] .scope-segment:not(.selected),
-html[data-style="ios5"][data-theme="dark"] .scope-filter:not(.selected):not(:active),
+html[data-style="ios5"][data-theme="dark"] .scope-filter:not(.selected):not(.done):not(:active),
 html[data-style="ios5"][data-theme="dark"] .rec-add {
   background: var(--i5-dk-gloss), var(--dk-btn); background-origin: border-box;
 }
@@ -71,8 +71,7 @@ html[data-style="ios5"][data-theme="dark"] .bar-button:not(.back):not(.done):act
 html[data-style="ios5"][data-theme="dark"] .bar-button:not(.back):not(.done).is-pressed,
 html[data-style="ios5"][data-theme="dark"] .search-cancel:active,
 html[data-style="ios5"][data-theme="dark"] .scope-segment.selected,
-html[data-style="ios5"][data-theme="dark"] .scope-filter.selected,
-html[data-style="ios5"][data-theme="dark"] .scope-filter:active,
+html[data-style="ios5"][data-theme="dark"] .scope-filter:active:not(.selected):not(.done),
 html[data-style="ios5"][data-theme="dark"] .rec-add:active:not(:disabled) {
   background: var(--i5-dk-gloss-pressed), var(--dk-btn-pressed); background-origin: border-box;
 }

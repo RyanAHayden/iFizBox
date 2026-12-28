@@ -409,6 +409,11 @@ html[data-style="ios13"][data-theme] .scope-segment.selected, html[data-style="i
   font-weight: 600; color: var(--i13-seg-text); border-color: var(--i13-seg-track); background: var(--i13-seg-pill);
   border-radius: 8px; box-shadow: inset 0 0 0 1px var(--i13-seg-track), var(--i13-seg-pill-shadow);
 }
+/* B747: a Filter that is on is filled blue, not a selected segment's pill. */
+html[data-style="ios13"] .scope-filter.selected,
+html[data-style="ios13"][data-theme] .scope-filter.selected {
+  color: #fff; border-color: var(--i13-tint); background: var(--i13-tint); box-shadow: none;
+}
 html[data-style="ios13"] .nav-segments .scope-segments { box-shadow: none; }
 
 /* Search bar: the field is a 10pt rounded grey box; Cancel is tinted text. */
