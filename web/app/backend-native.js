@@ -46,7 +46,7 @@
 // to the user. Counts, origin and refresh times of every source are kept in IndexedDB.
 import { freshUrl } from "./core/sources.js";
 import { BackendError } from "./backend-http.js";
-import { timedNet } from "./core/applog.js"; // F601: each source fetch in the app log
+import { timedNet, log, redact, size } from "./core/applog.js"; // F601: each source fetch in the app log
 import { verifySource, refreshSource, openSourceStore, sortSources, loadTweakSources } from "./core/sources.js";
 import { sourceCalls, loadInjectSources } from "./core/sources.js"; // F302
 import { countInjectable } from "./core/tweakfields.js"; // F302; C32: the small module, not core/tweaks.js
@@ -88,6 +88,9 @@ function backendError(e) {
   return new BackendError(code, m && CODES.has(m[1]) ? m[2] : msg, e?.status);
 }
 
+// How the indexes packagesInJs asks for start.
+const INDEX_MAGIC = { "Packages.bz2": [0x42, 0x5a, 0x68], "Packages.zst": [0x28, 0xb5, 0x2f, 0xfd] };
+
 function fromBase64(b64) {
   const bin = atob(b64 || "");
   const out = new Uint8Array(bin.length);
@@ -128,20 +131,39 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
 
   // B177: Packages.bz2, then Packages.zst in repoDir, fetched by the shell (net.fetch) and unpacked here. The first
   // one the repo serves and that unpacks wins; null when neither does (net.packages' not_found stands then).
-  async function packagesInJs(repoDir) {
+  // B749: an answer that is some other thing (a network's block page, HTTP 200) throws sentOther instead; so does
+  // `page`, what net.packages took for the index, when neither is served.
+  async function packagesInJs(repoDir, page = null) {
+    let other = page;
     for (const name of ["Packages.bz2", "Packages.zst"]) {
-      let bytes;
-      try { bytes = new Uint8Array(await (await fetchUrl(repoDir + name)).arrayBuffer()); } catch (e) {
+      let res, bytes;
+      try {
+        res = await fetchUrl(repoDir + name);
+        bytes = new Uint8Array(await res.arrayBuffer());
+      } catch (e) {
         if (e?.code === "upstream" || e?.code === "not_found") continue; // not served: the next name
         throw e;
       }
-      if (!bytes.length || bytes[0] === 0x3c) continue; // an HTML page some hosts send for every path
+      if (!bytes.length) continue;
+      if (!INDEX_MAGIC[name].every((b, i) => bytes[i] === b)) {
+        other = { url: repoDir + name, type: res.headers.get("content-type"), bytes };
+        continue;
+      }
       const { decompress } = await import("./core/unpack.js"); // C32: loaded here, not at startup
       let plain;
       try { plain = decompress(name, bytes); } catch { continue; }
       return { text: new TextDecoder().decode(plain), source: repoDir + name, cached: false };
     }
+    if (other) throw sentOther(repoDir, other);
     return null;
+  }
+
+  // B749: the app log gets what came instead (its size, content type and start); the row says who to suspect.
+  function sentOther(repoDir, { url, type, bytes }) {
+    const start = JSON.stringify(new TextDecoder().decode(bytes.subarray(0, 160)));
+    log(`source ${redact(url)}: not a Packages index, ${size(bytes.length)}, content type ${type ?? "not told"}, starts ${start}`);
+    return new BackendError("not_found", `the source sent something else instead of its Packages index in ${repoDir}. `
+      + "The network you're on may be blocking it: try another Wi-Fi or cellular data.");
   }
 
   const appsSeen = new Map(); // bundleId -> true | false | null, the session's answers (F219)
@@ -226,9 +248,8 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
       // B177: and BigBoss's plain Packages redirects to an HTML page that starts with blank lines, which the shell's
       // first-byte "<" check lets through as the index (0 packages, no error): an HTML answer is no index either.
       if (/^\s*</.test(String(r?.text ?? "").slice(0, 512))) {
-        const got = await packagesInJs(repoDir);
-        if (got) return got;
-        throw new BackendError("not_found", `no Packages index in ${repoDir} (the repo answered with a web page)`);
+        // net.packages hands on no content type. With a page, packagesInJs returns an index or throws.
+        return packagesInJs(repoDir, { url: r.source || repoDir, bytes: new TextEncoder().encode(r.text) });
       }
       return { text: r.text, source: r.source || repoDir, cached: false };
     },

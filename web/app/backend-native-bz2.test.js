@@ -50,7 +50,7 @@ test("an HTML page the shell took for the index (BigBoss's redirect starts with 
   const page = "\r\n\r\n\r\n <!-- Start header.php -->\n\n<!DOCTYPE html><html>hosting</html>";
   const got = await backendFor(fakeNative({ "Packages.bz2": BZ2 }, { packages: page })).packages(DIR);
   assert.equal(got.text, TEXT);
-  await assert.rejects(backendFor(fakeNative({}, { packages: page })).packages(DIR), (e) => e.code === "not_found" && /web page/.test(e.message));
+  await assert.rejects(backendFor(fakeNative({}, { packages: page })).packages(DIR), (e) => e.code === "not_found" && /sent something else/.test(e.message));
 });
 
 test("Packages.zst is the next try when there is no .bz2", async () => {
