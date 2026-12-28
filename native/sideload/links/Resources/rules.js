@@ -58,11 +58,19 @@
       }
       return undefined;
     } },
-    // Facebook ignores the path of fb://<host>/<path>; facewebmodal opens any Facebook page (Marketplace item, post) in the app.
-    { hosts: ["facebook.com", "fb.com"], rule: (u, has) => {
+    // B717, on the 15 Pro: only marketplace_product_details?id= and profile/<id> open the page; facewebmodal,
+    // marketplace/item and every post form leave the app on a feed. A share or name link has no ID in its URL, but its
+    // page names its own app link (al:ios:url). Anything else stays in Safari (null).
+    { hosts: ["facebook.com", "fb.com"], rule: (u, has, appLink) => {
       if (!has("fb")) return undefined;
+      const profile = u.pathname === "/profile.php" && /^\d+$/.test(u.searchParams.get("id") ?? "") && u.searchParams.get("id");
+      const item = u.pathname.match(/^\/marketplace\/item\/(\d+)/)?.[1];
+      if (item) return `fb://marketplace_product_details?id=${item}`;
+      if (profile) return `fb://profile/${profile}`;
       if (u.pathname === "/" && !u.search) return "fb://";
-      return `fb://facewebmodal/f?href=${encodeURIComponent(u.href)}`;
+      const own = String(appLink ?? "").match(/^fb:\/\/(marketplace_product_details|profile)\/?(?:\?id=)?(\d+)$/);
+      if (!own) return null;
+      return own[1] === "profile" ? `fb://profile/${own[2]}` : `fb://marketplace_product_details?id=${own[2]}`;
     } },
     { hosts: ["reddit.com"], rule: (u, has) => (has("reddit") ? `reddit://${u.pathname}${u.search}` : undefined) },
     { hosts: ["spotify.com"], rule: (u, has) => {
@@ -87,8 +95,11 @@
     return schemes.find((s) => labels.includes(s)) ?? schemes.find((s) => /^[a-z][a-z0-9+-]*$/.test(s)) ?? null;
   };
 
+  // The app link the page itself declares (content scripts only; none under node).
+  const pageAppLink = () => root.document?.querySelector?.('meta[property="al:ios:url"]')?.content;
+
   // The app a page belongs to and its link: {id, app, target}, or null.
-  function match(href, map) {
+  function match(href, map, appLink = pageAppLink()) {
     let u;
     try { u = new URL(href); } catch { return null; }
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
@@ -98,7 +109,7 @@
       if (!schemes.length || !domains.some((d) => claims(String(d).toLowerCase(), host))) continue;
       const has = (s) => schemes.includes(s);
       const family = known.find((k) => k.hosts.some((h) => host === h || host.endsWith("." + h)));
-      const special = family?.rule(u, has);
+      const special = family?.rule(u, has, appLink);
       if (special === null) return null;
       if (special) return { id, app, target: special };
       const s = pick(schemes, host);
