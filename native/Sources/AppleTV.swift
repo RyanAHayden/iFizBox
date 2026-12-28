@@ -196,8 +196,28 @@ enum AppleTV {
         return wait
     }
 
+    /// idevice puts no time limit on its reads and nothing can interrupt them: the pairing runs on a thread of its own,
+    /// which is left behind when a cancel or the time limit isn't answered, so the next pairing can run.
     private static func pair(_ id: String, wait: CodeWait) throws -> TV {
         defer { lock.lock(); if waiting === wait { waiting = nil }; lock.unlock() }
+        final class Outcome: @unchecked Sendable { let done = DispatchSemaphore(value: 0); var result: Result<TV, Error>? }
+        let out = Outcome()
+        let th = Thread {
+            out.result = Result { try pairNow(id, wait: wait) }
+            out.done.signal()
+        }
+        th.stackSize = 4 << 20 // idevice runs its futures on this thread
+        th.start()
+        let deadline = Date().addingTimeInterval(codeLimit + 60)
+        var stopBy: Date?
+        while out.done.wait(timeout: .now() + 0.5) == .timedOut {
+            if stopBy == nil, wait.cancelled || Date() > deadline { wait.cancel(); stopBy = Date().addingTimeInterval(IDevice.Limit.grace) }
+            if let s = stopBy, Date() > s { throw Failure(code: "canceled", text: "pairing stopped: the Apple TV didn't answer") }
+        }
+        return try out.result!.get()
+    }
+
+    private static func pairNow(_ id: String, wait: CodeWait) throws -> TV {
         if wait.cancelled { throw Failure(code: "canceled", text: "pairing stopped") }
         guard let a = try browse(pairingService).first(where: { $0.instance == id }) else {
             throw Failure(code: "not_found", text: "that Apple TV isn't showing its pairing screen any more")
@@ -224,6 +244,7 @@ enum AppleTV {
         let irk = withUnsafeBytes(of: p.pointee.alt_irk) { Data($0) }
         let t = TV(id: s(p.pointee.account_id), name: s(p.pointee.name), model: s(p.pointee.model),
                    udid: s(p.pointee.udid), altIRK: irk, pairing: try bytes(file))
+        if wait.cancelled { throw Failure(code: "canceled", text: "pairing stopped") }
         try save(t)
         IDevice.ilog("Apple TV paired: \(t.model)")
         return t
@@ -267,9 +288,22 @@ enum AppleTV {
                 try IDevice.check(rp_pairing_file_from_bytes($0.baseAddress?.assumingMemoryBound(to: UInt8.self), UInt(t.pairing.count), &rp), "bad_pairing")
             }
             defer { rp_pairing_file_free(rp) }
-            // No PIN callback: a pairing the TV dropped fails here instead of asking for a new code
-            try withAddress(a) { sa, len in
-                try IDevice.check(tunnel_create_rppairing(sa, len, Brand.name, rp, nil, nil, &adapter, &handshake), "connect_failed")
+            // A pairing the TV dropped makes idevice start a new one and ask for a code (with no callback it sends
+            // "000000" by itself): the callback only notes that, so the failure says to pair again
+            var askedForCode = false
+            let pin: @convention(c) (UnsafeMutableRawPointer?) -> UnsafePointer<CChar>? = { ctx in
+                ctx?.assumingMemoryBound(to: Bool.self).pointee = true
+                return nil // idevice's "000000"
+            }
+            do {
+                try withAddress(a) { sa, len in
+                    try withUnsafeMutablePointer(to: &askedForCode) {
+                        try IDevice.check(tunnel_create_rppairing(sa, len, Brand.name, rp, pin, $0, &adapter, &handshake), "connect_failed")
+                    }
+                }
+            } catch {
+                if askedForCode { throw Failure(code: "pairing_rejected", text: "\(t.name) no longer knows this iPhone: pair it again") }
+                throw error
             }
             guard adapter != nil, handshake != nil else { throw Failure(code: "connect_failed", text: "idevice made no tunnel") }
             watch.setCloser(adapter_clone(adapter))
@@ -336,12 +370,26 @@ enum AppleTV {
             w.begin("connecting to AFC", IDevice.Limit.service)
             try IDevice.check(afc_client_connect_rsd(s.adapter, s.handshake, &afc), "afc_failed")
             defer { afc_client_free(afc) }
+            // the staged copy goes, installed or not; a failure is still logged at the step that failed
+            defer { w.cleanup { w.begin("removing \(remote)", IDevice.Limit.afcStep); afc_remove_path(afc, remote).map(idevice_error_free) } }
+            try copy(ipa, size: size, to: remote, afc: afc, watch: w, progress: progress)
+            do { try installStaged(remote, developer: true, session: s, watch: w, progress: progress) }
+            catch let f as Failure where HerePackage.retryPlain(code: f.code, lib: f.lib, text: f.text) {
+                // as the phone's route (B433): refused as a Developer package, once more as a plain one. installd
+                // deleted the staged IPA when it refused, so it is copied again.
+                IDevice.ilog("the Apple TV refused the Developer package: \(f.text); trying a plain install")
+                do { try copy(ipa, size: size, to: remote, afc: afc, watch: w, progress: progress) } catch { throw f }
+                try installStaged(remote, developer: false, session: s, watch: w, progress: progress)
+            }
+        }
+    }
+
+    private static func copy(_ ipa: URL, size: Int, to remote: String, afc: OpaquePointer?, watch w: IDevice.Watch,
+                             progress: (String, Double) -> Void) throws {
             w.begin("opening \(remote) on the Apple TV", IDevice.Limit.afcStep)
             afc_make_directory(afc, IDevice.stagingDir).map(idevice_error_free) // there already: an error, and fine
             var file: OpaquePointer?
             try IDevice.check(afc_file_open(afc, remote, AfcWrOnly, &file), "upload_failed")
-            // the staged copy goes, installed or not
-            defer { w.begin("removing \(remote)", IDevice.Limit.afcStep); afc_remove_path(afc, remote).map(idevice_error_free) }
             do {
                 let fh = try FileHandle(forReadingFrom: ipa)
                 defer { try? fh.close() }
@@ -359,23 +407,26 @@ enum AppleTV {
             }
             w.begin("closing \(remote)", IDevice.Limit.afcStep)
             try IDevice.check(afc_file_close(file), "upload_failed")
-            let ip = try s.installationProxy()
-            defer { installation_proxy_client_free(ip) }
-            w.begin("installing on the Apple TV", IDevice.Limit.install)
-            let opts = plist_new_dict()
-            defer { plist_free(opts) }
-            plist_dict_set_item(opts, "PackageType", plist_new_string(HerePackage.type))
-            let box = Unmanaged.passRetained(Progress { pct in
-                w.alive("\(pct)%")
-                progress("install", Double(pct) / 100)
-            })
-            defer { box.release() }
-            let cb: @convention(c) (UInt64, UnsafeMutableRawPointer?) -> Void = { pct, ctx in
-                guard let ctx = ctx else { return }
-                Unmanaged<Progress>.fromOpaque(ctx).takeUnretainedValue().f(pct)
-            }
-            try IDevice.check(installation_proxy_install_with_callback(ip, remote, opts, cb, box.toOpaque()), "install_failed")
+    }
+
+    private static func installStaged(_ remote: String, developer: Bool, session s: Session, watch w: IDevice.Watch,
+                                      progress: @escaping (String, Double) -> Void) throws {
+        let ip = try s.installationProxy()
+        defer { installation_proxy_client_free(ip) }
+        w.begin("installing on the Apple TV", IDevice.Limit.install)
+        let opts: plist_t? = developer ? plist_new_dict() : nil
+        defer { if let o = opts { plist_free(o) } }
+        if let o = opts { plist_dict_set_item(o, "PackageType", plist_new_string(HerePackage.type)) }
+        let box = Unmanaged.passRetained(Progress { pct in
+            w.alive("\(pct)%")
+            progress("install", Double(pct) / 100)
+        })
+        defer { box.release() }
+        let cb: @convention(c) (UInt64, UnsafeMutableRawPointer?) -> Void = { pct, ctx in
+            guard let ctx = ctx else { return }
+            Unmanaged<Progress>.fromOpaque(ctx).takeUnretainedValue().f(pct)
         }
+        try IDevice.check(installation_proxy_install_with_callback(ip, remote, opts, cb, box.toOpaque()), "install_failed")
     }
 
     // ---- The bridge
@@ -396,6 +447,8 @@ enum AppleTV {
                 let url = URL(fileURLWithPath: try text(c, "path")).standardizedFileURL
                 let home = URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
                 guard url.path.hasPrefix(home + "/") else { throw Failure(code: "bad_file", text: "not one of this app's files") }
+                KeepAlive.shared.begin() // the copy goes on when the app is left
+                defer { KeepAlive.shared.end() }
                 var last = -1
                 try install(try text(c, "id"), ipa: url) { step, done in
                     let now = Int(done * 100)
