@@ -80,7 +80,9 @@ static void show(NSArray<NSString *> *paths, NSString *key, int tries) {
             for (UIWindow *w in ((UIWindowScene *)s).windows)
                 if (!window || w.isKeyWindow) window = w;
         }
-        window = window ?: UIApplication.sharedApplication.delegate.window;
+        // optional in the protocol: an app delegate may have no window property
+        id<UIApplicationDelegate> delegate = UIApplication.sharedApplication.delegate;
+        if (!window && [delegate respondsToSelector:@selector(window)]) window = delegate.window;
         UIViewController *top = window.rootViewController;
         while (top.presentedViewController && !top.presentedViewController.isBeingDismissed) top = top.presentedViewController;
         if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive || !top || top.isBeingPresented ||
