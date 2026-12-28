@@ -9,8 +9,8 @@ const SOON = "2026-12-29T12:00:00Z";
 const LATER = "2027-01-03T12:00:00Z";
 
 const rows = [
-  { id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true },
-  { id: "kodi", bundle: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2", tvos: true },
+  { id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true, tv: "2.2.0" },
+  { id: "kodi", bundle: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2", tvos: true, tv: "21.2" },
 ];
 const state = {
   tvs: [{ id: "a", name: "Den" }, { id: "b", name: "Bedroom" }],
