@@ -16,7 +16,7 @@ import { NAME } from "../brand.js";
 import { ownKey, sameEntry, entryId, installOptions } from "./altstore.js";
 import { nativeBridge } from "../native.js";
 import { IdMap, IdSet, lowerId } from "./apt.js"; // B407: package names compare ignoring case
-import { idbRunner } from "./cache.js";
+import { idbRunner, openRetrying } from "./cache.js";
 
 // Where dpkg keeps it: rootful, then rootless (Dopamine, palera1n rootless).
 export const STATUS_PATHS = ["/var/lib/dpkg/status", "/var/jb/var/lib/dpkg/status"];
@@ -463,7 +463,7 @@ export function openAppStore({ indexedDB: idb = globalThis.indexedDB, name = APP
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve(req.result);
   });
-  return connect().then((first) => {
+  return openRetrying(connect, APP_STORE, APP_STORE_FAILED).then((first) => {
     const db = idbRunner(first, connect, APP_STORE_FAILED);
     const run = (mode, f) => db.run(APP_STORE, mode, f);
     return {
@@ -477,10 +477,17 @@ export function openAppStore({ indexedDB: idb = globalThis.indexedDB, name = APP
 export const APP_STORE_FAILED = "Could not read or save your installed apps. Try again.";
 
 let shared = null;
-// Where IndexedDB is missing (Safari private mode can refuse it) the records last for this session only.
+// Where IndexedDB is missing (Safari private mode can refuse it) the records last for this session only. An open that
+// only failed for now is not that (B745): the call rejects and the next one opens again, so an empty list never stands
+// in for the kept records.
 // The sideload app always lists itself, at the version it is (app.info), whatever was recorded: so iFizBox's own
 // updates show in Installed and Changes like any app's. (The jailbreak app reads dpkg, which already has it.)
-export const apps = () => (shared ??= openAppStore().catch(() => memoryAppStore()).then(withSelf));
+const noStorage = (e) => !globalThis.indexedDB || e?.name === "SecurityError" || e?.name === "InvalidStateError";
+export const apps = () => (shared ??= openAppStore().catch((e) => {
+  if (noStorage(e)) return memoryAppStore();
+  shared = null;
+  throw e;
+}).then(withSelf));
 
 export const SELF_ID = "com.ryha.ifizbox";
 let selfInfo = null;

@@ -733,18 +733,58 @@ async function catalogPkgs(id) {
   return [first, ...others.filter((p) => p?.stanza?.ipa)];
 }
 
+// B745: the records can't be read for a moment (just back from the background). A list already shown stays, with no
+// message; the page tries again by itself after RELOAD_WAITS (on top of the store's own retries) and whenever the app
+// comes to the front; only with nothing shown does the last failure say so, with a Try Again that loads again.
+export const RELOAD_WAITS = [1000, 3000];
+
+function loadFailed(appView, e) {
+  appView.failed = true;
+  watchFront();
+  console.warn(`Installed could not load: ${e?.cause?.name ?? e?.name}: ${e?.cause?.message ?? e?.message}`);
+  const wait = RELOAD_WAITS[appView.tries ?? 0];
+  if (wait !== undefined) {
+    appView.tries = (appView.tries ?? 0) + 1;
+    appView.retry = setTimeout(() => { if (appsLive().includes(appView)) loadApps(appView); }, wait);
+  } else if (!appView.last) {
+    appView.body.classList.replace("plain", "grouped");
+    appView.body.replaceChildren(note(e.message), grouped([{ rows: [{ label: "Try Again", onClick: () => retryLoad(appView) }] }]));
+  }
+}
+
+function retryLoad(appView) {
+  appView.tries = 0;
+  return loadApps(appView);
+}
+
+let watchingFront = false;
+function watchFront() {
+  if (watchingFront || typeof document === "undefined") return;
+  watchingFront = true;
+  const front = () => {
+    if (document.visibilityState === "hidden") return;
+    for (const v of appsLive()) if (v.failed) retryLoad(v);
+  };
+  // The app's web view doesn't always send visibilitychange, so focus and pageshow count too (as in Settings).
+  document.addEventListener("visibilitychange", front);
+  globalThis.addEventListener?.("focus", front);
+  globalThis.addEventListener?.("pageshow", front);
+}
+
 // The apps list functions below take the page's apps view (C25) as `appView`.
 async function loadApps(appView) {
   const seq = ++appView.seq;
+  clearTimeout(appView.retry);
   loadIpaCounts(); // F269: the Install IPAs row's counts, painted in when they come (F443: the jailbreak app's Apps page too)
   let rows;
   try {
     rows = await rememberedApps(); // F87: the phone's versions and I4's notes in the jailbreak app
     rows = await withInstalled(rows); // B46: in the sideload app, whether iOS still has each one
   } catch (e) {
-    if (seq === appView.seq) appView.body.replaceChildren(note(e.message));
+    if (seq === appView.seq) loadFailed(appView, e);
     return;
   }
+  Object.assign(appView, { failed: false, tries: 0 });
   const site = detectMode() === "site";
   // F125: the Wish List count leaves out what dpkg has; the worker answers once the sources are in, so the list
   // doesn't wait on it (the row is drawn again when it does).
