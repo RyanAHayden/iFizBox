@@ -53,7 +53,7 @@ export function tvCode(typed) {
 
 export function appleTv(native) {
   return {
-    /** The paired TVs: [{id, name, model, udid}]. */
+    /** The paired TVs: [{id, name, model, udid, tvos?}]; `tvos` once apps() has reached the TV. */
     list: async () => (await native.call("appletv.list")).tvs,
     /** The TVs showing their pairing screen now: [{id, name, model}]. */
     nearby: async () => (await native.call("appletv.nearby")).tvs,
@@ -64,6 +64,8 @@ export function appleTv(native) {
     cancelPair: () => native.call("appletv.pairCancel"),
     /** The TV's installed apps: [{bundleID, name, version}]. */
     apps: async (id) => (await native.call("appletv.apps", { id })).apps,
+    /** Opens an installed app on the TV. */
+    launch: (id, bundleID) => native.call("appletv.launch", { id, bundleID }),
     /**
      * F612a: signs a tvOS IPA for the TV: `what` is {file} (a My IPAs file) or {path}, with {profile} (tvFreeProfile)
      * for a free Apple ID (tvFreeSign does both, extensions too); `onStep("sign", 0...1)`.

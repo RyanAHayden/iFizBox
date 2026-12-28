@@ -5,12 +5,13 @@
 //            tunnel_create_rppairing makes the RPPairing tunnel and RSD through idevice's userspace TCP stack
 //   install  AFC upload and installation_proxy, on an IPA already signed for tvOS with this TV in its profile
 // The bridge calls (sideload build only; the jailbreak app refuses them):
-//   appletv.list               {tvs: [{id, name, model, udid}]}
+//   appletv.list               {tvs: [{id, name, model, udid, tvos?}]}: tvos as the last appletv.apps read it
 //   appletv.nearby             {tvs: [{id, name, model}]}: the TVs showing their pairing screen now
 //   appletv.pair {id}          emits [{step: "code"}] when the TV shows its code; answers {id, name, model, udid}
 //   appletv.code {code}        that code ({ok: false} when it isn't 6 digits or no pairing waits for one)
 //   appletv.pairCancel         ends a pairing that waits for the code
 //   appletv.apps {id}          {apps: [{bundleID, name, version}]}
+//   appletv.launch {id, bundleID}  starts an installed app on the TV (CoreDevice app service); {ok: true}
 //   appletv.install {id, path} emits [{step: "upload"|"install", done: 0...1}]; answers {ok: true}
 //   appletv.forget {id}        -> appletv.list
 // Seen working on a real Apple TV 4K (tvOS 26.5): pair, apps, sign, install, launch (sideload/idevice/README.md).
@@ -34,7 +35,12 @@ enum AppleTV {
         let id: String, name: String, model: String, udid: String
         let altIRK: Data
         var pairing: Data
-        var info: [String: Any] { ["id": id, "name": name, "model": model, "udid": udid] }
+        var tvos: String? // its tvOS version, once a connection read it
+        var info: [String: Any] {
+            var i = ["id": id, "name": name, "model": model, "udid": udid]
+            if let v = tvos { i["tvos"] = v }
+            return i
+        }
     }
 
     // ---- The paired TVs
@@ -321,12 +327,56 @@ enum AppleTV {
             try IDevice.check(installation_proxy_connect_rsd(adapter, handshake, &c), "install_failed")
             return c
         }
+
+        /// The TV's tvOS version from lockdown; nil when it doesn't say (the pages then leave the row out).
+        func osVersion() -> String? {
+            watch.begin("asking lockdown for the tvOS version", IDevice.Limit.service)
+            var c: OpaquePointer?
+            if let e = lockdownd_connect_rsd(adapter, handshake, &c) { idevice_error_free(e); return nil }
+            defer { lockdownd_client_free(c) }
+            var value: plist_t?
+            if let e = lockdownd_get_value(c, "ProductVersion", nil, &value) { idevice_error_free(e); return nil }
+            defer { plist_free(value) }
+            var s: UnsafeMutablePointer<CChar>?
+            plist_get_string_val(value, &s)
+            guard let p = s else { return nil }
+            defer { plist_mem_free(p) }
+            return String(cString: p)
+        }
+
+        func launch(_ bundleID: String) throws {
+            watch.begin("connecting to the Apple TV's app service", IDevice.Limit.service)
+            var c: OpaquePointer?
+            try IDevice.check(app_service_connect_rsd(adapter, handshake, &c), "launch_failed")
+            defer { app_service_free(c) }
+            watch.begin("opening the app on the Apple TV", IDevice.Limit.service)
+            var response: UnsafeMutablePointer<LaunchResponseC>?
+            // no arguments; a copy already running is brought forward, not killed; not suspended; no stdio
+            try IDevice.check(app_service_launch_app(c, bundleID, nil, 0, 0, 0, nil, &response), "launch_failed")
+            app_service_free_launch_response(response)
+        }
+    }
+
+    static func launch(_ id: String, bundleID: String) throws {
+        let t = try known(id)
+        try IDevice.watched("Apple TV launch") { w in
+            try Session(t, watch: w).launch(bundleID)
+        }
+    }
+
+    /// Keeps the version on a TV that is still paired (read again: forgotten or paired anew meanwhile).
+    private static func keep(tvos: String?, of id: String) {
+        guard let v = tvos, var t = tv(id), t.tvos != v else { return }
+        t.tvos = v
+        do { try save(t) } catch { IDevice.ilog("Apple TV: tvOS version not kept: \(error)") }
     }
 
     static func apps(_ id: String) throws -> [[String: Any]] {
         let t = try known(id)
-        return try IDevice.watched("Apple TV apps") { w in
+        var version: String?
+        let found: [[String: Any]] = try IDevice.watched("Apple TV apps") { w in
             let s = try Session(t, watch: w)
+            version = s.osVersion()
             let ip = try s.installationProxy()
             defer { installation_proxy_client_free(ip) }
             w.begin("asking the Apple TV for its apps", IDevice.Limit.service)
@@ -353,6 +403,8 @@ enum AppleTV {
                         "version": string(l[i], "CFBundleShortVersionString") ?? ""]
             }
         }
+        keep(tvos: version, of: id)
+        return found
     }
 
     // ---- Installing
@@ -435,6 +487,12 @@ enum AppleTV {
         b.on("appletv.list") { c in IDeviceBridge.quick(c) { ["tvs": paired().map { $0.info }] } }
         b.on("appletv.nearby") { c in run(c) { ["tvs": try nearby()] } }
         b.on("appletv.apps") { c in run(c) { ["apps": try apps(try text(c, "id"))] } }
+        b.on("appletv.launch") { c in
+            run(c) {
+                try launch(try text(c, "id"), bundleID: try text(c, "bundleID"))
+                return ["ok": true]
+            }
+        }
         b.on("appletv.pair") { c in
             let wait = newWait { c.emitOnMain([["step": "code"]]) } // asked on idevice's thread: WebKit is main only
             run(c, on: pairQueue) { try pair(try text(c, "id"), wait: wait).info }

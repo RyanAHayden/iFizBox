@@ -1,8 +1,9 @@
 // F612c: the Apple TV pages' own logic: what they list, the install run and the pairing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, pairTv, readState, resignable, resignOf,
-  sendApp, tileSubtitle, writeState } from "./appletv.js";
+import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, openApp, pairTv, readState, resignable,
+  resignOf, sendApp, tileSubtitle, writeState } from "./appletv.js";
+import { appleTv } from "../core/appletv.js";
 import { appleTvRow, nav } from "./home.js";
 import { lazyFor } from "../router.js";
 import { KEYS } from "../core/storagekeys.js";
@@ -129,6 +130,25 @@ test("no signing identity says where to set it up; a closed free Apple ID sign-i
   const deps = fakeDeps({ status: { identity: { profile: { free: true } } } });
   assert.equal(await sendApp(TV, app, undefined, deps), null);
   assert.deepEqual(deps.calls, []);
+});
+
+test("OPEN starts the app on the TV through the bridge; a refusal says why and how else to open it", async () => {
+  const log = [];
+  let fail = false;
+  const native = { call: async (method, params) => {
+    log.push([method, params]);
+    if (fail) throw new Error("launch_failed: the Apple TV said no");
+    return { ok: true };
+  } };
+  const deps = { tvs: appleTv(native), alert: async (o) => log.push(["alert", o.title, o.message]), hud: () => ({ hide: () => log.push(["hide"]) }) };
+  const stremio = { bundleID: "com.stremio.tv.TEAM", name: "Stremio" };
+  await openApp(TV, stremio, deps);
+  assert.deepEqual(log, [["appletv.launch", { id: "tv1", bundleID: "com.stremio.tv.TEAM" }], ["hide"]]);
+  fail = true;
+  log.length = 0;
+  await openApp(TV, stremio, deps);
+  assert.deepEqual(log.at(-1), ["alert", "Stremio Didn't Open",
+    "The Apple TV said no. You can still choose it on Den with the Apple TV Remote."]);
 });
 
 function pairing({ codes = [], answers = [] } = {}) {

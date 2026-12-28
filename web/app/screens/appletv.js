@@ -205,6 +205,23 @@ async function run(tv, apps, done = "Installed", send = sendApp) {
   }
 }
 
+/** OPEN: starts an installed app on the TV; says why when the TV won't. */
+export async function openApp(tv, a, { tvs, alert = showAlert, hud = liveHUD }) {
+  if (running) return;
+  running = true;
+  const wheel = hud("Opening…");
+  try {
+    await tvs.launch(tv.id, a.bundleID);
+    wheel.hide();
+  } catch (e) {
+    wheel.hide();
+    await alert({ title: `${a.name} Didn't Open`,
+      message: `${errorWords(e)} You can still choose it on ${tv.name} with the Apple TV Remote.`, buttons: ["OK"] });
+  } finally {
+    running = false;
+  }
+}
+
 // ---- Pairing ---------------------------------------------------------------------------------------------------
 
 /** Pairs a nearby TV, asking for the code it shows. -> the paired TV, or null. */
@@ -363,7 +380,7 @@ function tvPage(page, id) {
           e.preventDefault();
           e.stopPropagation();
           if (a.update) then([updateOf(a)]);
-          else showAlert({ title: `Open ${a.name}`, message: `Choose it on ${tv.name} with the Apple TV Remote: it can't be started from this iPhone.`, buttons: ["OK"] });
+          else openApp(tv, a, { tvs });
         });
         return appCell(a, appSubtitle(a), button);
       })));
@@ -412,6 +429,12 @@ function tvPage(page, id) {
         const apps = await tvs.apps(id);
         writeState((s) => { s.apps[id] = apps; });
         status = "Connected";
+        // reaching the TV is when the app learns its tvOS version: read the list again for that row
+        const now = await tvs.list().catch(() => null);
+        if (now) {
+          writeState((s) => { s.tvs = now; });
+          tv = now.find((t) => t.id === id) ?? tv;
+        }
       } catch (e) {
         status = "Not Connected";
         problem = errorWords(e);

@@ -113,6 +113,13 @@ test("pairing asks for the code when the TV shows it", async () => {
   assert.deepEqual(sent, [["appletv.pair", { id: "tv" }], ["appletv.code", { code: "123456" }]]);
 });
 
+test("launch names the TV and the app as installed on it", async () => {
+  let asked;
+  const native = { call: async (method, params) => { asked = [method, params]; return { ok: true }; } };
+  await appleTv(native).launch("tv", "com.a.tv.TEAM");
+  assert.deepEqual(asked, ["appletv.launch", { id: "tv", bundleID: "com.a.tv.TEAM" }]);
+});
+
 test("install reports its steps", async () => {
   const steps = [];
   const native = { call: async (_m, _p, emit) => { emit({ step: "upload", done: 0.5 }); emit({ step: "install", done: 1 }); return { ok: true }; } };
