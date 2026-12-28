@@ -26,7 +26,7 @@ const call = (fns) => { for (const f of fns) { try { f(); } catch { /* one list'
 // doesn't fill is filled from the second. `gather` ms: how long a request that isn't full waits for more ids.
 // `lookup()` -> core/applookup.js storeRatingsLoader's load (with known).
 export function storeQueue({ lookup, perMinute = 15, wait = 30000, retryAfter = 30000, tries = 3, gather = 0, room = 4 * BATCH,
-  now = () => Date.now(), sleep = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
+  now = () => Date.now(), sleep = (ms) => new Promise((done) => { setTimeout(done, ms)?.unref?.(); }) }) { // unref: a node test's process ends with a pause pending
   let load = null, near = [], all = [], wanted = () => false, flight = new Set(), running = false, sent = [];
   const failed = new Map(); // id -> [requests with no answer, when the last was]
   const waiting = new Map(); // id -> what to run once it is answered or given up
