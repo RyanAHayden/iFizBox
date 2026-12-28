@@ -77,6 +77,15 @@ test("Browse's Roulette row: Spin for something new, then the day streak once th
   assert.equal(rouletteTitle(false), "App Roulette", "the apps builds spin apps");
 });
 
+test("B759: a long category name wraps on the wheel, never cut short with an ellipsis", () => {
+  const css = readFileSync(new URL("../packages.css", import.meta.url), "utf8");
+  const rules = css.match(/^[^\n{}]*\.roulette-slot span[^{}]*\{[^}]*\}/gm) ?? [];
+  assert.ok(rules.length);
+  assert.doesNotMatch(rules.join("\n"), /ellipsis|line-clamp/);
+  assert.match(rules.join("\n"), /white-space:\s*normal/);
+  assert.match(rules.join("\n"), /overflow-wrap:\s*anywhere/);
+});
+
 test("B730: the type wheel never draws a fixed list and follows the App Store genres as they arrive", () => {
   const src = readFileSync(new URL("./roulette.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /ROULETTE_TYPES/);
