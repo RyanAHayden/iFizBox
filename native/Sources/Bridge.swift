@@ -78,6 +78,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         NativeSegments.register(self) // F345d: ui.segments, its pinned scope bar as a UISegmentedControl (NativeSegments.swift)
         AppLog.register(self) // F601: app.log and app.shareLog, Share All Logs (AppLog.swift)
         NativeGlass.register(self) // F367/F369: ui.glass, the glass bars (a real UITabBar, glass bar buttons) on iOS 26+ (NativeGlass.swift)
+        // B748: {on}, iOS's text gestures in the page (magnifier, selection, Paste); web/app/nav/noselect.js has
+        // them on only while the finger is on a field or selectable text.
+        on("text.gestures") { c in
+            DispatchQueue.main.async {
+                if #available(iOS 14.5, *) { c.web?.configuration.preferences.isTextInteractionEnabled = c.params["on"] as? Bool ?? true }
+                c.reply(nil, nil)
+            }
+        }
         // F345c: {text}, a copy straight to UIPasteboard, for nav/menu.js copyText when WebKit refuses the write (a
         // native menu's Copy runs after the touch WebKit wants).
         on("clipboard.write") { c in
