@@ -11,26 +11,27 @@
 //                                     the one picked, or null for Cancel. `ask`: nav/actionsheet.js showActionSheet
 //   uniqueVersions(versions)       -> the first (newest) entry of each version number, for the lists that name a
 //                                     version once (Downgrade, Change Installed Version)
+//   tvBuilds(versions)             -> { newest, only }: the Apple TV build, and whether that is all the app has
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { signableDownload } from "./altstore.js";
 import { sizeText } from "./appqueue.js";
-import { savedInfo } from "./ipainfo.js";
+import { withKnownPlatforms, deviceInfo } from "./ipainfo.js";
 
 export const WHICH_BUILD_TITLE = "Which Build?";
 
 const offered = (x) => x?.platform !== "tvos" && signableDownload(x?.downloadURL).ok;
 
-// B517: an IPA's own platform (core/ipainfo.js, kept on the device once checked) wins over the source's: the entries
-// of `versions` with it applied (an entry that does not change stays the same object). `infoOf(url)` -> info | null.
-const deviceInfo = (url) => { try { return savedInfo(globalThis.localStorage, url); } catch { return null; } };
-export function withKnownPlatforms(versions, infoOf = deviceInfo) {
-  const list = Array.isArray(versions) ? versions : [];
-  return list.map((x) => {
-    const p = x?.downloadURL ? infoOf(x.downloadURL)?.platform : null;
-    if (p === "tvos" && x.platform !== "tvos") return { ...x, platform: "tvos" };
-    if (p === "ios" && x.platform === "tvos") { const { platform, ...rest } = x; return rest; }
-    return x;
-  });
+export { withKnownPlatforms };
+
+// F612d: what an app has for Apple TV: `newest`, its first listed tvOS build that can be downloaded (or null), and
+// `only`, true when every build is tvOS's (nothing for the iPhone). `versions`: every entry (history()'s for an app
+// with iPhone builds too: its stanza has only those).
+export function tvBuilds(versions, infoOf = deviceInfo) {
+  const list = withKnownPlatforms(versions, infoOf);
+  return {
+    newest: list.find((x) => x.platform === "tvos" && signableDownload(x.downloadURL).ok) ?? null,
+    only: list.length > 0 && list.every((x) => x.platform === "tvos"),
+  };
 }
 
 export function sameBuilds(versions, v, infoOf = deviceInfo) {

@@ -123,6 +123,20 @@ function parse(raw, now) {
   } catch { return null; }
 }
 
+// B517: an IPA's own platform (kept on the device once checked) wins over the source's: the entries of `versions`
+// with it applied (an entry that does not change stays the same object). `infoOf(url)` -> info | null. Here, and not in
+// core/appbuilds.js (which re-exports it), so the queue (core/appqueue.js, loaded at startup) can ask too.
+export const deviceInfo = (url) => { try { return savedInfo(globalThis.localStorage, url); } catch { return null; } };
+export function withKnownPlatforms(versions, infoOf = deviceInfo) {
+  const list = Array.isArray(versions) ? versions : [];
+  return list.map((x) => {
+    const p = x?.downloadURL ? infoOf(x.downloadURL)?.platform : null;
+    if (p === "tvos" && x.platform !== "tvos") return { ...x, platform: "tvos" };
+    if (p === "ios" && x.platform === "tvos") { const { platform, ...rest } = x; return rest; }
+    return x;
+  });
+}
+
 export function savedInfo(store, url, now = Date.now()) {
   const u = httpUrl(url);
   if (!u || !store) return null;

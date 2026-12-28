@@ -339,7 +339,9 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
 // F350: Details in Cydia's style (screens/details.js): Add Tweaks with its tile, Preview, the description's dashed box,
 // More Information (a long text, What's New, Permissions), Version (its row opens the Version page), Information with tiles, the install groups, Links with globe tiles, then `tail` (the caller's
 // Wish List and Installed App) and the centred footer. -> { details, tabs, tail }
-export function renderApp(body, route, pkg, source, { related = null } = {}) {
+// F612d: `tv` (the sideload build, an app with a tvOS build): { only, version, install() }. `only`: nothing here is for
+// the iPhone, so no iPhone install rows, record or tweaks; else Install on Apple TV is a row of its own.
+export function renderApp(body, route, pkg, source, { related = null, tv = null } = {}) {
   const st = pkg.stanza;
   const app = st.ipa;
   const v = app.versions[0];
@@ -414,10 +416,13 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
     version: `${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}` });
   // F376: an update is out for this app: What's New in the newest version at the very top of Details.
   details.append(updateNewsSlot(app, { href: deeper(route, `versions:${pkg.row.id}`) }, { alive: () => body.isConnected }));
-  if (rowsPlan.addTweaks) {
+  if (rowsPlan.addTweaks && !tv?.only) {
     const tw = addTweaksGroup({ bundleId: app.bundleIdentifier, name: app.name }).el;
     tw.querySelector(".group-footer")?.remove();
     details.append(tileCells(tw, "pkgTweaks"));
+  }
+  if (tv && !tv.only) { // F612d: the nav bar's Install is the iPhone's
+    details.append(grouped([{ rows: [{ label: "Install on Apple TV", onClick: tv.install }], footer: `Version ${tv.version} for tvOS.` }]));
   }
   const previewKey = `app:${pkg.key}:${pkg.row?.id ?? app.bundleIdentifier}`;
   const shots = altShots(app);
@@ -477,7 +482,8 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
       worksOn, size, tooBig,
       storeRequires: m.minimumOs ? `iOS ${m.minimumOs} or later` : null }).info, { // F257: Size red past the website's cap
       source: route.tab === "sources" && route.path[0] === pkg.key ? {} : { href: format({ tab: "sources", path: [pkg.key] }) } });
-    detailsBox.replaceChildren(grouped(infoSections(info, { fitDetail: lastFit.detail, tooBig })));
+    // F612d: nothing about iOS versions under an app that is only for Apple TV
+    detailsBox.replaceChildren(grouped(infoSections(info, { fitDetail: tv?.only ? null : lastFit.detail, tooBig })));
   };
   drawDetails();
   details.append(detailsBox);
@@ -515,24 +521,27 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   const installGroup = grouped(installSections(rows, { gated, itms: Boolean(options.itms),
     jailbreak: Boolean(options.download && ipaInstallAvailable()), local: localSigning(), download: Boolean(options.download) }));
   const installBox = installGroup.firstElementChild; // grouped() gives a fragment, empty once appended
-  details.append(installGroup);
+  const phone = !tv?.only; // F612d: an app for Apple TV only gets none of the iPhone's rows below
+  if (phone) details.append(installGroup);
   // B72: the IPA's own MinimumOSVersion (the source's can be wrong) on the jailbreak Install row
-  if (options.download && ipaInstallAvailable()) markIpaNeeds(installBox, options.download);
+  if (phone && options.download && ipaInstallAvailable()) markIpaNeeds(installBox, options.download);
 
   // Mark as Installed: an app installed some other way (Feather, AltStore, another device's backup) can be put on
   // the Installed list by hand, so Changes and the update checks follow it; Mark as Not Installed takes it off.
   // F242: not in the jailbreak app, which can tell what's installed: there the section only shows the installed version.
   appPageBodies.set(app.bundleIdentifier, body); // B372: Modify's Mark as Not Installed holds its forget on this page
-  const tracking = trackingSection(app, pkg, source, body);
-  details.append(tracking);
-  // F600b: an app whose site links stopped opening in it once re-signed: Open Links in This App, while it's installed
-  const linkSlot = openLinksSlot([app.bundleIdentifier, appBundleId(app, pkg.row?.id)]);
-  tracking.onDraw = linkSlot.show;
-  if ("installed" in tracking) linkSlot.show(tracking.installed); // a draw that ended before onDraw was set
-  details.append(linkSlot);
+  const tracking = phone ? trackingSection(app, pkg, source, body) : null;
+  if (tracking) {
+    details.append(tracking);
+    // F600b: an app whose site links stopped opening in it once re-signed: Open Links in This App, while it's installed
+    const linkSlot = openLinksSlot([app.bundleIdentifier, appBundleId(app, pkg.row?.id)]);
+    tracking.onDraw = linkSlot.show;
+    if ("installed" in tracking) linkSlot.show(tracking.installed); // a draw that ended before onDraw was set
+    details.append(linkSlot);
+  }
   // F210: and the same in one tap from the nav bar (sideload and site only, F242).
   let toggle = null;
-  if (markToggleApplies(app)) {
+  if (phone && markToggleApplies(app)) {
     // B338: the page follows at once; B372: the forget waits until the page is left
     toggle = markToggle(app, pkg, source, { after: () => tracking.redraw(), body });
     if (!addNavIcon(body, toggle, "mark")) setTimeout(() => addNavIcon(body, toggle, "mark"), 0);
@@ -590,7 +599,7 @@ export function renderApp(body, route, pkg, source, { related = null } = {}) {
   // F350: the caller's rows (Wish List, Installed App) go in `tail`, above the centred footer.
   const tail = el("div", "alt-app-tail");
   details.append(tail, footerGroup(detailsFooter(app.bundleIdentifier, sourceName, pkg.row.section)));
-  return { details, tabs, tail, refresh: () => { tracking.redraw(); toggle?.refresh(); } }; // B417: the records changed
+  return { details, tabs, tail, refresh: () => { tracking?.redraw(); toggle?.refresh(); } }; // B417: the records changed
 }
 
 // B417: Details for an app on the Installed list with no source's data to draw (not loaded yet, or no source lists
