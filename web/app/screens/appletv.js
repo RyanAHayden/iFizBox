@@ -1,0 +1,462 @@
+// F612c: Apple TV (the sideload build only), concept K21. Its pages live under #/home/appletv:
+//   appletv         Your Apple TVs, Pair Apple TV, Apps for Apple TV (the sources' tvOS builds)
+//   appletv/pair    the TVs showing their pairing screen; a tap pairs one with the code it shows
+//   appletv/<id>    one TV: Status, Model, Installed (OPEN / UPDATE, expiry), Update All, Re-sign Apps Now, Forget
+// The bridge calls are core/appletv.js's. What the TV doesn't say (when each app expires, which IPA it came from) is
+// remembered here, at KEYS.appleTv: {tvs, apps: {tvId: [app]}, installs: {tvId: {bundleID: record}}, updates}.
+import { el, grouped, buttonZone } from "../nav/ui.js";
+import { format } from "../router.js";
+import { showAlert } from "../nav/alert.js";
+import { liveHUD } from "../nav/hud.js";
+import { go } from "../nav/go.js";
+import { loadStyle } from "../nav/motion.js";
+import { catalog } from "../catalog.js";
+import { nativeBridge } from "../native.js";
+import { libraryCall } from "../signing/library.js";
+import { appleTv, tvCode, tvFreeSign } from "../core/appletv.js";
+import { freeProfile, phaseLabel } from "../core/signing.js";
+import { compareVersions } from "../core/apt.js";
+import { KEYS } from "../core/storagekeys.js";
+import { iconBox } from "./browse.js";
+
+loadStyle("myipas.css"); // .price-btn
+
+export const HOME_SUBTITLE = "Install apps on your Apple TV";
+const ROOT = format({ tab: "home", path: ["appletv"] });
+const PAIR = format({ tab: "home", path: ["appletv", "pair"] });
+const tvHref = (id) => format({ tab: "home", path: ["appletv", id] });
+const pkgHref = (id) => format({ tab: "home", path: ["browse", `package:${id}`] });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- What is remembered ------------------------------------------------------------------------------------
+
+export function readState(storage = globalThis.localStorage) {
+  let s = null;
+  try { s = JSON.parse(storage?.getItem(KEYS.appleTv) ?? "null"); } catch { /* unreadable: start over */ }
+  return { tvs: s?.tvs ?? [], apps: s?.apps ?? {}, installs: s?.installs ?? {}, updates: s?.updates ?? {} };
+}
+
+export function writeState(change, storage = globalThis.localStorage) {
+  const s = readState(storage);
+  change(s);
+  try { storage?.setItem(KEYS.appleTv, JSON.stringify(s)); } catch { /* full: shown again from the TV */ }
+  return s;
+}
+
+// ---- What the pages show -------------------------------------------------------------------------------------
+
+const MODELS = { "AppleTV5,3": "Apple TV HD", "AppleTV6,2": "Apple TV 4K", "AppleTV11,1": "Apple TV 4K", "AppleTV14,1": "Apple TV 4K" };
+export const modelName = (model) => MODELS[model] ?? (model || "Apple TV");
+
+/** The sources' apps with tvOS builds only (catalog rows). */
+export const tvRows = (rows) => (rows ?? []).filter((r) => r.tvos === true);
+
+/**
+ * The TV's apps iFizBox knows: those it installed (their record) and those a source's tvOS app matches.
+ * -> [{bundleID, name, version, expires, row, record, update}]
+ */
+export function installedOn(apps, installs = {}, rows = []) {
+  const byBundle = new Map(tvRows(rows).map((r) => [r.bundle ?? r.id, r]));
+  const out = [];
+  for (const a of apps ?? []) {
+    const record = installs[a.bundleID] ?? null;
+    const row = byBundle.get(record?.originalBundleId ?? a.bundleID) ?? null;
+    if (!record && !row) continue;
+    const version = a.version || record?.version || "";
+    out.push({ bundleID: a.bundleID, name: row?.name ?? a.name, version, expires: record?.expires ?? null, row, record,
+      update: Boolean(row?.version && version && compareVersions(row.version, version) > 0) });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function expiryText(expires, now = Date.now()) {
+  const at = Date.parse(expires ?? "");
+  if (!Number.isFinite(at)) return "";
+  if (at <= now) return "expired";
+  const days = Math.floor((at - now) / 86400000);
+  return days < 1 ? "expires today" : `expires in ${days} day${days === 1 ? "" : "s"}`;
+}
+
+export const appSubtitle = (a, now) => a.update ? `${a.version} → ${a.row.version}`
+  : [a.version, expiryText(a.expires, now)].filter(Boolean).join(" · ");
+
+/** Home's tile: the paired TVs' names and their updates. */
+export function tileSubtitle(state) {
+  if (!state.tvs.length) return HOME_SUBTITLE;
+  const n = state.tvs.reduce((sum, t) => sum + (state.updates[t.id] ?? 0), 0);
+  return `${state.tvs.map((t) => t.name).join(", ")}${n ? ` · ${n} update${n === 1 ? "" : "s"}` : ""}`;
+}
+
+export async function homeSubtitle(native = nativeBridge()) {
+  const tvs = await appleTv(native).list();
+  return tileSubtitle(writeState((s) => { s.tvs = tvs; }));
+}
+
+/** The bridge's "code: text" as a sentence. */
+export function errorWords(e) {
+  const text = String(e?.message ?? e).replace(/^[a-z_]+: /, "");
+  return text ? text[0].toUpperCase() + text.slice(1) + (/[.!?…]$/.test(text) ? "" : ".") : "Something went wrong.";
+}
+
+// ---- Installing ----------------------------------------------------------------------------------------------
+
+const defaultDeps = (native = nativeBridge()) => ({
+  native,
+  tvs: appleTv(native),
+  library: (method, params, onEvent) => libraryCall(method, params, onEvent, native),
+  session: async () => (await import("../signing/freeappid.js")).liveSession(),
+  signIn: async () => (await import("../signing/freesignin.js")).openSignIn(),
+  history: (id, key) => catalog.history(id, key),
+  storage: globalThis.localStorage,
+});
+
+// The newest tvOS build's download for a catalog row.
+async function downloadOf(app, deps) {
+  if (app.url) return app.url;
+  const h = app.row ? await deps.history(app.row.id, app.row.key) : null;
+  const v = h?.versions?.find((x) => x.platform === "tvos" && x.downloadURL);
+  if (!v) throw new Error("None of your sources has a tvOS download of this app any more.");
+  return v.downloadURL;
+}
+
+/**
+ * Downloads (unless the IPA is still in My IPAs), signs and installs one app on a TV, and remembers it.
+ * `app`: {name, bundleId, version, row?, url?, file?}; `step(text)` says what it is doing. null when the user
+ * closed the free Apple ID's sign-in.
+ */
+export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
+  const status = await deps.native.call("signing.status", {});
+  const free = freeProfile(status);
+  if (!free && !status?.identity) throw new Error("Set up signing first: Settings > Signing.");
+  let session = null;
+  if (free) {
+    session = await deps.session();
+    if (!session) {
+      step(null); // the sign-in is a page of its own
+      if (await deps.signIn()) session = await deps.session();
+      if (!session) return null;
+    }
+  }
+  let file = app.file;
+  if (file && !(await deps.library("list", {}))?.ipas?.some((i) => i.file === file)) file = null;
+  if (!file) {
+    step(`Downloading ${app.name}…`);
+    file = (await deps.library("add", { url: await downloadOf(app, deps) }, (ev) => { const l = phaseLabel(ev); if (l) step(l); })).file;
+  }
+  const percent = (word, done) => `${word}${Number.isFinite(done) && done > 0 ? ` ${Math.round(done * 100)}%` : "…"}`;
+  step(`Signing ${app.name}…`);
+  const onSign = (_, done) => step(percent(`Signing ${app.name}`, done));
+  let signed;
+  try {
+    signed = session
+      ? await tvFreeSign({ tvs: deps.tvs, portal: session.portal, teamId: session.teamId, tv, what: { file },
+        bundleId: app.bundleId, name: app.name, onStep: onSign })
+      : await deps.tvs.sign(tv.id, { file }, onSign);
+  } catch (e) {
+    if (e?.kind === "session") session?.end?.();
+    throw e;
+  }
+  step(`Sending to ${tv.name}…`);
+  await deps.tvs.install(tv.id, signed.path,
+    (s, done) => step(percent(s === "upload" ? `Sending to ${tv.name}` : "Installing", done)));
+  const record = { originalBundleId: signed.originalBundleId ?? app.bundleId, name: signed.name ?? app.name,
+    version: signed.version ?? app.version, expires: signed.expires ?? null, file, id: app.row?.id, key: app.row?.key };
+  const bundleID = signed.bundleId ?? app.bundleId;
+  let old = null;
+  const state = writeState((s) => {
+    old = s.installs[tv.id]?.[bundleID]?.file;
+    (s.installs[tv.id] ??= {})[bundleID] = record;
+    const apps = (s.apps[tv.id] ??= []).filter((a) => a.bundleID !== bundleID);
+    s.apps[tv.id] = [...apps, { bundleID, name: record.name, version: record.version }];
+  }, deps.storage);
+  // the version it replaces leaves My IPAs, unless another TV's app still re-signs from it
+  if (old && old !== file && !Object.values(state.installs).some((m) => Object.values(m).some((r) => r.file === old))) {
+    await deps.library("delete", { file: old }).catch(() => {});
+  }
+  return record;
+}
+
+const updateOf = (a) => ({ name: a.row.name, bundleId: a.row.bundle ?? a.row.id, version: a.row.version, row: a.row });
+export const resignOf = (bundleID, r) => ({ name: r.name, bundleId: r.originalBundleId ?? bundleID, version: r.version,
+  file: r.file, row: r.id ? { id: r.id, key: r.key } : null });
+
+let running = false;
+// One HUD over a run of apps; a failure says which app and stops.
+async function run(tv, apps, done = "Installed", send = sendApp) {
+  if (running || !apps.length) return;
+  running = true;
+  let hud = null, name = "";
+  const step = (text) => {
+    if (text === null) { hud?.hide(); hud = null; } else if (hud) hud.set(text); else hud = liveHUD(text);
+  };
+  try {
+    let sent = 0;
+    for (const app of apps) {
+      name = app.name;
+      step("Connecting…");
+      if (!(await send(tv, app, step))) break;
+      sent++;
+    }
+    if (sent === apps.length) hud?.done(done);
+    else hud?.hide();
+  } catch (e) {
+    hud?.hide();
+    await showAlert({ title: `${name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
+  } finally {
+    running = false;
+  }
+}
+
+// ---- Pairing ---------------------------------------------------------------------------------------------------
+
+/** Pairs a nearby TV, asking for the code it shows. -> the paired TV, or null. */
+export async function pairTv(tv, { tvs, alert = showAlert, hud = liveHUD }) {
+  let wheel = hud("Connecting…");
+  const over = new AbortController();
+  let asked, paired = null, failed = null, settled = false;
+  const code = new Promise((r) => { asked = r; });
+  const done = tvs.pair(tv.id, () => asked()).then((t) => { paired = t; }, (e) => { failed = e; })
+    .then(() => { settled = true; over.abort(); });
+  await Promise.race([code, done]);
+  wheel.hide();
+  let message = "Enter the code shown on the Apple TV.";
+  while (!settled) {
+    const a = await alert({ title: `Pair with ${tv.name}`, message, input: { placeholder: "Code", type: "tel" },
+      buttons: ["Cancel", "Pair"], cancel: 0, signal: over.signal });
+    if (settled) break;
+    if (a.index !== 1) {
+      await tvs.cancelPair();
+      await done;
+      return null;
+    }
+    const typed = tvCode(a.value);
+    if (typed && (await tvs.code(typed))) {
+      wheel = hud("Pairing…");
+      await done;
+      wheel.hide();
+    } else message = "Type the 6 digits the Apple TV shows.";
+  }
+  if (failed) {
+    await alert({ title: "Pairing Failed", message: errorWords(failed), buttons: ["OK"] });
+    return null;
+  }
+  return paired;
+}
+
+// ---- Pages -----------------------------------------------------------------------------------------------------
+
+export function nav(route) {
+  const [, id] = route.path;
+  if (id === "pair") return { title: "Pair Apple TV" };
+  if (id) return { title: readState().tvs.find((t) => t.id === id)?.name ?? "Apple TV" };
+  return { title: "Apple TV" };
+}
+
+export function render(body, route) {
+  const [, id] = route.path;
+  const page = el("div", "appletv-page");
+  body.append(page);
+  if (id === "pair") pairPage(page);
+  else if (id) tvPage(page, id);
+  else rootPage(page);
+}
+
+// Calls `again` each time the hash comes back to `href`, for as long as the page is kept.
+function onReturn(page, href, again) {
+  const on = () => {
+    if (!page.isConnected) return removeEventListener("hashchange", on);
+    if (location.hash === href) again();
+  };
+  addEventListener("hashchange", on);
+}
+
+// The sources' tvOS apps: what the catalog has now, then again once every source has loaded.
+async function loadRows(show) {
+  const read = () => catalog.partial.list("*", "*").then(tvRows).catch(() => []);
+  const now = await read();
+  if (now.length) show(now);
+  await catalog.ensure().catch(() => {});
+  show(await read());
+}
+
+const glyph = { cls: "home-glyph glyph-appletv" };
+
+// A group whose rows are built here (icons and buttons grouped() has no words for).
+function group(header, items, footer = null) {
+  const g = el("div", "group");
+  if (header) g.append(el("h2", "group-header", header));
+  const ul = el("ul", "table grouped");
+  ul.append(...items);
+  g.append(ul);
+  if (footer) g.append(el("p", "group-footer", footer));
+  return g;
+}
+
+// A package cell: icon, name, a line under it; opens the app's details, with an optional button on its right.
+function appCell(a, subtitle, button = null) {
+  const li = el("li", "cell browse-icon-row");
+  const link = el("a", "cell-inner");
+  if (a.row) { link.href = pkgHref(a.row.id); if (!button) link.classList.add("chevron"); }
+  link.append(iconBox(a.row ?? { id: a.bundleID, name: a.name }, "cell-icon"));
+  const text = el("span", "cell-text");
+  text.append(el("span", "cell-label", a.name), el("span", "cell-subtitle", subtitle));
+  link.append(text);
+  li.append(link);
+  if (button) { li.classList.add("tv-btn-row"); buttonZone(li, button); }
+  return li;
+}
+
+function rootPage(page) {
+  const native = nativeBridge();
+  let rows = null;
+  const draw = () => {
+    // the updates, counted from each TV's last seen apps (Home's line reads them too)
+    const state = rows ? writeState((s) => {
+      for (const tv of s.tvs) s.updates[tv.id] = installedOn(s.apps[tv.id], s.installs[tv.id], rows).filter((a) => a.update).length;
+    }) : readState();
+    const tvs = state.tvs.map((tv) => {
+      const n = state.updates[tv.id] ?? 0;
+      const k = installedOn(state.apps[tv.id], state.installs[tv.id], rows ?? []).length;
+      return { label: tv.name, subtitle: modelName(tv.model), icon: glyph, href: tvHref(tv.id),
+        ...(n ? { badge: String(n) } : state.apps[tv.id] && rows ? { detail: `${k} app${k === 1 ? "" : "s"}` } : {}) };
+    });
+    const top = grouped([
+      { header: "Your Apple TVs", rows: tvs.length ? tvs : [{ label: "None Paired" }] },
+      { rows: [{ label: "Pair Apple TV", href: PAIR }], footer: "Pair each Apple TV once. Its apps then install and update over Wi-Fi." },
+    ]);
+    const apps = rows?.length
+      ? group("Apps for Apple TV", rows.map((r) => appCell({ row: r, name: r.name }, r.short || r.version)), "The tvOS apps in your sources.")
+      : grouped([{ header: "Apps for Apple TV", rows: [{ label: rows ? "None Yet" : "Loading…" }],
+        footer: rows ? "Add a source with tvOS apps to list them here." : "" }]);
+    page.replaceChildren(top, apps);
+  };
+  const refresh = async () => {
+    draw();
+    const tvs = await appleTv(native).list().catch(() => null);
+    if (tvs) writeState((s) => { s.tvs = tvs; });
+    await loadRows((r) => { rows = r; draw(); });
+  };
+  refresh();
+  onReturn(page, ROOT, refresh);
+}
+
+function tvPage(page, id) {
+  const native = nativeBridge();
+  const tvs = appleTv(native);
+  let tv = readState().tvs.find((t) => t.id === id) ?? null;
+  let rows = null, status = "Connecting…", problem = "";
+
+  const draw = () => {
+    if (!tv) return page.replaceChildren(grouped([{ rows: [{ label: "Not Paired" }] }]));
+    const state = readState();
+    const mine = installedOn(state.apps[id], state.installs[id], rows ?? []);
+    const ups = mine.filter((a) => a.update);
+    if (rows) writeState((s) => { s.updates[id] = ups.length; });
+    const then = async (apps, done) => { await run(tv, apps, done); if (page.isConnected) draw(); };
+    const out = [grouped([{ rows: [{ label: "Status", detail: status }, { label: "Model", detail: modelName(tv.model) },
+      ...(tv.tvos ? [{ label: "tvOS", detail: tv.tvos }] : []),
+      ...(problem ? [{ label: "Try Again", onClick: () => refresh() }] : [])], footer: problem || null }])];
+    if (mine.length) {
+      out.push(group("Installed", mine.map((a) => {
+        const button = el("button", "price-btn", a.update ? "UPDATE" : "OPEN");
+        button.type = "button";
+        button.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (a.update) then([updateOf(a)]);
+          else showAlert({ title: `Open ${a.name}`, message: `Choose it on ${tv.name} with the Apple TV Remote: it can't be started from this iPhone.`, buttons: ["OK"] });
+        });
+        return appCell(a, appSubtitle(a), button);
+      })));
+    } else {
+      // never heard from it and it isn't answering: not loading, not known
+      const none = rows && state.apps[id];
+      out.push(grouped([{ header: "Installed", rows: [{ label: none ? "No Apps Yet" : problem ? "Not Known Yet" : "Loading…" }],
+        footer: none ? "Apps for Apple TV from your sources show here once installed." : null }]));
+    }
+    const records = Object.entries(state.installs[id] ?? {});
+    out.push(grouped([
+      ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
+      ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records.map(([b, r]) => resignOf(b, r)), "Done") }],
+        footer: "Signs and installs them again, so they don't expire." }] : []),
+      { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
+    ]));
+    page.replaceChildren(...out);
+  };
+
+  const forget = async () => {
+    const a = await showAlert({ title: `Forget ${tv.name}?`, message: "Its apps stay on the Apple TV until they expire. Pair it again to update them.",
+      buttons: ["Cancel", "Forget"], cancel: 0, colors: { 1: "red" } });
+    if (a.index !== 1) return;
+    try {
+      const left = await tvs.forget(id);
+      writeState((s) => { s.tvs = left; delete s.apps[id]; delete s.installs[id]; delete s.updates[id]; });
+    } catch (e) {
+      await showAlert({ title: "Not Forgotten", message: errorWords(e), buttons: ["OK"] });
+      return;
+    }
+    go(ROOT);
+  };
+
+  const refresh = async () => {
+    status = "Connecting…";
+    problem = "";
+    draw();
+    const list = await tvs.list().catch(() => null);
+    if (list) {
+      writeState((s) => { s.tvs = list; });
+      tv = list.find((t) => t.id === id) ?? null;
+    }
+    const loading = loadRows((r) => { rows = r; if (page.isConnected) draw(); });
+    if (tv) {
+      try {
+        const apps = await tvs.apps(id);
+        writeState((s) => { s.apps[id] = apps; });
+        status = "Connected";
+      } catch (e) {
+        status = "Not Connected";
+        problem = errorWords(e);
+      }
+    }
+    await loading;
+    if (page.isConnected) draw();
+  };
+  refresh();
+}
+
+function pairPage(page) {
+  const tvs = appleTv(nativeBridge());
+  let found = null, problem = "", pairing = false, shown = false;
+  const draw = () => page.replaceChildren(grouped([{ header: "Apple TVs Nearby",
+    rows: found?.length
+      ? found.map((t) => ({ label: t.name, subtitle: modelName(t.model), icon: glyph, onClick: () => pick(t) }))
+      : [{ label: "Looking…" }],
+    footer: problem || "On the Apple TV, open Settings > Remotes and Devices > Remote App and Devices, and stay on that screen." }]));
+  const pick = async (t) => {
+    if (pairing) return;
+    pairing = true;
+    const tv = await pairTv(t, { tvs }).finally(() => { pairing = false; });
+    if (!tv) return;
+    writeState((s) => { s.tvs = [...s.tvs.filter((x) => x.id !== tv.id), tv]; });
+    go(tvHref(tv.id));
+  };
+  // Looks again while the page is the one shown (each look takes the shell about 2 s).
+  const look = async () => {
+    for (;;) {
+      if (page.isConnected) shown = true;
+      else if (shown) return;
+      if (!pairing && location.hash === PAIR) {
+        let next = [], why = "";
+        try { next = await tvs.nearby(); } catch (e) { why = errorWords(e); }
+        if (!found || why !== problem || JSON.stringify(next) !== JSON.stringify(found)) {
+          found = next;
+          problem = why;
+          draw();
+        }
+      }
+      await wait(1000);
+    }
+  };
+  draw();
+  look();
+}

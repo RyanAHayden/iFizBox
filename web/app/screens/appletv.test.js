@@ -1,0 +1,168 @@
+// F612c: the Apple TV pages' own logic: what they list, the install run and the pairing.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, pairTv, readState, resignOf, sendApp,
+  tileSubtitle, writeState } from "./appletv.js";
+import { nav } from "./home.js";
+import { lazyFor } from "../router.js";
+import { KEYS } from "../core/storagekeys.js";
+
+const memory = () => {
+  const m = new Map();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+};
+const rows = [
+  { id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true },
+  { id: "kodi", bundle: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2", tvos: true },
+  { id: "phone", bundle: "com.example.phone", name: "Phone App", version: "1.0" },
+];
+const NOW = Date.parse("2026-12-28T12:00:00Z");
+
+test("Installed lists what iFizBox installed or a source has for Apple TV, with updates and expiry", () => {
+  const list = installedOn([
+    { bundleID: "com.stremio.tv.TEAM", name: "Stremio", version: "2.1.2" },
+    { bundleID: "org.xbmc.kodi-tvos", name: "Kodi", version: "21.2" },
+    { bundleID: "com.example.phone", name: "Phone App", version: "1.0" },
+    { bundleID: "com.netflix.Netflix", name: "Netflix", version: "9" },
+  ], { "com.stremio.tv.TEAM": { originalBundleId: "com.stremio.tv", expires: "2027-01-03T13:00:00Z" } }, rows);
+  assert.deepEqual(list.map((a) => [a.name, a.update]), [["Kodi", false], ["Stremio", true]]);
+  assert.equal(appSubtitle(list[0], NOW), "21.2");
+  assert.equal(appSubtitle(list[1], NOW), "2.1.2 → 2.2.0");
+  assert.equal(appSubtitle({ ...list[1], update: false }, NOW), "2.1.2 · expires in 6 days");
+});
+
+test("expiry, model names, error words and Home's line", () => {
+  assert.equal(expiryText("2026-12-29T13:00:00Z", NOW), "expires in 1 day");
+  assert.equal(expiryText("2026-12-28T20:00:00Z", NOW), "expires today");
+  assert.equal(expiryText("2026-12-01T00:00:00Z", NOW), "expired");
+  assert.equal(expiryText(null, NOW), "");
+  assert.equal(modelName("AppleTV14,1"), "Apple TV 4K");
+  assert.equal(modelName("AppleTV99,9"), "AppleTV99,9");
+  assert.equal(modelName(""), "Apple TV");
+  assert.equal(errorWords(new Error("not_found: Den isn't on this Wi-Fi. Wake it and try again")), "Den isn't on this Wi-Fi. Wake it and try again.");
+  const storage = memory();
+  assert.equal(tileSubtitle(readState(storage)), HOME_SUBTITLE);
+  writeState((s) => { s.tvs = [{ id: "a", name: "Den" }, { id: "b", name: "Bedroom" }]; s.updates = { a: 2, gone: 5 }; }, storage);
+  assert.equal(tileSubtitle(readState(storage)), "Den, Bedroom · 2 updates");
+  storage.setItem(KEYS.appleTv, "not json");
+  assert.deepEqual(readState(storage).tvs, []);
+});
+
+test("the pages hang under Home and load their module first", () => {
+  assert.deepEqual(lazyFor({ tab: "home", path: ["appletv", "pair"] }), ["appletv"]);
+  assert.equal(nav({ tab: "home", path: ["appletv"] }).title, "Apple TV");
+  assert.equal(nav({ tab: "home", path: ["appletv", "pair"] }).title, "Pair Apple TV");
+});
+
+const TV = { id: "tv1", name: "Den", udid: "U" };
+
+function fakeDeps({ status = { identity: { name: "Mine" } }, files = [] } = {}) {
+  const calls = [];
+  return {
+    calls,
+    storage: memory(),
+    native: { call: async () => status },
+    library: async (method, params, onEvent) => {
+      calls.push([`library.${method}`, params]);
+      if (method === "list") return { ipas: files.map((file) => ({ file })) };
+      if (method === "add") {
+        onEvent?.({ phase: "downloading", progress: 0.5 });
+        return { file: "new.ipa" };
+      }
+      return {};
+    },
+    history: async () => ({ versions: [{ version: "3", downloadURL: "https://x/ios.ipa" },
+      { version: "2.2.0", platform: "tvos", downloadURL: "https://x/tv.ipa" }] }),
+    session: async () => null,
+    signIn: async () => false,
+    tvs: {
+      sign: async (id, what, onStep) => {
+        calls.push(["sign", id, what]);
+        onStep("sign", 0.5);
+        return { path: "/signed.ipa", bundleId: "com.stremio.tv", originalBundleId: "com.stremio.tv", name: "Stremio",
+          version: "2.2.0", expires: "2027-01-04T00:00:00Z" };
+      },
+      install: async (id, path, onStep) => {
+        calls.push(["install", id, path]);
+        onStep("upload", 0.25);
+        onStep("install", 1);
+      },
+    },
+  };
+}
+const app = { name: "Stremio", bundleId: "com.stremio.tv", version: "2.2.0", row: { id: "stremio", key: "k" } };
+
+test("an update downloads the tvOS build, signs, installs, remembers it and drops the old IPA", async () => {
+  const deps = fakeDeps();
+  writeState((s) => { s.installs.tv1 = { "com.stremio.tv": { file: "old.ipa" } }; }, deps.storage);
+  const steps = [];
+  const record = await sendApp(TV, app, (t) => steps.push(t), deps);
+  assert.deepEqual(deps.calls, [
+    ["library.add", { url: "https://x/tv.ipa" }],
+    ["sign", "tv1", { file: "new.ipa" }],
+    ["install", "tv1", "/signed.ipa"],
+    ["library.delete", { file: "old.ipa" }],
+  ]);
+  assert.ok(steps.includes("Signing Stremio 50%"));
+  assert.ok(steps.includes("Sending to Den 25%"));
+  assert.ok(steps.includes("Installing 100%"));
+  assert.equal(record.file, "new.ipa");
+  const state = readState(deps.storage);
+  assert.equal(state.installs.tv1["com.stremio.tv"].expires, "2027-01-04T00:00:00Z");
+  assert.deepEqual(state.apps.tv1, [{ bundleID: "com.stremio.tv", name: "Stremio", version: "2.2.0" }]);
+});
+
+test("a re-sign signs from the IPA still in My IPAs, and keeps one another TV uses", async () => {
+  const deps = fakeDeps({ files: ["kept.ipa"] });
+  await sendApp(TV, resignOf("com.stremio.tv", { name: "Stremio", version: "2.2.0", file: "kept.ipa" }), undefined, deps);
+  assert.deepEqual(deps.calls.map((c) => c[0]), ["library.list", "sign", "install"]);
+  const two = fakeDeps();
+  writeState((s) => { s.installs = { tv1: { "com.stremio.tv": { file: "old.ipa" } }, tv2: { "com.stremio.tv": { file: "old.ipa" } } }; }, two.storage);
+  await sendApp(TV, app, undefined, two);
+  assert.ok(!two.calls.some((c) => c[0] === "library.delete"));
+});
+
+test("no signing identity says where to set it up; a closed free Apple ID sign-in installs nothing", async () => {
+  await assert.rejects(sendApp(TV, app, undefined, fakeDeps({ status: {} })), /Settings > Signing/);
+  const deps = fakeDeps({ status: { identity: { profile: { free: true } } } });
+  assert.equal(await sendApp(TV, app, undefined, deps), null);
+  assert.deepEqual(deps.calls, []);
+});
+
+function pairing({ codes = [], answers = [] } = {}) {
+  const log = [];
+  let finish;
+  const tvs = {
+    pair: (id, onCode) => new Promise((resolve, reject) => {
+      finish = { resolve, reject };
+      queueMicrotask(onCode);
+    }),
+    code: async (c) => {
+      log.push(["code", c]);
+      finish.resolve({ id: "tv1", name: "Den" });
+      return true;
+    },
+    cancelPair: async () => {
+      log.push(["cancel"]);
+      finish.reject(new Error("canceled: pairing stopped"));
+    },
+  };
+  const alert = async (o) => {
+    log.push(["alert", o.title, o.message]);
+    return answers.shift() ?? { index: 0 };
+  };
+  return { tvs, alert, hud: () => ({ hide() {} }), log, codes };
+}
+
+test("pairing takes the TV's 6 digits, asking again for anything else", async () => {
+  const p = pairing({ answers: [{ index: 1, value: "1234" }, { index: 1, value: "123 456" }] });
+  assert.deepEqual(await pairTv({ id: "Den", name: "Den" }, p), { id: "tv1", name: "Den" });
+  assert.deepEqual(p.log.filter((l) => l[0] !== "alert"), [["code", "123456"]]);
+  assert.match(p.log[1][2], /6 digits/);
+});
+
+test("Cancel ends the pairing with no failure alert", async () => {
+  const p = pairing({ answers: [{ index: 0 }] });
+  assert.equal(await pairTv({ id: "Den", name: "Den" }, p), null);
+  assert.deepEqual(p.log.map((l) => l[0]), ["alert", "cancel"]);
+});
