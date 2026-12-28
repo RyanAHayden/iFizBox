@@ -119,6 +119,33 @@ for (name, p, expected) in [("tv", tv, "com.me.fixture"), ("other", other, "com.
         check(try entry(out, "Payload/Fixture.app/_CodeSignature/CodeResources") != nil, "\(name): sealed")
     } catch { check(false, "\(name): signing threw \(error)") }
 }
+
+// F621: a free Apple ID's extensions, each with the profile of its own App ID
+let shelf = try profile("tv-free-shelf")
+let shelfID = "com.me.fixture.\(free.team).TopShelf"
+check(TVSign.usable([shelf, phone, try profile("tv-expired")], udid: udid, certificate: cert).map(\.data) == [shelf.data], "usable for this TV")
+check(TVSign.usable([shelf], udid: "OTHER", certificate: cert).isEmpty, "not for another TV")
+IPASigner.extensionProfile = { _, _, _ in check(false, "the iPhone's extension profiles were asked for"); return nil }
+do {
+    let out = work.appendingPathComponent("shelf.ipa")
+    let app = try TVSign.sign(fixtures.appendingPathComponent("shelf.ipa"), to: out, profile: free, extensions: [shelf],
+                              identity: identity, options: SignOptions())
+    let appex = "Payload/Fixture.app/PlugIns/TopShelf.appex/"
+    check(try entry(out, appex + "embedded.mobileprovision") == shelf.data, "Top Shelf: its own profile")
+    check(try entry(out, "Payload/Fixture.app/embedded.mobileprovision") == free.data, "Top Shelf: the app's profile")
+    check(try entry(out, appex + "_CodeSignature/CodeResources") != nil, "Top Shelf: sealed")
+    let info = try entry(out, appex + "Info.plist").flatMap { try PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+    check(info?["CFBundleIdentifier"] as? String == shelfID, "Top Shelf: signed as its App ID")
+    check(app.extensionAppIDs == ["\(free.team).\(shelfID)"] && app.missingExtensionAppIDs.isEmpty && app.removed.isEmpty,
+          "Top Shelf kept: \(app.extensionAppIDs) \(app.missingExtensionAppIDs) \(app.removed)")
+    check(TVSign.expiry(app, profile: free, extensions: [shelf], certificate: cert)
+          == min(free.signatureExpiry(certificate: cert)!, shelf.signatureExpiry(certificate: cert)!), "the first to run out")
+
+    let without = try TVSign.sign(fixtures.appendingPathComponent("shelf.ipa"), to: out, profile: free, identity: identity, options: SignOptions())
+    check(without.missingExtensionAppIDs == [shelfID] && without.removed == ["PlugIns/TopShelf.appex"], "no profile: left out and named")
+    check(try entry(out, appex + "Info.plist") == nil, "no profile: not in the IPA")
+} catch { check(false, "Top Shelf: signing threw \(error)") }
+
 do {
     _ = try TVSign.sign(fixtures.appendingPathComponent("phone.ipa"), to: work.appendingPathComponent("no.ipa"), profile: tv,
                         identity: identity, options: SignOptions())

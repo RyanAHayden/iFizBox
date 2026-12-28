@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appleTv, tvCode, tvFreeProfile } from "./appletv.js";
+import { appleTv, tvCode, tvFreeProfile, tvFreeSign } from "./appletv.js";
 import { DevPortal, decodeAny, encodePlist, utf8, b64decode } from "./gsa.js";
 
 // A developer account as DevPortal talks to it: what each request's plist said is kept in `sent`.
@@ -41,6 +41,45 @@ test("a registered TV and App ID are reused; a profile without the TV is refused
   assert.deepEqual(a.sent.map(([action]) => action), ["listDevices", "listAppIds", "downloadTeamProvisioningProfile"]);
   const b = account({ ...known, udids: ["OTHER"] });
   await assert.rejects(tvFreeProfile({ portal: b.portal, teamId: "TEAM", tv, bundleId: "com.a.tv" }), /doesn't list this Apple TV/);
+});
+
+// The shell's appletv.sign: names `missing` until it is handed extension profiles
+function shell(missing) {
+  const asked = [];
+  const native = { call: async (_method, params) => {
+    asked.push(params);
+    return { path: `/${asked.length}.ipa`, missingExtensionAppIds: params.extensionProfiles ? [] : missing };
+  } };
+  return { tvs: appleTv(native), asked };
+}
+
+test("F621: each extension left out gets its App ID and a tvOS profile, and the app is signed again", async () => {
+  const a = account();
+  const s = shell(["com.a.tv.TEAM.TopShelf"]);
+  const got = await tvFreeSign({ tvs: s.tvs, portal: a.portal, teamId: "TEAM", tv, what: { file: "a.ipa" }, bundleId: "com.a.tv" });
+  assert.equal(got.path, "/2.ipa");
+  assert.deepEqual(a.sent.filter(([x]) => x === "addAppId").map(([, body]) => body.identifier), ["com.a.tv.TEAM", "com.a.tv.TEAM.TopShelf"]);
+  for (const [action, body] of a.sent.filter(([x]) => x === "downloadTeamProvisioningProfile")) assert.equal(body.DTDK_Platform, "tvos", action);
+  const profile = s.asked[0].profile;
+  assert.deepEqual(s.asked[1], { id: "1", file: "a.ipa", profile, extensionProfiles: [profile] });
+});
+
+test("F621: with no extension, or none Apple gives a profile for, the first signed copy stands", async () => {
+  const none = shell([]);
+  await tvFreeSign({ tvs: none.tvs, portal: account().portal, teamId: "TEAM", tv, what: { file: "a.ipa" }, bundleId: "com.a.tv" });
+  assert.equal(none.asked.length, 1);
+
+  const a = account();
+  const add = a.portal.addAppId.bind(a.portal);
+  a.portal.addAppId = async (team, id, name) => {
+    if (id.endsWith(".TopShelf")) throw new Error("limit");
+    return add(team, id, name);
+  };
+  const s = shell(["com.a.tv.TEAM.TopShelf"]), logged = [];
+  const got = await tvFreeSign({ tvs: s.tvs, portal: a.portal, teamId: "TEAM", tv, what: { file: "a.ipa" }, bundleId: "com.a.tv", log: (l) => logged.push(l) });
+  assert.equal(got.path, "/1.ipa");
+  assert.equal(s.asked.length, 1);
+  assert.match(logged[0], /No profile for com\.a\.tv\.TEAM\.TopShelf: limit/);
 });
 
 test("sign asks the app for a signed copy and reports its progress", async () => {

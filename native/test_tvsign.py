@@ -16,15 +16,22 @@ import awakerun  # noqa: E402
 import disktmp  # noqa: E402
 
 
-def app_ipa(platform, family):
+def app_ipa(platform, family, top_shelf=False):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr("Payload/Fixture.app/Info.plist", plistlib.dumps({
-            "CFBundleIdentifier": "com.me.fixture", "CFBundleExecutable": "Fixture", "CFBundleName": "Fixture",
-            "CFBundleShortVersionString": "1.0", "CFBundleSupportedPlatforms": [platform], "UIDeviceFamily": family}))
-        exe = zipfile.ZipInfo("Payload/Fixture.app/Fixture")
-        exe.external_attr = 0o100755 << 16
-        z.writestr(exe, S.macho())
+        def bundle(folder, name, bundle_id, extra):
+            z.writestr(folder + "Info.plist", plistlib.dumps(dict({
+                "CFBundleIdentifier": bundle_id, "CFBundleExecutable": name, "CFBundleName": name,
+                "CFBundleShortVersionString": "1.0", "CFBundleSupportedPlatforms": [platform],
+                "UIDeviceFamily": family}, **extra)))
+            exe = zipfile.ZipInfo(folder + name)
+            exe.external_attr = 0o100755 << 16
+            z.writestr(exe, S.macho())
+
+        bundle("Payload/Fixture.app/", "Fixture", "com.me.fixture", {})
+        if top_shelf:  # F621
+            bundle("Payload/Fixture.app/PlugIns/TopShelf.appex/", "TopShelf", "com.me.fixture.TopShelf",
+                   {"NSExtension": {"NSExtensionPointIdentifier": "com.apple.tv-top-shelf"}})
     return out.getvalue()
 
 
@@ -67,6 +74,9 @@ class TVSign(unittest.TestCase):
         profile("tv-wild", app_id="*", days=300)
         profile("tv-free", app_id=f"com.me.fixture.{T.TEAM}", name="tvOS Team Provisioning Profile: com.me.fixture")
         profile("tv-expired", app_id="com.me.fixture", days=-1)
+        profile("tv-free-shelf", app_id=f"com.me.fixture.{T.TEAM}.TopShelf",
+                name="tvOS Team Provisioning Profile: com.me.fixture.TopShelf")
+        w("shelf.ipa", app_ipa("AppleTVOS", [3], top_shelf=True))
         w("tvos.ipa", app_ipa("AppleTVOS", [3]))
         w("phone.ipa", app_ipa("iPhoneOS", [1]))
 

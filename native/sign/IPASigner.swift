@@ -59,6 +59,8 @@ final class IPASigner {
     var readers = max(1, min(ProcessInfo.processInfo.activeProcessorCount, 4))
     // F612a: signed for another device (an Apple TV): this iPhone's hooks above aren't asked.
     var otherDevice = false
+    // F621: `extensionProfile` for that device: its own profiles, not this iPhone's.
+    var otherDeviceExtensionProfile: ((String, Profile, Data) -> Profile?)?
     // B138: the application-identifier the app with this bundle ID was installed with (TEAM.id), or nil when it isn't
     // installed or that can't be told. An update must keep it (installd's error 15 otherwise): signing uses a
     // profile that gives it (AppIDMatch), or stops before signing anything with code "appid_mismatch".
@@ -223,7 +225,7 @@ final class IPASigner {
         // F463: a free Apple ID's extensions: each signs with the profile of its own App ID, and takes that as its bundle ID
         var own = [String: Profile]() // extension folder -> its profile
         var missing = [String]() // F463c: the App IDs the page has yet to make
-        if !otherDevice, profile.pinsBundleID, let pick = IPASigner.extensionProfile {
+        if profile.pinsBundleID, let pick = otherDevice ? otherDeviceExtensionProfile : IPASigner.extensionProfile { // F621
             let found = bundles.keys.map { dir in
                 (path: String(dir.dropFirst(appDir.count).dropLast()), bundleID: bundles[dir]?.plist["CFBundleIdentifier"] as? String ?? "")
             }
