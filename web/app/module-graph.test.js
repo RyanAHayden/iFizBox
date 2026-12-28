@@ -22,7 +22,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 // B560: update-alert.js, the tapped update alert's refresh mark (20 lines, no imports; it must be set the moment the
 // alert fires, so it can't load lazily): 123.
 // F601: core/applog.js and applog-start.js, the app log, which must hook console and errors before anything runs: 127.
-const MAX_MODULES = 127; // F583: core/iconkey.js, the kept-icon key; B629: core/catalog.js reads core/sectionicons.js for Browse's sections
+// B774: nav/followtouch.js (10 lines, no imports), which pull to refresh and the scroll indicator both need at startup: 128.
+const MAX_MODULES = 128; // F583: core/iconkey.js, the kept-icon key; B629: core/catalog.js reads core/sectionicons.js for Browse's sections
 
 // Static imports only: `import x from "…"`, `import "…"`, `export … from "…"` at the start of a line (multi-line
 // lists included). import() calls are not matched.
