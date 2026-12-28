@@ -31,6 +31,7 @@
 //
 // Every line is selectable and copyable. The log follows the newest line and stops while the user scrolls up
 // (core/progress.js createFollow); a "New Output" pill brings it back. Lines come in batched, one paint a frame.
+// F622: a "Copy" pill at the log's bottom left, on the Log view once it has lines: copies the shown lines (logText).
 //
 //   progressHUD(label)                     the HUD interface ({ set, hide, done, fail }, nav/hud.js liveHUD's) on this
 //                                          page: the sideload IPA's and the website's installs (signing-client.js),
@@ -46,6 +47,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el, barButton, segments } from "./ui.js";
 import { showSheet } from "./sheet.js";
+import { showHUD } from "./hud.js";
+import { copyText } from "./menu.js";
 import { createFollow, hudLine } from "../core/progress.js";
 import { NAME } from "../brand.js";
 import { FINISH_LABEL } from "../core/queue.js";
@@ -119,7 +122,21 @@ export const CLOSE_GRACE = 20_000;
 export const CLOSE_BY_HAND = `${NAME} didn't close by itself: close it from the app switcher so iOS can install the new version, then open the new ${NAME}.`;
 export const RESTART_BY_HAND = `The new ${NAME} is installed. Close ${NAME} from the app switcher and open it again to use it.`;
 
-export function openProgress({ title = "Running", onCancel = null } = {}) {
+// F622: the log's shown lines as plain text, one per line: a filtered log gives only the visible package's, a help
+// line its words without the button's.
+export function logText(out) {
+  return [...out.children].filter((d) => !d.hidden)
+    .map((d) => (d.querySelector(".pl-help-text") ?? d).textContent).join("\n");
+}
+
+// F622: the Copy pill's "Copied" HUD, raised over the run page (a sheet covers a plain HUD)
+function copiedHUD() {
+  const hide = showHUD("Copying");
+  [...document.querySelectorAll(".hud-scrim")].at(-1)?.classList.add("over-run");
+  hide.done("Copied");
+}
+
+export function openProgress({ title = "Running", onCancel = null, copy = copyText, copied = copiedHUD } = {}) {
   const cancel = barButton("Cancel");
   cancel.hidden = true;
   const close = barButton("Close");
@@ -136,6 +153,12 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
   const jump = el("button", "progress-jump", "New Output");
   jump.type = "button";
   jump.hidden = true;
+  const copyPill = el("button", "progress-copy", "Copy");
+  copyPill.type = "button";
+  copyPill.hidden = true;
+  // F622: both pills hang off the foot's top edge, so neither covers its buttons, one or two of them
+  const float = el("div", "progress-float");
+  float.append(copyPill, jump);
   const foot = el("div", "progress-foot");
   const statusText = el("div", "progress-status", "Preparing");
   // F345a: under the native controls hook (native-controls.js) the bar is WebKit's own <progress>, iOS 26's
@@ -155,7 +178,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
   finishButton.style.order = "2";
   foot.append(statusText, track, finishButton, alsoButton);
   // nav/sheet.js's scaffold; Escape does nothing (the page closes through its own buttons, which know the run)
-  const shell = showSheet({ title, body: [scroll, jump, foot], left: cancel, right: close, cls: "console progress-page",
+  const shell = showSheet({ title, body: [scroll, float, foot], left: cancel, right: close, cls: "console progress-page",
     bodyCls: "progress-body", escape: false });
   const { sheet, h1, left, right, content: body } = shell;
 
@@ -175,6 +198,17 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
 
   // ---- lines, one paint a frame ----
   let filterPkg = null; // F234: only this package's lines show (page.filter)
+  // F622: Copy shows on the Log view while it has a line to copy
+  const showCopy = () => {
+    let any = false;
+    if (!scroll.hidden) for (const d of out.children) if (!d.hidden) { any = true; break; }
+    copyPill.hidden = !any;
+  };
+  copyPill.addEventListener("click", async () => {
+    log.flush();
+    await copy(logText(out));
+    copied();
+  });
   // B93 (screens/progress.js): one append a frame, a repeating byte/percent line updated in place, and nothing
   // added while a selection is in the log (it goes out once the selection ends). No layout reads on this path.
   const doc = globalThis.document;
@@ -197,6 +231,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
         while (out.childElementCount > MAX_LINES) out.firstElementChild.remove();
         scroll.scrollTop = 1e9; // to the bottom without reading scrollHeight (the browser clamps it)
       } else if (!follow.following) jump.hidden = false;
+      showCopy();
     },
   });
   const flush = () => { log.flush(); };
@@ -255,6 +290,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
       flush();
       filterPkg = pkg || null;
       for (const d of out.children) d.hidden = Boolean(filterPkg) && d.dataset.pkg !== filterPkg;
+      showCopy();
       toBottom();
     },
     get filtered() { return filterPkg; },
@@ -270,7 +306,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
     // Another view in the page's body (the Packages list), shown in place of the log by view("pane").
     pane(node) {
       node.classList.add("progress-pane");
-      body.insertBefore(node, jump);
+      body.insertBefore(node, float);
       paneNode = node;
       return node;
     },
@@ -280,6 +316,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
       scroll.hidden = Boolean(pane);
       if (pane) jump.hidden = true;
       else if (follow.shouldScroll()) toBottom();
+      showCopy();
     },
     // Bar buttons of the caller's own in place of Cancel/Close: { left, right } nodes (null: none there).
     bar({ left: l = null, right: r = null } = {}) {
