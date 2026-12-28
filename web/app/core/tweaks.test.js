@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync, deflateRawSync, zstdCompressSync, constants as zlibConstants } from "node:zlib";
 import { inflate, gunzip, unxz, unlzma, unzstd, bunzip2, readAr, readTar, readZip, decompress } from "./unpack.js";
 import { prepareTweaks, injectInto, dylibsOf, loadCommands, idOf, slices, tweakParams, tweakProblem, unpackDeb, isMachO,
-  LC, SUBSTRATE, RPATH, rewriteDylibs } from "./tweaks.js";
+  LC, SUBSTRATE, RPATH, rewriteDylibs, withElleKit, ELLEKIT } from "./tweaks.js";
 
 const fx = (name) => new Uint8Array(readFileSync(new URL(`./fixtures/tweaks/${name}`, import.meta.url)));
 const text = (s) => new TextEncoder().encode(s);
@@ -136,6 +136,49 @@ test("prepareTweaks: a tweak that links CydiaSubstrate without ElleKit is refuse
   assert.deepEqual(p.missing, ["CydiaSubstrate"]);
   assert.match(tweakProblem(p), /fixture\.deb needs CydiaSubstrate.*ElleKit/);
   assert.equal(tweakProblem(prepareTweaks([{ name: "Plain.dylib", data: fx("Plain.dylib") }])), null);
+});
+
+// B756: a dylib linking the given libraries, weakly, beside libSystem (Plain.dylib with more load commands).
+const linking = (...libs) => injectInto(fx("Plain.dylib"), libs);
+
+test("B756: a tweak linking a library that is neither Apple's nor added is refused, naming both", () => {
+  for (const [lib, named] of [
+    ["/var/jb/usr/lib/libmryipc.dylib", "libmryipc.dylib"],
+    ["@rpath/libmryipc.dylib", "libmryipc.dylib"],
+    ["/Library/Frameworks/Cephei.framework/Cephei", "Cephei.framework"],
+    ["/usr/lib/Cephei.framework/Cephei", "Cephei.framework"],
+    ["/usr/lib/librocketbootstrap.dylib", "librocketbootstrap.dylib"],
+    ["@executable_path/Frameworks/libGone.dylib", "libGone.dylib"],
+    ["@loader_path/libGone.dylib", "libGone.dylib"],
+  ]) {
+    const why = tweakProblem(prepareTweaks([{ name: "Needy.dylib", data: linking(lib) }]));
+    assert.ok(why?.includes("Needy.dylib") && why.includes(named), `${lib}: ${why}`);
+  }
+  const two = tweakProblem(prepareTweaks([{ name: "Needy.dylib", data: linking("@rpath/libA.dylib", "@rpath/libB.dylib") },
+    { name: "Other.dylib", data: linking("@rpath/libA.dylib") }]));
+  assert.match(two, /Needy\.dylib needs libA\.dylib and libB\.dylib.*Other\.dylib needs libA\.dylib/);
+});
+
+test("B756: Apple's libraries, Swift's at @rpath and added ones are not missing", () => {
+  const p = prepareTweaks([
+    { name: "Fine.dylib", data: linking("/usr/lib/libz.1.dylib", "/usr/lib/swift/libswiftCore.dylib",
+      "/System/Library/Frameworks/UIKit.framework/UIKit", "/System/Library/PrivateFrameworks/Preferences.framework/Preferences",
+      "@rpath/libswiftCore.dylib", "@rpath/libswift_Concurrency.dylib", "/var/jb/usr/lib/libFixtureKit.dylib",
+      "@loader_path/Plain.dylib", "@executable_path/Frameworks/Plain.dylib",
+      "/Library/Frameworks/FixtureUI.framework/FixtureUI") },
+    { name: "b.deb", data: fx("tweak-bz2.deb") },
+    { name: "Plain.dylib", data: fx("Plain.dylib") },
+    { name: "FixtureUI.framework.zip", data: fx("FixtureUI.framework.zip") },
+  ]);
+  assert.equal(tweakProblem(p), null);
+});
+
+test("B756: the bundled ElleKit lacks nothing, and the sign's own call refuses a missing library", async () => {
+  const data = new Uint8Array(readFileSync(new URL(`../${ELLEKIT.file}`, import.meta.url)));
+  assert.equal(tweakProblem(withElleKit([{ name: "fixture.deb", data: fx("tweak-xz.deb") }], data)), null);
+  const { preparedItems } = await import("../screens/tweaks.js");
+  await assert.rejects(preparedItems([{ name: "Needy.dylib", data: linking("@rpath/libmryipc.dylib") }]),
+    /Needy\.dylib needs libmryipc\.dylib/);
 });
 
 test("prepareTweaks: with ElleKit, every load command between them points at @rpath, fat slices too", () => {
