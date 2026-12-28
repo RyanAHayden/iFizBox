@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { packageRows, appRows, moreInfoShown, longText, detailsFooter, detailRows, descGroup, tileCells,
-  footerGroup } from "./details.js";
+  footerGroup, shownSubtitle } from "./details.js";
 import { grouped } from "../nav/ui.js";
 import { ROW_ICONS } from "../icons/rowicons.js";
 import { withDocument } from "../fakes.test-helper.js";
@@ -180,4 +180,43 @@ test("F453 installsLine: only past the minimum", () => {
   assert.equal(installsLine(5), null);
   assert.equal(installsLine(6), "6 installs");
   assert.equal(installsLine(1234), "1,234 installs");
+});
+
+// F616: an app's subtitle heads the description box, whole, unless the description already starts with it.
+test("F616: the subtitle above the description, left out when the description starts with it", () => {
+  assert.equal(shownSubtitle("Know when.", ""), "Know when.");
+  assert.equal(shownSubtitle("", "Text"), "");
+  assert.equal(shownSubtitle(undefined, "Text"), "");
+  assert.equal(shownSubtitle("Know when.", "A countdown app."), "Know when.");
+  assert.equal(shownSubtitle("Know when you’re going.", "know when  you're going, and more"), "");
+  assert.equal(shownSubtitle("A countdown…", "A countdown\nfor everything."), "");
+  assert.equal(shownSubtitle("Video", "Videos for everyone."), "Video", "only whole words count");
+});
+
+test("F616: descGroup: the subtitle whole in its own line, a box with it alone", () => withDocument(() => {
+  const both = descGroup("A countdown app.", { subtitle: "Know when." });
+  assert.equal(both.querySelector(".cy-desc-sub").textContent, "Know when.");
+  assert.equal(both.querySelector(".cy-desc-text").textContent, "A countdown app.");
+  assert.equal(both.querySelector(".cy-desc").firstElementChild, both.querySelector(".cy-desc-sub"));
+  const alone = descGroup("", { subtitle: "Know when." });
+  assert.equal(alone.querySelector(".cy-desc-sub").textContent, "Know when.");
+  assert.equal(alone.querySelector(".cy-desc-text"), null);
+  assert.equal(descGroup("Know when. More.", { subtitle: "Know when" }).querySelector(".cy-desc-sub"), null);
+}));
+
+test("F616: More Information has the box for an app with only a subtitle, and both texts", async () => {
+  const { appInfoNodes } = await import("./altstore.js");
+  await withDocument(async () => {
+    const app = { bundleIdentifier: "com.x.app", versions: [{}], subtitle: "Know when.", localizedDescription: "" };
+    const [slot] = appInfoNodes(app, { lookup: async () => null });
+    assert.equal(slot.querySelector(".cy-desc-sub").textContent, "Know when.");
+    const [late] = appInfoNodes(app, { lookup: async () => ({ description: "From the App Store." }) });
+    await new Promise((res) => setTimeout(res, 0));
+    assert.equal(late.querySelector(".cy-desc-sub").textContent, "Know when.");
+    assert.equal(late.querySelector(".cy-desc-text").textContent, "From the App Store.");
+    const [group] = appInfoNodes({ ...app, localizedDescription: "A countdown app." });
+    assert.equal(group.querySelector(".cy-desc-sub").textContent, "Know when.");
+    assert.equal(appInfoNodes({ versions: [{}], subtitle: "Know when.", localizedDescription: "" }).length, 1);
+    assert.equal(appInfoNodes({ versions: [{}], localizedDescription: "" }).length, 0);
+  });
 });

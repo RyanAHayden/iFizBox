@@ -13,7 +13,7 @@
 //   moreInfoShown({ text, depiction, whatsNew, permissions }) -> bool
 //   detailsFooter(id, source, section) -> "id\n· source - section"
 //   detailRows(rows, actions) -> grouped() rows, each with its tile and actions[key]'s href / onClick
-//   descGroup(text, { full }) / tileCells(node, icon) / footerGroup(text)
+//   descGroup(text, { full, subtitle }) / shownSubtitle(subtitle, text) / tileCells(node, icon) / footerGroup(text)
 import { el, grouped } from "../nav/ui.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { estimateLines, LINES, linkified } from "./description.js";
@@ -105,17 +105,36 @@ export function detailRows(rows, actions = {}) {
   return rows.map(({ key, icon, ...r }) => ({ ...r, icon: rowIcon(icon), ...(actions[key] ?? {}), ...(r.cls ? { cls: r.cls } : {}) }));
 }
 
+const plain = (s) => String(s ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
+
+// F616: the subtitle to show above the description: "" when there is none, or the description already starts with it
+// (case, spacing and the subtitle's closing punctuation aside, and only up to a whole word).
+export function shownSubtitle(subtitle, text = "") {
+  const sub = String(subtitle ?? "").trim();
+  const head = plain(sub).replace(/[\s.!…]+$/u, "");
+  const body = plain(text);
+  const repeated = head && body.startsWith(head) && !/^[\p{L}\p{N}]/u.test(body.slice(head.length));
+  return repeated ? "" : sub;
+}
+
 // The description in Cydia's dashed box: its first LINES lines (packages.css .cy-desc-text clamps it), or the whole
 // text on More Information (`full`). URLs in it stay links (description.js linkified). `onOverflow`: called once the
 // box is on screen when its text runs past the clamp after all (longText only estimates), so the page can add More
-// Information.
-export function descGroup(text, { full = false, onOverflow = null } = {}) {
+// Information. `subtitle` (F616: an app's short description) goes whole above the text, outside its clamp.
+export function descGroup(text, { full = false, onOverflow = null, subtitle = "" } = {}) {
   const g = el("div", "group cy-desc-group");
   const box = el("div", full ? "cy-desc cy-desc-full" : "cy-desc");
+  const sub = shownSubtitle(subtitle, text);
+  if (sub) {
+    const s = linkified(sub);
+    s.classList.add("cy-desc-sub");
+    box.append(s);
+  }
+  g.append(box);
+  if (!text) return g;
   const t = linkified(text);
   t.classList.add("cy-desc-text");
   box.append(t);
-  g.append(box);
   if (onOverflow && !full && typeof requestAnimationFrame === "function") {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (t.isConnected && t.scrollHeight > t.clientHeight + 1) onOverflow();
