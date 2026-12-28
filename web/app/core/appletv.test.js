@@ -1,6 +1,56 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appleTv, tvCode } from "./appletv.js";
+import { appleTv, tvCode, tvFreeProfile } from "./appletv.js";
+import { DevPortal, decodeAny, encodePlist, utf8, b64decode } from "./gsa.js";
+
+// A developer account as DevPortal talks to it: what each request's plist said is kept in `sent`.
+function account({ devices = [], appIds = [], udids = ["TVUDID"] } = {}) {
+  const sent = [];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>ProvisionedDevices</key><array>${udids.map((u) => `<string>${u}</string>`).join("")}</array></dict></plist>`;
+  const answers = {
+    listDevices: { devices }, addDevice: { device: {} }, listAppIds: { appIds }, addAppId: { appId: { appIdId: "NEW" } },
+    downloadTeamProvisioningProfile: { provisioningProfile: { encodedProfile: utf8(xml) } },
+  };
+  const transport = async ({ url, body }) => {
+    const action = /\/(\w+)\.action/.exec(url)[1];
+    sent.push([action, decodeAny(body).value]);
+    return { status: 200, body: utf8(encodePlist({ resultCode: 0, ...answers[action] })) };
+  };
+  const portal = new DevPortal({ transport, anisette: { get: async () => ({ headers: {} }) }, token: "t", adsid: "a" });
+  return { portal, sent, xml };
+}
+const tv = { id: "1", name: "Den", udid: "TVUDID" };
+
+test("a free Apple ID's tvOS profile: the TV is added as a tvOS device and the profile asked for tvOS", async () => {
+  const a = account();
+  const got = await tvFreeProfile({ portal: a.portal, teamId: "TEAM", tv, bundleId: "com.a.tv" });
+  assert.equal(new TextDecoder().decode(b64decode(got)), a.xml);
+  assert.deepEqual(a.sent.map(([action]) => action), ["listDevices", "addDevice", "listAppIds", "addAppId", "downloadTeamProvisioningProfile"]);
+  for (const [action, body] of a.sent.filter(([x]) => x !== "listAppIds" && x !== "addAppId")) {
+    assert.equal(body.DTDK_Platform, "tvos", action);
+    assert.equal(body.subPlatform, "tvOS", action);
+  }
+  assert.equal(a.sent[1][1].deviceNumber, "TVUDID");
+  assert.equal(a.sent[3][1].identifier, "com.a.tv.TEAM");
+});
+
+test("a registered TV and App ID are reused; a profile without the TV is refused", async () => {
+  const known = { devices: [{ deviceNumber: "tvudid" }], appIds: [{ identifier: "com.a.tv.TEAM", appIdId: "OLD" }] };
+  const a = account(known);
+  await tvFreeProfile({ portal: a.portal, teamId: "TEAM", tv, bundleId: "com.a.tv" });
+  assert.deepEqual(a.sent.map(([action]) => action), ["listDevices", "listAppIds", "downloadTeamProvisioningProfile"]);
+  const b = account({ ...known, udids: ["OTHER"] });
+  await assert.rejects(tvFreeProfile({ portal: b.portal, teamId: "TEAM", tv, bundleId: "com.a.tv" }), /doesn't list this Apple TV/);
+});
+
+test("sign asks the app for a signed copy and reports its progress", async () => {
+  const steps = [];
+  let asked;
+  const native = { call: async (method, params, emit) => { asked = [method, params]; emit({ step: "sign", done: 0.5 }); return { path: "/out.ipa" }; } };
+  assert.deepEqual(await appleTv(native).sign("1", { file: "a.ipa", profile: "UA==" }, (s, d) => steps.push([s, d])), { path: "/out.ipa" });
+  assert.deepEqual(asked, ["appletv.sign", { id: "1", file: "a.ipa", profile: "UA==" }]);
+  assert.deepEqual(steps, [["sign", 0.5]]);
+});
 
 test("an Apple TV's code is 6 digits", () => {
   assert.equal(tvCode("123 456"), "123456");

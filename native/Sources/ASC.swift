@@ -152,8 +152,9 @@ enum ASC {
         (try? Data(contentsOf: cacheDir.appendingPathComponent("\(identifier).json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
     static func store(_ e: [String: Any], _ identifier: String) {
-        try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-        if let d = try? JSONSerialization.data(withJSONObject: e) { try? d.write(to: cacheDir.appendingPathComponent("\(identifier).json"), options: .atomic) }
+        let file = cacheDir.appendingPathComponent("\(identifier).json") // F612a: "tv/<identifier>" for a TV's
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let d = try? JSONSerialization.data(withJSONObject: e) { try? d.write(to: file, options: .atomic) }
     }
     static func all() -> [String: Any] {
         var out = [String: Any]()
@@ -212,13 +213,9 @@ enum ASC {
                 log("Registered this iPhone (\(u)) in the developer account")
             }
         }
-        let cert = list(try request("GET", "/v1/certificates" + q(["limit": "200"]), key: k)).first {
-            (attr($0, "serialNumber") ?? "").uppercased().drop { $0 == "0" } == serial.drop { $0 == "0" }
-        }
-        guard let certId = cert?["id"] as? String else {
-            throw SignError("cert_not_in_account", "Your certificate isn't in the developer account this API key belongs to.")
-        }
-        let devices = list(try request("GET", "/v1/devices" + q(["filter[platform]": "IOS", "filter[status]": "ENABLED", "limit": "200"]), key: k)).compactMap { $0["id"] as? String }
+        let certId = try certificateID(serial, k)
+        // F612a: a registered Apple TV is listed as IOS too, and doesn't belong in an iPhone profile
+        let devices = list(try send(TVSign.enabledDevices(), k)).filter { !TVSign.isAppleTV($0) }.compactMap { $0["id"] as? String }
         let name = String("\(Brand.name) \(identifier)".prefix(120))
         for p in list(try request("GET", "/v1/profiles" + q(["filter[name]": name, "limit": "200"]), key: k)) {
             if let id = p["id"] as? String { try request("DELETE", "/v1/profiles/\(id)", key: k) }
@@ -237,6 +234,68 @@ enum ASC {
         if let x = p.expires { e["expires"] = ISO8601DateFormatter().string(from: x) }
         store(e, identifier)
         log("Profile \(identifier): made by \(Brand.name) (\(reason)), Ad Hoc, \(udids.count) devices" + (p.pushEnvironment.map { ", aps-environment \($0)" } ?? ", no Push"))
+        return p
+    }
+
+    private static func certificateID(_ serial: String, _ k: Key) throws -> String {
+        let cert = list(try request("GET", "/v1/certificates" + q(["limit": "200"]), key: k)).first {
+            (attr($0, "serialNumber") ?? "").uppercased().drop { $0 == "0" } == serial.drop { $0 == "0" }
+        }
+        guard let id = cert?["id"] as? String else {
+            throw SignError("cert_not_in_account", "Your certificate isn't in the developer account this API key belongs to.")
+        }
+        return id
+    }
+
+    private static func send(_ r: TVSign.Request, _ k: Key) throws -> [String: Any] {
+        try request(r.method, r.path + (r.query.isEmpty ? "" : q(r.query)), r.body, key: k)
+    }
+
+    // ---- F612a: the tvOS Ad Hoc profile for an app on a paired Apple TV (sign/TVSign.swift), or nil without a key.
+    // The App ID is the iPhone's for the same app; the profile and its cache entry (auto/tv/) are its own.
+
+    static func tvProfile(for bundleID: String, base: Profile, certDER: Data, udid: String, tvName: String,
+                          log: (String) -> Void) throws -> Profile? {
+        guard let k = key() else { return nil }
+        let identifier = appID(for: bundleID, prefix: prefix(profileAppID: base.appID, team: base.team))
+        let entryName = "tv/\(identifier)"
+        guard let serial = serialHex(certDER) else { throw SignError("no_cert", "The certificate can't be read.") }
+        var entry = cached(entryName)
+        var bundleIdId = entry?["bundleIdId"] as? String
+        var caps = [String]()
+        do {
+            if let b = bundleIdId { caps = try capabilities(of: b, k) }
+        } catch let f as Failure where f.status == 404 { bundleIdId = nil; entry = nil }
+        if bundleIdId == nil {
+            bundleIdId = try ensureAppID(identifier, team: base.team, k, log: log)
+            caps = try capabilities(of: bundleIdId!, k)
+        }
+        guard let bid = bundleIdId else { return nil }
+        if entry?["serial"] as? String == serial, remakeReason(entry, udid: udid, capabilities: caps, certId: nil) == nil,
+           let c = entry?["content"] as? String, let d = Data(base64Encoded: c), let p = try? Profile(d) {
+            log("TV profile \(identifier): made by \(Brand.name), reused")
+            return p
+        }
+        if list(try send(TVSign.findDevice(udid: udid), k)).isEmpty {
+            _ = try send(TVSign.registerDevice(udid: udid, name: tvName), k)
+            log("Registered \(tvName) (\(udid)) in the developer account")
+        }
+        let certId = try certificateID(serial, k)
+        let devices = try TVSign.tvDeviceIDs(list(try send(TVSign.enabledDevices(), k)), udid: udid)
+        let name = TVSign.profileName(brand: Brand.name, identifier: identifier)
+        for p in list(try request("GET", "/v1/profiles" + q(["filter[name]": name, "limit": "200"]), key: k)) where attr(p, "name") == name {
+            if let id = p["id"] as? String { try request("DELETE", "/v1/profiles/\(id)", key: k) }
+        }
+        let made = try send(TVSign.createProfile(name: name, bundleIdId: bid, certId: certId, deviceIds: devices), k)
+        guard let data = made["data"] as? [String: Any], let content = attr(data, "profileContent"), let bytes = Data(base64Encoded: content) else {
+            throw SignError("bad_profile", "Apple sent no profile.")
+        }
+        let p = try Profile(bytes)
+        var e: [String: Any] = ["identifier": identifier, "bundleIdId": bid, "id": data["id"] as? String ?? "", "name": name, "content": content,
+                                "udids": profileUDIDs(bytes), "capabilities": caps, "certId": certId, "serial": serial]
+        if let x = p.expires { e["expires"] = ISO8601DateFormatter().string(from: x) }
+        store(e, entryName)
+        log("TV profile \(identifier): made by \(Brand.name), tvOS Ad Hoc, \(devices.count) Apple TVs")
         return p
     }
 

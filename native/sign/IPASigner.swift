@@ -57,6 +57,8 @@ final class IPASigner {
     var level: Int32 = 1
     // R41: read the IPA on this many threads at once (inflating and hashing every file); 1 for one at a time.
     var readers = max(1, min(ProcessInfo.processInfo.activeProcessorCount, 4))
+    // F612a: signed for another device (an Apple TV): this iPhone's hooks above aren't asked.
+    var otherDevice = false
     // B138: the application-identifier the app with this bundle ID was installed with (TEAM.id), or nil when it isn't
     // installed or that can't be told. An update must keep it (installd's error 15 otherwise): signing uses a
     // profile that gives it (AppIDMatch), or stops before signing anything with code "appid_mismatch".
@@ -187,7 +189,7 @@ final class IPASigner {
             throw SignError("bad_ipa", "The app has no bundle ID.")
         }
         // B502a: a free Apple ID's app signs with the profile of its own App ID, when one was handed in
-        if profile.pinsBundleID, let pick = IPASigner.appProfile {
+        if !otherDevice, profile.pinsBundleID, let pick = IPASigner.appProfile {
             profile = pick(options.bundleID ?? oldID, oldID, profile, identity.certificate)
         }
         // F237: kept, Info.plist keeps the ID and only the entitlements carry the profile's App ID (entID).
@@ -196,13 +198,13 @@ final class IPASigner {
         let typed = options.bundleID.map { (try? profile.bundleID(for: $0)) != $0 } ?? false
         let keep = !profile.pinsBundleID && (options.keeps(options.bundleID ?? oldID) || typed) // B502
         let imported = profile
-        if keep, let auto = IPASigner.autoProfile, let made = try auto(options.bundleID ?? oldID, profile, identity.certificate, log) {
+        if keep, !otherDevice, let auto = IPASigner.autoProfile, let made = try auto(options.bundleID ?? oldID, profile, identity.certificate, log) {
             profile = made
         }
         let (newID, firstEntID) = try profile.signingIDs(for: options.bundleID ?? oldID, keep: keep)
         var entID = firstEntID
         if profile.pinsBundleID {
-            if let other = IPASigner.idHolder?(newID, oldID) { throw FreeAppID.taken(by: other) }
+            if !otherDevice, let other = IPASigner.idHolder?(newID, oldID) { throw FreeAppID.taken(by: other) }
             log("Free Apple ID: bundle ID becomes \(newID)")
         }
         // B138: an app on the phone keeps the application-identifier it was installed with
@@ -221,7 +223,7 @@ final class IPASigner {
         // F463: a free Apple ID's extensions: each signs with the profile of its own App ID, and takes that as its bundle ID
         var own = [String: Profile]() // extension folder -> its profile
         var missing = [String]() // F463c: the App IDs the page has yet to make
-        if profile.pinsBundleID, let pick = IPASigner.extensionProfile {
+        if !otherDevice, profile.pinsBundleID, let pick = IPASigner.extensionProfile {
             let found = bundles.keys.map { dir in
                 (path: String(dir.dropFirst(appDir.count).dropLast()), bundleID: bundles[dir]?.plist["CFBundleIdentifier"] as? String ?? "")
             }
@@ -370,7 +372,9 @@ final class IPASigner {
         let keptOwn = profile.entitlements(for: entID, keptID: keep ? newID : nil, ownGroups: ownKeychain)["keychain-access-groups"] as? [String] ?? []
         let ownKept = keptOwn.filter { !(appEnts["keychain-access-groups"] as? [String] ?? []).contains($0) }
         if !ownKept.isEmpty { log("Keychain groups kept: \(ownKept.joined(separator: ", "))") }
-        if oldID == SignOptions.selfBundleID {
+        if otherDevice { // F612a: the group fix and the tweak check below are iOS dylibs, which tvOS doesn't load
+            log(GroupFix.logLine(nil, none: "signed for another device"))
+        } else if oldID == SignOptions.selfBundleID {
             log(GroupFix.logLine(nil, none: "\(Brand.name)'s own IPA"))
         } else if let exe = main.plist["CFBundleExecutable"] as? String, files[appDir + exe] != nil {
             let plan = GroupFix.plan(original: Inspect.entitlements(try contents(appDir + exe, files, zip)), profile: appEnts,
@@ -389,7 +393,7 @@ final class IPASigner {
             log(GroupFix.logLine(nil, none: "the app's executable is missing"))
         }
         // F620: the user's own tweaks get the check that says, in the app, which of them loaded
-        if oldID != SignOptions.selfBundleID, let dylib = TweakCheck.dylib() {
+        if !otherDevice, oldID != SignOptions.selfBundleID, let dylib = TweakCheck.dylib() {
             tweaks = try TweakCheck.adding(to: tweaks, user: options.tweaks, dylib: dylib)
         }
         // F288: the tweaks' files go in (over any the app has at those paths); their frameworks are bundles to sign
@@ -543,7 +547,7 @@ final class IPASigner {
             if stop() { throw SignJob.cancelledError }
         }
         out.close()
-        if oldID != SignOptions.selfBundleID {
+        if !otherDevice, oldID != SignOptions.selfBundleID {
             IPASigner.signedLinks?(newID, links) // F600a
             // B703: the app's own icon file, kept for the Open banner (UIKit has no icon to give for another app)
             let iconFile = Inspect.icon(main.plist, appDir: appDir, names: Set(files.keys))

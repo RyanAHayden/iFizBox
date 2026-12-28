@@ -734,6 +734,7 @@ export class AppleIdSession {
 
 const DEV_BASE = "https://developerservices2.apple.com/services/QH65B2/";
 const DEV_CLIENT = "XABBG36SBA";
+const TVOS = { DTDK_Platform: "tvos", subPlatform: "tvOS" };
 export class DevPortalError extends Error {
   constructor(message, { code = null, step = null, kind = null } = {}) { super(message); Object.assign(this, { code, step, kind }); }
 }
@@ -767,8 +768,11 @@ export class DevPortal {
   async listTeams() { return (await this.call("listTeams", {}, { platform: "" })).teams || []; }
 
   // F254: the free route's setup calls (as the R32 test site ran them on a real free account, iOS 27.0.1).
-  async listDevices(teamId) { return (await this.call("listDevices", { teamId })).devices || []; }
-  async addDevice(teamId, udid, name) { return (await this.call("addDevice", { teamId, deviceNumber: udid, name })).device; }
+  // F612a: `tvos` names an Apple TV's side of the account (devices and profiles), as AltSign does.
+  async listDevices(teamId, { tvos = false } = {}) { return (await this.call("listDevices", { teamId, ...(tvos ? TVOS : {}) })).devices || []; }
+  async addDevice(teamId, udid, name, { tvos = false } = {}) {
+    return (await this.call("addDevice", { teamId, deviceNumber: udid, name, ...(tvos ? TVOS : {}) })).device;
+  }
   // -> [{ serialNumber, status, expirationDate, certContent (DER bytes), machineName, ... }]
   async listCerts(teamId) { return (await this.call("listAllDevelopmentCerts", { teamId })).certificates || []; }
   async submitCsr(teamId, csrPem, machineName) {
@@ -782,8 +786,8 @@ export class DevPortal {
   }
   async addAppId(teamId, identifier, name) { return (await this.call("addAppId", { teamId, identifier, name: appIdName(name) })).appId; }
   // -> { encodedProfile (bytes), provisioningProfileId, ... }: the team's 7-day development profile for that App ID
-  async downloadProfile(teamId, appIdId) {
-    return (await this.call("downloadTeamProvisioningProfile", { teamId, appIdId })).provisioningProfile;
+  async downloadProfile(teamId, appIdId, { tvos = false } = {}) {
+    return (await this.call("downloadTeamProvisioningProfile", { teamId, appIdId, ...(tvos ? TVOS : {}) })).provisioningProfile;
   }
 }
 

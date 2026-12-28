@@ -303,7 +303,9 @@ export async function ensureProfile({ request, bundleId, prefix, udid, deviceNam
   const deviceMade = udid ? (await ensureDevice(request, udid, deviceName)).made : false;
   const cert = certIds?.length ? { id: certIds[0], all: certIds } : await findCertificate(request, serials);
   if (!cert) throw new AscError("Your certificate isn't in this developer account.", { code: "no-cert" });
-  const devices = (await request("GET", `/devices${q({ "filter[platform]": "IOS", "filter[status]": "ENABLED", limit: 200 })}`)).data ?? [];
+  // F612a: a registered Apple TV is listed as IOS too, and doesn't belong in an iPhone profile
+  const devices = ((await request("GET", `/devices${q({ "filter[platform]": "IOS", "filter[status]": "ENABLED", limit: 200 })}`)).data ?? [])
+    .filter((d) => d.attributes?.deviceClass !== "APPLE_TV");
   const name = profileName(identifier);
   for (const p of (await request("GET", `/profiles${q({ "filter[name]": name, limit: 200 })}`)).data ?? []) {
     await request("DELETE", `/profiles/${p.id}`); // names are unique: the old one goes first

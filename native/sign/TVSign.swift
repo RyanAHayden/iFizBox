@@ -1,0 +1,155 @@
+// F612a: what signing for a paired Apple TV needs that the iPhone's signing doesn't: the App Store Connect requests
+// for a tvOS Ad Hoc profile (sent by ASC.tvProfile), and the choice of a profile for a tvOS app. Apple's API has no
+// tvOS platform: an Apple TV is registered as IOS and told apart by its deviceClass, and only the profile's type says
+// tvOS. The free Apple ID's tvOS profile comes from the page (web/app/core/appletv.js tvFreeProfile). No UIKit: tested
+// on Linux (tests/tvsign/main.swift).
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+
+enum TVSign {
+    static let platform = "tvOS"               // a profile's Platform
+    static let profileType = "TVOS_APP_ADHOC"
+    static let deviceClass = "APPLE_TV"
+
+    // ---- App Store Connect requests
+
+    struct Request {
+        let method: String, path: String
+        var query: [String: String] = [:]
+        var body: [String: Any]? = nil
+    }
+
+    static func findDevice(udid: String) -> Request {
+        Request(method: "GET", path: "/v1/devices", query: ["filter[udid]": udid, "limit": "200"])
+    }
+
+    static func registerDevice(udid: String, name: String) -> Request {
+        Request(method: "POST", path: "/v1/devices", body: ["data": ["type": "devices",
+            "attributes": ["name": String(name.prefix(50)), "udid": udid, "platform": "IOS"]]])
+    }
+
+    static func enabledDevices() -> Request {
+        Request(method: "GET", path: "/v1/devices", query: ["filter[platform]": "IOS", "filter[status]": "ENABLED", "limit": "200"])
+    }
+
+    static func isAppleTV(_ device: [String: Any]) -> Bool {
+        (device["attributes"] as? [String: Any])?["deviceClass"] as? String == deviceClass
+    }
+
+    /// The Apple TVs among Apple's enabled devices, for a tvOS profile: `udid`, the TV signed for, must be one.
+    static func tvDeviceIDs(_ devices: [[String: Any]], udid: String) throws -> [String] {
+        func isThis(_ d: [String: Any]) -> Bool {
+            ((d["attributes"] as? [String: Any])?["udid"] as? String)?.uppercased() == udid.uppercased()
+        }
+        guard devices.contains(where: isThis) else {
+            throw SignError("tv_not_registered", "Apple doesn't list this Apple TV as an enabled device yet. Try again in a minute.")
+        }
+        return devices.filter { isAppleTV($0) || isThis($0) }.compactMap { $0["id"] as? String }
+    }
+
+    // Not the iPhone profile's name with more after it: ASC.profile deletes the profiles its name filter finds.
+    static func profileName(brand: String, identifier: String) -> String { String("\(brand) TV \(identifier)".prefix(120)) }
+
+    static func createProfile(name: String, bundleIdId: String, certId: String, deviceIds: [String]) -> Request {
+        func rel(_ type: String, _ ids: [String]) -> [String: Any] { ["data": ids.map { ["type": type, "id": $0] }] }
+        return Request(method: "POST", path: "/v1/profiles", body: ["data": ["type": "profiles",
+            "attributes": ["name": name, "profileType": profileType],
+            "relationships": ["bundleId": ["data": ["type": "bundleIds", "id": bundleIdId]],
+                              "certificates": rel("certificates", [certId]), "devices": rel("devices", deviceIds)]]])
+    }
+
+    // ---- which profile signs for a TV
+
+    private static func plist(_ data: Data) -> [String: Any] {
+        guard let s = data.range(of: Data("<?xml".utf8)), let e = data.range(of: Data("</plist>".utf8), in: s.lowerBound..<data.endIndex),
+              let p = try? PropertyListSerialization.propertyList(from: data.subdata(in: s.lowerBound..<e.upperBound), format: nil) as? [String: Any]
+        else { return [:] }
+        return p
+    }
+
+    static func isTV(_ p: Profile) -> Bool { (plist(p.data)["Platform"] as? [String] ?? []).contains(platform) }
+
+    static func lists(_ p: Profile, udid: String) -> Bool {
+        p.devices == -1 || (plist(p.data)["ProvisionedDevices"] as? [String] ?? []).contains { $0.uppercased() == udid.uppercased() }
+    }
+
+    /// Whether `p` is for this app: its App ID, the free Apple ID's `<bundle ID>.<team>`, or a wildcard over it.
+    static func covers(_ p: Profile, bundleID: String) -> Bool {
+        if p.appID == "*" { return true }
+        if p.appID.hasSuffix(".*") { return bundleID.hasPrefix(String(p.appID.dropLast())) }
+        let a = p.appID.lowercased()
+        return a == bundleID.lowercased() || a == FreeAppID.appID(for: bundleID, team: p.team).lowercased()
+    }
+
+    /// Why `p` can't sign a tvOS app for this TV with this certificate, or nil.
+    static func problem(_ p: Profile, udid: String, certificate: Data, now: Date = Date()) -> SignError? {
+        if !isTV(p) { return SignError("not_tv_profile", "\"\(p.name)\" isn't a tvOS provisioning profile.") }
+        if let e = p.problem(with: certificate, now: now) { return e }
+        if !p.certificates.contains(certificate) {
+            return SignError("cert_not_in_profile", "The profile \"\(p.name)\" doesn't include this certificate.")
+        }
+        if !lists(p, udid: udid) { return SignError("tv_not_in_profile", "The profile \"\(p.name)\" doesn't include this Apple TV.") }
+        return nil
+    }
+
+    /// The profile for this app and TV among those held: its own App ID before a wildcard, then the one good longest.
+    static func pick(_ profiles: [Profile], udid: String, certificate: Data, bundleID: String, now: Date = Date()) -> Profile? {
+        profiles.filter { covers($0, bundleID: bundleID) && problem($0, udid: udid, certificate: certificate, now: now) == nil }
+            .max { a, b in
+                if a.isWildcard != b.isWildcard { return a.isWildcard }
+                return (a.expires ?? .distantPast) < (b.expires ?? .distantPast)
+            }
+    }
+
+    /// Without a key: a kept profile for this app, else the imported one, whatever its App ID, as the iPhone's signing
+    /// takes it (the app's bundle ID stays under Keep Bundle IDs).
+    static func held(kept: [Profile], imported: Profile?, udid: String, certificate: Data, bundleID: String) -> Profile? {
+        pick(kept + (imported.map { [$0] } ?? []), udid: udid, certificate: certificate, bundleID: bundleID)
+            ?? imported.flatMap { problem($0, udid: udid, certificate: certificate) == nil ? $0 : nil }
+    }
+
+    // ---- the profiles kept for re-signing (the free Apple ID's last a week; no sign-in is needed to use one again)
+
+    static func keep(_ p: Profile, in dir: URL) throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = p.appID.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? $0 : "_" }
+        try p.data.write(to: dir.appendingPathComponent("\(p.team).\(String(name)).mobileprovision"), options: .atomic)
+    }
+
+    static func kept(in dir: URL) -> [Profile] {
+        ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "mobileprovision" }
+            .compactMap { (try? Data(contentsOf: $0)).flatMap { try? Profile($0) } }
+    }
+
+    // ---- the app
+
+    /// The app's Info.plist in the IPA says tvOS (an iPhone app would install nowhere on a TV).
+    static func isTVApp(_ info: [String: Any]) -> Bool {
+        if let s = info["CFBundleSupportedPlatforms"] as? [String], !s.isEmpty { return s.contains("AppleTVOS") }
+        return (info["UIDeviceFamily"] as? [Int]) == [3]
+    }
+
+    static func appInfo(_ ipa: URL) throws -> [String: Any] {
+        let zip = try ZipReader(url: ipa)
+        guard let e = zip.entries.first(where: {
+            let p = $0.name.split(separator: "/", omittingEmptySubsequences: false)
+            return p.count == 3 && p[0] == "Payload" && p[1].hasSuffix(".app") && p[2] == "Info.plist"
+        }), let pl = try PropertyListSerialization.propertyList(from: try zip.data(e, limit: 16 << 20), format: nil) as? [String: Any]
+        else { throw SignError("bad_ipa", "That isn't an IPA (no Payload/<App>.app/Info.plist).") }
+        return pl
+    }
+
+    // ---- signing
+
+    /// Signs a tvOS IPA with `profile`. The iPhone's own steps (the profiles made per app, the check for an app it would
+    /// replace, the links and icons kept) stay out: the app goes to the TV.
+    static func sign(_ ipa: URL, to output: URL, profile: Profile, identity: SigningIdentity, options: SignOptions,
+                     progress: ((String, Double) -> Void)? = nil) throws -> SignedApp {
+        guard isTVApp(try appInfo(ipa)) else { throw SignError("not_tv_app", "This app isn't built for Apple TV.") }
+        let signer = IPASigner(profile: profile, identity: identity)
+        signer.otherDevice = true
+        signer.options = options
+        return try signer.sign(ipa, to: output, progress: progress)
+    }
+}

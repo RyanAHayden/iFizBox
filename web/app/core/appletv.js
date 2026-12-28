@@ -1,6 +1,29 @@
 // F612: the page's side of the appletv.* bridge (native/Sources/AppleTV.swift; Lite only). `native` is the backend's
 // bridge: call(method, params, onEvent) -> Promise.
 
+import { ensureAppId, freeAppId } from "./freeroute.js";
+import { parseProfile } from "./signing.js";
+import { b64encode } from "./gsa.js";
+
+/**
+ * F612a: the free Apple ID's tvOS profile (base64, for sign()) for one app on a paired TV: registers the TV in the
+ * account as a tvOS device, makes or reuses the app's App ID and downloads its profile. `portal` is gsa.js DevPortal.
+ */
+export async function tvFreeProfile({ portal, teamId, tv, bundleId, name = "App" }) {
+  const same = (u) => String(u ?? "").toLowerCase() === String(tv.udid).toLowerCase();
+  const tvos = { tvos: true };
+  if (!(await portal.listDevices(teamId, tvos)).some((d) => same(d.deviceNumber))) {
+    await portal.addDevice(teamId, tv.udid, tv.name || "Apple TV", tvos);
+  }
+  const { appIds } = await portal.listAppIds(teamId);
+  const { appId } = await ensureAppId({ portal, teamId, appIds, identifier: freeAppId(bundleId, teamId), name });
+  const got = (await portal.downloadProfile(teamId, appId.appIdId, tvos))?.encodedProfile;
+  if (!got) throw new Error("Apple sent no profile.");
+  const data = new Uint8Array(got);
+  if (!parseProfile(data).udids.some(same)) throw new Error("Apple's profile doesn't list this Apple TV yet. Try again in a minute.");
+  return b64encode(data);
+}
+
 /** The code an Apple TV shows, as typed: its 6 digits, else null (the app takes nothing else). */
 export function tvCode(typed) {
   const s = String(typed ?? "").replace(/[ -]/g, "");
@@ -20,6 +43,11 @@ export function appleTv(native) {
     cancelPair: () => native.call("appletv.pairCancel"),
     /** The TV's installed apps: [{bundleID, name, version}]. */
     apps: async (id) => (await native.call("appletv.apps", { id })).apps,
+    /**
+     * F612a: signs a tvOS IPA for the TV: `what` is {file} (a My IPAs file) or {path}, with {profile} (tvFreeProfile)
+     * for a free Apple ID; `onStep("sign", 0...1)`. -> {path, bundleId, originalBundleId, name, version, expires}
+     */
+    sign: (id, what, onStep = () => {}) => native.call("appletv.sign", { id, ...what }, (ev) => { if (ev?.step) onStep(ev.step, ev.done); }),
     /** Installs a signed tvOS IPA, a file of the app's own; `onStep("upload"|"install", 0...1)`. */
     install: (id, path, onStep = () => {}) => native.call("appletv.install", { id, path }, (ev) => { if (ev?.step) onStep(ev.step, ev.done); }),
     /** Drops the pairing; the TVs still paired. */
