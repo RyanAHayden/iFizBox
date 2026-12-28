@@ -72,6 +72,7 @@ enum SignBridge {
         SignAhead.register(b) // F235: signing.prepare / open / discard, the IPA queue's sign-ahead run
         IDeviceBridge.register(b) // F15: idevice.*, the "no server" install route (native/sideload/idevice/)
         AppleTV.register(b) // F612: appletv.*, pair and install on an Apple TV over Wi-Fi (AppleTV.swift)
+        AppleTVSign.register(b) // F612a: appletv.sign, a tvOS IPA signed for a paired Apple TV (AppleTVSign.swift)
         KeptRoute.register(b) // route.keep / route.kept: Install Apps With, kept in the Keychain (native/sideload/idevice/)
         LocalVPNBridge.register(b) // vpn.*, the built-in VPN for that route (native/sideload/vpn/)
         LinksBridge.register(b) // F600a: links.*, the Safari extension's map (native/sideload/links/)

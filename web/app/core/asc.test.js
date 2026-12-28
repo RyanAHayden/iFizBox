@@ -152,6 +152,13 @@ function fakeAsc({ devices = [], certs = [{ id: "C1", attributes: { serialNumber
   return s;
 }
 
+test("ensureProfile: a registered Apple TV stays out of the iPhone's profile", async () => {
+  const tv = { id: "TV", attributes: { udid: "TV-UDID", status: "ENABLED", platform: "IOS", deviceClass: "APPLE_TV" } };
+  const asc = fakeAsc({ devices: [tv] });
+  await ensureProfile({ request: asc.request, bundleId: "a.beta", prefix: "com.example", udid: "U1", serials: ["ABC"], cache: {} });
+  assert.deepEqual(asc.lastProfile.data.relationships.devices.data.map((d) => d.id), [asc.devices[1].id]);
+});
+
 test("ensureProfile: registers the iPhone, makes the App ID with its capabilities and an Ad Hoc profile", async () => {
   const other = { id: "D0", attributes: { udid: "00008110-OTHER", status: "ENABLED", platform: "IOS" } };
   const off = { id: "DX", attributes: { udid: "00008110-OFF", status: "DISABLED", platform: "IOS" } };
