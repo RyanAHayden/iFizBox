@@ -693,7 +693,7 @@ html[data-style="ios26"][data-theme] {
 html[data-style="ios26"] .console,
 html[data-style="ios26"] .progress-foot { background: var(--i26-bar); }
 html[data-style="ios26"] :is(.pl-raw, .pl-step, .pl-error, .pl-warning, .pl-help, .progress-status, .progress-seg-item,
-  .progress-finish, .progress-jump, .progress-copy, .qr-name,.qr-status, .qr-summary) {
+  .progress-finish, .progress-jump, .qr-name, .qr-status, .qr-summary) {
   font-family: -apple-system, system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 html[data-style="ios26"] .pl-raw { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--i26-run-raw); }
@@ -702,7 +702,7 @@ html[data-style="ios26"] .pl-error { font-weight: 600; color: var(--i26-red); }
 html[data-style="ios26"] .pl-warning { font-weight: 600; color: var(--i26-run-warning); }
 html[data-style="ios26"] .pl-help { color: var(--i26-run-raw); }
 html[data-style="ios26"] .progress-cursor { background: var(--i26-run-raw); }
-html[data-style="ios26"] :is(.progress-jump, .progress-copy) {
+html[data-style="ios26"] .progress-jump {
   border-radius: 12px; font-weight: 600; color: var(--i26-label); background: var(--i26-capsule); box-shadow: var(--i26-capsule-shadow);
 }
 html[data-style="ios26"] .progress-status { font-size: 13px; font-weight: 600; color: var(--i26-label); }
