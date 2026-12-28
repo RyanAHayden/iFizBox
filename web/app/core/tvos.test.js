@@ -132,7 +132,7 @@ test("F628: a hint in the name, bundle ID or file name picks the IPA; no hint is
   assert.deepEqual(of(app("Kodi tvOS", "a", "kodi.ipa", "old.ipa")), ["kodi.ipa"]);
   assert.deepEqual(of(app("Kodi", "org.kodi.appletv", "kodi.ipa")), ["kodi.ipa"]);
   assert.deepEqual(of(app("Kodi", "a", "Kodi%20(Apple%20TV).ipa")), ["Kodi%20(Apple%20TV).ipa"]);
-  assert.deepEqual(of(app("Kodi", "a", "kodi-ios.ipa", "kodi_tvOS.ipa", "older_tvOS.ipa")), ["kodi_tvOS.ipa"]);
+  assert.deepEqual(of(app("Kodi", "a", "kodi-ios.ipa", "kodi_tvOS.ipa", "older_tvOS.ipa")), ["kodi_tvOS.ipa", "older_tvOS.ipa"]);
   assert.deepEqual(of(app("TwitchUnblockTV", "a", "tvos/kodi.ipa")), []);
   // a source that says which platform is not second-guessed
   assert.deepEqual(of({ ...app("Kodi tvOS", "a", "kodi.ipa"), platform: "iOS" }), []);

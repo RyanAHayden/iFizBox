@@ -1273,6 +1273,11 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     if (!body.isConnected) offRanking();
     else load(true);
   }) : null;
+  // F628: an unlabeled tvOS build was found: the list again, the row being read stays put.
+  const offTv = catalog.onTvFound?.(() => {
+    if (!body.isConnected) offTv();
+    else load(true);
+  });
   await load();
 }
 
@@ -2975,6 +2980,14 @@ export function renderBrowseHome(body, route, opts = {}) {
     if (!body.isConnected || body._browsePage !== page) offRanking();
     else if (page.filter === "top") {
       page.view = viewOf(page); // a view keeps the rows it asked for
+      drawFilterList(page, ++page.turn, true, false, true);
+    }
+  });
+  // F628: the same for an unlabeled tvOS build found (New and Top 25).
+  const offTv = catalog.onTvFound?.(() => {
+    if (!body.isConnected || body._browsePage !== page) offTv();
+    else if (page.filter !== "featured") {
+      page.view = viewOf(page);
       drawFilterList(page, ++page.turn, true, false, true);
     }
   });

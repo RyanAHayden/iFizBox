@@ -479,8 +479,10 @@ function setIpaInfo(map) {
 }
 
 // F628: the sideload build reads the IPAs that may be unlabeled tvOS builds, once the lists are up. What says tvOS
-// is sent on as it comes (several answers together); the lists that follow onGenres draw again.
+// is sent on as it comes (several answers together), and the lists on screen draw again (onLoaded, onGenres,
+// onTvFound).
 const TV_READ_AFTER_MS = 1000;
+const tvListeners = new Set();
 let tvFound = {}, tvSoon = null;
 async function findTvBuilds() {
   const urls = await getParser().catalog("tvHints", []);
@@ -499,7 +501,8 @@ async function findTvBuilds() {
         tvFound = {};
         tvSoon = null;
         setIpaInfo(map);
-        for (const f of [...genreListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
+        fireLoaded(); // Search and package pages
+        for (const f of [...genreListeners, ...tvListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
       }, 500);
     },
   });
@@ -893,6 +896,7 @@ export const catalog = {
   onChange: (f) => { changeListeners.add(f); return () => changeListeners.delete(f); },
   // B98: called after a load put new or refreshed sources in the catalog; returns unsubscribe.
   onGenres: (f) => { genreListeners.add(f); return () => genreListeners.delete(f); }, // B644: more apps got their App Store category
+  onTvFound: (f) => { tvListeners.add(f); return () => tvListeners.delete(f); }, // F628: open lists read again
   onLoaded: (f) => { loadListeners.add(f); return () => loadListeners.delete(f); },
   onRanking: (f) => { rankingListeners.add(f); return () => rankingListeners.delete(f); }, // B763: ask popular() again
   onLoadFailed: (f) => { failListeners.add(f); return () => failListeners.delete(f); }, // F456
