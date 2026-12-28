@@ -1421,11 +1421,11 @@ export async function queueLibraryInstall(entry, { reachable = serverReachable, 
 }
 
 // F401: the job an IPA's Install queues (its questions included), without queuing it; null: nothing to queue.
-export async function libraryInstallJob(file) {
+export async function libraryInstallJob(file, { onCancel } = {}) {
   const { entry } = await entryOf(file);
   if (!entry) return null;
   let job = null;
-  await queueLibraryInstall(entry, { add: (j) => { job = j; } });
+  if (await queueLibraryInstall(entry, { add: (j) => { job = j; } }) === "cancelled") onCancel?.(); // B743c
   return job;
 }
 

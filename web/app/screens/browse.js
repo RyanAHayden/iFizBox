@@ -102,9 +102,9 @@ import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
 import { sameBuilds, pickBuild } from "../core/appbuilds.js"; // B514b
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
-import { queueApp, openAppConfirm } from "./queue.js";
+import { queueApp, openAppConfirm, appQueueRunning, appRunHolds, onAppRunChange } from "./queue.js";
 import { fileOfToken } from "../core/myipas.js"; // F401
-import { worksInGroup, addToApp, addTweaksAppName, appsWith } from "./tweaks.js"; // F302, F401
+import { worksInGroup, addToApp, addTweaksAppName, appsWith, savedTweaks } from "./tweaks.js"; // F302, F401
 import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, footerGroup,
   detailsFooter, MORE_INFO_LABEL, installsLine } from "./details.js"; // F350
 import { rowIcon } from "../icons/rowicons.js";
@@ -1233,11 +1233,19 @@ async function renderAddTweaks(body, route, bundleId) {
   const none = note();
   none.hidden = true;
   const ph = placeholder("list");
-  body.append(bar.el, none, ph);
+  const waiting = note(); // B743c
+  waiting.hidden = true;
+  body.append(bar.el, waiting, none, ph);
   loadStyle("myipas.css"); // the price button
   let made = [], any = [], kept = [], list = null;
   const target = addTweaksContext(route);
   const queue = target && detectMode() === "sideload" ? (await import("./addtweaks-queue.js")).queueHooks(target) : null;
+  if (queue) {
+    const say = () => { const text = addTweaksRunNote(target); waiting.textContent = text; waiting.hidden = !text; };
+    say();
+    const update = () => (waiting.isConnected === false ? offs.forEach((off) => off()) : say());
+    const offs = [appQueue.subscribe(update), onAppRunChange(update)];
+  }
   addTweaksPages.set(body, () => reload()); // F401: back from a tweak's page: its row's ADDED
   const reload = async () => { kept = await tw.savedTweaks(bundleId).catch(() => []); draw(bar.input.value); };
   const decorate = (row, item) => {
@@ -1270,20 +1278,47 @@ async function renderAddTweaks(body, route, bundleId) {
     { has: (got) => got.made.length + got.any.length > 0, alive: () => body.isConnected }).catch(() => draw(""));
 }
 
-// F590: the Install button at the right of Add Tweaks' bar (sideload build): it opens the app queue's Confirm. It shows
-// only while this app has a queued job (an ADD queues one), and hides again when the queue has none.
-export const addTweaksJobQueued = (target, queue = appQueue) => Boolean(target && (queue.get(target.bundleId)
-  || queue.list().some((j) => j.tweaksOf === target.bundleId || (target.file && j.library === target.file))));
+// F590: the Install button at the right of Add Tweaks' bar (sideload build), always there (B743c): it opens the app
+// queue's Confirm, queuing this app with its added tweaks first when it has no queued job.
+const addTweaksJob = (target, queue) => (target ? queue.get(target.bundleId)
+  ?? queue.list().find((j) => j.tweaksOf === target.bundleId || (target.file && j.library === target.file)) : null) ?? null;
+export const addTweaksJobQueued = (target, queue = appQueue) => Boolean(addTweaksJob(target, queue));
+
+// B743c: the tap. While a run is going the app only queues to wait (Confirm can't open over the run), and the page says so.
+export async function tapAddTweaksInstall(target, { queue = appQueue, open = openAppConfirm, running = appQueueRunning,
+  alert = showAlert, warn = null, store, ...opts } = {}) {
+  if (!addTweaksJobQueued(target, queue)) {
+    const { queueHooks, pageJob } = await import("./addtweaks-queue.js");
+    let cancelled = false; // Cancel on the install's own question: nothing queued, nothing more to say
+    const install = (t) => pageJob(t, { onCancel: () => { cancelled = true; }, warn: async (a) => {
+      const choice = await (warn ?? (await import("../signing-client.js")).originalWarning)(a);
+      cancelled = choice === "cancel";
+      return choice;
+    } });
+    const hooks = queueHooks(target, { install, queue, running, forTweaks: false, ...(store ? { store } : {}), ...opts });
+    const r = await savedTweaks(target.bundleId, store ? { store } : {}).then((kept) => hooks.addItems(kept)).catch(() => ({}));
+    if (!r.job && !r.running) {
+      if (!cancelled) await alert({ title: `Couldn't Install ${target.name}`, buttons: ["OK"],
+        message: "It couldn't be added to the install queue. Check your connection, or open the app from its source again." });
+      return;
+    }
+  }
+  if (!running()) open(queue);
+}
+
+// B743c: the page's line while a run is going and this app is queued.
+export function addTweaksRunNote(target, { queue = appQueue, running = appQueueRunning, holds = appRunHolds } = {}) {
+  const job = running() ? addTweaksJob(target, queue) : null;
+  if (!job) return "";
+  return holds(job.id) ? `${target.name} is in the installs going on now.`
+    : `${target.name} is queued. It waits until the current installs finish.`;
+}
 
 function addTweaksNav(route) {
   const info = { title: "Add Tweaks", style: "plain" };
   if (detectMode() !== "sideload") return info;
   const target = addTweaksContext(route);
-  info.right = { label: "Install", onClick: () => openAppConfirm(appQueue), ref: (b) => {
-    const show = () => { b.style.display = addTweaksJobQueued(target) ? "" : "none"; };
-    show();
-    const off = appQueue.subscribe(() => (b.isConnected === false ? off() : show()));
-  } };
+  info.right = { label: "Install", onClick: () => tapAddTweaksInstall(target) };
   return info;
 }
 

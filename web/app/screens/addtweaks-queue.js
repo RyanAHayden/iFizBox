@@ -19,14 +19,14 @@ import { queueApp, openAppConfirm, appQueueRunning } from "./queue.js";
 import { appPageJob, forgetHeld } from "./altstore.js";
 import { displayName } from "../core/sources.js";
 
-// The install the target's own page would queue, or null.
-async function pageJob(target) {
-  if (target.file) return (await import("./myipas.js")).libraryInstallJob(target.file);
+// The install the target's own page would queue, or null. `warn` and `onCancel` tell the caller of a Cancel (B743c).
+export async function pageJob(target, { warn = null, onCancel } = {}) {
+  if (target.file) return (await import("./myipas.js")).libraryInstallJob(target.file, { onCancel });
   if (!target.id) return null;
   const [{ catalog }, { getBackend }] = await Promise.all([import("../catalog.js"), import("../backend.js")]);
   // B571: the app's entry from the sources loaded so far (catalog.soon), not the slowest source's
   const [pkg, sources] = await Promise.all([catalog.soon(() => catalog.partial.package(target.id, target.key)), getBackend().sources()]);
-  return appPageJob(pkg, sources.find((s) => s.key === pkg?.key) ?? null);
+  return appPageJob(pkg, sources.find((s) => s.key === pkg?.key) ?? null, warn ? { warn } : {});
 }
 
 // One app's queue changes, one after another: several ADDs side by side make one job.
@@ -61,7 +61,7 @@ export function queueTweak(target, tweak, { data = null, store = tweakStore, ...
 
 // Several tweaks at once: one job, the app's page asked once. `keep(otherId)` keeps them under the signed app's other ID.
 function queueTweaks(target, tweaks, { queue = appQueue, records, install = pageJob, add = queueApp, running = appQueueRunning,
-  keep = null } = {}) {
+  keep = null, forTweaks = true } = {}) { // forTweaks false: the app was asked for itself (the page's Install)
   return inTurn(target.bundleId, async () => {
     const rec = await recordFor(target, records);
     const other = otherId(target, rec);
@@ -79,7 +79,7 @@ function queueTweaks(target, tweaks, { queue = appQueue, records, install = page
     if (!job) return {};
     const now = jobOf(queue, target, rec) ?? queue.get(job.id); // queued elsewhere while its page's questions were up
     if (now) return take(now);
-    return { job: add({ ...job, tweaks, tweaksOf: rec ? other ?? target.bundleId : target.bundleId, forTweaks: true }, { queue, open: () => {} }) };
+    return { job: add({ ...job, tweaks, tweaksOf: rec ? other ?? target.bundleId : target.bundleId, forTweaks }, { queue, open: () => {} }) };
   });
 }
 

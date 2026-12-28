@@ -144,7 +144,72 @@ test("the Add Tweaks route: addtweaks:<bundle id> under the app's Details, its t
     { key: "k1", page: "package", value: "com.t.yt" });
 });
 
-test("F590: Add Tweaks' Install button shows only while the app has a queued job", async () => {
+test("B743c: Add Tweaks' Install button shows with nothing queued (sideload build)", () => {
+  const was = globalThis.ifizboxNative;
+  globalThis.ifizboxNative = { mode: "sideload" };
+  try {
+    const { right } = nav({ tab: "sources", path: ["alt:x", "package:com.x.tube", "addtweaks:com.x.tube"] });
+    const b = { style: {}, isConnected: true };
+    right.ref?.(b);
+    assert.equal(right.label, "Install");
+    assert.notEqual(b.style.display, "none");
+  } finally {
+    if (was === undefined) delete globalThis.ifizboxNative; else globalThis.ifizboxNative = was;
+  }
+});
+
+test("B743c: Install with nothing queued queues the app with its added tweaks and opens Confirm", async () => {
+  const { tapAddTweaksInstall } = await import("./browse.js");
+  const { createAppQueue } = await import("../core/appqueue.js");
+  const target = { bundleId: "com.x.tube", name: "Tube", id: "com.x.tube" };
+  const install = { id: "com.x.tube", name: "Tube", version: "2", url: "https://x/a.ipa" };
+  const run = async ({ running = false, kept = [], job = install } = {}) => {
+    const queue = createAppQueue();
+    const mem = memoryIpaStore();
+    const store = async () => mem;
+    await saveTweaks("com.x.tube", kept, { store });
+    const seen = { opened: 0, alerts: [] };
+    const tap = () => tapAddTweaksInstall(target, { queue, store, records: async () => [], install: async () => job,
+      running: () => running, open: () => { seen.opened++; }, alert: async (a) => { seen.alerts.push(a); } });
+    await tap();
+    return { queue, seen, tap };
+  };
+
+  const plain = await run();
+  assert.equal(plain.queue.size, 1);
+  assert.ok(!plain.queue.list()[0].forTweaks, "asked for itself: removing a tweak keeps it queued");
+  assert.equal(plain.seen.opened, 1);
+  await plain.tap();
+  assert.equal(plain.queue.size, 1, "queued already: only Confirm");
+  assert.equal(plain.seen.opened, 2);
+
+  const tweaked = await run({ kept: kept("Mine.dylib") });
+  assert.deepEqual(tweaked.queue.list()[0].tweaks.map((t) => t.id), ["file:Mine.dylib"]);
+
+  const busy = await run({ running: true });
+  assert.equal(busy.queue.size, 1, "queued to wait");
+  assert.equal(busy.seen.opened, 0);
+  assert.deepEqual(busy.seen.alerts, []);
+
+  const none = await run({ job: null });
+  assert.equal(none.queue.size, 0);
+  assert.equal(none.seen.opened, 0);
+  assert.equal(none.seen.alerts[0].title, "Couldn't Install Tube");
+});
+
+test("B743c: Add Tweaks says when the app waits for the run going on, or is in it", async () => {
+  const { addTweaksRunNote } = await import("./browse.js");
+  const target = { bundleId: "com.x.tube", name: "Tube" };
+  const job = { id: "com.x.tube.TEAM", tweaksOf: "com.x.tube" };
+  const queue = { get: () => null, list: () => [job] };
+  assert.equal(addTweaksRunNote(target, { queue, running: () => false }), "");
+  assert.equal(addTweaksRunNote(target, { queue, running: () => true, holds: () => false }),
+    "Tube is queued. It waits until the current installs finish.");
+  assert.equal(addTweaksRunNote(target, { queue, running: () => true, holds: () => true }), "Tube is in the installs going on now.");
+  assert.equal(addTweaksRunNote(target, { queue: { get: () => null, list: () => [] }, running: () => true }), "");
+});
+
+test("F590: an Add Tweaks app counts as queued by its ID, or by a job keeping tweaks for it", async () => {
   const { addTweaksJobQueued } = await import("./browse.js");
   const jobs = [];
   const q = { get: () => null, list: () => jobs };
