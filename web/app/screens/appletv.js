@@ -14,10 +14,14 @@ import { catalog } from "../catalog.js";
 import { nativeBridge } from "../native.js";
 import { libraryCall } from "../signing/library.js";
 import { appleTv, tvCode, tvFreeSign } from "../core/appletv.js";
-import { freeProfile, phaseLabel } from "../core/signing.js";
+import { freeProfile, phaseLabel, resignWindow, RESIGN_WINDOW } from "../core/signing.js";
+import { settings } from "../settings-store.js";
 import { compareVersions } from "../core/apt.js";
+import { tvBuilds } from "../core/appbuilds.js";
+import { tvReminders } from "../core/tvreminders.js";
 import { KEYS } from "../core/storagekeys.js";
-import { iconBox } from "./browse.js";
+import { iconBox, keyedToken } from "./browse.js";
+import { NAME } from "../brand.js";
 
 loadStyle("myipas.css"); // .price-btn
 
@@ -25,7 +29,7 @@ export const HOME_SUBTITLE = "Install apps on your Apple TV";
 const ROOT = format({ tab: "home", path: ["appletv"] });
 const PAIR = format({ tab: "home", path: ["appletv", "pair"] });
 const tvHref = (id) => format({ tab: "home", path: ["appletv", id] });
-const pkgHref = (id) => format({ tab: "home", path: ["browse", `package:${id}`] });
+const pkgHref = (row) => format({ tab: "home", path: ["browse", keyedToken(row.id, row.ownSource ? row.key : null)] }); // F624a
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- What is remembered ------------------------------------------------------------------------------------
@@ -48,8 +52,8 @@ export function writeState(change, storage = globalThis.localStorage) {
 const MODELS = { "AppleTV5,3": "Apple TV HD", "AppleTV6,2": "Apple TV 4K", "AppleTV11,1": "Apple TV 4K", "AppleTV14,1": "Apple TV 4K" };
 export const modelName = (model) => MODELS[model] ?? (model || "Apple TV");
 
-/** The sources' apps with tvOS builds only (catalog rows). */
-export const tvRows = (rows) => (rows ?? []).filter((r) => r.tvos === true);
+/** The sources' apps with a tvOS build (catalog rows), each with that build's version, not the iPhone's (F624a). */
+export const tvRows = (rows) => (rows ?? []).filter((r) => r.tv).map((r) => ({ ...r, version: r.tv }));
 
 /**
  * The TV's apps iFizBox knows: those it installed (their record) and those a source's tvOS app matches.
@@ -92,6 +96,20 @@ export async function homeSubtitle(native = nativeBridge()) {
   return tileSubtitle(writeState((s) => { s.tvs = tvs; }));
 }
 
+/**
+ * F612e: what Changes lists for each Apple TV with updates, from what the TV was last seen with (no need to reach it).
+ * `rows`: the catalog's; `ignored`: ids left out. -> [{name, rows}], each row the source's, saying what the TV has.
+ */
+export function tvUpgrades(state, rows, ignored = []) {
+  const skip = new Set(ignored);
+  return state.tvs.map((tv) => ({
+    name: tv.name,
+    rows: installedOn(state.apps[tv.id], state.installs[tv.id], rows)
+      .filter((a) => a.update && !skip.has(a.row.id))
+      .map((a) => ({ ...a.row, short: `${a.version} installed on ${tv.name}`, change: "upgrade" })),
+  })).filter((t) => t.rows.length);
+}
+
 /** The bridge's "code: text" as a sentence. */
 export function errorWords(e) {
   const text = String(e?.message ?? e).replace(/^[a-z_]+: /, "");
@@ -108,13 +126,18 @@ const defaultDeps = (native = nativeBridge()) => ({
   signIn: async () => (await import("../signing/freesignin.js")).openSignIn(),
   history: (id, key) => catalog.history(id, key),
   storage: globalThis.localStorage,
+  alert: showAlert,
+  go,
 });
 
-// The newest tvOS build's download for a catalog row.
+// F612d: an app signed under the App Store YouTube's own ID (not a free Apple ID's, which adds the team's).
+const YOUTUBE_ID = "com.google.ios.youtube";
+
+// The newest tvOS build's download for a catalog row; `exact` (F612e: a re-sign by itself), `version`'s only.
 async function downloadOf(app, deps) {
   if (app.url) return app.url;
   const h = app.row ? await deps.history(app.row.id, app.row.key) : null;
-  const v = h?.versions?.find((x) => x.platform === "tvos" && x.downloadURL);
+  const v = tvBuilds(app.exact ? h?.versions?.filter((x) => x.version === app.version) : h?.versions).newest;
   if (!v) throw new Error("None of your sources has a tvOS download of this app any more.");
   return v.downloadURL;
 }
@@ -156,17 +179,26 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
     if (e?.kind === "session") session?.end?.();
     throw e;
   }
+  const bundleID = signed.bundleId ?? app.bundleId;
+  if (bundleID === YOUTUBE_ID && !readState(deps.storage).installs[tv.id]?.[bundleID]) {
+    step(null); // the question, not the HUD
+    const a = await deps.alert({ title: "YouTube Is on This Apple TV",
+      message: `${app.name} uses the App Store YouTube's ID, so ${tv.name} can't keep both. Delete YouTube on the Apple TV, then install.`,
+      buttons: ["I Deleted It", "Cancel"], cancel: 1 });
+    if (a.index !== 0) return null;
+  }
   step(`Sending to ${tv.name}…`);
   await deps.tvs.install(tv.id, signed.path,
     (s, done) => step(percent(s === "upload" ? `Sending to ${tv.name}` : "Installing", done)));
   const record = { originalBundleId: signed.originalBundleId ?? app.bundleId, name: signed.name ?? app.name,
     version: signed.version ?? app.version, expires: signed.expires ?? null, file, id: app.row?.id, key: app.row?.key };
-  const bundleID = signed.bundleId ?? app.bundleId;
   writeState((s) => {
     (s.installs[tv.id] ??= {})[bundleID] = record;
     const apps = (s.apps[tv.id] ??= []).filter((a) => a.bundleID !== bundleID);
     s.apps[tv.id] = [...apps, { bundleID, name: record.name, version: record.version }];
   }, deps.storage);
+  changed();
+  await remindTvApps(deps);
   return record;
 }
 
@@ -174,20 +206,102 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
 export const resignable = (apps, installs = {}) =>
   Object.entries(installs).filter(([b]) => !apps || apps.some((a) => a.bundleID === b)).map(([b, r]) => resignOf(b, r));
 
+/** F612e: under Re-sign Apps Now; signed out, the row above is the fix. F627: `reminds`: Re-sign Reminder is on. */
+export const resignFooter = (signedOut, reminds = false) => signedOut
+  ? "Apps can't be re-signed automatically until you sign in to your Apple ID. Tap Re-sign Apps Now to sign in."
+  : `Apps are also re-signed before they expire, while ${NAME} is open on the same Wi-Fi as this Apple TV.${reminds ? " A notification tells you when to open it." : ""}`;
+
+/** F627: schedules the "open iFizBox to re-sign" notifications again from what the TVs have now. */
+export async function remindTvApps(deps = defaultDeps(), { days = resignWindow((k) => settings.get(k)), now = Date.now() } = {}) {
+  const notes = tvReminders(readState(deps.storage), { days, now, href: tvHref });
+  try { await deps.tvs.remind?.(notes); } catch (e) { console.warn(`Apple TV reminders: ${e?.message ?? e}`); }
+}
+
+export async function needsSignIn(native, session = async () => (await import("../signing/freeappid.js")).liveSession()) {
+  return freeProfile(await native.call("signing.status", {})) && !(await session());
+}
+
 const updateOf = (a) => ({ name: a.row.name, bundleId: a.row.bundle ?? a.row.id, version: a.row.version, row: a.row });
 export const resignOf = (bundleID, r) => ({ name: r.name, bundleId: r.originalBundleId ?? bundleID, version: r.version,
   file: r.file, row: r.id ? { id: r.id, key: r.key } : null });
 
-let running = false;
+// ---- Re-signing by itself (F612e) ----------------------------------------------------------------------------
+
+/** Fired on the window when what a TV has changes: Changes and the TV's page draw again. */
+export const CHANGED = "ifizbox:appletv";
+const changed = () => globalThis.dispatchEvent?.(new Event(CHANGED));
+
+const DAY = 86400000;
+
+/**
+ * The records to sign again now: still on the TV, expired or expiring within `days`, and not made inside that
+ * window less than a day ago (`triedAt`). -> [[bundleID, record]]
+ */
+export function dueToResign(apps, installs = {}, days = RESIGN_WINDOW, now = Date.now()) {
+  return Object.entries(installs).filter(([b, r]) => (!apps || apps.some((a) => a.bundleID === b))
+    && Date.parse(r.expires) - now <= days * DAY // no date: NaN, never due
+    && !(now - r.triedAt < DAY));
+}
+
+let running = false; // a run the user started
+let auto = null; // the re-sign under way by itself
+
+async function resignAll(deps, days, now) {
+  let sent = 0;
+  for (const tv of readState(deps.storage).tvs) {
+    const due = () => {
+      const s = readState(deps.storage);
+      return s.tvs.some((t) => t.id === tv.id) ? dueToResign(s.apps[tv.id], s.installs[tv.id], days, now) : [];
+    };
+    if (!due().length) continue; // nothing to do: the TV isn't even asked
+    let apps;
+    try { apps = await deps.tvs.apps(tv.id); } catch { continue; } // not on this Wi-Fi
+    writeState((s) => { s.apps[tv.id] = apps; }, deps.storage);
+    for (const [bundleID, record] of due()) {
+      if (running) return sent; // the user's run goes first
+      if (!due().some(([b]) => b === bundleID)) continue; // forgotten meanwhile
+      try {
+        // exact: a re-sign nobody asked for never updates the app
+        const next = await sendApp(tv, { ...resignOf(bundleID, record), exact: true }, () => {}, deps);
+        if (!next) return sent; // the free Apple ID needs its sign-in, which is never opened from here
+        sent++;
+        // A signature no newer than the window (free Apple ID, reminder at 7 days) would be signed over and over:
+        // it waits a day.
+        if (Date.parse(next.expires) - now <= days * DAY) {
+          writeState((s) => { for (const r of Object.values(s.installs[tv.id] ?? {})) if (r.file === next.file) r.triedAt = now; }, deps.storage);
+        }
+      } catch (e) {
+        console.warn(`Apple TV re-sign of ${record.name}: ${e?.message ?? e}`);
+      }
+    }
+  }
+  return sent;
+}
+
+// Never a sign-in page or a question: nobody asked for this.
+const quietDeps = () => ({ ...defaultDeps(), signIn: async () => false, alert: async () => ({ index: 1 }) });
+
+/** Signs and installs again what is about to expire on each TV in reach. One at a time. -> how many. */
+export function autoResign(deps = quietDeps(), { days = resignWindow((k) => settings.get(k)) || RESIGN_WINDOW, now = Date.now() } = {}) {
+  if (running) return Promise.resolve(0);
+  // F627: every launch and return comes through here, so the notifications follow what is left to do
+  auto ??= resignAll(deps, days, now).finally(() => { auto = null; return remindTvApps(deps, { now }); });
+  return auto;
+}
+
 // One HUD over a run of apps; a failure says which app and stops.
-async function run(tv, apps, done = "Installed", send = sendApp) {
+export async function run(tv, apps, done = "Installed", send = sendApp, open = liveHUD) {
   if (running || !apps.length) return;
   running = true;
   let hud = null, name = "";
   const step = (text) => {
-    if (text === null) { hud?.hide(); hud = null; } else if (hud) hud.set(text); else hud = liveHUD(text);
+    if (text === null) { hud?.hide(); hud = null; } else if (hud) hud.set(text); else hud = open(text);
   };
   try {
+    if (auto) {
+      step("Finishing a re-sign…");
+      await auto.catch(() => {});
+    }
     let sent = 0;
     for (const app of apps) {
       name = app.name;
@@ -219,6 +333,56 @@ export async function openApp(tv, a, { tvs, alert = showAlert, hud = liveHUD }) 
       message: `${errorWords(e)} You can still choose it on ${tv.name} with the Apple TV Remote.`, buttons: ["OK"] });
   } finally {
     running = false;
+  }
+}
+
+// ---- From an app's Details page (F612d) ----------------------------------------------------------------------
+
+// The TV already has this version: nothing to send. A copy iFizBox installed counts until it expires; one it didn't,
+// by the bundle ID, except YouTube's own (that is the App Store's app: the question in sendApp() is for it).
+async function hasAlready(tv, app, deps) {
+  const found = Object.entries(readState(deps.storage).installs[tv.id] ?? {}).find(([, r]) => r.originalBundleId === app.bundleId);
+  if (found && Date.parse(found[1].expires) <= Date.now()) return false;
+  const id = found ? found[0] : app.bundleId;
+  if (!found && id === YOUTUBE_ID) return false;
+  const apps = await deps.tvs.apps(tv.id).catch(() => null); // not answering: the install says why
+  return Boolean(apps?.some((a) => a.bundleID === id && a.version === app.version));
+}
+
+let asking = false;
+/** Install on an Apple TV: which one (or pair one first), then sendApp() under a HUD. `app` as sendApp's. */
+export async function installOnTv(app, deps = defaultDeps(), hud = run) {
+  if (asking) return;
+  asking = true;
+  try {
+    let paired;
+    try {
+      paired = await deps.tvs.list();
+    } catch (e) {
+      await deps.alert({ title: `${app.name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
+      return;
+    }
+    writeState((s) => { s.tvs = paired; }, deps.storage);
+    if (!paired.length) {
+      const a = await deps.alert({ title: "No Apple TV Paired", message: `${app.name} runs on Apple TV. Pair one to install it.`,
+        buttons: ["Pair Apple TV", "Cancel"], cancel: 1 });
+      if (a.index === 0) deps.go(PAIR);
+      return;
+    }
+    let tv = paired[0];
+    if (paired.length > 1) {
+      const a = await deps.alert({ title: `Install ${app.name}`, message: "On which Apple TV?",
+        buttons: [...paired.map((t) => t.name), "Cancel"], cancel: paired.length });
+      tv = paired[a.index];
+      if (!tv) return;
+    }
+    if (await hasAlready(tv, app, deps)) {
+      await deps.alert({ title: `${app.name} Is Up to Date`, message: `${tv.name} already has ${app.version}.`, buttons: ["OK"] });
+      return;
+    }
+    await hud(tv, [app], "Installed", (t, a, step) => sendApp(t, a, step, deps));
+  } finally {
+    asking = false;
   }
 }
 
@@ -288,7 +452,7 @@ function onReturn(page, href, again) {
 
 // The sources' tvOS apps: what the catalog has now, then again once every source has loaded.
 async function loadRows(show) {
-  const read = () => catalog.partial.list("*", "*").then(tvRows).catch(() => []);
+  const read = () => catalog.partial.collection("tvos").then(tvRows).catch(() => []); // F624a
   const now = await read();
   if (now.length) show(now);
   await catalog.ensure().catch(() => {});
@@ -312,7 +476,7 @@ function group(header, items, footer = null) {
 function appCell(a, subtitle, button = null) {
   const li = el("li", "cell browse-icon-row");
   const link = el("a", "cell-inner");
-  if (a.row) { link.href = pkgHref(a.row.id); if (!button) link.classList.add("chevron"); }
+  if (a.row) { link.href = pkgHref(a.row);if (!button) link.classList.add("chevron"); }
   link.append(iconBox(a.row ?? { id: a.bundleID, name: a.name }, "cell-icon"));
   const text = el("span", "cell-text");
   text.append(el("span", "cell-label", a.name), el("span", "cell-subtitle", subtitle));
@@ -354,13 +518,22 @@ function rootPage(page) {
   };
   refresh();
   onReturn(page, ROOT, refresh);
+  // F628: a tvOS build the source didn't label, found in the background
+  const off = catalog.onGenres?.(() => {
+    if (!page.isConnected) return off();
+    loadRows((r) => { rows = r; draw(); });
+  });
 }
 
 function tvPage(page, id) {
   const native = nativeBridge();
   const tvs = appleTv(native);
   let tv = readState().tvs.find((t) => t.id === id) ?? null;
-  let rows = null, status = "Connecting…", problem = "";
+  let rows = null, status = "Connecting…", problem = "", signedOut = false, blocked = false;
+  // F627: notifications off in iOS Settings: the footer doesn't promise one
+  native.call("app.notifyStatus", {}).then((s) => { blocked = s?.status === "denied"; if (blocked && page.isConnected) draw(); }).catch(() => {});
+  // F612e: a free Apple ID without its sign-in can't re-sign by itself
+  needsSignIn(native).then((v) => { signedOut = v; if (v && page.isConnected) draw(); }).catch(() => {});
 
   const draw = () => {
     if (!tv) return page.replaceChildren(grouped([{ rows: [{ label: "Not Paired" }] }]));
@@ -394,7 +567,7 @@ function tvPage(page, id) {
     out.push(grouped([
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
       ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
-        footer: "Signs and installs them again, so they don't expire." }] : []),
+        footer: resignFooter(signedOut, !blocked && resignWindow((k) => settings.get(k)) > 0) }] : []),
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));
     page.replaceChildren(...out);
@@ -407,6 +580,7 @@ function tvPage(page, id) {
     try {
       const left = await tvs.forget(id);
       writeState((s) => { s.tvs = left; delete s.apps[id]; delete s.installs[id]; delete s.updates[id]; });
+      remindTvApps();
     } catch (e) {
       await showAlert({ title: "Not Forgotten", message: errorWords(e), buttons: ["OK"] });
       return;
@@ -444,6 +618,11 @@ function tvPage(page, id) {
     if (page.isConnected) draw();
   };
   refresh();
+  const redraw = () => {
+    if (!page.isConnected) return removeEventListener(CHANGED, redraw);
+    draw();
+  };
+  globalThis.addEventListener?.(CHANGED, redraw);
 }
 
 function pairPage(page) {

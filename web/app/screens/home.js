@@ -1045,7 +1045,10 @@ export function browseGroups(cats, { jailbroken = true, iconOf = () => "icons/se
     if (c) lead.push(...subRows(name)); // no sub-rows under a category the catalog lacks
   }
   const all = iconRow({ label: "All Packages", href: format({ tab: "sources", path: ["*", "section:*"] }) }, "icons/sections/Packaging.png"); // the route Featured's row uses
-  return [{ header: "Categories", rows: [...lead, ...rows, all], ...(cats.length ? {} : { footer: "Add a source to browse its packages." }) }];
+  // F624a (concept K21): tvOS closes the group. Only the sideload build counts it (browse.js), so only it lists it.
+  const tv = counts.tvos ? [iconRow({ label: collection("tvos").title, subtitle: collection("tvos").subtitle, detail: String(counts.tvos),
+    href: format({ tab: "home", path: ["browse", "collection:tvos"] }) }, `icons/sections/${collection("tvos").icon}.png`)] : [];
+  return [{ header: "Categories", rows: [...lead, ...rows, all, ...tv],...(cats.length ? {} : { footer: "Add a source to browse its packages." }) }];
 }
 
 // F124: New and Recently Updated under a header per day, newest first (the Changes tab's day titles).

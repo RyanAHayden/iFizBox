@@ -4,7 +4,7 @@
 // what it said so far; one left running by an earlier launch reads Stopped; sideload signs and installs are kept too.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { fakeNative, memStorage, withDocument } from "./fakes.test-helper.js";
+import { fakeNative, memStorage, withDocument, tick } from "./fakes.test-helper.js";
 import { installFromLibrary } from "./signing-client.js";
 import { createRunLog, runState, runStatusText } from "./core/queue.js";
 import { loggedBridge, callWithStall, sideloadRunTitle, logSideloadRuns } from "./core/signing.js";
@@ -207,6 +207,29 @@ test("F361 runIpaConsole: an IPA install that never ends is in the logs from its
   assert.equal(runStatusText(logs.get(e.id)), "Cancelled");
   for (const f of closers) f();
 });
+
+test("F623a a log's page: Copy Log above Report an Issue copies the stored text, then says Copied", () => withDocument(async () => {
+  const logs = createRunLog(memStorage());
+  const run = logs.start({ title: "Install Delta" });
+  run.end({ code: 100, text: "  Downloading\nE: <failed> & stopped\n" });
+  const did = [];
+  const page = logsPage(run.id, () => {}, { logs, copy: async (t) => did.push(t), copied: () => did.push("Copied") });
+  const rows = page.querySelectorAll(".cell-inner");
+  const i = rows.findIndex((r) => r.textContent === "Copy Log");
+  assert.ok(i >= 0);
+  assert.match(rows[i + 1].textContent, /Report an Issue/);
+  await rows[i].click();
+  await tick();
+  assert.deepEqual(did, ["  Downloading\nE: <failed> & stopped\n", "Copied"]);
+}));
+
+test("F623a a log with no text yet has no Copy Log row", () => withDocument(() => {
+  const logs = createRunLog(memStorage());
+  const run = logs.start({ title: "Install Delta" });
+  const page = logsPage(run.id, () => {}, { logs, later: () => {} });
+  assert.match(page.textContent, /waiting for output[\s\S]*Report an Issue/);
+  assert.doesNotMatch(page.textContent, /Copy Log/);
+}));
 
 test("F361 Settings: the Console row in both builds, and a running install on Console Logs", () => withDocument(() => {
   const logs = createRunLog(memStorage());

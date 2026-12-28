@@ -118,6 +118,7 @@ test("openProgress: pane() and view() work on the real page", async () => {
     assert.equal(page.pane(node), node);
     page.view("pane");
     assert.ok(doc.querySelector(".progress-body .progress-pane"), "the pane is in the page's body");
+    assert.equal(doc.querySelector(".progress-copy"), null, "no Copy button on the run log");
     page.close();
   });
 });
@@ -212,69 +213,6 @@ test("openProgress: hide brings the page behind a card forward, show pushes it b
       globalThis.getComputedStyle = gcs;
       root.removeAttribute("data-sheet");
     }
-  });
-});
-
-// F622: the Log's Copy pill
-async function withLog(run) {
-  const { withDocument } = await import("../fakes.test-helper.js");
-  const { openProgress } = await import("./progress.js");
-  const raf = globalThis.requestAnimationFrame;
-  globalThis.requestAnimationFrame = () => 1; // the tests flush by hand
-  try {
-    await withDocument(async (doc) => {
-      const copied = [];
-      const said = [];
-      const page = openProgress({ copy: async (t) => copied.push(t), copied: () => said.push("Copied") });
-      const pill = doc.querySelector(".progress-copy");
-      await run({ doc, page, pill, copied, said });
-      page.close();
-    });
-  } finally {
-    globalThis.requestAnimationFrame = raf;
-  }
-}
-
-test("F622: Copy gives the log's lines, one per line; a filtered log only the shown package's; then says Copied", async () => {
-  await withLog(async ({ page, pill, copied, said }) => {
-    page.line("step", "Installing A", "a");
-    page.line("raw", "Unpacking b", "b");
-    page.line("error", "a failed", "a");
-    page.help("Not on the Home Screen?");
-    page.flush();
-    assert.equal(pill.textContent, "Copy");
-    await pill.click();
-    assert.equal(copied.at(-1), "Installing A\nUnpacking b\na failed\nNot on the Home Screen?");
-    assert.deepEqual(said, ["Copied"]);
-    page.filter("a");
-    await pill.click();
-    assert.equal(copied.at(-1), "Installing A\na failed");
-    page.filter(null);
-    page.line("raw", "not painted yet");
-    await pill.click();
-    assert.ok(copied.at(-1).endsWith("\nnot painted yet"));
-    page.finish();
-    assert.equal(pill.hidden, false, "after the run too");
-  });
-});
-
-test("F622: Copy is hidden with an empty log, on the rows list, and when the filter shows no line", async () => {
-  await withLog(({ doc, page, pill }) => {
-    assert.equal(pill.hidden, true);
-    page.pane(doc.createElement("div"));
-    page.view("pane");
-    page.line("step", "Signing", "a");
-    page.flush();
-    assert.equal(pill.hidden, true, "lines came in while the rows list shows");
-    page.view("log");
-    assert.equal(pill.hidden, false);
-    page.view("pane");
-    assert.equal(pill.hidden, true);
-    page.view("log");
-    page.filter("b");
-    assert.equal(pill.hidden, true);
-    page.filter("a");
-    assert.equal(pill.hidden, false);
   });
 });
 

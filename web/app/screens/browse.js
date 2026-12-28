@@ -101,7 +101,8 @@ import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
-import { sameBuilds, pickBuild } from "../core/appbuilds.js"; // B514b
+import { sameBuilds, pickBuild, tvBuilds } from "../core/appbuilds.js"; // B514b
+import { phoneBuilds } from "../core/ipainfo.js"; // F612d
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp, openAppConfirm, appQueueRunning, appRunHolds, onAppRunChange } from "./queue.js";
 import { fileOfToken } from "../core/myipas.js"; // F401
@@ -480,7 +481,8 @@ function bindRow(row, item, route) {
   row._item = item;
   row.dataset.id = item.id;
   // B562: a remembered app's upgrade opens its own entry in its own source, not another app under the bundle ID
-  r.a.href = deeper(route, item.remembered && item.key ? keyedToken(item.entry ?? item.id, item.key) : token("package", item.id));
+  // F624a: `ownSource`, a tvOS copy that All Sources shows another app for, does too
+  r.a.href = deeper(route, (item.remembered || item.ownSource) && item.key ? keyedToken(item.entry ?? item.id, item.key) : token("package", item.id));
   r.name.textContent = item.name;
   r.version.textContent = item.version;
   r.tv.hidden = !item.tvos;
@@ -660,7 +662,10 @@ export function rowMenuItems(item, { queue = false, installed = null, newest = n
   const items = [];
   const id = item?.id;
   if (!id) return items;
-  if (jbApps && item.kind === "ipa") {
+  // F612d: nothing for the iPhone to queue: the sideload build's Install picks an Apple TV
+  if ((apps || jbApps) && item.tvos && !job && installed == null && !queued) {
+    if (apps) items.push({ kind: "tv", label: "Install" });
+  } else if (jbApps && item.kind === "ipa") {
     const up = newest && installed && compareVersions(newest, installed) > 0;
     if (queued) items.push({ kind: "cancel", label: "Cancel" }); // B71a: in the app queue already
     else if (job && installed == null) items.push({ kind: "queue", label: "Install", job: { app: "install", ...job } });
@@ -749,7 +754,28 @@ export async function appRowQueueJob(job, installed, { check = queueOriginalChec
 }
 
 // F213: an app row's Install / Upgrade queues it and opens Confirm, as the app page's button does; Cancel clears it.
+// F612d: Install on an Apple TV for an app's catalog package: the one tapped `v` of Version History, else the newest
+// tvOS build the source has (`history`: every build, an app with iPhone ones too).
+export async function tvInstall(pkg, history, v = null, { install = async (app) => (await import("./appletv.js")).installOnTv(app) } = {}) {
+  if (!(await settlePreview(pkg))) return; // F495: Add Source first
+  const ipa = pkg.stanza.ipa;
+  const build = v ?? tvBuilds(history?.versions ?? ipa.versions).newest ?? ipa.versions[0];
+  await install({ name: ipa.name, bundleId: ipa.bundleIdentifier, version: build.version, row: { id: pkg.row.id, key: pkg.key },
+    ...(v ? { url: v.downloadURL } : {}) });
+}
+
+// F612d: the page's app is for Apple TV only, in the sideload build: its Install never installs on the iPhone.
+export function tvOnlyPage(page, mode = detectMode()) {
+  if (mode !== "sideload" || page?.pkg?.stanza?.kind !== "ipa") return false;
+  const all = page.history?.versions ?? page.pkg.stanza.ipa?.versions;
+  return Boolean(all?.length) && phoneBuilds(all, page.pkg.row?.tvos === true).length === 0;
+}
+
 async function runAppRowMenuItem(it, item, st) {
+  if (it.kind === "tv") {
+    const { pkg } = await appRowPkgOf(item);
+    return pkg && tvInstall(pkg, await catalog.partial.history(pkg.row.id, pkg.key).catch(() => null));
+  }
   if (it.kind === "cancel") return appQueue.clear(st.id);
   if (it.kind === "queue") { // F249
     const job = await appRowQueueJob(it.job, st.installed);
@@ -797,7 +823,7 @@ export function jailbreakAppRowState(item, { pkg = null, rec = null, source = nu
   const installed = item?.remembered && item.installed != null ? String(item.installed) : rec ? rec.version || "" : null;
   const newest = item?.remembered ? item.version || null : app?.versions?.find((v) => v?.version)?.version ?? item?.version ?? null;
   let job = app ? appJob(pkg, { installed: installed || null, version: item?.remembered ? newest : null, source }) : null;
-  if (!job && typeof item?.ipa === "string" && /^https?:\/\//i.test(item.ipa)) {
+  if (!job && !item?.tvos && pkg?.row?.tvos !== true && typeof item?.ipa === "string" && /^https?:\/\//i.test(item.ipa)) {
     job = { id, name: item.name ?? null, version: newest, installed: installed || null, url: item.ipa, size: null, icon: item.icon ?? null,
       key: item.key ?? null, source: null, sourceName: null };
   }
@@ -1247,6 +1273,11 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     if (!body.isConnected) offRanking();
     else load(true);
   }) : null;
+  // F628: an unlabeled tvOS build was found: the list again, the row being read stays put.
+  const offTv = catalog.onTvFound?.(() => {
+    if (!body.isConnected) offTv();
+    else load(true);
+  });
   await load();
 }
 
@@ -1565,7 +1596,15 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     const altSrc = sources.find((s) => s.key === pkg.key);
     // F181: its Related tab is the same as a package's: the source's other apps in that category.
     // F350: the same Details layout.
-    const drawn = renderApp(body, route, pkg, altSrc, { related: (pane) => relatedPane(pane, route, pkg, id) });
+    // F612d: what the app has for Apple TV, from every build (a mixed app's stanza lists the iPhone's only). Sideload.
+    let tv = null, early;
+    if (detectMode() === "sideload") {
+      early = await catalog.partial.history(id, key).catch(() => null);
+      const only = tvOnlyPage({ pkg, history: early });
+      const newest = tvBuilds(early?.versions ?? st.ipa.versions).newest;
+      if (only || newest) tv = { only, version: newest?.version ?? st.version, install: () => tvInstall(pkg, early).catch(() => {}) };
+    }
+    const drawn = renderApp(body, route, pkg, altSrc, { related: (pane) => relatedPane(pane, route, pkg, id), tv });
     const { tail } = drawn;
     // F102 for apps: their nav button installs at once (no sheet to hold Wish List), so it's a row on the page.
     tail.append(wishRow(id));
@@ -1574,7 +1613,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     if (found) { // B417: the nav button works before a load in progress answers with the history
       rememberPackage(body, route, page);
       catalog.partial.history(id, key).then((h) => { const now = packagePages.get(format(route)); if (now?.body === body && now.pkg === pkg) now.history = h; }, () => {});
-    } else rememberPackage(body, route, { ...page, history: await catalog.partial.history(id, key).catch(() => null) });
+    } else rememberPackage(body, route, { ...page, history: early !== undefined ? early : await catalog.partial.history(id, key).catch(() => null) });
     return drawn;
   }
   const sourceOf = (k) => sources.find((s) => s.key === k);
@@ -2121,11 +2160,12 @@ export function installNoModify(page, { mode = detectMode() } = {}) {
 // The tap. -> "queued" (Confirm opens) or "options" (packageActions ran), or null for a page gone.
 // `queue`: the install queue's add (undefined: the backend's; null: none, as on the website).
 export async function installTap(route, button, { pages = packagePages, mode = detectMode(), queue = undefined,
-  paidState = (box) => paidStateOf(box), options = packageActions, win = globalThis, storage = undefined, open = undefined } = {}) {
+  paidState = (box) => paidStateOf(box), options = packageActions, tv = tvInstall, win = globalThis, storage = undefined, open = undefined } = {}) {
   const page = pages.get(format(route));
   if (!page || !page.body.isConnected) return null;
   if (page.pkg.preview?.canister) return canisterTap(page); // F611: Add Source's sheet, as Other Sources' row had
   if (openInApp(page, { mode, win, storage, open })) return "opened"; // B680b: a shared link on an iPhone browser: the app, no Add Source
+  if (tvOnlyPage(page, mode)) { await tv(page.pkg, page.history); return "tv"; } // F612d
   if (!(await settlePreview(page.pkg))) return null; // F495: Add Source first, for a source not added yet
   if (installNoModify(page, { mode })) {
     const { id, pkg } = page;
@@ -2149,7 +2189,7 @@ export async function installTap(route, button, { pages = packagePages, mode = d
 // `queue`: the install queue (undefined: installQueue where the backend has one; null: none, as on the website).
 export async function installHold(route, button, { pages = packagePages, mode = detectMode(), options = packageActions, queue = undefined,
   appState = holdAppState, appJobs = appQueue, undo = showUndoBar, check = queueOriginalCheck, quiet: quietAdd = true, addApp = queueApp,
-  win = globalThis, storage = undefined, open = undefined } = {}) {
+  tv = tvInstall, win = globalThis, storage = undefined, open = undefined } = {}) {
   // B580: `quiet: false` (the blue Upgrade / Re-sign tap) adds the job the normal way, so Confirm opens, and shows no undo bar.
   const quietOpt = quietAdd ? { quiet: true } : undefined;
   if (!quietAdd) undo = () => {};
@@ -2159,6 +2199,7 @@ export async function installHold(route, button, { pages = packagePages, mode = 
   if (!page || !page.body.isConnected) return null;
   if (page.pkg.preview?.canister) return canisterTap(page); // F611
   if (openInApp(page, { mode, win, storage, open })) return "opened"; // B680b
+  if (tvOnlyPage(page, mode)) { await tv(page.pkg, page.history); return "tv"; } // F612d
   if (!(await settlePreview(page.pkg))) return null; // F495
   const { id, pkg } = page;
   const st = pkg.stanza;
@@ -2487,15 +2528,18 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
     const mine = await appVersionInstalled(pkg.stanza.ipa ?? { bundleIdentifier: history.id }, { key: history.key }); // B483: this source's only
     if (!body.isConnected) return;
     const on = mine ? history.versions.find((v) => v.version === mine) : null; // the newest entry of that version
+    const forPhone = new Set(phoneBuilds(history.versions, pkg.row.tvos === true).map((x) => x.downloadURL));
     const cells = history.versions.map((v) => {
       const can = v.runs && v.installable;
+      // F612d: a tvOS build goes to an Apple TV, never the iPhone (the sideload build)
+      const forTv = detectMode() === "sideload" && Boolean(v.downloadURL) && !forPhone.has(v.downloadURL);
       return versionCell({
         label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`,
         tags: v.candidate ? ["Latest"] : [],
         sub: versionSub(v),
         notes: v.localizedDescription || null,
-        unavailable: !can, installed: v === on,
-        onClick: can ? async () => {
+        unavailable: !can && !forTv, installed: v === on,
+        onClick: forTv ? () => tvInstall(pkg, history, v).catch(() => {}) : can ? async () => {
           const record = recordApp(pkg, source, v);
           // F85: Install and Custom Install go through the queue (Confirm) like the app page's (F84): that version's job.
           // Where Custom Install is on offer (the sideload app) the sheet comes first so it can be picked; elsewhere a
@@ -2939,6 +2983,14 @@ export function renderBrowseHome(body, route, opts = {}) {
       drawFilterList(page, ++page.turn, true, false, true);
     }
   });
+  // F628: the same for an unlabeled tvOS build found (New and Top 25).
+  const offTv = catalog.onTvFound?.(() => {
+    if (!body.isConnected || body._browsePage !== page) offTv();
+    else if (page.filter !== "featured") {
+      page.view = viewOf(page);
+      drawFilterList(page, ++page.turn, true, false, true);
+    }
+  });
   return drawBrowseHome(page);
 }
 
@@ -3066,7 +3118,8 @@ async function drawFeatured(page, turn) {
       catalog.partial.fresh("new").catch(() => []),
       page.groups ? catalog.partial.categories().catch(() => []) : [],
     ]);
-    const subs = page.groups ? subCollectionsFor(jailbroken) : [];
+    // F624a: the sideload build also counts the tvOS category
+    const subs = page.groups ? [...subCollectionsFor(jailbroken), ...(detectMode() === "sideload" ? [{ id: "tvos" }] : [])] : [];
     const sizes = Object.fromEntries(await Promise.all(subs.map(async (s) => [s.id, (await catalog.partial.collection(s.id).catch(() => [])).length])));
     return { popular, featured, fresh, cats, sizes };
   };

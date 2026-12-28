@@ -50,6 +50,7 @@ import { go as navGo, handleOf } from "../nav/go.js";
 import { isInsecureSource } from "../core/sources.js"; // B192
 import { nativeBridge } from "../native.js";
 import { NAME } from "../brand.js"; // B358
+import { KEYS } from "../core/storagekeys.js"; // F612e
 import { IdSet } from "../core/apt.js"; // B411
 import { bindRunCancel } from "../nav/cancelbutton.js"; // F478
 import { refreshing as alertRefreshing } from "../update-alert.js"; // B560
@@ -87,6 +88,16 @@ export function init(ctx) {
   globalThis.addEventListener?.("ifizbox:self-info", () => { if (shown()) load(); else badge(); });
   settings.onChange((key) => { if (key === "holds" || key === "blockedPackages" || key === "resignReminder") { if (shown()) load(); else badge(); } });
   settings.onChange((key) => { if ((key === "autoInstall" || key === "autoMarked") && shown()) load(); }); // B192
+  // F612e: an app sent to an Apple TV ends its upgrade there; TV apps about to expire are signed again at launch,
+  // on each return and while open.
+  globalThis.addEventListener?.("ifizbox:appletv", () => { if (shown()) load(); });
+  if (detectMode() === "sideload") {
+    resignTvApps();
+    globalThis.document?.addEventListener("visibilitychange", resignTvApps);
+    setInterval(resignTvApps, RESIGN_EVERY_MS)?.unref?.();
+    // F627: the TV notifications follow Re-sign Reminder at once, without a re-sign
+    settings.onChange((key) => { if (key === "resignReminder" && hasTvs()) loadLazy("appletv").then((m) => m.remindTvApps()).catch(() => {}); });
+  }
   // At launch, only with a status file: without one there are no upgrades, and no reason to load every source.
   // Without one (the site, the sideload app) the remembered apps count, and iFizBox itself in the app: badge at
   // launch whenever there is anything installed to follow.
@@ -96,6 +107,31 @@ export function init(ctx) {
   }).catch(() => {});
   // The app: take dpkg's holds (apt-mark showhold) as Ignored Upgrades; a change redraws through onChange.
   if (catalog.statusSource() === "native") settings.holds.sync().catch(() => {});
+}
+
+// ---- F612e: Apple TV (the sideload build) -----------------------------------------------------------------------
+// screens/appletv.js is loaded only once an Apple TV has been paired.
+
+const hasTvs = (storage = globalThis.localStorage) => {
+  try { return JSON.parse(storage?.getItem(KEYS.appleTv) ?? "null")?.tvs?.length > 0; } catch { return false; }
+};
+
+// How often it looks again while iFizBox stays open: the iPhone may have come onto the TV's Wi-Fi.
+const RESIGN_EVERY_MS = 10 * 60 * 1000;
+function resignTvApps() {
+  if (!hasTvs() || globalThis.document?.visibilityState === "hidden") return;
+  loadLazy("appletv").then((m) => m.autoResign()).catch(() => {}); // one at a time; asks only a TV with something due
+}
+
+// Each Apple TV's upgrades (appletv.js tvUpgrades); none on the other builds or on failure.
+export async function tvNow(from = catalog.partial, { mode = detectMode() } = {}) {
+  if (mode !== "sideload" || !hasTvs()) return [];
+  try {
+    const [m, rows] = await Promise.all([loadLazy("appletv"), from.list("*", "*")]);
+    return m.tvUpgrades(m.readState(), rows, ignoredIds());
+  } catch {
+    return [];
+  }
 }
 
 // F226: what Changes files under Ignored Upgrades: Settings' Ignored Upgrades (in the app dpkg's holds) and the
@@ -359,6 +395,7 @@ export async function queueUpgrades(available = [], { pkgOf = (id, key) => catal
     // B562: a remembered app's job comes from its own entry in its own source, not All Sources' copy of the bundle ID
     const p = await Promise.resolve().then(() => pkgOf(r.entry || sid, r.remembered && r.key ? r.key : undefined)).catch(() => null);
     let job = p ? appJob(p, { installed: r.installed ?? null, version: r.version ?? null }) : null;
+    if (!job && p?.row?.tvos === true) continue; // F612d: for Apple TV only: the row's own IPA isn't queued either
     if (!job && typeof r.ipa === "string" && /^https?:\/\//.test(r.ipa)) {
       job = { id: r.id, name: r.name ?? null, version: r.version ?? null, installed: r.installed ?? null, url: r.ipa, size: null,
         icon: r.icon ?? null, key: r.key ?? null };
@@ -434,9 +471,15 @@ function drawScope(view, current = state.scope ?? (state.data ? scopeOf(null, st
 // field and scope (core/changes.js filterRows); upgrades are installed packages, so the scope never hides them.
 // F91: `resign` (core/signing.js needsResign rows) comes first, as "Needs Re-sign".
 // B192: `autoHttp` (autoHttpIds) are the available upgrades the daemon won't install by itself: their rows say why.
-export function itemsOf(groups, locale, upgrades = { available: [], ignored: [] }, { now = Date.now(), query = "", scope = "all", installed = new Set(), resign = [], autoHttp = null } = {}) {
+// F612e: `tv` (tvNow) is a group per Apple TV, ahead of the iPhone's.
+export function itemsOf(groups, locale, upgrades = { available: [], ignored: [] }, { now = Date.now(), query = "", scope = "all", installed = new Set(), resign = [], autoHttp = null, tv = [] } = {}) {
   const items = [];
   const upgraded = new Set();
+  for (const t of tv ?? []) {
+    const rows = filterRows(t.rows, { query });
+    for (const r of t.rows) upgraded.add(r.id);
+    if (rows.length) items.push({ header: `${t.name} (Apple TV)` }, ...rows);
+  }
   for (const [header, all] of [["Needs Re-sign", resign ?? []], ["Available Upgrades", upgrades.available], ["Ignored Upgrades", upgrades.ignored]]) {
     const rows = filterRows(all, { query });
     for (const r of all) upgraded.add(r.entry ?? r.id); // B562: its own app's day row, not the bundle ID's other app
@@ -541,6 +584,7 @@ async function readList(onHead) {
   };
   upgrades = await withAppUpgrades(upgrades, ignoredIds(), { lookup, installedPkgs: from.installed,
     ...(partly ? { settle: null } : {}) }); // I3: the apps Install remembered (app-updates.js)
+  const tv = await tvNow(from); // F612e: in the head, so the TVs' groups don't push in above it later
   // F503: asked only now: the worker answers in turn, and listing every package would hold up the questions above.
   const whole = from.changes();
   let listed = false;
@@ -550,9 +594,9 @@ async function readList(onHead) {
   const resign = await withSignedIcons(await resignNow(upgrades), { pkgsOf: (id) => catalogPkgs(id, from) });
   const autoHttp = await autoHttpNow(upgrades).catch(() => new Set()); // B192
   // Until its vendor was asked (below), a paid upgrade is left out of Upgrade (N).
-  if (!listed) onHead?.({ upgrades, installed, resign, autoHttp, vendorSold: paidIds(upgrades) });
+  if (!listed) onHead?.({ upgrades, installed, resign, autoHttp, tv, vendorSold: paidIds(upgrades) });
   const vendorSold = await vendorSoldSoon(upgrades); // B19
-  return { groups: await whole, upgrades, installed, resign, vendorSold, autoHttp };
+  return { groups: await whole, upgrades, installed, resign, vendorSold, autoHttp, tv };
 }
 
 function loadFailed(e) {
@@ -575,11 +619,11 @@ async function show() {
     return;
   }
   if (seq !== state.seq) return;
-  const { groups, upgrades, installed, resign } = data;
+  const { groups, upgrades, installed, resign, tv } = data;
   // Sources still on their way (B560: an update alert's refresh counts from the tap) and nothing stored to list:
   // the loading rows stay, not "No changes".
   const coming = catalog.loading() || alertRefreshing();
-  if (coming && !state.data && !itemsOf(groups, undefined, upgrades, { scope: scopeOf(state.scope, installed), installed, resign }).length) return;
+  if (coming && !state.data && !itemsOf(groups, undefined, upgrades, { scope: scopeOf(state.scope, installed), installed, resign, tv }).length) return;
   take(data);
 }
 
@@ -597,8 +641,8 @@ function take(data) {
 // days until the new ones are in.
 function showHead(head) {
   if (state.data && !state.data.pending) return;
-  const { upgrades, resign } = head;
-  if (!upgrades.available.length && !upgrades.ignored.length && !resign.length) return; // nothing to show: loading rows
+  const { upgrades, resign, tv = [] } = head;
+  if (!upgrades.available.length && !upgrades.ignored.length && !resign.length && !tv.length) return; // nothing to show: loading rows
   take({ ...head, groups: [], pending: true });
 }
 
@@ -630,13 +674,13 @@ function disarmRows(el) {
 function draw(view) {
   const body = view?.body;
   if (!body || !state.data || !view.note) return;
-  const { groups, upgrades, installed, resign = [], vendorSold = null, autoHttp = null, pending = false } = state.data;
+  const { groups, upgrades, installed, resign = [], vendorSold = null, autoHttp = null, pending = false, tv = [] } = state.data;
   view.ph?.remove();
   view.ph = null;
   drawUpgradeButton(view, canUpgrade() ? jailbreakUpgradeCount(upgrades.available, vendorSold) : upgrades.available.length + resign.length); // B68: apt's and the apps'; F91: re-signs too
   const scope = scopeOf(state.scope, installed);
   drawScope(view, scope);
-  const items = itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp }).filter((r) => !r.id || !forgotten.has(r.id));
+  const items = itemsOf(groups, undefined, upgrades, { query: view.query, scope, installed, resign, autoHttp, tv }).filter((r) => !r.id || !forgotten.has(r.id));
   view.note.hidden = items.length > 0 || pending; // F503: the days aren't in yet: not "No changes"
   view.note.textContent = view.note.hidden ? "" : emptyText({ query: view.query, scope });
   const headRows = view.headRows; // F503: what was on screen ahead of the days

@@ -547,7 +547,7 @@ export async function signableApps({ library = null, records = null } = {}) {
   const out = new Map();
   try {
     const list = library ? await library() : (await (await import("../signing/library.js")).libraryCall("list"))?.ipas ?? [];
-    for (const e of list) if (e?.bundleId && !out.has(e.bundleId)) out.set(e.bundleId, { bundleId: e.bundleId, name: e.options?.name || e.name || e.bundleId, from: "My IPAs" });
+    for (const e of list) if (e?.bundleId && e.platform !== "tvos" && !out.has(e.bundleId)) out.set(e.bundleId, { bundleId: e.bundleId, name: e.options?.name || e.name || e.bundleId, from: "My IPAs" });
   } catch { /* no library (the website): the signed apps only */ }
   try {
     const recs = records ? await records() : await (await (await import("../core/installed.js")).apps()).all();

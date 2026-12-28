@@ -57,6 +57,7 @@
 import { modeOf } from "./queue.js";
 import { compareVersions } from "./apt.js";
 import { installOptions, signableDownload } from "./altstore.js";
+import { phoneBuilds } from "./ipainfo.js";
 
 export const SELF_ID = "com.ryha.ifizbox";
 
@@ -154,9 +155,12 @@ export function createAppQueue() {
 export function appJob(pkg, { installed = null, version = null, source = null, url = null } = {}) {
   const app = pkg?.stanza?.ipa;
   if (!app) return null;
-  const build = url && app.versions?.find((x) => x.downloadURL === url || installOptions(x, null).download === url);
-  const iosFirst = (list) => list?.find((x) => x.platform !== "tvos") ?? list?.[0]; // B514b: never a tvOS build by default
-  const v = build || (version && iosFirst(app.versions?.filter((x) => x.version === version))) || iosFirst(app.versions?.filter((x) => x.version === app.versions[0]?.version));
+  // F612d: a tvOS build never goes on the iPhone, picked or not (an Apple TV gets it: screens/appletv.js). The IPA's
+  // own platform, once read, wins over the source's; a tvOS-only app has no job.
+  const phone = phoneBuilds(app.versions, pkg.row?.tvos === true);
+  const build = url && phone.find((x) => x.downloadURL === url || installOptions(x, null).download === url);
+  if (url && !build && app.versions?.some((x) => x.downloadURL === url || installOptions(x, null).download === url)) return null;
+  const v = build || (version && phone.find((x) => x.version === version)) || phone[0];
   if (!v) return null;
   const o = installOptions(v, app.sourceUrl);
   if (!o.download || o.itms || !signableDownload(v.downloadURL).ok) return null; // B269: the lists' check too
@@ -172,8 +176,11 @@ export function appJob(pkg, { installed = null, version = null, source = null, u
 // Options go with it as the job's edits (signing.prepare signs a library file with the edits it is sent). The id is
 // the bundle ID it installs as, so Installed records it (and a source's job for the same app is replaced). `installed`:
 // whether that app is on the phone (Confirm lists it under Reinstall). Null for an unreadable entry.
+// B773: isTvIpa(entry) -> a My IPAs file built for Apple TV (the shell's `platform`): no job, the Apple TV gets it.
+export const isTvIpa = (entry) => entry?.platform === "tvos";
+
 export function libraryJob(entry, { installed = false } = {}) {
-  if (!entry?.file || entry.error) return null;
+  if (!entry?.file || entry.error || isTvIpa(entry)) return null;
   const o = entry.options ?? {};
   const t = (v) => (typeof v === "string" ? v.trim() : "");
   const edits = {};
@@ -367,7 +374,8 @@ export function customInstallSave(job) {
 
 export function savedResignJob(job, entries, { match } = {}) {
   if (job?.mode !== "resign" || job.url || job.library || typeof match !== "function") return job;
-  const entry = match(entries, { bundleId: job.id, version: job.installed || job.version });
+  const phone = Array.isArray(entries) ? entries.filter((e) => !isTvIpa(e)) : entries; // B773
+  const entry = match(phone, { bundleId: job.id, version: job.installed || job.version });
   const lj = entry ? libraryJob(entry, { installed: true }) : null;
   if (!lj) return job;
   return { ...job, library: entry.file, options: lj.options, size: lj.size ?? job.size ?? null, ...keptUnder(entry, job.id) };
@@ -405,7 +413,7 @@ export function withInstalledId(job, { signed = [], saved = [] } = {}) {
   if (!job.installed || job.options) return job;
   const as = installedIdFor(job, signed);
   if (!as) return job;
-  const entry = (Array.isArray(saved) ? saved : []).find((e) => e?.file && !e.error &&
+  const entry = (Array.isArray(saved) ? saved : []).find((e) => e?.file && !e.error && !isTvIpa(e) &&
     (e.signed?.bundleId === as || e.options?.bundleId === as));
   const kept = entry ? libraryJob(entry)?.options?.edits ?? {} : {};
   return { ...job, options: { edits: { ...kept, bundleId: as }, name: kept.name ?? null, signsAs: as } };

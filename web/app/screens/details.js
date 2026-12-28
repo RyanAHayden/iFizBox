@@ -82,10 +82,10 @@ export function appRows({ sideload = false, bundleId = "", version = "", source 
 // Category, the Version page): Version, then Information with Works On (its MinimumOSVersion), Size,
 // Extensions, Bundle ID and the File.
 //   sideload: the sideload build (Add Tweaks)   minimumOS: "15.0"   extensions: how many   file: its file name
-export function ipaRows({ sideload = false, bundleId = "", version = "", minimumOS = "", size = null, extensions = 0, file = "" } = {}) {
+export function ipaRows({ sideload = false, bundleId = "", version = "", minimumOS = "", size = null, extensions = 0, file = "", tvos = false } = {}) {
   const ver = [row("version", "Version", version || "—", "pkgVersion")];
   const info = [];
-  if (minimumOS) info.push(row("worksOn", "Works On", `iOS ${minimumOS} or later`, "worksOnMyPhone"));
+  if (minimumOS) info.push(row("worksOn", "Works On", `${tvos ? "tvOS" : "iOS"} ${minimumOS} or later`, "worksOnMyPhone"));
   info.push(row("size", "Size", size || "—", "pkgSize"));
   if (extensions > 0) info.push(row("extensions", "Extensions", String(extensions), "pkgDepends"));
   info.push(row("bundleId", "Bundle ID", bundleId || "—", "pkgBundle", { cls: "store-info-long" }));

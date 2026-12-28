@@ -152,5 +152,20 @@ do {
     check(false, "an iPhone app was signed for a TV")
 } catch let e as SignError { check(e.code == "not_tv_app", "an iPhone app: \(e.code)") }
 
+// B773: My IPAs says which of its IPAs is an Apple TV's, so the page never offers it to the iPhone
+do {
+    let lib = IPALibrary(root: work.appendingPathComponent("lib773/Documents"), store: work.appendingPathComponent("lib773/Store"))
+    for d in [lib.root, lib.store] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+    let tvFile = try lib.add(fixtures.appendingPathComponent("tvos.ipa"), name: "tvos.ipa", move: false)
+    let phoneFile = try lib.add(fixtures.appendingPathComponent("phone.ipa"), name: "phone.ipa", move: false)
+    check(lib.json(tvFile, certificate: nil)["platform"] as? String == "tvos", "My IPAs: a tvOS IPA says so")
+    check(lib.json(phoneFile, certificate: nil)["platform"] == nil, "My IPAs: an iPhone IPA says nothing")
+    // a description read before the platform was asked for is read again
+    let cache = lib.store.appendingPathComponent(tvFile + ".json")
+    var old = try JSONSerialization.jsonObject(with: Data(contentsOf: cache)) as! [String: Any]
+    old["platform"] = nil
+    try JSONSerialization.data(withJSONObject: old).write(to: cache)
+    check(lib.json(tvFile, certificate: nil)["platform"] as? String == "tvos", "My IPAs: an IPA kept before says so too")
+} catch { check(false, "My IPAs platform threw \(error)") }
 if failed > 0 { exit(1) }
 print("all passed")

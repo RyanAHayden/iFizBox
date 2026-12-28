@@ -34,6 +34,7 @@ import { SELECT, DESELECT } from "./installed.js"; // F224: Manage's words, as I
 import { KEYS } from "./storagekeys.js";
 import { idbRunner } from "./cache.js";
 import { noteCopySource } from "./exactipa.js";
+import { isTvIpa } from "./appqueue.js"; // B773
 
 export const MYIPAS = "myipas"; // the Installed tab's path segment for the library
 
@@ -347,7 +348,7 @@ export function holdActions(entry, { site = false, jailbreak = false } = {}) {
   if (!entry?.file) return [];
   if (site) return [HOLD.INSTALL, HOLD.DELETE];
   if (entry.error) return [HOLD.DELETE];
-  if (jailbreak) return [HOLD.INSTALL, HOLD.DELETE]; // F212: nothing to sign or save signed there
+  if (jailbreak || isTvIpa(entry)) return [HOLD.INSTALL, HOLD.DELETE]; // F212: nothing to sign or save signed there; B773: nor for a TV
   return [HOLD.INSTALL, HOLD.SIGN, HOLD.SAVE, HOLD.DELETE];
 }
 
@@ -388,13 +389,14 @@ export async function deleteEntries(entries, { site = false, storage = globalThi
 //   ipaSheet(kind, picked, opts)           the confirm sheet: { title, button, destructive }
 //   unsignEntries(entries, { call })       library.unsign for each picked IPA with a signed copy -> { done, failed, ipas }
 
-export const installedIdOf = (e) => e?.signed?.bundleId || e?.options?.bundleId || e?.bundleId || null;
+// B773: an Apple TV's IPA is never an app on the iPhone (no Open, Upgrade or Replace from its bundle ID)
+export const installedIdOf = (e) => (isTvIpa(e) ? null : e?.signed?.bundleId || e?.options?.bundleId || e?.bundleId || null);
 
 export function ipaLine(entry, { site = false, jailbreak = false } = {}) {
   let status = null;
   if (site) status = entry?.stored ? "Not signed" : "Link";
   else if (entry?.error) status = STATE_LABELS.broken;
-  else if (!jailbreak) status = entry?.signed ? "Signed" : "Not signed";
+  else if (!jailbreak) status = isTvIpa(entry) ? "Apple TV" : entry?.signed ? "Signed" : "Not signed";
   return [entry?.version ? `Version ${entry.version}` : null, formatBytes(entry?.size) || null, status].filter(Boolean).join(" · ");
 }
 
@@ -533,7 +535,7 @@ export function ipaCountText(counts) {
 // tweak change signs that saved IPA instead of downloading it again (core/appqueue.js savedResignJob).
 //
 //   savedIpa(entries, { bundleId, version })   the My IPAs entry of that app at that version (its own bundle ID or the
-//                                        one its Sign Options sign as), or null; both must be known
+//                                        one its Sign Options sign as), or null; both must be known; never a tvOS IPA
 //   savedIpaOptions(file, edits)         library.options' params for the install's edits, or null when it had none
 //   await saveInstalledIpa({ url, bundleId, version, edits }, { call })
 //                                        library.list, then library.add {url} and library.options unless that app
@@ -558,7 +560,8 @@ export function savedIpa(entries, { bundleId = null, version = null } = {}) {
   const id = typeof bundleId === "string" ? bundleId.trim() : "";
   const v = version == null ? "" : String(version).trim();
   if (!id || !v) return null;
-  return (entries ?? []).find((e) => e?.file && !e.error && String(e.version ?? "").trim() === v &&
+  // B776: a tvOS IPA is for the Apple TV, never the iPhone's saved copy
+  return (entries ?? []).find((e) => e?.file && !e.error && e.platform !== "tvos" && String(e.version ?? "").trim() === v &&
     (e.bundleId === id || installedIdOf(e) === id)) ?? null;
 }
 

@@ -27,7 +27,8 @@ import { openSeenStore, recordRefresh, dayGroups, ownPicks } from "./core/change
 import { withEntries } from "./core/altstore.js";
 import { looksLikeStatus, apps } from "./core/installed.js";
 import { isAltKey, takeRefreshedText } from "./core/altstore.js";
-import { allSaved } from "./core/ipainfo.js";
+import { allSaved, readTvHints, ipaInfoUrl } from "./core/ipainfo.js";
+import { PUBLIC_SITE } from "./core/handoff.js";
 import { hiddenAltApps } from "./core/appoffer.js";
 import { detectMode } from "./core/settings.js";
 import { splitIgnoredVersions } from "./core/appupdates.js";
@@ -356,6 +357,7 @@ async function run() {
   if (added) for (const f of changeListeners) f();
   if (told) tell();
   if (reloaded) fireLoaded();
+  if (reloaded && detectMode() === "sideload") setTimeout(() => findTvBuilds().catch(() => {}), TV_READ_AFTER_MS)?.unref?.(); // F628
   if (reloaded) appLog(`catalog loaded ${sources.length} sources in ${Date.now() - now} ms`); // F601
   return sources;
 }
@@ -474,6 +476,36 @@ let ipaPending = {};
 function setIpaInfo(map) {
   ipaPending = { ...ipaPending, ...map };
   for (const f of changeListeners) f();
+}
+
+// F628: the sideload build reads the IPAs that may be unlabeled tvOS builds, once the lists are up. What says tvOS
+// is sent on as it comes (several answers together), and the lists on screen draw again (onLoaded, onGenres,
+// onTvFound).
+const TV_READ_AFTER_MS = 1000;
+const tvListeners = new Set();
+let tvFound = {}, tvSoon = null;
+async function findTvBuilds() {
+  const urls = await getParser().catalog("tvHints", []);
+  if (!urls?.length) return;
+  const base = getBackend().kind === "http" ? "" : PUBLIC_SITE;
+  let store = null;
+  try { store = globalThis.localStorage ?? null; } catch { /* storage blocked */ }
+  await readTvHints(urls, {
+    store,
+    get: (u) => globalThis.fetch(ipaInfoUrl(u, base)).then((r) => r.json()),
+    found: (url, info) => {
+      if (info.platform !== "tvos") return;
+      tvFound[url] = info;
+      tvSoon ??= setTimeout(() => {
+        const map = tvFound;
+        tvFound = {};
+        tvSoon = null;
+        setIpaInfo(map);
+        fireLoaded(); // Search and package pages
+        for (const f of [...genreListeners, ...tvListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
+      }, 500);
+    },
+  });
 }
 
 // B377: the sideload build's Tweak Sources: what the Tweak Index (and this device's checks) found can't go into an app
@@ -864,6 +896,7 @@ export const catalog = {
   onChange: (f) => { changeListeners.add(f); return () => changeListeners.delete(f); },
   // B98: called after a load put new or refreshed sources in the catalog; returns unsubscribe.
   onGenres: (f) => { genreListeners.add(f); return () => genreListeners.delete(f); }, // B644: more apps got their App Store category
+  onTvFound: (f) => { tvListeners.add(f); return () => tvListeners.delete(f); }, // F628: open lists read again
   onLoaded: (f) => { loadListeners.add(f); return () => loadListeners.delete(f); },
   onRanking: (f) => { rankingListeners.add(f); return () => rankingListeners.delete(f); }, // B763: ask popular() again
   onLoadFailed: (f) => { failListeners.add(f); return () => failListeners.delete(f); }, // F456

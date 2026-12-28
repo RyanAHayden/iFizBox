@@ -74,6 +74,8 @@ export function appleTv(native) {
     sign: (id, what, onStep = () => {}) => native.call("appletv.sign", { id, ...what }, (ev) => { if (ev?.step) onStep(ev.step, ev.done); }),
     /** Installs a signed tvOS IPA, a file of the app's own; `onStep("upload"|"install", 0...1)`. */
     install: (id, path, onStep = () => {}) => native.call("appletv.install", { id, path }, (ev) => { if (ev?.step) onStep(ev.step, ev.done); }),
+    /** F627: the notifications to have waiting (core/tvreminders.js), replacing the last ones. */
+    remind: (notes) => native.call("appletv.remind", { notes }),
     /** Drops the pairing; the TVs still paired. */
     forget: async (id) => (await native.call("appletv.forget", { id })).tvs,
   };

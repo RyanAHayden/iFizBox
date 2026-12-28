@@ -56,7 +56,7 @@ app; the step's time limit then starts again. The copy's speed in front and in t
 
 ## Apple TV
 
-The sideload build has bridge calls that install on an Apple TV over Wi-Fi; the Apple TV pages use them. Seen working
+The sideload build has bridge calls that install on an Apple TV over Wi-Fi, and the Apple TV page (`web/app/screens/appletv.js`) uses them. Seen working
 on an Apple TV 4K (2nd generation, AppleTV11,1) on tvOS 26.5, from an iPhone 15 Pro, with the calls made over Web
 Inspector.
 
@@ -74,6 +74,17 @@ Inspector.
   clang and ld64.lld, without the tvOS SDK. `test_tvtest.py` checks it.
 - **Page events**: events sent to the page from the pairing, signing and install threads must go through
   `emitOnMain`. WebKit kills the app otherwise.
+
+**Re-signing when iFizBox isn't open**: the free Apple ID route re-signs an Apple TV app only while iFizBox is open.
+The signing and the send run in the page's JavaScript, and a tvOS IPA is too much for a background task to count on.
+Reasoned from the code and Apple's limits, not measured on a device: the page doesn't run while the app is suspended,
+a background app refresh gets about 30 s, and a background processing task runs only when iOS chooses (usually idle
+and charging), with no promise before expiry. So the app schedules local notifications ahead instead.
+`web/app/core/tvreminders.js` decides when and what: one when an app is due for re-sign (Re-sign Reminder's days
+before it expires) and one the day before, never between 20:00 and 10:00, one per TV per day, at most 20. Re-sign
+Reminder Off schedules none. `appletv.remind` (`../../Sources/AppleTVReminder.swift`) makes them notifications, and
+tapping one opens that Apple TV's page. They are scheduled again at launch and return, after each send, after Forget,
+and when the setting changes. Delivery and the tap are not yet checked on a real iPhone.
 
 ## Building
 

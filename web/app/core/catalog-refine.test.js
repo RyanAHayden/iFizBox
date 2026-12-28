@@ -127,3 +127,27 @@ test("sideload build: App Tweaks and All Tweaks keep the Tweak Sources' rows, no
   c.setHidden(["App Tweaks"]);
   assert.deepEqual(refine(c, rows, { section: "App Tweaks" }), []);
 });
+
+// F624b: the Platform filter: only apps with a tvOS build, in Search and in a list alike.
+test("tvOS: a list and Search keep the apps with a tvOS build, another source's copy included", () => {
+  const tvos = (version, file) => ({ version, platform: "tvOS", downloadURL: `https://apps.example/${file}.ipa` });
+  const ios = (version, file) => ({ version, minOSVersion: "14.0", downloadURL: `https://apps.example/${file}.ipa` });
+  const one = (name, ...versions) => app(name, "2025-01-01", { versions });
+  const c = createCatalog();
+  c.loadAlt(ALT1, alt(one("Phone", ios("1", "p")), one("Both", ios("1", "b"), tvos("1", "bt")), one("Telly", tvos("1", "t")),
+    one("Split", ios("2", "s"))), "16.5");
+  c.loadAlt(ALT2, alt(one("Split", tvos("1", "st"))), "16.5");
+  c.setDevice({ ios: "16.5", jailbreak: "none" });
+  const rows = c.list().map((r) => ({ ...r, change: "new" }));
+  const kept = refine(c, rows, { platform: "tvos" });
+  assert.deepEqual(names(kept), ["Both", "Split", "Telly"]);
+  // Split's iPhone copy is All Sources' row: the tvOS copy reads in its place and opens in its source
+  assert.deepEqual(kept.map((r) => [r.key, Boolean(r.ownSource), r.change]), [[ALT1, false, "new"], [ALT2, true, "new"], [ALT1, false, "new"]]);
+  assert.deepEqual(names(c.search("l", { platform: "tvos" })), ["Split", "Telly"]);
+  assert.equal(c.search("split", { platform: "tvos" })[0].ownSource, true);
+  // one source: its own builds only
+  assert.deepEqual(names(refine(c, rows, { platform: "tvos", source: ALT1 })), ["Both", "Telly"]);
+  assert.deepEqual(refine(c, rows, { platform: "tvos", source: ALT2 }).map((r) => [r.name, r.key]), [["Split", ALT2]]);
+  assert.deepEqual(names(c.search("l", { platform: "tvos", source: ALT1 })), ["Telly"]);
+  assert.equal(refine(c, rows).length, rows.length, "off: the list as it came");
+});

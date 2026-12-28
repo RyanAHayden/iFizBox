@@ -1,11 +1,13 @@
 // The Filter panel (F35; F426a moved it out of screens/search.js): Show Incompatible, Hide Outdated Apps (F618), Clear
-// Filters, Installed, Price, Source and Section. It drops down from under its page's scope bar and covers only the results (the search field and
-// the segments stay), like a menu. Transform only. It changes the object a page gives it; the page stores the choice
+// Filters, Installed, Price, Platform (Lite, F624b), Source and Section. It drops
+// down from under its page's scope bar and covers only the results (the search field and the segments stay), like a
+// menu. Transform only. It changes the object a page gives it; the page stores the choice
 // (F617, searchscope.js sharedFilters).
 // Show Incompatible is the Works on My Phone setting turned round (F17), so Search, Sections and Settings agree.
 import { catalog, ALL } from "../catalog.js";
 import { compatFilterOn } from "../device.js";
 import { settings } from "../settings-store.js";
+import { detectMode } from "../core/settings.js";
 import { createSwitch } from "../nav/switch.js";
 import { SECTION_GROUPS } from "../core/catalog.js";
 import { displayName, sourcesFor, sourceIcons } from "../core/sources.js";
@@ -106,6 +108,11 @@ export function openFilterPanel({ filters: f, anchor, alive, changed, closed, so
     catalog.statusSource() === "upload" ? "Installed packages come from the dpkg status file uploaded on the Installed page." : null));
     box.append(choiceGroup("Price", [{ label: "Free and Paid" }, { label: "Free", value: "free" }, { label: "Paid", value: "paid" }],
       f.price, (v) => set("price", v)));
+    // F624b: Lite installs on an Apple TV; the website and the jailbreak app don't.
+    if (detectMode() === "sideload") {
+      box.append(choiceGroup("Platform", [{ label: "All Apps" }, { label: "tvOS", value: "tvos" }],
+        f.platform, (v) => set("platform", v), "tvOS shows only apps with a version for Apple TV."));
+    }
     box.append(choiceGroup("Source", [{ label: "All Sources", icon: { text: "", cls: "filter-all-icon" } }, ...sources],
       f.source, (v) => set("source", v)));
     const own = sectionRows?.();

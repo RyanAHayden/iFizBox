@@ -72,7 +72,8 @@ function parseVersion(v, app, legacy = false) {
   if (!version && !downloadURL) return null;
   const platform = platformOf(v, app);
   return {
-    ...(platform ? { platform } : {}),
+    // F628: a field that says something else (iOS) is the source's word: no name makes its IPA be read
+    ...(platform ? { platform } : str(v.platform) || str(app.platform) ? { platformSaid: true } : {}),
     version: version || "0", buildVersion: str(v.buildVersion) || null,
     date: dateOf(v.date ?? v.versionDate), localizedDescription: str(legacy ? v.versionDescription : v.localizedDescription ?? v.versionDescription),
     downloadURL: downloadURL || null, size: num(v.size),
