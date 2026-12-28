@@ -57,7 +57,7 @@
 import { modeOf } from "./queue.js";
 import { compareVersions } from "./apt.js";
 import { installOptions, signableDownload } from "./altstore.js";
-import { withKnownPlatforms } from "./ipainfo.js";
+import { phoneBuilds } from "./ipainfo.js";
 
 export const SELF_ID = "com.ryha.ifizbox";
 
@@ -156,9 +156,8 @@ export function appJob(pkg, { installed = null, version = null, source = null, u
   const app = pkg?.stanza?.ipa;
   if (!app) return null;
   // F612d: a tvOS build never goes on the iPhone, picked or not (an Apple TV gets it: screens/appletv.js). The IPA's
-  // own platform, once read, wins over the source's; a tvOS-only app (the row says so) has no job.
-  if (pkg.row?.tvos === true) return null;
-  const phone = withKnownPlatforms(app.versions).filter((x) => x.platform !== "tvos");
+  // own platform, once read, wins over the source's; a tvOS-only app has no job.
+  const phone = phoneBuilds(app.versions, pkg.row?.tvos === true);
   const build = url && phone.find((x) => x.downloadURL === url || installOptions(x, null).download === url);
   if (url && !build && app.versions?.some((x) => x.downloadURL === url || installOptions(x, null).download === url)) return null;
   const v = build || (version && phone.find((x) => x.version === version)) || phone[0];

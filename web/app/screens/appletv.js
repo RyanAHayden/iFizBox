@@ -220,13 +220,15 @@ async function run(tv, apps, done = "Installed", send = sendApp) {
 
 // ---- From an app's Details page (F612d) ----------------------------------------------------------------------
 
-// The TV's copy iFizBox installed, when it is this version and not expired: nothing to send.
+// The TV already has this version: nothing to send. A copy iFizBox installed counts until it expires; one it didn't,
+// by the bundle ID, except YouTube's own (that is the App Store's app: the question in sendApp() is for it).
 async function hasAlready(tv, app, deps) {
-  const found = Object.entries(readState(deps.storage).installs[tv.id] ?? {})
-    .find(([, r]) => r.originalBundleId === app.bundleId && !(Date.parse(r.expires) <= Date.now()));
-  if (!found) return false;
+  const found = Object.entries(readState(deps.storage).installs[tv.id] ?? {}).find(([, r]) => r.originalBundleId === app.bundleId);
+  if (found && Date.parse(found[1].expires) <= Date.now()) return false;
+  const id = found ? found[0] : app.bundleId;
+  if (!found && id === YOUTUBE_ID) return false;
   const apps = await deps.tvs.apps(tv.id).catch(() => null); // not answering: the install says why
-  return Boolean(apps?.some((a) => a.bundleID === found[0] && a.version === app.version));
+  return Boolean(apps?.some((a) => a.bundleID === id && a.version === app.version));
 }
 
 let asking = false;

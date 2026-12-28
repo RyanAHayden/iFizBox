@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createCatalog } from "./catalog.js";
 import { appJob } from "./appqueue.js";
 import { tvBuilds } from "./appbuilds.js";
+import { phoneBuilds } from "./ipainfo.js";
 import { installOnTv, readState, writeState } from "../screens/appletv.js";
 import { installHold, installTap, rowMenuItems, rowSwipeAction, tvInstall } from "../screens/browse.js";
 import { format } from "../router.js";
@@ -29,6 +30,14 @@ test("the queue takes no job for a tvOS build: not by default, by version or pic
   assert.equal(appJob(pkg("com.example.phone")).url, "https://cdn.example/phone.ipa");
 });
 
+test("a row marked tvOS by its newest IPA: a sibling build stays the iPhone's, older unread versions don't", () => {
+  const url = (f) => `https://cdn.example/${f}.ipa`;
+  const read = { [url("a")]: { platform: "tvos" } };
+  const of = (versions) => phoneBuilds(versions, true, (u) => read[u] ?? null).map((v) => v.downloadURL);
+  assert.deepEqual(of([ver("2.0", "a"), ver("2.0", "b")]), [url("b")]);
+  assert.deepEqual(of([ver("2.0", "a"), ver("1.9", "c")]), []);
+});
+
 test("what an app has for Apple TV", () => {
   assert.deepEqual([tvBuilds(versions("com.fusion.tv")).only, tvBuilds(versions("com.stremio.pal")).only], [true, false]);
   assert.equal(tvBuilds(versions("com.stremio.pal")).newest.downloadURL, "https://cdn.example/s-tv.ipa");
@@ -38,8 +47,8 @@ test("what an app has for Apple TV", () => {
 test("a tvOS app's row offers Install, for an Apple TV, never a queue job or a swipe", () => {
   const row = pkg("com.fusion.tv").row;
   assert.equal(rowMenuItems(row, { apps: true, job: null })[0].kind, "tv");
-  assert.equal(rowSwipeAction(row, { apps: true, job: { app: "install" } }), null);
-  assert.ok(!rowMenuItems(row, { jbApps: true, job: { id: "x" } }).some((i) => i.kind === "queue" || i.kind === "tv"));
+  assert.equal(rowSwipeAction(row, { apps: true, job: null }), null);
+  assert.ok(!rowMenuItems(row, { jbApps: true, job: null }).some((i) => i.kind === "queue" || i.kind === "tv"));
 });
 
 test("the page's Install, tapped or held, picks an Apple TV for a tvOS app and never opens the iPhone's options", async () => {

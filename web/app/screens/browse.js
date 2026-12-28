@@ -101,7 +101,8 @@ import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
-import { sameBuilds, pickBuild, tvBuilds, withKnownPlatforms } from "../core/appbuilds.js"; // B514b
+import { sameBuilds, pickBuild, tvBuilds } from "../core/appbuilds.js"; // B514b
+import { phoneBuilds } from "../core/ipainfo.js"; // F612d
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp, openAppConfirm, appQueueRunning, appRunHolds, onAppRunChange } from "./queue.js";
 import { fileOfToken } from "../core/myipas.js"; // F401
@@ -660,7 +661,8 @@ export function rowMenuItems(item, { queue = false, installed = null, newest = n
   const items = [];
   const id = item?.id;
   if (!id) return items;
-  if ((apps || jbApps) && item.tvos) { // F612d: never the iPhone's queue: the sideload build picks an Apple TV
+  // F612d: nothing for the iPhone to queue: the sideload build's Install picks an Apple TV
+  if ((apps || jbApps) && item.tvos && !job && installed == null && !queued) {
     if (apps) items.push({ kind: "tv", label: "Install" });
   } else if (jbApps && item.kind === "ipa") {
     const up = newest && installed && compareVersions(newest, installed) > 0;
@@ -762,8 +764,11 @@ export async function tvInstall(pkg, history, v = null, { install = async (app) 
 }
 
 // F612d: the page's app is for Apple TV only, in the sideload build: its Install never installs on the iPhone.
-export const tvOnlyPage = (page, mode = detectMode()) => mode === "sideload" && page?.pkg?.stanza?.kind === "ipa"
-  && (page.pkg.row?.tvos === true || tvBuilds(page.history?.versions ?? page.pkg.stanza.ipa?.versions).only);
+export function tvOnlyPage(page, mode = detectMode()) {
+  if (mode !== "sideload" || page?.pkg?.stanza?.kind !== "ipa") return false;
+  const all = page.history?.versions ?? page.pkg.stanza.ipa?.versions;
+  return Boolean(all?.length) && phoneBuilds(all, page.pkg.row?.tvos === true).length === 0;
+}
 
 async function runAppRowMenuItem(it, item, st) {
   if (it.kind === "tv") {
@@ -2517,11 +2522,11 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
     const mine = await appVersionInstalled(pkg.stanza.ipa ?? { bundleIdentifier: history.id }, { key: history.key }); // B483: this source's only
     if (!body.isConnected) return;
     const on = mine ? history.versions.find((v) => v.version === mine) : null; // the newest entry of that version
+    const forPhone = new Set(phoneBuilds(history.versions, pkg.row.tvos === true).map((x) => x.downloadURL));
     const cells = history.versions.map((v) => {
       const can = v.runs && v.installable;
       // F612d: a tvOS build goes to an Apple TV, never the iPhone (the sideload build)
-      const forTv = detectMode() === "sideload" && Boolean(v.downloadURL)
-        && (withKnownPlatforms([v])[0].platform === "tvos" || pkg.row.tvos === true);
+      const forTv = detectMode() === "sideload" && Boolean(v.downloadURL) && !forPhone.has(v.downloadURL);
       return versionCell({
         label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`,
         tags: v.candidate ? ["Latest"] : [],

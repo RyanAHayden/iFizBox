@@ -137,6 +137,17 @@ export function withKnownPlatforms(versions, infoOf = deviceInfo) {
   });
 }
 
+// F612d: the builds an iPhone may install. `rowTv`: the app's row says tvOS (the source, or its newest IPA): then an
+// unread build counts only as a sibling of a tvOS one (same version, another IPA), so a tvOS-only app whose older IPAs
+// were never read has none, and a source that lists both without saying which keeps the iPhone's.
+export function phoneBuilds(versions, rowTv = false, infoOf = deviceInfo) {
+  const list = withKnownPlatforms(versions, infoOf);
+  const phone = list.filter((x) => x.platform !== "tvos");
+  if (!rowTv) return phone;
+  return phone.filter((x) => infoOf(x.downloadURL)?.platform === "ios"
+    || list.some((y) => y.platform === "tvos" && y.version === x.version));
+}
+
 export function savedInfo(store, url, now = Date.now()) {
   const u = httpUrl(url);
   if (!u || !store) return null;
