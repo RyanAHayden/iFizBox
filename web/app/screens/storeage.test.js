@@ -21,14 +21,16 @@ globalThis.innerWidth = 320;
 const asked = [];
 globalThis.fetch = async (url) => {
   asked.push(String(url));
-  const ids = new URL(url, "https://site.test").searchParams.get("bundleIds").split(",");
+  const ids = new URL(url, "https://site.test").searchParams.get("bundleIds")?.split(",") ?? [];
   const results = ids.map((bundleId) => ({ bundleId, trackName: "BeReal", averageUserRating: 0, version: "3.2" }));
   return { ok: true, text: async () => JSON.stringify({ results }) };
 };
 
-const { olderThanStore, olderWatcher, olderLine } = await import("./storeage.js");
+const { olderThanStore, olderWatcher, olderLine, storeQueue } = await import("./storeage.js");
 const browse = await import("./browse.js");
+const { storeRatingsLoader } = await import("../core/applookup.js");
 
+const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
 const info = [4, 9, "BeReal", "3.2"];
 test("olderThanStore: only a whole major behind, and only the App Store's own app", () => {
   const row = { bundle: "com.bereal", name: "BeReal", version: "0.31" };
@@ -44,37 +46,77 @@ test("olderThanStore: only a whole major behind, and only the App Store's own ap
 });
 
 test("watcher: asks once per bundle, judges each row's own version, draws again", async () => {
-  const calls = [];
+  const { load, calls } = fakeStore({ "com.bereal": "3.2" });
   let drew = 0;
-  const w = olderWatcher(async (ids) => { calls.push(ids); return { "com.bereal": info }; }, () => { drew++; });
+  const w = olderWatcher(storeQueue({ lookup: async () => load }), () => { drew++; });
   const a = { bundle: "com.BeReal", name: "BeReal", version: "0.31" }, b = { bundle: "com.bereal", name: "BeReal", version: "3.1" };
-  await w.take([a, b, { id: "pkg" }]);
-  await w.take([a]);
+  w.list([a, b, { id: "pkg" }]);
+  w.see(a);
+  w.see(b);
+  await settle();
+  w.see(a);
+  await settle();
   assert.deepEqual(calls, [["com.bereal"]]);
   assert.equal(drew, 1);
   assert.equal(w.versionOf(a), "3.2");
   assert.equal(w.versionOf(b), null);
 });
 
-test("watcher: a lookup that fails is asked again with the next rows", async () => {
-  let n = 0;
-  const w = olderWatcher(async () => { if (n++ === 0) throw new Error("offline"); return { "com.x": [0, 0, "X", "2.0"] }; }, () => {});
+test("watcher: a lookup that fails is asked again, and the rows are drawn again once it answers", async () => {
+  let n = 0, drew = 0;
+  const { load, calls } = fakeStore({ "com.x": "2.0" }, { fail: () => n++ === 0 });
+  const w = olderWatcher(storeQueue({ lookup: async () => load, sleep: async () => {} }), () => { drew++; });
   const r = { bundle: "com.x", name: "X", version: "1.0" };
-  await w.take([r]);
-  assert.equal(w.versionOf(r), null);
-  await w.take([r]);
-  assert.equal(w.versionOf(r), "2.0");
-});
-
-test("watcher: an answer too slow for the wait is asked for once more, then the rows are drawn again", async () => {
-  let n = 0, drew = 0, later = null;
-  const w = olderWatcher(async () => (n++ === 0 ? {} : { "com.x": [0, 0, "X", "2.0"] }), () => { drew++; }, (f) => { later = f; });
-  const r = { bundle: "com.x", name: "X", version: "1.0" };
-  await w.take([r]);
-  assert.equal(w.versionOf(r), null);
-  await later();
+  w.list([r]);
+  w.see(r);
+  await settle();
+  assert.equal(calls.length, 2);
   assert.equal(w.versionOf(r), "2.0");
   assert.equal(drew, 1);
+});
+
+test("watcher: a row asks with the rows around it, not the whole list", async () => {
+  const { load, calls } = fakeStore({ "*": "1.0" });
+  const w = olderWatcher(storeQueue({ lookup: async () => load }), () => {});
+  const rows = Array.from({ length: 4000 }, (_, i) => app(`com.r${i}`));
+  w.list(rows);
+  w.see(rows[2000]);
+  w.see(rows[2001]);
+  await settle();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].length, 50);
+  assert.ok(calls[0].includes("com.r1980") && calls[0].includes("com.r2020"), "both ways, for scrolling up too");
+});
+
+test("queue: scrolling through 4,000 rows for a minute stays at 15 requests, the rows now on screen next", async () => {
+  const { load, calls } = fakeStore({ "*": "1.0" });
+  let clock = 0, wake = null;
+  const w = olderWatcher(storeQueue({ lookup: async () => load, now: () => clock,
+    sleep: (ms) => new Promise((done) => { wake = () => { clock += ms; done(); }; }) }), () => {});
+  const rows = Array.from({ length: 4000 }, (_, i) => app(`com.s${i}`));
+  w.list(rows);
+  for (let i = 0; i < 4000; i += 100) { w.see(rows[i]); await settle(); }
+  assert.equal(calls.length, 15);
+  wake();
+  await settle();
+  assert.ok(calls[15].includes("com.s3900"), "newest first");
+});
+
+test("queue: get answers several askers from one request, with what the App Store knows", async () => {
+  const { load, calls } = fakeStore({ "com.a": "1.0" });
+  const q = storeQueue({ lookup: async () => load });
+  const [a, b] = await Promise.all([q.get(["com.A"]), q.get(["com.b"])]);
+  assert.equal(calls.length, 1);
+  assert.equal(a["com.a"][3], "1.0");
+  assert.deepEqual(b, {});
+  assert.deepEqual(Object.keys(await q.get(["com.a"])), ["com.a"], "kept: no new request");
+  assert.equal(calls.length, 1);
+});
+
+test("queue: get ends when the App Store keeps refusing", async () => {
+  const { load } = fakeStore({}, { fail: () => true });
+  const q = storeQueue({ lookup: async () => load, sleep: async () => {} });
+  assert.deepEqual(await q.get(["com.a"]), {});
 });
 
 test("a list row: red version and 'Older than the App Store's 3.2' under the name, only for the older copy", async () => {
@@ -84,13 +126,13 @@ test("a list row: red version and 'Older than the App Store's 3.2' under the nam
     { id: "com.fresh", name: "BeReal", key: "alt:x", version: "3.2", short: "Fresh", kind: "ipa", bundle: "com.fresh" },
   ];
   const list = browse.packageList(page, { tab: "search", path: [] }, rows, { letters: false, olderCopy: true });
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 400)); // past the queue's gathering
   const [old, fresh] = list.el.querySelectorAll(".pkg-row");
   assert.equal(old._.version.classList.contains("older"), true);
   assert.equal(old._.desc.textContent, "Older than the App Store's 3.2");
   assert.equal(fresh._.version.classList.contains("older"), false);
   assert.equal(fresh._.desc.textContent, "Fresh");
-  assert.equal(asked.length, 1, "one batch for both rows");
+  assert.equal(asked.filter((u) => u.includes("applookup")).length, 1, "one batch for both rows");
 });
 
 // ---- F618: Hide Outdated Apps ----------------------------------------------------------------------------------
@@ -98,10 +140,8 @@ const { outdatedFilter, outdated } = await import("./storeage.js");
 const { settings } = await import("../settings-store.js");
 const { createSettings } = await import("../core/settings.js");
 const { openFilterPanel, emptyFilters } = await import("./filterpanel.js");
-const { storeRatingsLoader } = await import("../core/applookup.js");
 
 const app = (id, version = "1.0") => ({ id, key: "alt:x", bundle: id, version });
-const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
 // The batch lookup's loader over the real cache: `store` maps a bundle ID to the App Store's version ("" not there).
 function fakeStore(versions, { fail = () => false } = {}) {
   const calls = [];
