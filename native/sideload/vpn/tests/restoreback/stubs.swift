@@ -17,12 +17,13 @@ enum Phone {
     static var otherVPN = true
     static var runs = 0           // back runs
     static var midLook: (() -> Void)? // once, while a look reads the phone, after it read where the app is
+    static let waits = DispatchSemaphore(value: 0) // signalled by a look that is about to wait, the app in front
 }
 
 enum LocalVPN {
     enum Path {
         static func online() -> Bool { true }
-        static func described() -> String { "wifi" }
+        static func described() -> String { Phone.waits.signal(); return "wifi" } // only a waiting look asks
     }
     static var restore: Bool { true }
     static func log(_ s: String) {}

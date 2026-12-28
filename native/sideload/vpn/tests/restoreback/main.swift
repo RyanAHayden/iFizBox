@@ -11,32 +11,36 @@ func comeBack() { post(UIApplication.willEnterForegroundNotification); Phone.fro
 func queueEnds(_ ago: TimeInterval) { Phone.installing = false; RestoreBack.ended(at: Date() - ago) }
 
 /// B736b: a return as iOS makes it: in front first, its look there (AppFront's), active only a moment later.
-/// Prints whether the run or the popup came at once, or only at the look's next turn (`again`, 2 s).
 func comeBackAsIOSDoes() {
+    noNextTurn()
     Phone.active = false
     comeBack()
     RestoreBack.look()
-    Thread.sleep(forTimeInterval: 0.1)
+    // the look has seen the app not active and waits: however slow the machine, only becoming active goes on
+    guard Phone.waits.wait(timeout: .now() + 30) == .success else { print("the look never waited"); exit(0) }
     Phone.active = true
-    let t0 = Date()
     post(UIApplication.didBecomeActiveNotification)
-    report(since: t0)
-}
-func report(since t0: Date) {
-    while Date() < t0 + 5, Phone.runs == 0, !RestoreBack.isAsking { Thread.sleep(forTimeInterval: 0.02) }
-    // 1.5 s: a slow disk can hold the owed mark's write for half a second
-    print(Phone.runs > 0 ? "back" : RestoreBack.isAsking ? "ask" : "none", Date().timeIntervalSince(t0) < 1.5 ? "atOnce" : "late")
-    exit(0)
+    report()
 }
 
 /// B736b: active arrives while the return's look is reading, after it saw the app not active.
 func becomesActiveMidLook() {
+    noNextTurn()
     Phone.active = false
     Phone.midLook = { Phone.active = true; post(UIApplication.didBecomeActiveNotification) }
     comeBack()
-    let t0 = Date()
     RestoreBack.look()
-    report(since: t0)
+    report()
+}
+
+/// The look's next turn (`again`) never comes on its own in these cases, so a run or a popup is the wake's doing,
+/// with no clock to tell the two apart.
+func noNextTurn() { RestoreBack.again = 3600 }
+func report() {
+    let until = Date() + 30 // only ends a failing case
+    while Date() < until, Phone.runs == 0, !RestoreBack.isAsking { Thread.sleep(forTimeInterval: 0.02) }
+    print(Phone.runs > 0 ? "back" : RestoreBack.isAsking ? "ask" : "none")
+    exit(0)
 }
 
 RestoreBack.watch()
