@@ -63,7 +63,7 @@ import { siteCertificateAlert } from "./altstore.js";
 import { NAME } from "../brand.js";
 import { signingPage } from "../core/signingpage.js"; // C15: Installation & Signing in the sideload build
 import { serverReachable } from "../signing/library.js";
-import { libraryJob } from "../core/appqueue.js";
+import { libraryJob, isTvIpa } from "../core/appqueue.js";
 import { ipaIsInstalled, copySource, replaceKind } from "../core/exactipa.js"; // B569, F506
 import { addNavIcon } from "../nav/navbar.js"; // F506
 import { queueApp } from "./queue.js";
@@ -686,12 +686,13 @@ export async function runManage(kind, { rows = manageRows(), selected = lib.stat
 // (installFromLibrary), its progress page labelled "Signing Delta (1 of 3)" (Installed's bulkHud). The first that doesn't install
 // (an error, already shown; no connection; the walkthrough) stops the run.
 export async function signMany(picked, { isSite = site(), install = installFromLibrary, siteInstall = siteFileInstall, hudFor = null,
-  confirm = confirmReplace, reachable = serverReachable, queue = queueMany } = {}) {
+  confirm = confirmReplace, reachable = serverReachable, queue = queueMany, tv = installOnAppleTv } = {}) {
   if (!isSite && await Promise.resolve().then(() => reachable()).catch(() => false)) return queue(picked);
   const n = picked.length;
   const out = [];
   for (let i = 0; i < n; i++) {
     const e = picked[i];
+    if (!isSite && isTvIpa(e)) { await tv(tvAppOf(e)); out.push("tv"); continue; } // B773
     if (!(await confirm(e))) { out.push("cancelled"); continue; } // B80: Cancel on Replace App? skips that one
     const name = e.options?.name || e.name || e.file.replace(/\.ipa$/i, "");
     const onInstalled = recorder(e, name);
@@ -1181,7 +1182,8 @@ async function renderIpa(body, route, file) {
     return;
   }
   body.replaceChildren(header(entry));
-  if (entry.bundleId) { // F302a: directly under the header (Install is the nav bar's)
+  const tvIpa = !site() && !jailbreak() && isTvIpa(entry); // B773: nothing here signs it for the iPhone
+  if (entry.bundleId && !tvIpa) { // F302a: directly under the header (Install is the nav bar's)
     const tw = await ipaTweakRows(entry).catch(() => null);
     if (tw) body.append(tw);
   }
@@ -1234,12 +1236,12 @@ async function renderIpa(body, route, file) {
     { label: "Sign Now", subtitle: entry.signed ? "Signed already: signs again" : "Signs on this iPhone, no connection needed", onClick: () => signNow(entry, body, route) },
     { label: "Save Signed IPA", subtitle: "Files, AirDrop and other apps", onClick: () => saveSigned(entry, body, route) },
   ];
-  const groups = [
-    { rows: status, footer: entry.error ? `This file can't be signed: ${entry.error}` : !identity ? `Add your certificate in ${signingPage()} to sign it.` : "" },
-  ];
-  if (!entry.error) groups.push({ rows: actions, footer: actionsFooter(storedRoute()) });
+  const groups = tvIpa
+    ? [{ rows: [{ label: "Runs On", detail: "Apple TV", chevron: false }], footer: "Install sends it to a paired Apple TV." }]
+    : [{ rows: status, footer: entry.error ? `This file can't be signed: ${entry.error}` : !identity ? `Add your certificate in ${signingPage()} to sign it.` : "" }];
+  if (!entry.error && !tvIpa) groups.push({ rows: actions, footer: actionsFooter(storedRoute()) });
   // B361: Version and Information as the app page has them (details.js: tiles), without what a local file lacks
-  const plan = ipaDetailRows(entry);
+  const plan = ipaDetailRows(tvIpa ? { ...entry, minimumOS: "" } : entry); // a tvOS version isn't an iOS one
   groups.push({ header: "Version", rows: detailRows(plan.version, { version: { chevron: false } }) });
   groups.push({ header: "Information", rows: detailRows(plan.info, Object.fromEntries(plan.info.map((r) => [r.key, { chevron: false }]))) });
   groups.push({ rows: [{ label: "Delete", onClick: () => confirmDelete(entry) }] });
@@ -1415,9 +1417,13 @@ async function install(file, row = null, { copy = false } = {}) {
 // returns false and Install stays installFromLibrary's: signed now, kept in My IPAs, and the No Connection message.
 // -> true once queued. B80: an IPA that replaces another app with its bundle ID asks first (confirmReplace); Cancel
 // returns "cancelled" (truthy: nothing else installs it). The job carries the file as its key, so Installed's record
-// says which IPA is on the phone.
+// says which IPA is on the phone. B773: a tvOS IPA is never queued: it picks an Apple TV (screens/appletv.js), -> "tv".
+const tvAppOf = (e) => ({ name: shownName(e), bundleId: e.bundleId, version: e.version, file: e.file });
+const installOnAppleTv = async (app) => (await import("./appletv.js")).installOnTv(app);
+
 export async function queueLibraryInstall(entry, { reachable = serverReachable, add = queueApp, installed = lib.installed,
-  shared = lib.shared, alert = showAlert, versionOf = installedVersionOf, copy = false } = {}) {
+  shared = lib.shared, alert = showAlert, versionOf = installedVersionOf, copy = false, tv = installOnAppleTv } = {}) {
+  if (isTvIpa(entry)) { await tv(tvAppOf(entry)); return "tv"; }
   const id = installedIdOf(entry);
   const job = libraryJob(entry, { installed: Boolean(id && installed?.[id]) });
   if (!job) return false;

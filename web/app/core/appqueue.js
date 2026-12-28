@@ -176,8 +176,11 @@ export function appJob(pkg, { installed = null, version = null, source = null, u
 // Options go with it as the job's edits (signing.prepare signs a library file with the edits it is sent). The id is
 // the bundle ID it installs as, so Installed records it (and a source's job for the same app is replaced). `installed`:
 // whether that app is on the phone (Confirm lists it under Reinstall). Null for an unreadable entry.
+// B773: isTvIpa(entry) -> a My IPAs file built for Apple TV (the shell's `platform`): no job, the Apple TV gets it.
+export const isTvIpa = (entry) => entry?.platform === "tvos";
+
 export function libraryJob(entry, { installed = false } = {}) {
-  if (!entry?.file || entry.error) return null;
+  if (!entry?.file || entry.error || isTvIpa(entry)) return null;
   const o = entry.options ?? {};
   const t = (v) => (typeof v === "string" ? v.trim() : "");
   const edits = {};
@@ -371,7 +374,8 @@ export function customInstallSave(job) {
 
 export function savedResignJob(job, entries, { match } = {}) {
   if (job?.mode !== "resign" || job.url || job.library || typeof match !== "function") return job;
-  const entry = match(entries, { bundleId: job.id, version: job.installed || job.version });
+  const phone = Array.isArray(entries) ? entries.filter((e) => !isTvIpa(e)) : entries; // B773
+  const entry = match(phone, { bundleId: job.id, version: job.installed || job.version });
   const lj = entry ? libraryJob(entry, { installed: true }) : null;
   if (!lj) return job;
   return { ...job, library: entry.file, options: lj.options, size: lj.size ?? job.size ?? null, ...keptUnder(entry, job.id) };
@@ -409,7 +413,7 @@ export function withInstalledId(job, { signed = [], saved = [] } = {}) {
   if (!job.installed || job.options) return job;
   const as = installedIdFor(job, signed);
   if (!as) return job;
-  const entry = (Array.isArray(saved) ? saved : []).find((e) => e?.file && !e.error &&
+  const entry = (Array.isArray(saved) ? saved : []).find((e) => e?.file && !e.error && !isTvIpa(e) &&
     (e.signed?.bundleId === as || e.options?.bundleId === as));
   const kept = entry ? libraryJob(entry)?.options?.edits ?? {} : {};
   return { ...job, options: { edits: { ...kept, bundleId: as }, name: kept.name ?? null, signsAs: as } };
