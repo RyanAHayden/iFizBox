@@ -550,9 +550,15 @@ export function updateAppChrome({ left, open = () => openAppConfirm(appChrome.qu
 export function queueApp(job, { queue = appQueue, open = openAppConfirm, keep = {} } = {}) {
   const j = queue.add(job);
   if (!appRunning) open(queue);
-  // B654: a reinstall of an app signed with tweaks lists them (the run signs them in either way)
-  if (j && !job.tweaks?.length) import("./kept-tweaks-job.js").then((m) => m.keepTweaksOnJob(j, { queue, ...keep })).catch(() => {});
+  // B654: the job lists the tweaks its run signs in; `keep` is for tests, where no Confirm opens to ask
+  if (j) listKeptTweaks([j], queue, keep);
   return j;
+}
+
+function listKeptTweaks(jobs, queue, keep = {}) {
+  import("./kept-tweaks-job.js").then(async (m) => {
+    for (const j of jobs) await m.keepTweaksOnJob(j, { queue, ...keep });
+  }).catch(() => {});
 }
 
 // F235: `footer` under the sheet (a cancelled run's "Stopped. N installed and cleared from the queue."); Confirm runs
@@ -590,6 +596,7 @@ export function openAppConfirm(queue = appQueue, { footer = null, run = null } =
     // As Cydia's (ref/4s/screens/queue-81.png): Continue Queuing first, then Statistics and Modifications.
     m.scroll.replaceChildren(continueGroup(close), statistics(appPlan(jobs)), modifications(appPlan(jobs), names, APP_MODES, APP_MODE_LABEL, tweaks));
     if (footer) m.scroll.append(el("p", "group-footer confirm-stopped", footer));
+    listKeptTweaks(jobs, queue); // B743b: however it was queued; a changed list redraws (the "tweaks" event)
   }
   const sheet = { refresh, close };
   appConfirm = sheet;

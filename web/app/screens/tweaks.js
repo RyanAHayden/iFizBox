@@ -902,7 +902,7 @@ export function pickApp({ name, made, locked = [], not = [] }, { sheet = null, a
 }
 
 // The kept tweaks' bundle ID for a queue job: the app's own (a source's bundleIdentifier, a My IPAs entry's).
-function keptIdOf(job) {
+export function keptIdOf(job) {
   if (typeof job?.tweaksOf === "string" && job.tweaksOf) return job.tweaksOf === BUNDLE_ID ? null : job.tweaksOf; // F401
   const id = typeof job?.bundleId === "string" && job.bundleId ? job.bundleId : job?.id;
   return typeof id === "string" && id && !id.startsWith("library:") && id !== BUNDLE_ID ? id : null;

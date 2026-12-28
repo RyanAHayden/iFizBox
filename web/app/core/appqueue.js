@@ -128,13 +128,14 @@ export function createAppQueue() {
     get: (id) => jobs.get(id) ?? null,
     list: () => [...jobs.values()],
     get size() { return jobs.size; },
-    setTweaks(id, { tweaks = [], tweaksOf = null, noTweaks = false } = {}) { // F401: the same object, so a run's row sees it
+    // `own`: the list names a Custom Install's own tweaks (B743b), which stay on the job
+    setTweaks(id, { tweaks = [], tweaksOf = null, noTweaks = false, own = false } = {}) { // F401: the same object, so a run's row sees it
       const job = jobs.get(id);
       if (!job) return null;
       job.tweaks = [...tweaks];
       if (tweaksOf) job.tweaksOf = tweaksOf;
       if (noTweaks) job.noTweaks = true; else delete job.noTweaks;
-      if (job.options?.edits?.tweaks !== undefined) {
+      if (!own && job.options?.edits?.tweaks !== undefined) {
         job.options = { ...job.options, edits: { ...job.options.edits } };
         delete job.options.edits.tweaks;
       }
