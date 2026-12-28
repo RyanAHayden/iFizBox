@@ -10,7 +10,8 @@
 //     in its own Library/Preferences);
 //   - B393: the first time for a group, brings in what an app that ran without this fix kept for it: the folder a
 //     tweak's own app group shim (zxPluginsInject) gives for it, and Library/Preferences/<group>.plist;
-//   - strips kSecAttrAccessGroup from SecItemAdd/CopyMatching/Update/Delete, so keychain items land in the app's
+//   - strips kSecAttrAccessGroup from SecItemAdd/CopyMatching/Update/Delete and SecKeyCreateRandomKey (B780: its
+//     private and public key attributes too), so keychain items land in the app's
 //     default group (its application-identifier, the same on every re-sign with the same team and App ID);
 //   - B327 (isolate): keeps the app's passwords (generic and internet) in its own keychain group. Every app signed
 //     under one App ID can also reach TEAM.<App ID>, where apps signed before B227 left their items and where a
@@ -242,6 +243,7 @@ static OSStatus (*realAdd)(CFDictionaryRef, CFTypeRef *) = SecItemAdd;
 static OSStatus (*realCopyMatching)(CFDictionaryRef, CFTypeRef *) = SecItemCopyMatching;
 static OSStatus (*realUpdate)(CFDictionaryRef, CFDictionaryRef) = SecItemUpdate;
 static OSStatus (*realDelete)(CFDictionaryRef) = SecItemDelete;
+static SecKeyRef (*realCreateKey)(CFDictionaryRef, CFErrorRef *) = SecKeyCreateRandomKey;
 
 // Sets the real* pointers from Security's exports, before any image is rebound; each keeps its link-time value
 // (the symbol pointer as dyld bound it) when Security can't be found.
@@ -253,6 +255,7 @@ static void findRealSecItem(void) {
     if ((p = dlsym(sec, "SecItemCopyMatching"))) realCopyMatching = p;
     if ((p = dlsym(sec, "SecItemUpdate"))) realUpdate = p;
     if ((p = dlsym(sec, "SecItemDelete"))) realDelete = p;
+    if ((p = dlsym(sec, "SecKeyCreateRandomKey"))) realCreateKey = p;
 }
 
 static BOOL isPassword(CFDictionaryRef q) {
@@ -302,6 +305,34 @@ static OSStatus fixDelete(CFDictionaryRef q) {
     OSStatus st = realDelete(s ? s : q);
     if (s) CFRelease(s);
     return st;
+}
+
+// B780: a permanent key is added to the keychain as it is made, in the group its parameters name: at the top, or in
+// the private or public key's own attributes.
+// d without kSecAttrAccessGroup, there and in its key attributes: a copy the caller releases, or NULL for d itself.
+static CFMutableDictionaryRef ungrouped(CFDictionaryRef d) {
+    if (!d || CFGetTypeID(d) != CFDictionaryGetTypeID()) return NULL;
+    CFMutableDictionaryRef m = NULL;
+    if (CFDictionaryContainsKey(d, kSecAttrAccessGroup)) {
+        m = CFDictionaryCreateMutableCopy(NULL, 0, d);
+        CFDictionaryRemoveValue(m, kSecAttrAccessGroup);
+    }
+    const CFStringRef nested[] = { kSecPrivateKeyAttrs, kSecPublicKeyAttrs };
+    for (size_t i = 0; i < 2; i++) {
+        CFMutableDictionaryRef n = ungrouped(CFDictionaryGetValue(d, nested[i]));
+        if (!n) continue;
+        if (!m) m = CFDictionaryCreateMutableCopy(NULL, 0, d);
+        CFDictionarySetValue(m, nested[i], n);
+        CFRelease(n);
+    }
+    return m;
+}
+
+static SecKeyRef fixCreateKey(CFDictionaryRef p, CFErrorRef *error) {
+    CFMutableDictionaryRef s = keychainStrip ? ungrouped(p) : NULL;
+    SecKeyRef key = realCreateKey(s ? s : p, error);
+    if (s) CFRelease(s);
+    return key;
 }
 
 // "TEAM.a 12, TEAM.b 3", for the log.
@@ -603,9 +634,10 @@ static const struct { const char *name; void *to; } hooks[] = {
     { "_SecItemCopyMatching", (void *)fixCopyMatching },
     { "_SecItemUpdate", (void *)fixUpdate },
     { "_SecItemDelete", (void *)fixDelete },
+    { "_SecKeyCreateRandomKey", (void *)fixCreateKey },
 };
 
-// Points an image's symbol pointers (__got, __la_symbol_ptr) for SecItem* at the fixes, as fishhook (BSD) does:
+// Points an image's symbol pointers (__got, __la_symbol_ptr) for the hooks above at the fixes, as fishhook (BSD) does:
 // the app's executable and its own frameworks, never the shared cache or this dylib (its calls use the real* pointers).
 // Another group fix's image is rebound too, so its calls end in these fixes (B339: findRealSecItem).
 static void rebindSection(const struct section_64 *sect, intptr_t slide, const struct nlist_64 *symtab,
