@@ -195,6 +195,23 @@ test("sign with the user's edits") {
     check(airbeep.refusesKept(by: explicit.profile), "F613: AirBeep under another App ID starts off")
     check(!ordinary.refusesKept(by: explicit.profile), "F613: an ordinary app keeps")
     check(!ownID.refusesKept(by: explicit.profile), "F613: the profile's own ID keeps")
+    // B766: the options a plain Install and Sign Ahead sign with: no Keep choice made starts AirBeep's off
+    let beep = fixtures.appendingPathComponent("airbeep.ipa")
+    let unchosen = try SignOptions(json: [:])
+    var said = [String]()
+    let start = unchosen.startingKeep(for: beep, profile: explicit.profile) { said.append($0) }
+    check(!start.options.keepBundleID && start.keptOff == "com.me.only" && said.count == 1, "B766: off \(start) \(said)")
+    explicit.options = start.options
+    let beeped = try explicit.sign(beep, to: work.appendingPathComponent("airbeep-signed.ipa"))
+    let bd = try Inspect.ipa(work.appendingPathComponent("airbeep-signed.ipa"))
+    check(beeped.bundleID == "com.me.only" && bd.entitlements["application-identifier"] as? String == "TESTTEAM42.com.me.only",
+          "B766: signed \(beeped.bundleID) \(bd.entitlements)")
+    let chosen = try SignOptions(json: ["keepBundleId": true]).startingKeep(for: beep, profile: explicit.profile) { _ in }
+    check(chosen.options.keepBundleID && chosen.keptOff == nil, "B766: a Keep choice stays")
+    let other = unchosen.startingKeep(for: fixtures.appendingPathComponent("edit.ipa"), profile: explicit.profile) { _ in }
+    check(other.options.keepBundleID && other.keptOff == nil, "B766: an ordinary app keeps")
+    let wild = unchosen.startingKeep(for: beep, profile: profile) { _ in }
+    check(wild.options.keepBundleID && wild.keptOff == nil, "B766: a wildcard profile keeps")
     // F237: kept (the default), the typed ID stays in Info.plist, the profile's App ID goes in the entitlements,
     // and the extensions stay, signed under the app's application-identifier
     explicit.options = try SignOptions(json: ["bundleId": "com.me.asked"])

@@ -86,6 +86,18 @@ def edit_ipa():
     return buf.getvalue()
 
 
+def airbeep_ipa():
+    """An app Inspect knows checks its own App ID, by its bundle ID (B766)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Payload/AirBeep.app/Info.plist", info("com.linkpass888.AirBeep", "AirBeep", MinimumOSVersion="15.0"))
+        zi = zipfile.ZipInfo("Payload/AirBeep.app/AirBeep")
+        zi.create_system = 3
+        zi.external_attr = 0o100755 << 16
+        z.writestr(zi, macho())
+    return buf.getvalue()
+
+
 def raw_profile(**plist):
     """A profile's plist inside some bytes, as Profile reads it (the CMS isn't checked)."""
     base = {"Name": "P", "UUID": "U", "TeamIdentifier": [T.TEAM],
@@ -129,6 +141,7 @@ class Sideload(unittest.TestCase):
         w("kind-enterprise.mobileprovision", raw_profile(ProvisionsAllDevices=True))
         w("kind-distribution.mobileprovision", raw_profile())
         w("edit.ipa", edit_ipa())
+        w("airbeep.ipa", airbeep_ipa())
         w("icon.png", PNG)
         w("arm64e-old.macho", fat_arm64e())
         w("arm64e-new.macho", fat_arm64e(versioned=True))
@@ -310,6 +323,15 @@ class HandoffSourceTest(unittest.TestCase):
                          '"signing.resetTrust"', '"signing.testServer"', "mobileconfig", "NWProtocolTLS"):
                 self.assertFalse(gone in text, f"{name} still has {gone}")
         self.assertIn("guard let servers = servers(c) else { return Apt.reply(c, nil, noServer) }", self.files["Sideload.swift"])
+
+    def test_sign_ahead_starts_keep_off(self):
+        """B766: Install then Confirm signs through signing.prepare, not signing.install: both start Keep Bundle ID off
+        for an app that checks its own App ID, a Re-sign from a record is left as signed, and the answer says so."""
+        ahead = self.files["SignAhead.swift"]
+        prepare = ahead[ahead.index("static func prepare("):ahead.index("private static func keepInLibrary(")]
+        self.assertIn("record == nil ? options.startingKeep(for: file, profile: profile, log: log)", prepare)
+        self.assertIn('j["keptOff"]', prepare)
+        self.assertIn(".startingKeep(for: file, profile: profile, log: log)", self.files["Sideload.swift"])
 
     def test_host_chosen_per_call(self):
         """B64: whether a signed IPA goes up to the server's /sign/host is the call's own choice, carried with it

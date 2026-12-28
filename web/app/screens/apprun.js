@@ -50,6 +50,7 @@ import { recordWhen } from "../core/apprun.js"; // B136
 import { HERE_PARALLEL } from "../core/apprun.js"; // F359
 import { selfClosing, promptUp } from "../core/apprun.js"; // F430
 import { listedOf } from "../core/appqueue.js"; // F400
+import { keptOffLine } from "../core/keepid.js"; // B766
 import { apps as appStore, undoRecord } from "../core/installed.js"; // B170
 import { SELF_UPDATE_LINES, SELF_UPDATE_FAILED, HERE_CLOSING_LINE, waitHints } from "../signing/selfupdate.js";
 import { nativeBridge, hasNativeCall } from "../native.js";
@@ -430,7 +431,11 @@ export async function runAppRun(jobs, deps) {
     replacing,
     ...(lanes.local && lanes.storeCopy ? { storeCopy: (ids) => (deps.storeCopy ?? lanes.storeCopy)(ids) } : {}), // B726
     rows,
-    sign: (r, hooks) => lanes.sign(r, hooks, (text) => line("raw", text, r.id)),
+    sign: (r, hooks) => Promise.resolve(lanes.sign(r, hooks, (text) => line("raw", text, r.id))).then((res) => {
+      const kept = keptOffLine(res, r.name); // B766: the shell started Keep Bundle ID off: one line says why
+      if (kept) page.help?.(kept, { label: "" });
+      return res;
+    }),
     install: (r, hooks) => lanes.install(r, hooks, (text) => line("raw", text, r.id)),
     discard: (r) => lanes.discard(r),
     ...(lanes.reprompt ? { reprompt: (r) => lanes.reprompt(r) } : {}),
