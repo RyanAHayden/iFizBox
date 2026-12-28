@@ -14,6 +14,7 @@ function node() {
     classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, contains(c) { return this.set.has(c); } },
     append(...n) { this.children.push(...n); }, setAttribute() {}, remove() {}, click() {},
     addEventListener(t, f) { (on[t] ??= []).push(f); }, removeEventListener() {},
+    listens: (t) => Boolean(on[t]?.length),
     fire(t, e = {}) { for (const f of on[t] ?? []) f(e); },
     getBoundingClientRect: () => ({ top: 100, height: 27 * 10 }),
   };
@@ -69,6 +70,11 @@ test("the first section, # and the letters before it go to the page's top", (t) 
   p.drag("E");
   assert.equal(p.firstShown(), "F");
   p.lift();
+});
+
+test("F615a: the index listens for click, so iOS does not give its taps to the row behind", (t) => {
+  const p = setup(t, many("AZ"));
+  assert.equal(p.index.el.listens("click"), true);
 });
 
 test("# is the top even when the list starts with another letter", (t) => {

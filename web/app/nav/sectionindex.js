@@ -58,5 +58,8 @@ export function createSectionIndex(scroller, list) {
   const end = () => { el.classList.remove("held"); last = null; scroller.style.overflowY = ""; };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
+  // F615a: iOS snaps a tap or hold on something that takes no click to the nearest link, so the row behind a letter
+  // opened on release. Listening for click makes the index its own target.
+  el.addEventListener("click", () => {});
   return { el, destroy: () => { el.remove(); delete scroller.dataset.sectionIndex; } };
 }
