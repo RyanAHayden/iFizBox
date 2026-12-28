@@ -90,7 +90,9 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
     for (const [id, v] of Object.entries(JSON.parse(store?.getItem(key) ?? "{}"))) if (Array.isArray(v)) kept.set(id, v);
   } catch { /* unreadable: ask again */ }
   const save = () => {
-    try { store?.setItem(key, JSON.stringify(Object.fromEntries([...kept.keys()].filter(fresh).map((id) => [id, kept.get(id)])))); } catch { /* full or private: memory only */ }
+    // F618: a week, so an app known to be outdated stays hidden until the new answer lands
+    const recent = (id) => now() - kept.get(id)[0] < 7 * STORE_RATINGS_TTL;
+    try { store?.setItem(key, JSON.stringify(Object.fromEntries([...kept.keys()].filter(recent).map((id) => [id, kept.get(id)])))); } catch { /* full or private: memory only */ }
   };
   async function ask(part) {
     try {
@@ -100,7 +102,8 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
       save();
     } catch { /* asked again next time */ } finally { for (const id of part) busy.delete(id); }
   }
-  // F618: load.known(id, lower case) -> the kept entry, null when the App Store doesn't know the app, undefined: no answer yet.
+  // F618: load.known(id, lower case) -> the kept entry however old (up to a week over a restart), null when the App Store
+  // doesn't know the app, undefined: no answer yet. load.due(id): no answer from the last day, so it is to be asked for.
   return Object.assign(async function load(bundleIds, wait = 3000) {
     const ids = [...new Set(bundleIds.map((i) => str(i).toLowerCase()))].filter((i) => BUNDLE.test(i));
     const want = ids.filter((i) => !fresh(i) && !busy.has(i)).sort();
@@ -114,7 +117,7 @@ export function storeRatingsLoader({ get, country: c = "us", direct = false, sto
     if (waiting.length) await Promise.race([Promise.all(waiting), new Promise((done) => { timer = setTimeout(done, wait); })]);
     clearTimeout(timer);
     return Object.fromEntries(ids.filter((i) => fresh(i) && kept.get(i)[1]).map((i) => [i, kept.get(i)[1]]));
-  }, { known: (id) => (fresh(id) ? kept.get(id)[1] : undefined) });
+  }, { known: (id) => kept.get(id)?.[1], due: (id) => !fresh(id) });
 }
 
 // The device's region from its locale ("en-GB" -> "gb", "zh-Hant-TW" -> "tw"); "us" when it names none.

@@ -128,6 +128,20 @@ test("Hide Outdated Apps: hides a whole major behind; keeps current, unknown, no
   assert.equal(f.rows(rows), rows, "off: the list as it came");
 });
 
+test("Hide Outdated Apps: a day-old answer still hides, over a restart, while it is asked for again", async () => {
+  const storage = memStorage();
+  let clock = 0, calls = 0;
+  const get = async () => { calls++; return JSON.stringify({ results: [{ bundleId: "com.old", version: "3.0" }] }); };
+  await storeRatingsLoader({ get, store: storage, now: () => clock })(["com.old"]);
+  clock = 2 * 86400000;
+  const load = storeRatingsLoader({ get, store: storage, now: () => clock });
+  const f = outdatedFilter({ lookup: async () => load, active: () => true });
+  await f.ready();
+  assert.deepEqual(f.rows([app("com.old")]), []);
+  await settle();
+  assert.equal(calls, 2, "and asked again");
+});
+
 test("Hide Outdated Apps: a cut list takes the next rows into the gaps", async () => {
   const { load } = fakeStore({ a: "5.0", b: "1.0", c: "1.0" });
   const f = outdatedFilter({ lookup: async () => load, active: () => true });

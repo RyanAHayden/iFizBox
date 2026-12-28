@@ -59,6 +59,7 @@ export function outdatedFilter({ lookup, active, perMinute = 15, wait = 30000, r
   const listeners = new Set();
   const idOf = (row) => (row?.bundle && isBundleId(row.bundle) ? row.bundle.toLowerCase() : null);
   const known = (id) => load?.known(id);
+  const due = (id) => !load || load.due(id);
   const givenUp = (id) => (failed.get(id)?.[0] ?? 0) >= tries && now() - failed.get(id)[1] < 10 * 60000;
   const tell = () => { for (const f of [...listeners]) { try { f(); } catch { /* one list's error stops no other */ } } };
   const ready = async () => { try { load ??= await lookup(); } catch { /* asked again next time */ } };
@@ -72,14 +73,14 @@ export function outdatedFilter({ lookup, active, perMinute = 15, wait = 30000, r
       if (!load) return;
       if (late) tell(); // the answers kept from before
       while (active()) {
-        queue = queue.filter((id) => known(id) === undefined);
+        queue = queue.filter(due);
         if (!queue.length) break;
         sent = sent.filter((at) => now() - at < 60000);
         if (sent.length >= perMinute) { await sleep(sent[0] + 60000 - now()); continue; }
         const part = queue.splice(0, BATCH);
         sent.push(now());
         await load(part, wait);
-        const missed = part.filter((id) => known(id) === undefined);
+        const missed = part.filter(due);
         if (missed.length < part.length) tell();
         if (!missed.length) continue;
         for (const id of missed) failed.set(id, [givenUp(id) ? tries : ((failed.get(id)?.[0] ?? 0) % tries) + 1, now()]);
@@ -95,9 +96,15 @@ export function outdatedFilter({ lookup, active, perMinute = 15, wait = 30000, r
     // `rows` without the outdated ones, the first `limit` of them; asks for those of them with no answer yet.
     rows(rows, limit = Infinity) {
       if (!active()) return limit < rows.length ? rows.slice(0, limit) : rows;
-      let out = rows.filter((r) => { const id = idOf(r); return !id || !olderThanStore(r, known(id)); });
+      const hidden = [];
+      let out = rows.filter((r) => {
+        const id = idOf(r), old = id && olderThanStore(r, known(id));
+        if (old) hidden.push(r);
+        return !old;
+      });
       if (limit < out.length) out = out.slice(0, limit);
-      const ask = [...new Set(out.map(idOf).filter((id) => id && known(id) === undefined && !givenUp(id)))];
+      // the hidden ones too: an old answer is asked for again, or they would stay hidden on it
+      const ask = [...new Set([...out, ...hidden].map(idOf).filter((id) => id && due(id) && !givenUp(id)))];
       if (ask.length) {
         const first = new Set(ask);
         queue = [...ask, ...queue.filter((id) => !first.has(id))];

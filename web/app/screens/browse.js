@@ -1192,8 +1192,10 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     const kept = outdated.rows(await catalog.partial.refine(pool, filters), wide.limit); // F618: cut after it, as the rest
     return sort ? catalog.partial.refine(kept, { sort }) : kept;
   };
+  let toTop = false; // F618: a choice's jump to the top outlives a redraw that overtakes it
   const refine = async (top = false, keep = false) => {
     const mine = ++turn;
+    toTop ||= top;
     try {
       const opts = refineOptions(await scope.applied(has));
       if (outdated.active()) await outdated.ready(); // F618: kept answers apply to the first draw
@@ -1205,7 +1207,8 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
       if (mine === turn) fail(e);
       return;
     }
-    draw(top, keep);
+    draw(toTop, keep && !toTop);
+    toTop = false;
   };
   // F618: App Store answers came in. A cut list (Popular) takes the next rows of its pool into the gaps.
   const offOutdated = outdated.subscribe(() => {
@@ -2951,6 +2954,7 @@ function drawBrowseHome(page) {
 // `again`: the list is on screen and a filter, the sort or a setting changed, so only its rows do; `top`: from the top.
 async function drawFilterList(page, turn, again = false, top = false, keep = false) {
   const { body, scope } = page;
+  page.toTop ||= top; // F618: kept until a redraw paints, as another may overtake this one
   const clear = () => { dropBrowseList(page); for (const n of [...body.children]) if (n !== page.bar) n.remove(); };
   if (!again) body.append(placeholder("list", 8));
   let reads = 0;
@@ -2963,16 +2967,18 @@ async function drawFilterList(page, turn, again = false, top = false, keep = fal
     return view.rows(applied, (rows, limit) => outdated.rows(rows, limit));
   };
   try {
-    await catalog.live(read, (rows) => paintFilterList(page, turn, rows, { clear, top, keep }),
+    await catalog.live(read, (rows) => paintFilterList(page, turn, rows, { clear, keep }),
       { alive: () => turn === page.turn && body.isConnected });
   } catch (e) {
     if (turn === page.turn) { clear(); body.append(note(e.message)); }
   }
 }
 
-function paintFilterList(page, turn, found, { clear, top, keep }) {
+function paintFilterList(page, turn, found, { clear, keep }) {
   const { body, route, view: v, scope } = page;
   if (turn !== page.turn || !body.isConnected) return;
+  const top = page.toTop;
+  page.toTop = false;
   const rows = outdated.rows(found); // F618 (Top 25's are left out of it before the cut, browsescope.js)
   if (!rows.length) {
     clear();
@@ -2991,7 +2997,7 @@ function paintFilterList(page, turn, found, { clear, top, keep }) {
     if (v.footer) page.list.footer = body.appendChild(el("p", "browse-list-footer", v.footer));
   } else {
     rememberNames(rows);
-    if (keep) page.list.keepItems(items);
+    if (keep && !top) page.list.keepItems(items);
     else page.list.setItems(items);
     if (top) body.scrollTop = 0;
   }
