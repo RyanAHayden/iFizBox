@@ -53,7 +53,7 @@ import { attachRowSwipe, fullSwipeEra } from "../nav/rowswipe.js"; // B356
 import { fitFileNames, isFileName } from "../core/midtrunc.js";
 import { readIpaFile } from "../core/ipainfo.js";
 import { localSigning } from "../signing/common.js";
-import { libraryCall, installFromLibrary } from "../signing/library.js";
+import { libraryCall, installFromLibrary, saveKeptTweaks } from "../signing/library.js";
 import { signAndInstall } from "../signing/install.js";
 import { openSigning } from "../signing/device.js";
 import { handOffIpa } from "../signing/toobig.js";
@@ -1311,10 +1311,11 @@ function rerender(body, route) {
 
 // Offline is fine: no Signing Server check here (Install makes it). Without a certificate the shell answers
 // no_identity, which opens Settings > Signing.
-async function signNow(entry, body, route) {
+async function signNow(entry, body, route, { tweaksSaved = false } = {}) {
   const hide = showHUD("Signing");
   const label = [...document.querySelectorAll(".hud-label")].at(-1);
   try {
+    if (entry.bundleId && !tweaksSaved) await saveKeptTweaks(entry.file, entry.bundleId); // B755: as Install does (B753)
     await libraryCall("sign", { file: entry.file }, (ev) => { const t = phaseLabel(ev); if (t && label) label.textContent = t; });
   } catch (e) {
     hide();
@@ -1329,16 +1330,26 @@ async function signNow(entry, body, route) {
 }
 
 async function saveSigned(entry, body, route) {
-  if (!entry.signed) {
-    const i = await showActionSheet({ title: `${entry.name || "It"} isn't signed yet. Sign it now, then save it?`, buttons: ["Sign and Save"] });
-    if (i !== 0) return;
-    await signNow(entry, body, route);
+  const failed = (e) => showAlert({ title: "Couldn't Save", message: deviceError(e).message, buttons: ["OK"] });
+  let signed = entry.signed;
+  if (entry.bundleId) {
+    // B755: a kept tweak the Sign Options don't have yet goes into them, which drops a copy signed without it
+    try {
+      await saveKeptTweaks(entry.file, entry.bundleId);
+      signed = (await entryOf(entry.file)).entry?.signed;
+    } catch (e) { return failed(e); }
+  }
+  if (!signed) {
+    // one dropped just now is signed again without asking
+    if (!entry.signed) {
+      const i = await showActionSheet({ title: `${entry.name || "It"} isn't signed yet. Sign it now, then save it?`, buttons: ["Sign and Save"] });
+      if (i !== 0) return;
+    }
+    await signNow(entry, body, route, { tweaksSaved: true });
     const { entry: now } = await entryOf(entry.file).catch(() => ({ entry: null }));
     if (!now?.signed) return;
   }
-  try { await libraryCall("export", { file: entry.file }); } catch (e) {
-    await showAlert({ title: "Couldn't Save", message: deviceError(e).message, buttons: ["OK"] });
-  }
+  try { await libraryCall("export", { file: entry.file }); } catch (e) { await failed(e); }
 }
 
 async function confirmDelete(entry) {

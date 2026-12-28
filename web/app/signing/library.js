@@ -44,8 +44,9 @@ const hostOf = (server) => { try { return new URL(server).host; } catch { return
 
 // B753: library.sign injects only what the IPA's Sign Options hold, so the tweaks kept for its app (screens/tweaks.js,
 // by the IPA's own bundle ID: its page, Add to App) go into them first, as the IPA queue's run adds them
-// (keptTweakParams). Nothing kept: the Sign Options stay as they are.
-async function saveKeptTweaks(file, bundleId, { native, log }) {
+// (keptTweakParams). Nothing kept: the Sign Options stay as they are. The IPA page's Sign Now and Save Signed IPA
+// call it too (B755, screens/myipas.js).
+export async function saveKeptTweaks(file, bundleId, { native, log } = {}) {
   const { keptTweakParams } = await import("../screens/tweaks.js");
   const { tweaks } = await keptTweakParams({ library: file }, { id: bundleId }, { log });
   if (!tweaks) return;
