@@ -130,11 +130,18 @@ export function pageSwipeBlocked(target, root, win = globalThis) {
 // held() -> true when a swipe must ask first (the pairing page's running step): once the drag is a swipe, onHeld()
 // runs instead of begin, and nothing is dragged.
 export function attachPageSwipe(root, { canStart, blocked = () => false, held = () => false, onHeld = () => {}, begin, move, end }, win = globalThis) {
-  let t = null; // { id, x0, y0, started, width, dx, samples, frame }
+  let t = null; // { id, x0, y0, started, width, dx, samples, frame, target }
   const find = (list, id) => { for (const x of list ?? []) if (x.identifier === id) return x; return null; };
+  // B772: a touch's events always go to the element it started on. A redraw that takes that element out of the page
+  // stops them bubbling to root, so the element is listened to as well. Its handlers run only while root can't hear
+  // the event; otherwise root's do, after every handler under the finger (so defaultPrevented is set by then).
+  const forget = () => {
+    for (const [type, f] of Object.entries(onTarget)) t?.target.removeEventListener?.(type, f);
+    t = null;
+  };
   const finish = (cancelled, ts) => {
     const tt = t;
-    t = null;
+    forget();
     if (!tt?.started) return;
     if (tt.frame) cancelAnimationFrame(tt.frame);
     end(tt.dx, cancelled ? -1 : velocity(tt.samples, ts));
@@ -146,10 +153,11 @@ export function attachPageSwipe(root, { canStart, blocked = () => false, held = 
     if (e.touches.length !== 1) return;
     const p = e.changedTouches[0];
     if (!p || !canStart() || blocked(e.target)) return;
-    t = { id: p.identifier, x0: p.clientX, y0: p.clientY, started: false, dx: 0, samples: [], frame: 0 };
+    t = { id: p.identifier, x0: p.clientX, y0: p.clientY, started: false, dx: 0, samples: [], frame: 0, target: e.target };
+    for (const [type, f] of Object.entries(onTarget)) e.target.addEventListener?.(type, f, { passive: true });
   }, { passive: true });
 
-  root.addEventListener("touchmove", (e) => {
+  const onMove = (e) => {
     if (!t) return;
     const p = find(e.changedTouches, t.id);
     if (!p) return;
@@ -157,8 +165,8 @@ export function attachPageSwipe(root, { canStart, blocked = () => false, held = 
       // A handler under the finger that took the move for itself (preventDefault) keeps it.
       const d = e.defaultPrevented ? "none" : pageSwipeDecide(p.clientX - t.x0, p.clientY - t.y0);
       if (d === "wait") return;
-      if (d === "none" || !canStart()) { t = null; return; }
-      if (held()) { t = null; onHeld(); return; }
+      if (d === "none" || !canStart()) { forget(); return; }
+      if (held()) { forget(); onHeld(); return; }
       t.started = true;
       t.width = begin();
       t.x0 = p.clientX; // start from here, so the screen doesn't jump by the slop
@@ -170,10 +178,14 @@ export function attachPageSwipe(root, { canStart, blocked = () => false, held = 
       const tt = t;
       t.frame = requestAnimationFrame(() => { tt.frame = 0; if (t === tt) move(tt.dx); });
     }
-  }, { passive: true });
-
-  root.addEventListener("touchend", (e) => { if (t && find(e.changedTouches, t.id)) finish(false, e.timeStamp); }, { passive: true });
-  root.addEventListener("touchcancel", (e) => { if (t && find(e.changedTouches, t.id)) finish(true, e.timeStamp); }, { passive: true });
+  };
+  const onEnd = (e) => { if (t && find(e.changedTouches, t.id)) finish(false, e.timeStamp); };
+  const onCancel = (e) => { if (t && find(e.changedTouches, t.id)) finish(true, e.timeStamp); };
+  const unheard = (f) => (e) => { if (!e.composedPath().includes(root)) f(e); };
+  const onTarget = { touchmove: unheard(onMove), touchend: unheard(onEnd), touchcancel: unheard(onCancel) };
+  root.addEventListener("touchmove", onMove, { passive: true });
+  root.addEventListener("touchend", onEnd, { passive: true });
+  root.addEventListener("touchcancel", onCancel, { passive: true });
   win.addEventListener?.("blur", drop);
   win.document?.addEventListener("visibilitychange", () => { if (win.document.visibilityState === "hidden") drop(); });
   return { drop };
