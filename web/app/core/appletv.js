@@ -51,8 +51,27 @@ export function tvCode(typed) {
   return /^[0-9]{6}$/.test(s) ? s : null;
 }
 
+/**
+ * B775: what to ask when a certificate's app can't get a tvOS profile, `state` as profile() answers it; null when it
+ * can. The first button adds (or changes) the key, the last is Cancel: more ways can go between them.
+ */
+export function tvProfileAlert(state, tvName) {
+  const wrap = (title, message, first) => ({ title, message, buttons: [first, "Cancel"], cancel: 1 });
+  if (state === "no_key") {
+    return wrap("Apple TV Needs a Profile", `Your certificate is fine, but Apple also needs a profile that lists ${tvName}. `
+      + "Making one takes an App Store Connect API key from the same developer account as your certificate.", "Add Key");
+  }
+  if (state === "wrong_team") {
+    return wrap("Key Is From Another Account", "Your certificate is fine, but your App Store Connect API key is from a different developer account. "
+      + `Apple needs a key from the certificate's account to make a profile that lists ${tvName}. Remove this key, then add that one.`, "Change Key");
+  }
+  return null;
+}
+
 export function appleTv(native) {
   return {
+    /** B775: whether a certificate can sign this app for this TV: {state: "ok" | "no_key" | "wrong_team"}. */
+    profile: (id, bundleId) => native.call("appletv.profile", { id, bundleId }),
     /** The paired TVs: [{id, name, model, udid, tvos?}]; `tvos` once apps() has reached the TV. */
     list: async () => (await native.call("appletv.list")).tvs,
     /** The TVs showing their pairing screen now: [{id, name, model}]. */

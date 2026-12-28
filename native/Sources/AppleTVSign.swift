@@ -23,6 +23,23 @@ enum AppleTVSign {
                 return try sign(c)
             }
         }
+        // B775: asked before the download: can this certificate get a tvOS profile for this app and TV?
+        b.on("appletv.profile") { c in SignBridge.run(c) { try readiness(c) } }
+    }
+
+    private static func readiness(_ c: Bridge.Call) throws -> [String: Any] {
+        guard let id = c.params["id"] as? String, let tv = AppleTV.paired().first(where: { $0.id == id }) else {
+            throw SignError("not_paired", "Pair this Apple TV first.")
+        }
+        guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }
+        let certificate = try KeychainIdentity(keychain).certificate
+        let bundleID = c.params["bundleId"] as? String ?? ""
+        let held = TVSign.held(kept: TVSign.kept(in: profilesDir), imported: SignStore.profile(), udid: tv.udid,
+                               certificate: certificate, bundleID: bundleID)
+        let key = ASC.key()
+        return ["state": TVSign.readiness(held: held != nil, hasKey: key != nil) {
+            if let k = key, let serial = ASC.serialHex(certificate) { _ = try ASC.certificateID(serial, k) }
+        }]
     }
 
     private static func sign(_ c: Bridge.Call) throws -> [String: Any] {
@@ -85,17 +102,23 @@ enum AppleTVSign {
             return p
         }
         let base = SignStore.profile()
-        if let base = base, ASC.key() != nil {
+        let held = TVSign.held(kept: TVSign.kept(in: profilesDir), imported: base, udid: tv.udid, certificate: certificate,
+                               bundleID: bundleID)
+        if ASC.key() != nil {
             do {
                 if let p = try ASC.tvProfile(for: bundleID, base: base, certDER: certificate, udid: tv.udid, tvName: tv.name,
                                              log: { IDevice.ilog($0) }) {
                     if let why = TVSign.problem(p, udid: tv.udid, certificate: certificate) { throw why }
                     return p
                 }
-            } catch let f as ASC.Failure { throw SignError("asc", f.message) }
+            } catch {
+                // B775: a key Apple refuses (another team's) doesn't stop a profile already held that fits
+                if let p = held { return p }
+                if let f = error as? ASC.Failure { throw SignError("asc", f.message) }
+                throw error
+            }
         }
-        if let p = TVSign.held(kept: TVSign.kept(in: profilesDir), imported: base, udid: tv.udid, certificate: certificate,
-                               bundleID: bundleID) { return p }
+        if let p = held { return p }
         throw SignError("no_tv_profile", "No tvOS profile for \(tv.name): sign in with a free Apple ID, or add an App Store Connect API key.")
     }
 }

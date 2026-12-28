@@ -108,6 +108,16 @@ enum TVSign {
             ?? imported.flatMap { problem($0, udid: udid, certificate: certificate) == nil ? $0 : nil }
     }
 
+    /// B775: whether a certificate can get a tvOS profile: "ok" (one held fits, or the key's account has the
+    /// certificate), "no_key", or "wrong_team". `checkKey` throws cert_not_in_account for another team's key; anything
+    /// else it throws (Apple unreachable) is left for signing to say.
+    static func readiness(held: Bool, hasKey: Bool, checkKey: () throws -> Void) -> String {
+        if held { return "ok" }
+        if !hasKey { return "no_key" }
+        do { try checkKey() } catch let e as SignError where e.code == "cert_not_in_account" { return "wrong_team" } catch {}
+        return "ok"
+    }
+
     // ---- F621: a free Apple ID's extensions, each with the profile of its own App ID (F463)
 
     /// Those of `profiles` that can sign for this TV with this certificate; the signer takes each extension's by App ID.
