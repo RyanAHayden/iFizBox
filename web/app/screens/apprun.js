@@ -255,7 +255,9 @@ export const showsRetry = (r, idle) => Boolean(idle) && (r.state === "failed" ||
 //   stallMs, later, clear (tests), finish(result) (B71a: { label, action } for the bottom button, or null),
 //   onAppEnd(row, recorded) (B264: an app's install or re-sign has just ended: the badge counts again; `recorded`
 //   settles once Installed's record of it is written, null when none is), host (F407, screens/queuerun.js appHost: the
-//   run is put on its page through host.attach and nothing starts here; returns null) } ->a promise for the first end: { ok, stopped, rows, installed }.
+//   run is put on its page through host.attach and nothing starts here; returns null), onBusy() (a pass starts),
+//   onAway(close) (B742: a pass ended with the page put away with Hide; close() closes it and its strip) } ->a promise
+//   for the first end: { ok, stopped, rows, installed }.
 export async function runAppRun(jobs, deps) {
   const { queue, lanes, record = async () => {}, reopenConfirm = () => {}, open = openProgress, onAppEnd = () => {} } = deps;
   const page = open({ title: "Running" });
@@ -522,6 +524,7 @@ export async function runAppRun(jobs, deps) {
   async function drive(promise) {
     cancelled = false;
     page.reopen({ title: "Running", status: runStatus(rows) });
+    deps.onBusy?.(); // B742
     cancel.disabled = false;
     summary.hidden = true;
     hiding = !rows.some(helperRow) && !selfAway();
@@ -597,6 +600,7 @@ export async function runAppRun(jobs, deps) {
     if (page.hidden && !put) page.show?.(); // B175: put aside for a link (Open Now): back with its result
     strip.update(); // F430: put away with Hide: the summary, until Show
     settled();
+    if (put) deps.onAway?.(() => page.close()); // B742: over and still put away
     return result;
   }
 

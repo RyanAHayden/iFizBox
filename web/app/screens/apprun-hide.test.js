@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runAppRun, runPage } from "./apprun.js";
 import { runStrip } from "./runstrip.js";
-import { runAppQueueRun, appQueueRunning } from "./queue.js";
+import { runAppQueueRun, appQueueRunning, queueApp } from "./queue.js";
 import { createAppQueue, SELF_ID } from "../core/appqueue.js";
 import { WAITING_LABEL, CLOSING_LABEL, RETURN_LABEL } from "../nav/progress.js";
 import { fakeDocument } from "../fakes.test-helper.js";
@@ -185,6 +185,75 @@ test("F430 Cancel and Close take the strip away", async () => {
   });
 });
 
+// B742: Confirm's runs on one queue, each on a page of its own; `holds` is what signing.hold was last told.
+async function queueRuns(check) {
+  const saved = globalThis.document;
+  globalThis.document = fakeDocument();
+  const t = { queue: createAppQueue(), lanes: fakeLanes("installing"), pages: [], holds: [] };
+  try {
+    t.go = (ready = async () => true) => runAppQueueRun(t.queue.list(), { queue: t.queue, ready, record: async () => {},
+      lanes: t.lanes, keep: (n, on) => t.holds.push(on), recount: () => {}, installedIds: async (j) => j,
+      run: (jobs, d) => {
+        const page = fakePage();
+        t.pages.push(page);
+        return runAppRun(jobs, { ...d, open: () => page, later: () => 0, clear: () => {} });
+      } });
+    // What queueApp does with Confirm for `job`: true when it opens it
+    t.opens = (job) => { let opened = false; queueApp(job, { queue: t.queue, open: () => { opened = true; }, keep: { records: async () => [] } }); return opened; };
+    t.up = async (n) => { for (let i = 0; i < 50 && !t.pages[n]?.bars.length; i++) await settle(5); return t.pages[n]; };
+    t.hide = (page) => page.bars.at(-1).right.click();
+    t.strips = () => globalThis.document.body.children.filter((n) => n.className === "qr-strip");
+    await check(t);
+  } finally {
+    for (const p of t.pages) if (!p.closed) p.close();
+    globalThis.document = saved;
+  }
+}
+
+test("B742 a run that ended hidden no longer blocks: the next Install opens Confirm, and confirming closes the old page", () => queueRuns(async (t) => {
+  t.queue.add(app("a", "Alpha"));
+  const first = t.go();
+  const old = await t.up(0);
+  t.hide(old);
+  assert.equal(t.opens(app("b", "Beta")), false); // still working: what is added waits
+  assert.equal(appQueueRunning(), true);
+  await t.lanes.end("a");
+  await first;
+  assert.deepEqual([appQueueRunning(), old.closed, t.strips().length, t.holds.at(-1)], [false, false, 1, false]);
+  assert.equal(t.opens(app("c", "Gamma")), true);
+  const second = t.go();
+  const next = await t.up(1);
+  assert.deepEqual([old.closed, t.strips().length, appQueueRunning(), next.closed], [true, 0, true, false]);
+  assert.equal(t.holds.at(-1), true); // the old page's close doesn't let go of the new run's hold
+  await t.lanes.end("b");
+  await t.lanes.end("c");
+  await second;
+  assert.equal(appQueueRunning(), true); // ended in view: until its page closes
+  next.close();
+  assert.equal(appQueueRunning(), false);
+}));
+
+test("B742 a failed run put away keeps its Retry until a new run starts; retrying blocks again", () => queueRuns(async (t) => {
+  t.queue.add(app("a", "Alpha"));
+  const first = t.go();
+  const old = await t.up(0);
+  t.hide(old);
+  await t.lanes.end("a", "no space");
+  await first;
+  assert.equal(appQueueRunning(), false);
+  assert.equal(await t.go(async () => false), null); // the Signing walkthrough: no new run, the old page stays
+  assert.deepEqual([old.closed, t.strips().length, appQueueRunning()], [false, 1, false]);
+  t.strips()[0].click();
+  old.bars.at(-1).right.click(); // Retry All
+  assert.equal(appQueueRunning(), true);
+  assert.equal(t.opens(app("b", "Beta")), false);
+  t.hide(old);
+  assert.equal(await t.go(), null); // one run at a time
+  await t.lanes.end("a");
+  await settle();
+  assert.deepEqual([appQueueRunning(), old.closed, t.strips().length], [false, false, 1]);
+}));
+
 test("F430 a second run stays blocked while one is hidden", async () => {
   const saved = globalThis.document;
   globalThis.document = fakeDocument();
@@ -202,7 +271,7 @@ test("F430 a second run stays blocked while one is hidden", async () => {
     assert.equal(await go(() => assert.fail("a second run")), null);
     await l.end("a");
     await done;
-    assert.equal(appQueueRunning(), true); // finished, still hidden
+    assert.equal(appQueueRunning(), false); // B742: finished, still hidden: it no longer blocks
     page.close();
     assert.equal(appQueueRunning(), false);
   } finally { globalThis.document = saved; }

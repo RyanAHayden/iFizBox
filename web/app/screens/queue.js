@@ -464,6 +464,10 @@ function updateHint(h) {
 }
 let appRunning = false; // Confirm's installs are going: queuing adds without opening a second sheet
 export const appQueueRunning = () => appRunning; // B66: Manage says so instead of runAppQueue's quiet 0
+// B742: a sideload run that ends with its page put away with Hide no longer blocks. Its page and strip stay (Retry) until
+// the next run starts, which closes them.
+let appRunOwner = null; // the sideload run appRunning stands for: an older run's page closing leaves it alone
+let endedAway = null; // { run, close() }
 
 // ---- B81: the app queue's Q'd badge and Queue button (the sideload app and the site) ------------------------------
 //
@@ -765,11 +769,17 @@ export async function runAppQueueRun(jobs, { queue = appQueue, record = recordAp
   installedIds = withInstalledIds } = {}) {
   if (appRunning) return null;
   appRunning = true;
-  appRunIds = new Set((jobs ?? []).map((j) => j.id));
+  const runIds = new Set((jobs ?? []).map((j) => j.id));
+  appRunIds = runIds;
+  const me = {};
+  const earlier = appRunOwner;
+  appRunOwner = me;
   updateAppChrome();
   let held = null;
   try {
-    if (!(await ready(jobs))) { appRunning = false; updateAppChrome(); return null; }
+    if (!(await ready(jobs))) { appRunOwner = earlier; appRunning = false; updateAppChrome(); return null; }
+    endedAway?.close(); // B742: the finished run put away before this one
+    endedAway = null;
     const sc = await import("../signing-client.js");
     const hold = keep ?? sc.holdApp;
     hold(undefined, true); // Confirm
@@ -787,7 +797,27 @@ export async function runAppQueueRun(jobs, { queue = appQueue, record = recordAp
       // can sleep mid-count, and a hold would keep the shell's silent audio going until then; the shell drops the
       // app's row from the icon itself at the hand-off (BackgroundCheck.appHandedOff).
       onAppEnd: (r, recorded) => Promise.resolve(recorded).catch(() => {}).then(() => recount()),
-      onClose: () => { lanesHeld.release(); appRunning = false; updateAppChrome(); },
+      onClose: () => {
+        lanesHeld.release();
+        if (endedAway?.run === me) endedAway = null;
+        if (appRunOwner === me) { appRunning = false; updateAppChrome(); }
+      },
+      // B742: ended while put away. The lanes let go now: at the next run's start they'd end its hold (signing.hold)
+      onAway: (close) => {
+        if (appRunOwner !== me) return;
+        lanesHeld.release();
+        endedAway = { run: me, close };
+        appRunning = false;
+        updateAppChrome();
+      },
+      // a pass starts on this page (its Retry, after onAway): it blocks again
+      onBusy: () => {
+        endedAway = null;
+        appRunOwner = me;
+        appRunIds = runIds;
+        appRunning = true;
+        updateAppChrome();
+      },
       reopenConfirm: (footer) => { appRunning = false; openAppConfirm(queue, { footer }); },
     });
   } catch (e) {
