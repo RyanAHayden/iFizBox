@@ -32,6 +32,7 @@ import {
 } from "../core/recommended.js";
 import { recRows, appSourceRows, loadPreview, addRecommended, recHref, currentJailbreak, sourcesChanged } from "./manage.js";
 import { findMoreOn, findHref, addAllListed } from "./findmore.js";
+import { labelShare } from "./sourcevotes.js"; // F619
 
 export const MORE = "more";
 export const APPS = "apps";
@@ -143,6 +144,7 @@ const recCell = (r) => ({ label: r.label, subtitle: shortWhy(r.rec), icon: { tex
 function decorate(li, r, ctx, redraw, { find = false } = {}) {
   if (!li) return;
   li.dataset.key = r.key;
+  labelShare(li, { uri: r.rec.url }); // F619
   setIcon(li, r.key, r.icons);
   const b = addButton(r, ctx, redraw);
   if (find) b.classList.add("find-add");

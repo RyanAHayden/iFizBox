@@ -43,6 +43,7 @@ import { refreshFailures } from "../core/refreshfailures.js"; // F456
 import { refreshRows, tabBadge, coalesce, ROW } from "../core/refreshrows.js";
 import { labelSource, toggleTrust, trustMenuLabel } from "./safety.js"; // F291
 import { labelCanister } from "./findmore.js"; // F305
+import { labelShare } from "./sourcevotes.js"; // F619
 import * as more from "./moresources.js"; // F327: #/sources/more, More Sources
 import { pageViews } from "../nav/pageviews.js"; // C25
 import { setSourceErrorHooks } from "./sourceerror.js"; // B177
@@ -162,6 +163,9 @@ export function nav(route, ctx) {
 
 // Device (F37) changes which sources show: redraw the list if it is on screen.
 settings.onChange((key) => { if (key === "device") drawAll(); });
+
+// F619: trusted or not from a source's page (its Trust / Don't Trust): the rows' labels follow.
+globalThis.addEventListener?.("ifizbox:trust", () => drawAll());
 
 // F45: an add, delete or reorder in Manage reloads the list, so it is right when the user goes back.
 // B75: and a source just added starts loading at once, under the reload bar (`ctx` from Manage's Add paths), even
@@ -895,6 +899,7 @@ function decorate(li, source, backend) {
   li.querySelector(".cell-icon").append(sourceIconImage(source.key, sourceIcons(source), backend));
   li.dataset.url = source.uri; // Copy URL (hold the row)
   labelSource(li, source); // F291: Known Safe / Trusted / Unknown under its name
+  labelShare(li, source); // F619: "96% trust it" after it
   labelCanister(li, source); // F305: an Unknown APT repo Canister ranks Tier 1 (or a bootstrap one): Known Safe · Canister
   // F72: iFizBox's own source is built in: a lock after its name, and no Delete (a swipe arms nothing).
   if (isBuiltin(source)) {

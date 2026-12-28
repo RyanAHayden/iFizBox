@@ -30,6 +30,7 @@ import { MALICIOUS_REASONS, OTHER_REASON, REPORT_TEXT_MAX, reportBody, reportsAp
 import { reviewsBase } from "../core/reviews.js";
 import { nativeBridge } from "../native.js";
 import { IdMap } from "../core/apt.js";
+import { shareFor, castQuietly } from "./sourcevotes.js"; // F619
 
 const local = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 const session = () => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
@@ -105,12 +106,21 @@ export async function confirmUnknownSource(input, { alert = showAlert } = {}) {
   if (knownSafe(input) || sourceWarning(input)) return { trust: false };
   const host = inputHost(input);
   if (!host) return { trust: false }; // the add itself says what's wrong with it
-  const { index } = await alert(unknownSourceAlert(host));
+  // F619: what people who voted on it say (read from the list of all results: the address isn't sent)
+  const share = await shareFor(typeof input === "string" ? { uri: input } : input);
+  const ask = unknownSourceAlert(host);
+  if (share) ask.message += ` ${share.pct}% of ${share.total.toLocaleString("en-US")} people trust it.`;
+  const { index } = await alert(ask);
   if (index === 2) return null;
   return { trust: index === 0 };
 }
 
-export const markTrusted = (input, storage = local()) => setTrusted(storage, typeof input === "string" ? { uri: input } : input, true);
+// F619: trusting a source is also a vote for it (one Trust action)
+export function markTrusted(input, storage = local()) {
+  const source = typeof input === "string" ? { uri: input } : input;
+  castQuietly(source, true, { storage });
+  return setTrusted(storage, source, true);
+}
 
 // ---- labels ----------------------------------------------------------------------------------------------------
 
@@ -131,6 +141,7 @@ export function labelSource(li, source, { trusted = trustedNow() } = {}) {
 export function toggleTrust(source, { storage = local() } = {}) {
   const on = trustOf(source, { trusted: trustedNow(storage) }) !== "trusted";
   setTrusted(storage, source, on);
+  castQuietly(source, on ? true : null, { storage }); // F619
   globalThis.dispatchEvent?.(new Event("ifizbox:trust"));
   return on;
 }

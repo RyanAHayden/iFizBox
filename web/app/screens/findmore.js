@@ -34,6 +34,7 @@ import { sourceWarning } from "../core/warnings.js";
 import { knownSafe } from "../core/safe-sources.js";
 import { trustOf } from "../core/trust.js";
 import { confirmUnknownSource, markTrusted, trustedNow } from "./safety.js";
+import { labelShare } from "./sourcevotes.js"; // F619
 import {
   askable, mapRepos, popularRepos, liteRepos, repoLabel, canisterSafe, repoMatch, trustQuery, createRepoCache, mapRepoPackages, mapResults,
   loadInjectable, normalRepo, POPULAR_RANKS, CANISTER_SAFE_LABEL,
@@ -302,6 +303,7 @@ function decorate(li, r, ctx, trusted) {
   li.dataset.slug = r.slug;
   const sub = li.querySelector(".cell-subtitle");
   sub?.prepend(...labelNode(labelOf(r, { trusted })));
+  labelShare(li, { uri: r.uri }); // F619
   const icon = li.querySelector(".cell-icon");
   try { icon?.append(sourceIconImage(r.key, sourceIcons({ key: r.key, uri: r.uri, dist: r.dist, components: r.components }), getBackend())); } catch { /* the letter stays */ }
   buttonZone(li, addButton(r, ctx));

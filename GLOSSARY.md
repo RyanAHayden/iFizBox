@@ -372,3 +372,10 @@ _Said_: update
 _On screen_: Upgrade; Upgrade App; Upgrade N Apps; With Upgrades; Tweak Upgrade
 _In code_: manageSheet update, manage-update, upgrade
 _Avoid_: Update (for an app or tweak version)
+
+**Trust Vote**:
+One anonymous Trust or Don't Trust per device for a source; everyone sees the share who trust it once 10 people have voted
+_Said_: trust vote, source ratings
+_On screen_: Do You Trust This Source?: Trust / Don't Trust; 96% trust it
+_In code_: screens/sourcevotes.js, core/sourcevotes.js, worker/src/sourcevotes.js, voteGroup, /votes
+_Avoid_: rating, stars, review
