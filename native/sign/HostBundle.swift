@@ -53,6 +53,28 @@ enum HostBundle {
         return app
     }
 
+    // B764: signing.installed's entry for an adopted host under a free team. A free signature keeps only the extensions
+    // that were handed a profile, and the host is signed from its installed bundle, so one left out is gone for good. The
+    // record knows none before the first re-sign, so the page is told them from the bundle: each extension's App ID as
+    // the signer will ask for it (and the host's own, when the record has none), for core/freeroute.js to make.
+    static func listing(_ r: SignedRecord, app: URL, team: String) -> [String: Any] {
+        var found = [(path: String, bundleID: String)]()
+        for dir in ["PlugIns", "Extensions"] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: app.appendingPathComponent(dir).path)) ?? []
+            for name in names {
+                let info = NSDictionary(contentsOf: app.appendingPathComponent("\(dir)/\(name)/Info.plist"))
+                found.append((path: "\(dir)/\(name)", bundleID: info?["CFBundleIdentifier"] as? String ?? ""))
+            }
+        }
+        let ids = FreeAppID.extensionsToSign(app: r.bundleID, original: r.originalBundleID, found)
+            .filter { !r.options.removeExtensions.contains($0.path) }.map { "\(team).\($0.appID)" }
+        var j = r.json
+        if r.appID == nil { j["appId"] = "\(team).\(r.bundleID)" }
+        let all = Set((r.extensionAppIDs ?? []).filter { $0.hasPrefix(team + ".") } + ids)
+        if !all.isEmpty { j["extensionAppIds"] = all.sorted() }
+        return j
+    }
+
     // The record for the host as it is installed: nothing signed yet (no expiry), the bundle ID kept, no IPA kept.
     static func record(bundleID: String, app: URL, now: Date = Date()) -> SignedRecord? {
         guard let info = NSDictionary(contentsOf: app.appendingPathComponent("Info.plist")) else { return nil }
