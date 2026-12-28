@@ -21,12 +21,13 @@ export function scopeIndex(section) {
 }
 
 // Whether the panel holds anything the segments don't show (the Filter button looks pressed then).
-export const sheetActive = (f) => Boolean(f.source || f.installed || f.price || f.hideOutdated || scopeIndex(f.section) === -1);
+export const sheetActive = (f) => Boolean(f.source || f.installed || f.price || f.platform || f.hideOutdated || scopeIndex(f.section) === -1);
 
 // A page's filters, none set: section (a section name or "group:<kind>"), source (a key), installed
-// ("installed" | "not"), price ("free" | "paid"), hideOutdated (true, F618: applied by the lists themselves,
-// storeage.js outdated, as the catalog knows no App Store versions); null is any.
-export const emptyFilters = () => ({ section: null, source: null, installed: null, price: null, hideOutdated: null });
+// ("installed" | "not"), price ("free" | "paid"), platform ("tvos", F624b: only apps with a tvOS build), hideOutdated
+// (true, F618: applied by the lists themselves, storeage.js outdated, as the catalog knows no App Store versions);
+// null is any.
+export const emptyFilters = () => ({ section: null, source: null, installed: null, price: null, platform: null, hideOutdated: null });
 
 // F617: one list's `filters` object, kept in step with the stored filters every list shares (`store`:
 // settings.listFilters). A saved Source or Section the list can't have is left out of what it goes by (`used`, the

@@ -89,7 +89,7 @@ import { parseStatus, installedStanzas, findUpgrades } from "./installed.js";
 import { compat, compatCode, isIncompatible, normalizeDevice, needText } from "./compat.js";
 import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry } from "./altstore.js";
 import { depIndex, explain, explainApt } from "./deps.js";
-import { withIpaInfo, withKnownPlatforms } from "./ipainfo.js";
+import { withIpaInfo, withKnownPlatforms, tvHintUrls } from "./ipainfo.js";
 import { IdMap, IdSet, sameId } from "./apt.js"; // B407: package names compare ignoring case
 import { needsRestart } from "./queue.js";
 import { ratingOf, compareRatings, isStoreName } from "./sections.js"; // F450, F457
@@ -778,10 +778,21 @@ export function createCatalog() {
       if (info && typeof info === "object") { ipaInfo.set(url, info); urls.add(url); }
     }
     if (!urls.size) return ipaInfo.size;
-    for (const { byId } of sources.values()) for (const e of byId.values()) if (urls.has(e.stanza.downloadURL)) judge(e);
+    // F628: any of the app's builds, not only the one listed: `tv` is worked out from all of them
+    const said = (e) => urls.has(e.stanza.downloadURL) || Boolean(e.app?.versions.some((v) => urls.has(v.downloadURL)));
+    for (const { byId } of sources.values()) for (const e of byId.values()) if (said(e)) judge(e);
     shown.clear();
     fitting.clear();
     return ipaInfo.size;
+  }
+
+  // F628: the IPAs whose name hints at tvOS in a source that doesn't say (core/ipainfo.js tvHintUrls).
+  function tvHints() {
+    const urls = new Set();
+    for (const { byId } of sources.values()) {
+      for (const e of byId.values()) if (e.app && !e.row.unsignable) for (const u of tvHintUrls(e.app, e.stanza.downloadURL)) urls.add(u);
+    }
+    return [...urls];
   }
 
   function setHidden(names) {
@@ -957,6 +968,22 @@ export function createCatalog() {
     return pool;
   }
 
+  // F624b: the Platform filter's apps, id -> the row with the tvOS build: in `source`'s own list, else as the tvOS
+  // category lists them. `shown(r)` is a passing row `r` as it should read: the tvOS build's own copy (`ownSource`, it
+  // opens in that source) where the row is another source's.
+  function tvCopies(source) {
+    const rows = source
+      ? [...entries(source).values()].map((e) => e.row)
+        .filter((r) => r.tv && listed(r) && !filteredOut(r) && !systemTweak(r) && !misfit(r) && !isHidden(r)).map(slim)
+      : tvosApps();
+    const by = new Map(rows.map((r) => [r.id, r]));
+    const shown = (r) => {
+      const copy = by.get(r.id);
+      return (source ? r.key === source : !copy.ownSource) ? r : { ...r, ...copy, tvos: copy.tvos, ownSource: true };
+    };
+    return { has: (r) => by.has(r.id), shown };
+  }
+
   // Search's filters as one row test, shared by search() and refine() (F426b): `section`, `installed` and `price` as
   // search() documents them. Null when they leave nothing (App Tweaks while that section is hidden).
   // B341: in the sideload build, App Tweaks (or All Tweaks) over All Sources is the Tweak Sources' app tweaks.
@@ -981,10 +1008,10 @@ export function createCatalog() {
   // closest in length to the query, then the most sources listing it, then by name. Any non-blank query
   // searches (searchable()).
   // Search's filters (F35, all optional): `section` a section name or a SECTION_GROUPS group ("group:Tweaks"),
-  // `source` a source key, `installed` "installed" | "not", `price` "free" | "paid". With the Works on My Phone
-  // filter on, what can't work drops out, except an exact name or id match: that one stays, marked `exact`, with
-  // `why` ("Needs iOS 15 or earlier") for the row's subtitle.
-  function search(query, { limit = 2000, section = null, source = null, installed = null, price = null } = {}) {
+  // `source` a source key, `installed` "installed" | "not", `price` "free" | "paid", `platform` "tvos" (F624b: apps with
+  // a tvOS build). With the Works on My Phone filter on, what can't work drops out, except an exact name or id match:
+  // that one stays, marked `exact`, with `why` ("Needs iOS 15 or earlier") for the row's subtitle.
+  function search(query, { limit = 2000, section = null, source = null, installed = null, price = null, platform = null } = {}) {
     const q = String(query ?? "").trim().toLowerCase();
     if (!searchable(q)) return [];
     const words = q.split(/\s+/);
@@ -999,10 +1026,11 @@ export function createCatalog() {
     const withTweaks = appsOnly && key === ALL && !sectionTest(section) && !hidden.has(APP_TWEAKS);
     const hits = [];
     const listed = sourceCounts();
+    const tv = platform === "tvos" ? tvCopies(source) : null;
     for (const r of appTweaks ? (tweakEntries(), tweakSorted) : withTweaks ? appsAndTweaks() : rowsOf(key)) {
       if (isHidden(r)) continue;
       if (!words.every((w) => r._hay.includes(w))) continue;
-      if (!passes(r)) continue;
+      if (!passes(r) || (tv && !tv.has(r))) continue;
       let rank = 5;
       if (r._n === q || r._id === q) rank = 0;
       else if (r._n.startsWith(q) || r._id.startsWith(q)) rank = 1;
@@ -1016,7 +1044,7 @@ export function createCatalog() {
     }
     hits.sort((a, b) => a[0] - b[0]);
     return hits.slice(0, limit).map(([, rank, r]) => {
-      const out = slim(r);
+      const out = tv ? tv.shown(slim(r)) : slim(r);
       if (rank === 0 && isIncompatible(r.compat)) {
         out.exact = true;
         out.why = needText(compat(judged(entryOf(r.id, key).stanza), device));
@@ -1215,7 +1243,7 @@ export function createCatalog() {
   // shown is another source's copy (so Newest Copy Only, on by default, doesn't count: it would take out every
   // such package); what else its own list leaves out stays out. The other filters test the row shown. Ties: newest by name, popular by
   // newest then name (rankPopular).
-  function refine(rows, { section = null, source = null, installed = null, price = null, sort = null } = {}) {
+  function refine(rows, { section = null, source = null, installed = null, price = null, platform = null, sort = null } = {}) {
     if (!Array.isArray(rows) || (source && !sources.has(source))) return [];
     const passes = filterTest({ section, installed, price }, source || ALL);
     if (!passes) return [];
@@ -1226,7 +1254,11 @@ export function createCatalog() {
         .filter((r) => listed(r) && !filteredOut(r) && !systemTweak(r) && !misfit(r) && !isHidden(r)).map((r) => r.id);
       inSource = appsOnly && !tweakKeys.has(source) ? new Set(ids) : new IdSet(ids);
     }
-    const out = rows.filter((r) => passes(r) && (!inSource || inSource.has(r.id)));
+    let out = rows.filter((r) => passes(r) && (!inSource || inSource.has(r.id)));
+    if (platform === "tvos") {
+      const tv = tvCopies(source);
+      out = out.filter(tv.has).map(tv.shown);
+    }
     if (sort === "name") return out.sort(compareNames);
     if (sort === "newest") {
       const at = new Map(out.map((r) => [r, dateOf(r.id) ?? -Infinity]));
@@ -1392,7 +1424,7 @@ export function createCatalog() {
     return n;
   }
 
-  return { liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
+  return { tvHints, liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
     categories, browse, noSectionBundles, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
     setInstalled, installed, upgrades, setDevice, setIpaInfo, setFilters, setTweakVerdicts, setTweakKnown, shows,
     deps, aptProblems, queueInfo, runInfo };
@@ -1414,7 +1446,7 @@ export function runCatalog(catalog, op, args = []) {
     categories: catalog.categories, browse: catalog.browse, noSectionBundles: catalog.noSectionBundles, popular: catalog.popular, free: catalog.free, featured: catalog.featured,
     collection: catalog.collection, refine: catalog.refine, roulette: catalog.roulette, depictionUrls: catalog.depictionUrls, storeCandidates: catalog.storeCandidates,
     deps: catalog.deps, aptProblems: catalog.aptProblems, queueInfo: catalog.queueInfo, runInfo: catalog.runInfo,
-    liteUsable: catalog.liteUsable }[op];
+    liteUsable: catalog.liteUsable, tvHints: catalog.tvHints }[op];
   if (!f) throw new Error(`unknown catalog op ${op}`);
   return f(...args);
 }
