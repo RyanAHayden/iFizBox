@@ -978,13 +978,22 @@ test("F288: tweak injection") {
     var logged = [String]()
     signer.log = { logged.append($0) }
     let out = work.appendingPathComponent("tweaked.ipa")
+    // F620: the tweak check goes in after them, told their load paths; nothing to report adds none
+    TweakCheck.dylib = { dylib }
+    defer { TweakCheck.dylib = { nil } }
+    let others = TweakSet(files: [TweakFile(path: "Frameworks/ours.dylib", data: dylib)], inject: ["@rpath/ours.dylib"])
+    check(try TweakCheck.adding(to: others, user: nil, dylib: dylib) == others, "none of the user's: no check")
     let app = try signer.sign(fixtures.appendingPathComponent("rich.ipa"), to: out)
     check(app.injected == ["@rpath/Fixture.dylib", "@rpath/TweakKit.framework/TweakKit"], "\(app.injected)")
-    check(logged.contains("Injected @rpath/Fixture.dylib") && logged.contains { $0.hasPrefix("Tweaks: fixture.deb, TweakKit.framework.zip") }, "\(logged)")
+    check(logged.contains("Added Fixture.dylib: loads when the app opens") && !logged.contains { $0.contains("tweakcheck") }
+          && logged.contains { $0.hasPrefix("Tweaks: fixture.deb, TweakKit.framework.zip") }, "\(logged)")
     let f = try entries(out)
     let a = "Payload/Fixture.app/"
     let main = f[a + "Fixture"]!
-    check(MachOEdit.dylibs(main).suffix(2) == ["@rpath/Fixture.dylib", "@rpath/TweakKit.framework/TweakKit"], "\(MachOEdit.dylibs(main))")
+    check(MachOEdit.dylibs(main).suffix(3) == ["@rpath/Fixture.dylib", "@rpath/TweakKit.framework/TweakKit", TweakCheck.inject], "\(MachOEdit.dylibs(main))")
+    let told = try PropertyListSerialization.propertyList(from: f[a + TweakCheck.configPath]!, format: nil) as! [String: Any]
+    check(told["inject"] as? [String] == opts.tweaks?.inject && !(told["id"] as? String ?? "").isEmpty, "\(told)")
+    try verifySigned(f[a + TweakCheck.dylibPath]!, name: "tweakcheck", expectIdent: "ifizbox-tweakcheck", team: team, info: nil, resources: nil, ents: false)
     check(MachOEdit.rpaths(main).contains(TweakSet.rpath), "rpath")
     try verifySigned(main, name: "Fixture-tweaked", expectIdent: "dev.ifizbox.fixture", team: team,
                      info: f[a + "Info.plist"], resources: f[a + "_CodeSignature/CodeResources"], ents: true)

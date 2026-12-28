@@ -765,6 +765,17 @@ Plus the arm64e fix-up, the user's edits and tweak injection (below).
   tweaks' dylibs and frameworks like any other in `Frameworks/` (a framework with an `Info.plist` is a bundle with
   its own seal). The app: `native/sign/Tweaks.swift` (`MachOEdit.inject`), called by `IPASigner`; the reply lists
   `injected`. The website: `core/tweaks.js injectInto` before zsign.
+
+  When the app's own signer adds the user's tweaks and at least one has something to inject, it also adds a tweak
+  check after them: `Frameworks/ifizbox-tweakcheck.dylib` (source `native/tweakcheck/tweakcheck.m`, built by
+  `native/build.sh` into the sideload app at `tweakcheck/`) and `Frameworks/ifizbox-tweakcheck.plist` (the user's
+  inject paths and an id from their files), added by `native/sign/Tweaks.swift` `TweakCheck`. It is not added to
+  iFizBox's own IPA, and the website's signer does not add it. When the app is first active it asks dyld about each
+  path and shows a "Tweak Check" alert. The alert is shown once per install: the app's own defaults remember the id
+  and the app's build number, so it shows again after the tweaks or the app's build change, or the app is deleted and
+  installed again, but not after a plain re-sign. "Loaded" means dyld mapped the file, not that the tweak works. If
+  the executable has no room for one more load command, the check is left out and the sign goes on. The sign log
+  says "Added X: loads when the app opens" for each of the user's tweaks.
 - **arm64e fix-up**, on by default: Feather's `_locateMachosAndFixupArm64eSlice` (via LiveContainer's
   `LCPatchMachOFixupARM64eSlice`, Apache-2.0): a fat binary's arm64e slice of the old pointer-auth ABI (subtype
   exactly 2) gets `CPU_SUBTYPE_LIB64` in its own header and the fat header, which iOS 26 wants. Done on every Mach-O
