@@ -491,7 +491,10 @@ profiles" above).
 The identity outlives the app: the Keychain keeps it when the app is deleted, as long as the next install is
 signed by the same team. What picks it out (its certificate's SHA-256) and the profile are kept beside it, as
 generic-password items (service `com.ryha.ifizbox.signing.setup`, `...ThisDeviceOnly`; neither is a secret), so a
-reinstall comes back with its certificate and profile (`SignStore.restored`, once per launch).
+reinstall comes back with its certificate and profile (`SignStore.restored`, once per launch). At launch the `.p12` item
+kept in the Keychain (written with every import) names the certificate in use; if the saved setting (`certKey`) still
+names an earlier one, because iOS ended the app during a re-sign install before the setting reached disk, the app
+switches to the `.p12`'s certificate.
 
 The sideload build looks once, at launch, at the file inside it, `ifizbox-identity.plist`, remembered by its digest, so
 a certificate the user removed doesn't come back from the same file. With nothing held in the Keychain, the file's

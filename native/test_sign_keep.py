@@ -49,6 +49,15 @@ class SignKeep(unittest.TestCase):
         self.assertIn("writeKept(keepProfileAccount, file)", b)
         self.assertIn("p12CertSHA256()", b)  # the F73 .p12 item names the certificate too
 
+    def test_the_imported_p12_names_the_certificate(self):
+        # B765: certKey can be left naming the certificate before the last import; the .p12 item can't.
+        b = self.src[self.src.index("static let restored: Void"):]
+        b = b[:b.index("}()") + 3]
+        relink = "let named = p12CertSHA256(), named != held"
+        self.assertIn(relink, b)
+        self.assertIn("defaults.set(named, forKey: certKey)", b)
+        self.assertLess(b.index(relink), b.index("writeKept(keepCertAccount"))  # never keep the stale one
+
     def test_remove_deletes_them(self):
         b = body(self.src, "static func removeIdentity()")
         self.assertIn("writeKept(keepCertAccount, nil)", b)
