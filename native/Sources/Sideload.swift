@@ -229,9 +229,7 @@ enum Sideload {
             SignBridge.queue.async {
                 do {
                     let d = try Inspect.ipa(file)
-                    var icon: Any = NSNull()
-                    if let path = d.iconPath, let z = try? ZipReader(url: file), let e = z.entries.first(where: { $0.name == path }),
-                       let png = try? z.data(e, limit: 4 << 20) { icon = png.base64EncodedString() }
+                    let icon: Any = Inspect.iconData(d, ipa: file)?.base64EncodedString() ?? NSNull()
                     prepared[tok] = Prepared(url: url.absoluteString, file: file, details: d)
                     SignBridge.queue.asyncAfter(deadline: .now() + 15 * 60) { forgetPrepared(tok) }
                     // F237: signsAs follows Keep Bundle IDs (params keepBundleId, absent: on); appIdAs is the

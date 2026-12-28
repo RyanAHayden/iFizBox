@@ -40,6 +40,7 @@ struct IPALibrary {
         var icon: Data?
         var error: String?          // the IPA doesn't read (not an IPA, more than one app): listed, can't be signed
         var platform: String?       // B773: "tvos" or ""; nil in a cache written before it was read, so read again
+        var catalogIcon: Bool? = nil // B777: a tvOS app's asset catalog was looked in; else such a cache is read again
     }
 
     // The signed copy, and what it was made from.
@@ -134,17 +135,16 @@ struct IPALibrary {
         let (size, modified) = stat(u)
         let cache = side(file, ".json")
         if let d = (try? Data(contentsOf: cache)).flatMap({ try? IPALibrary.decoder.decode(Details.self, from: $0) }),
-           d.size == size, IPALibrary.same(d.modified, modified), d.platform != nil { return d }
+           d.size == size, IPALibrary.same(d.modified, modified), d.platform != nil,
+           d.platform != "tvos" || d.catalogIcon == true { return d }
         var out: Details
         do {
             let a = try Inspect.ipa(u)
-            var icon: Data?
-            if let path = a.iconPath, let z = try? ZipReader(url: u), let e = z.entries.first(where: { $0.name == path }),
-               let png = try? z.data(e, limit: 4 << 20) { icon = iconFix(png) }
+            let icon = Inspect.iconData(a, ipa: u).flatMap(iconFix)
             out = Details(size: size, modified: modified, name: a.name, bundleID: a.bundleID, version: a.version,
                           minimumOS: a.minimumOS,
                           extensions: a.extensions.map { Ext(path: $0.path, bundleID: $0.bundleID, name: $0.name, point: $0.point) },
-                          icon: icon, error: nil, platform: a.platform)
+                          icon: icon, error: nil, platform: a.platform, catalogIcon: a.platform == "tvos" ? true : nil)
         } catch {
             let why = (error as? SignError)?.message ?? (error as? ZipError).map { "\($0)" } ?? "\(error)"
             out = Details(size: size, modified: modified, name: String(file.dropLast(4)), bundleID: "", version: "",
