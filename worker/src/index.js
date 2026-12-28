@@ -42,6 +42,7 @@
 //                                           own Info.plist, read with Range requests (src/ipainfo.js); cached 30 days
 //   GET/POST/DELETE /reviews/<package id>[/<review id>[/report]]   F182: user reviews in D1 (src/reviews.js)
 //   GET /installs, POST /installs/<package id>   F452: install counts for Popular, in the same D1 (src/installs.js)
+//   GET /votes, GET/POST/DELETE /votes?source=<place>   F619: source trust votes, in the same D1 (src/sourcevotes.js)
 //   GET  /repo/<file>                       B17: iFizBox's own flat APT repo (Release, Packages, Packages.gz, *.deb),
 //                                           the latest release's asset fetched here, redirects followed here
 //   GET  /repo/<tag>/<file>.deb             B73: an older release's .deb (Packages' Filename), from releases/download/<tag>/
@@ -57,6 +58,7 @@ import { account, isAccountPath } from "./account.js";
 import { readIpaInfo, IpaError } from "./ipainfo.js";
 import { reviews, isReviewsPath } from "./reviews.js";
 import { installs, isInstallsPath } from "./installs.js";
+import { sourceVotes, isVotesPath } from "./sourcevotes.js"; // F619
 import { appLookupBatch } from "./applookup.js"; // F455
 import { reports, isReportsPath } from "./reports.js";
 import { udid, isUdidPath } from "./udid.js";
@@ -902,6 +904,7 @@ export default {
     if (isAccountPath(u.pathname)) return account(req, env); // F97: iFizBox Account (src/account.js)
     if (isReviewsPath(u.pathname)) return reviews(req, env); // F182: user reviews (src/reviews.js)
     if (isInstallsPath(u.pathname)) return installs(req, env); // F452: install counts for Popular (src/installs.js)
+    if (isVotesPath(u.pathname)) return sourceVotes(req, env); // F619: source trust votes (src/sourcevotes.js)
     if (isReportsPath(u.pathname)) return reports(req, env); // F291: Report as Malicious (src/reports.js)
     if (isUdidPath(u.pathname)) return udid(req, env); // F253: this iPhone's UDID via a profile (src/udid.js)
     if (isApplePath(u.pathname)) return appleRelay(req, env, env.RELAY_FETCH ?? env.FETCH ? { fetcher: env.RELAY_FETCH ?? env.FETCH } : {}); // B538: node.mjs's guarded fetch, with Apple's root // F251: Apple sign-in relay (src/apple-relay.js)

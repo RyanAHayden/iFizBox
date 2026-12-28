@@ -295,6 +295,9 @@
 .find-credit a { color: inherit; text-decoration: underline; }
 .find-warn .cell-detail { color: #a86a10; }
 .find-label .cell-detail .trust-word { color: inherit; }
+/* F619: "48% trust it" under 75% is amber, as a warning row's detail; white on a highlighted row follows the row. */
+.vote-share.vote-low { color: #a86a10; }
+.cell-inner:active .vote-share.vote-low { color: inherit; }
 /* ==== } look-only ==== */
 
 /* B177: a failed source's page (screens/sourceerror.js). The error as Cydia draws a package's warnings: a row on a

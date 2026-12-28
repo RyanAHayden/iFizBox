@@ -85,6 +85,7 @@ export const KEYS = Object.freeze({
   signMemoryStreaming: "ifizbox.signMemory.streaming",
   siteSigned: "ifizbox.siteSigned",
   sourceOrder: "ifizbox.sourceOrder",
+  sourceVotes: "ifizbox.sourceVotes", // F619
   swipeHint: "ifizbox.swipeHint",
   themePreviewSplit: "ifizbox.themePreviewSplit",
   transferDone: "ifizbox.transferDone",

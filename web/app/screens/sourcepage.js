@@ -6,7 +6,7 @@
 //      sections (browse.js)
 //   3. About (the description) and News / Featured banners
 //   4. Information: one grouped table of status rows with row icons (Trust, Website, Updated or Status, Last Release,
-//      HTTPS, Signed Releases)
+//      HTTPS, Signed Releases), under Do You Trust This Source? (screens/sourcevotes.js)
 //
 //   sourceHeader({ name, subtitle, banner, iconEl, tint })  -> the header card (altstore.css .alt-header)
 //   aptHeader(source)                                      -> an APT repo's header card
@@ -15,6 +15,7 @@
 import { el, grouped } from "../nav/ui.js";
 import { trustOf } from "../core/trust.js";
 import { trustedNow, trustPill } from "./safety.js";
+import { voteGroup } from "./sourcevotes.js"; // F619
 import { healthOf, ago } from "../core/health.js";
 import { sourceSubtitle, sourceIcons, displayName } from "../core/sources.js";
 import { sourceIconImage } from "../source-icon.js";
@@ -59,7 +60,9 @@ const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function infoGroup(source, { website = null, canister = null, now = Date.now(), menu = showMenu, copy = copyText,
   hold = longPress } = {}) {
   const box = el("div", "source-info");
-  const kind = trustOf(source, { trusted: trustedNow() });
+  let last = null; // the facts drawn, for a redraw after a vote
+  // F619: "Do You Trust This Source?" sits above Information; a vote changes the Trust row's pill
+  const votes = voteGroup(source, { onChange: () => draw(last) });
   const h = healthOf(source, now);
   const rows = [{ label: "Trust", detail: "", icon: rowIcon("srcTrust"), cls: "source-info-trust" }];
   if (website) {
@@ -76,9 +79,10 @@ export function infoGroup(source, { website = null, canister = null, now = Date.
     }
     if (facts?.gpg != null) all.push({ label: "Signed Releases", icon: rowIcon("srcSigned"), detail: facts.gpg ? "Yes" : "No" });
     const named = all.length > rows.length;
-    box.replaceChildren(grouped([{ header: "Information", rows: all,
+    last = facts;
+    box.replaceChildren(...(votes ? [votes] : []), grouped([{ header: "Information", rows: all,
       footer: named ? "HTTPS and Signed Releases are from Canister (canister.me), which checks this repo's files." : null }]));
-    box.querySelector(".source-info-trust .cell-detail")?.replaceChildren(trustPill(kind));
+    box.querySelector(".source-info-trust .cell-detail")?.replaceChildren(trustPill(trustOf(source, { trusted: trustedNow() })));
     return named ? facts : null;
   };
   draw(null);

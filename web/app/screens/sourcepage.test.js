@@ -14,8 +14,10 @@ const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 23);
 const apt = { key: "deb:https://apt.example.org/:./", uri: "https://apt.example.org/", updated: NOW - DAY,
   reachedAt: NOW - DAY, releaseDate: NOW - 3 * DAY };
-const labels = (box) => box.querySelectorAll(".cell-label").map((n) => n.textContent);
-const details = (box) => box.querySelectorAll(".cell-detail").map((n) => n.textContent);
+// the Information group's rows: F619's Do You Trust This Source? sits above it (sourcevotes.test.js)
+const info = (box) => box.children.filter((c) => !c.classList.contains("source-vote"));
+const labels = (box) => info(box).flatMap((g) => g.querySelectorAll(".cell-label").map((n) => n.textContent));
+const details = (box) => info(box).flatMap((g) => g.querySelectorAll(".cell-detail").map((n) => n.textContent));
 
 test("one Information group: Trust, Updated, Last Release, each with its row icon", async () => {
   const box = infoGroup(apt, { now: NOW });
@@ -23,7 +25,7 @@ test("one Information group: Trust, Updated, Last Release, each with its row ico
   assert.match(box.textContent, /Information/);
   assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release"]);
   assert.deepEqual(details(box).slice(1), ["Yesterday", "3 days ago"]);
-  assert.equal(box.querySelectorAll(".cell-icon.row-icon").length, 3);
+  assert.equal(info(box).flatMap((g) => g.querySelectorAll(".cell-icon.row-icon")).length, 3);
   assert.ok(box.querySelector(".source-info-trust .trust-word, .source-info-trust .trust-pill"), "Trust shows its pill");
   assert.doesNotMatch(box.textContent, /Canister/, "no Canister footer without its facts");
 });
