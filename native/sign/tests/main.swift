@@ -1065,6 +1065,8 @@ test("B211: group fix") {
     check(GroupFix.plan(original: insta, profile: ["com.apple.security.application-groups": ["group.com.burbn.instagram"]])?.groups == [], "a group the profile has stays")
     check(GroupFix.plan(original: ["application-identifier": "OLD.x"], profile: mine) == nil, "nothing to fix")
     check(GroupFix.plan(original: nil, profile: mine) == nil, "unsigned")
+    check(GroupFix.plan(original: insta, profile: ["com.apple.security.application-groups": ["group.com.SideStore.SideStore.AB12CD34EF"]])
+          == GroupFix.Plan(groups: ["group.com.burbn.instagram"], target: "", keychain: true), "B778: a store's team group is never copied from")
     // B327: an app with its own keychain group besides TEAM.<App ID> (shared by every app under that App ID) is
     // isolated, even when its original names no groups, and the config tells the dylib
     let two = ["T.com.google.ios.youtube", "T.com.me.sideload"]

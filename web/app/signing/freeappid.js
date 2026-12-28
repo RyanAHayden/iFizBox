@@ -16,6 +16,7 @@
 //                                      (F463c) an extension had no profile. `job.extensions`: signing.inspect's.
 //   await addExtensionProfiles({ native, portal, teamId, extensions, name, log })   -> the identifiers handed in
 import { ensureAppId, ensureExtensionAppIds, freeAppId, setupError } from "../core/freeroute.js";
+import { downloadFreeProfile } from "../core/appgroup.js"; // B778
 import { b64encode } from "../core/gsa.js";
 import { canConnect, decideRoute, storedRoute } from "../core/installroute.js";
 import { freeProfile } from "../core/signing.js";
@@ -47,7 +48,7 @@ export async function addAppProfile({ native, portal, teamId, bundleId, name = n
   const identifier = freeAppId(bundleId, teamId);
   const { appIds } = await portal.listAppIds(teamId);
   const { appId, made } = await ensureAppId({ portal, teamId, appIds, identifier, name: name || "App" });
-  const data = (await portal.downloadProfile(teamId, appId.appIdId))?.encodedProfile;
+  const data = (await downloadFreeProfile({ portal, teamId, appId }))?.encodedProfile;
   if (!data) throw new Error("Apple sent no profile.");
   await native.call("signing.addProfile", { profile: b64encode(new Uint8Array(data)) });
   return { identifier, made };
@@ -61,7 +62,7 @@ export async function addExtensionProfiles({ native, portal, teamId, extensions 
   const { appIds } = await portal.listAppIds(teamId);
   for (const x of await ensureExtensionAppIds({ portal, teamId, appIds, extensions, name: name || "App", log })) {
     try {
-      const data = (await portal.downloadProfile(teamId, x.appId.appIdId))?.encodedProfile;
+      const data = (await downloadFreeProfile({ portal, teamId, appId: x.appId, log }))?.encodedProfile;
       if (!data) throw new Error("Apple sent no profile.");
       await native.call("signing.addProfile", { profile: b64encode(new Uint8Array(data)) });
       log(`${x.made ? "Made" : "Using"} the App ID ${x.identifier}`);

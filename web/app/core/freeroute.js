@@ -36,6 +36,7 @@ import { parseProfile, normalUdid, callWithStall, resignLabel, deviceError } fro
 import { b64encode } from "./gsa.js";
 import { makeKey, makeCsr, makeP12, sameKey, certSerial, newPassword } from "./freecert.js";
 import { NAME } from "../brand.js";
+import { downloadFreeProfile } from "./appgroup.js"; // B778
 
 export const SETUP_STEPS = [
   { id: "device", title: "Register This iPhone" },
@@ -197,7 +198,7 @@ export async function runSetup({ portal, teamId, phone, saved = null, bundleId, 
   });
 
   const { profile } = await run("profile", async () => {
-    const got = await portal.downloadProfile(teamId, appId.appIdId);
+    const got = await downloadFreeProfile({ portal, teamId, appId });
     const data = bytes(got?.encodedProfile);
     if (!data) throw new Error("Apple sent no profile.");
     const info = parseProfile(data);
@@ -244,7 +245,7 @@ export async function otherProfiles({ portal, teamId, appIds = [], apps = [], ap
         continue;
       }
     }
-    const data = bytes((await portal.downloadProfile(teamId, id.appIdId))?.encodedProfile);
+    const data = bytes((await downloadFreeProfile({ portal, teamId, appId: id, log }))?.encodedProfile);
     if (data) out.push(data);
   }
   return out;

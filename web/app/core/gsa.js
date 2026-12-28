@@ -785,6 +785,15 @@ export class DevPortal {
     return { appIds: p.appIds || [], maxQuantity: p.maxQuantity ?? null, availableQuantity: p.availableQuantity ?? null };
   }
   async addAppId(teamId, identifier, name) { return (await this.call("addAppId", { teamId, identifier, name: appIdName(name) })).appId; }
+  // B778: App Groups (core/appgroup.js). -> [{ applicationGroup (its ID), identifier ("group.…"), name }]
+  async listAppGroups(teamId) { return (await this.call("listApplicationGroups", { teamId })).applicationGroupList || []; }
+  async addAppGroup(teamId, identifier, name) {
+    return (await this.call("addApplicationGroup", { teamId, identifier, name: appIdName(name) })).applicationGroup;
+  }
+  async enableAppGroups(teamId, appIdId) { return this.call("updateAppId", { teamId, appIdId, APG3427HIY: true }); }
+  async assignAppGroup(teamId, appIdId, applicationGroups) {
+    return this.call("assignApplicationGroupToAppId", { teamId, appIdId, applicationGroups });
+  }
   // -> { encodedProfile (bytes), provisioningProfileId, ... }: the team's 7-day development profile for that App ID
   async downloadProfile(teamId, appIdId, { tvos = false } = {}) {
     return (await this.call("downloadTeamProvisioningProfile", { teamId, appIdId, ...(tvos ? TVOS : {}) })).provisioningProfile;
