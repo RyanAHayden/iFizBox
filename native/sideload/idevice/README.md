@@ -8,7 +8,7 @@ so nothing reaches the Signing Server, there's no install sheet to keep alive, a
 | --- | --- |
 | `pin.env` | the idevice commit and the cargo features built (`tools/setup/cli/Cargo.toml` pins the same commit) |
 | `LICENSE` | idevice's MIT licence, from that commit |
-| `patches/*.patch` | our changes on top of that commit (MIT): `pairable_host_set_pin`, a setup code the app picks and shows before the phone connects; `tunnel_set_port_map`, so the tunnel's port can go through a local relay |
+| `patches/*.patch` | our changes on top of that commit (MIT): `pairable_host_set_pin`, a setup code the app picks and shows before the phone connects; `tunnel_set_port_map`, so the tunnel's port can go through a local relay; `0003-say-pairing-refused`, so that when the device rejects pair-verify and the fallback pair-setup also fails, `connect` reports the rejection (PairVerifyFailed) instead of the pair-setup's error (tvOS just closes the socket: "early eof", before asking for a code) |
 | `build.sh` | builds `libidevice_ffi.a` + `idevice.h` for arm64 iOS 15 from that commit plus `patches/` on Linux (`--probe`: is the toolchain there) |
 | `module.modulemap` | `import IDeviceFFI` for the Swift files |
 | `IDevice.swift` | pairing (Keychain), connecting through the built-in VPN (`../vpn/`), AFC upload, installation_proxy with progress |
@@ -62,6 +62,7 @@ Inspector.
 
 - **Pair**: on the TV, open Settings > Remotes and Devices > Remote App and Devices; `appletv.code` takes the
   6-digit code that screen shows. The calls are `appletv.*`, listed at the top of `../../Sources/AppleTV.swift`.
+- **Pairing dropped by the TV**: a TV that no longer accepts a pairing makes the calls fail with `pairing_rejected`, and the TV page offers Pair Again. Each install pairs under an identifier of its own (idevice derives the identifier from a name alone, so two installs with the same name would share it).
 - **Apps and sign**: `appletv.apps` lists the TV's apps; a tvOS IPA is signed (`appletv.sign`, in
   `../../Sources/AppleTVSign.swift`) with the imported paid certificate and an App Store Connect API key. Signing
   registers the TV in the developer account.

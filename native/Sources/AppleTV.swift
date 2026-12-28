@@ -81,6 +81,14 @@ enum AppleTV {
         return t
     }
 
+    private static func installID() -> String {
+        let key = "ifizbox.appletv.install"
+        if let id = UserDefaults.standard.string(forKey: key) { return id }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id
+    }
+
     // ---- Bonjour
 
     struct Advert { let instance: String, host: String, port: UInt16, txt: [String: String] }
@@ -229,7 +237,9 @@ enum AppleTV {
             throw Failure(code: "not_found", text: "that Apple TV isn't showing its pairing screen any more")
         }
         var file: OpaquePointer?
-        try IDevice.check(rp_pairing_file_generate(Brand.name, &file), "pair_failed")
+        // the name makes the identifier the TV files the pairing under: one of this install's own (B781), or another
+        // iPhone's pairing takes its place
+        try IDevice.check(rp_pairing_file_generate("\(Brand.name) \(installID())", &file), "pair_failed")
         defer { rp_pairing_file_free(file) }
         var peer: UnsafeMutablePointer<RpPairingPeerDeviceC>?
         let pin: @convention(c) (UnsafeMutableRawPointer?) -> UnsafePointer<CChar>? = { ctx in
@@ -307,9 +317,16 @@ enum AppleTV {
                         try IDevice.check(tunnel_create_rppairing(sa, len, Brand.name, rp, pin, $0, &adapter, &handshake), "connect_failed")
                     }
                 }
-            } catch {
-                if askedForCode { throw Failure(code: "pairing_rejected", text: "\(t.name) no longer knows this iPhone: pair it again") }
-                throw error
+            } catch let e as Failure {
+                // B781: a TV that turns the pairing down hangs up before it asks for a code; patches/0003 then gives
+                // pair-verify's own failure
+                if askedForCode || IDevice.connectFailure(e).code == "pairing_rejected" {
+                    IDevice.ilog("Apple TV refused the pairing: \(e.text)")
+                    // not started with the TV's name: errorWords capitalises the sentence
+                    throw Failure(code: "pairing_rejected", text: "this Apple TV no longer knows this iPhone: pair it again")
+                }
+                IDevice.ilog("Apple TV connect failed: \(e.text)")
+                throw e
             }
             guard adapter != nil, handshake != nil else { throw Failure(code: "connect_failed", text: "idevice made no tunnel") }
             watch.setCloser(adapter_clone(adapter))

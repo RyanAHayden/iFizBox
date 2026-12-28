@@ -112,9 +112,17 @@ export function tvUpgrades(state, rows, ignored = []) {
 
 /** The bridge's "code: text" as a sentence. */
 export function errorWords(e) {
-  const text = String(e?.message ?? e).replace(/^[a-z_]+: /, "");
+  const message = String(e?.message ?? e);
+  // B781: what idevice says about a connection that failed is for the log, not the page
+  if (e?.code === "connect_failed" || /\b(Socket|InternalError)\(/.test(message)) {
+    return "Couldn't connect to the Apple TV. Wake it, check it's on this Wi-Fi and try again.";
+  }
+  const text = message.replace(/^[a-z_]+: /, "");
   return text ? text[0].toUpperCase() + text.slice(1) + (/[.!?…]$/.test(text) ? "" : ".") : "Something went wrong.";
 }
+
+/** B781: the TV no longer accepts this iPhone's pairing: only pairing again helps. */
+export const pairingLost = (e) => e?.code === "pairing_rejected";
 
 // ---- Installing ----------------------------------------------------------------------------------------------
 
@@ -539,7 +547,7 @@ function tvPage(page, id) {
   const native = nativeBridge();
   const tvs = appleTv(native);
   let tv = readState().tvs.find((t) => t.id === id) ?? null;
-  let rows = null, status = "Connecting…", problem = "", signedOut = false, blocked = false;
+  let rows = null, status = "Connecting…", problem = "", lost = false, signedOut = false, blocked = false;
   // F627: notifications off in iOS Settings: the footer doesn't promise one
   native.call("app.notifyStatus", {}).then((s) => { blocked = s?.status === "denied"; if (blocked && page.isConnected) draw(); }).catch(() => {});
   // F612e: a free Apple ID without its sign-in can't re-sign by itself
@@ -554,7 +562,8 @@ function tvPage(page, id) {
     const then = async (apps, done) => { await run(tv, apps, done); if (page.isConnected) draw(); };
     const out = [grouped([{ rows: [{ label: "Status", detail: status }, { label: "Model", detail: modelName(tv.model) },
       ...(tv.tvos ? [{ label: "tvOS", detail: tv.tvos }] : []),
-      ...(problem ? [{ label: "Try Again", onClick: () => refresh() }] : [])], footer: problem || null }])];
+      ...(lost ? [{ label: "Pair Again", href: PAIR }] : problem ? [{ label: "Try Again", onClick: () => refresh() }] : [])],
+      footer: problem || null }])];
     if (mine.length) {
       out.push(group("Installed", mine.map((a) => {
         const button = el("button", "price-btn", a.update ? "UPDATE" : "OPEN");
@@ -601,6 +610,7 @@ function tvPage(page, id) {
   const refresh = async () => {
     status = "Connecting…";
     problem = "";
+    lost = false;
     draw();
     const list = await tvs.list().catch(() => null);
     if (list) {
@@ -622,12 +632,14 @@ function tvPage(page, id) {
       } catch (e) {
         status = "Not Connected";
         problem = errorWords(e);
+        lost = pairingLost(e);
       }
     }
     await loading;
     if (page.isConnected) draw();
   };
   refresh();
+  onReturn(page, tvHref(id), () => { if (lost) refresh(); }); // B781: paired again meanwhile
   const redraw = () => {
     if (!page.isConnected) return removeEventListener(CHANGED, redraw);
     draw();
