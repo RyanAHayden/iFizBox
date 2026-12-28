@@ -52,7 +52,15 @@ const stored = await openIndexCache();
 await stored.put(`altstore:${uri("bad")}`, body("bad"));
 records[2].updated = Date.now() + 1000;
 
-const settle = () => new Promise((r) => setTimeout(r, 400));
+// Waits for what the next step needs, never a fixed time: a busy machine takes as long as it takes to parse, store and
+// draw. The bound only turns a row that never comes into its assertion's failure, and counts this process's own turns,
+// not the clock: a run's processes are SCHED_IDLE and can sit unscheduled for a long time.
+async function until(check) {
+  for (let turns = 3000; ; turns--) {
+    try { return check(); } catch (e) { if (turns <= 0) throw e; }
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
 
 test("rows arrive one source at a time; a hung and a failed source hold nothing back", async () => {
   const changes = await import("./changes.js");
@@ -65,31 +73,36 @@ test("rows arrive one source at a time; a hung and a failed source hold nothing 
 
   changes.init({ setBadge() {} });
   changes.render(page, { tab: "changes", path: [] }, { setBadge() {} }, { rightButton: () => null });
-  await settle();
-  assert.deepEqual(listed(), ["bad"], "the stored copy lists while every fetch is still out");
+  // The stored copy can list before the other fetches have started: wait for both.
+  await until(() => {
+    assert.deepEqual([...waiting.keys()].sort(), names.map(uri).sort());
+    assert.deepEqual(listed(), ["bad"], "the stored copy lists while every fetch is still out");
+  });
 
   waiting.get(uri("bad")).reject(new Error("HTTP 500"));
   answer("one");
-  await settle();
-  assert.deepEqual(listed(), ["one", "bad"], "one landed; two and stuck are still out");
+  await until(() => assert.deepEqual(listed(), ["one", "bad"], "one landed; two and stuck are still out"));
 
   answer("two");
-  await settle();
-  assert.deepEqual(listed(), ["one", "two", "bad"], "two landed; stuck never answers");
-  assert.deepEqual(reported, ["bad"], "the failed source is told to the reload bar, without waiting for stuck");
+  await until(() => {
+    assert.deepEqual(listed(), ["one", "two", "bad"], "two landed; stuck never answers");
+    assert.deepEqual(reported, ["bad"], "the failed source is told to the reload bar, without waiting for stuck");
+  });
 
   // A refresh lands while "stuck" is still out: the changed source is fetched at once, not after it; one whose
   // refresh failed is not asked again and keeps its copy.
   waiting.clear();
-  Object.assign(records[0], { updated: Date.now() + 2000 });
-  Object.assign(records[1], { updated: Date.now() + 2000, error: "Not Responding" });
+  // An hour ahead: the copy the first load stores, however late, stays older than the refresh.
+  Object.assign(records[0], { updated: Date.now() + 3_600_000 });
+  Object.assign(records[1], { updated: Date.now() + 3_600_000, error: "Not Responding" });
   catalog.ensure();
-  await settle();
-  assert.deepEqual([...waiting.keys()], [uri("one")]);
+  await until(() => assert.deepEqual([...waiting.keys()], [uri("one")]));
   waiting.get(uri("one")).resolve(body("one").replace("App one", "App one renamed"));
-  await settle();
-  assert.match(results(), /App one renamed/);
-  assert.deepEqual(listed(), ["one", "two", "bad"]);
+  await until(() => {
+    assert.match(results(), /App one renamed/);
+    assert.deepEqual(listed(), ["one", "two", "bad"]);
+  });
+  assert.deepEqual([...waiting.keys()], [uri("one")], "the failed refresh's source was never asked");
 });
 
 test("a source that never answers doesn't leave the catalog loading for ever", async () => {
