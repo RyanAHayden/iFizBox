@@ -59,6 +59,32 @@ struct TweakSet: Codable, Equatable {
     var json: [String: Any] { ["names": names, "inject": inject, "files": files.map(\.path)] }
 }
 
+// The tweak check (F620, native/tweakcheck/tweakcheck.m): a dylib of ours that goes in after the tweaks the user added
+// and, when the app is first open, says which of them dyld loaded. Its config names those only, not the group fix.
+enum TweakCheck {
+    static let dylibPath = "Frameworks/ifizbox-tweakcheck.dylib"
+    static let configPath = "Frameworks/ifizbox-tweakcheck.plist"
+    static let inject = "@rpath/ifizbox-tweakcheck.dylib"
+
+    // As native/build.sh puts it in the sideload app; nil elsewhere (tests set their own).
+    static var dylib: () -> Data? = {
+        try? Data(contentsOf: Bundle.main.bundleURL.appendingPathComponent("tweakcheck/ifizbox-tweakcheck.dylib"))
+    }
+
+    // `tweaks` with the dylib last, reporting `user`'s load paths; unchanged when they added nothing to load. The id
+    // changes with their files, so a changed tweak is reported again and a plain re-sign isn't.
+    static func adding(to tweaks: TweakSet?, user: TweakSet?, dylib: Data) throws -> TweakSet? {
+        guard var t = tweaks, let user = user, !user.inject.isEmpty else { return tweaks }
+        let files = user.files.map { "\($0.path) \(SignerStamp.hash($0.data))" }.sorted().joined(separator: "\n")
+        let config = try PropertyListSerialization.data(
+            fromPropertyList: ["inject": user.inject, "id": SignerStamp.hash(Data(files.utf8))], format: .xml, options: 0)
+        t.files.removeAll { $0.path == dylibPath || $0.path == configPath }
+        t.files += [TweakFile(path: dylibPath, data: dylib), TweakFile(path: configPath, data: config)]
+        t.inject = t.inject.filter { $0 != inject } + [inject]
+        return t
+    }
+}
+
 enum MachOEdit {
     static let loadWeakDylib: UInt32 = 0x8000_0018
     static let rpathCmd: UInt32 = 0x8000_001C

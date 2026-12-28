@@ -438,6 +438,10 @@ class OnDeviceSigner(unittest.TestCase):
         self.assertIn((0x80000018, "@rpath/Fixture.dylib"), cmds)  # LC_LOAD_WEAK_DYLIB
         self.assertIn((0x80000018, "@rpath/TweakKit.framework/TweakKit"), cmds)
         self.assertIn((0x8000001C, "@executable_path/Frameworks"), cmds)  # LC_RPATH
+        # F620: the tweak check loads after the tweaks, so it can report them
+        weak = [name for cmd, name in cmds if cmd == 0x80000018]
+        self.assertEqual(weak[-1], "@rpath/ifizbox-tweakcheck.dylib")
+        self.assertIn("Frameworks/ifizbox-tweakcheck.plist", [n[len(A):] for n in files])
         self.assertEqual(cmds[-1][0], 0x1D, "LC_CODE_SIGNATURE stays where the signer put it")
         for rel in ("Frameworks/Fixture.dylib", "Frameworks/TweakKit.framework/TweakKit"):
             self.assertIn(0, slots(files[A + rel]), rel)  # a CodeDirectory: signed
@@ -464,6 +468,38 @@ class OnDeviceSigner(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual([n for n in names if "/_CodeSignature/" in n and not n.endswith("/CodeResources")], [])
         self.assertFalse([n for n in names if "//" in n or "/./" in n])
+
+
+@unittest.skipUnless(shutil.which("cc"), "no C compiler")
+class TweakCheckReason(unittest.TestCase):
+    """F620: the part of native/tweakcheck/tweakcheck.m that cuts dyld's error down to the reason, built on the host."""
+
+    def test_short_reason(self):
+        with open(os.path.join(HERE, "tweakcheck", "tweakcheck.m")) as f:
+            part = f.read().split("// >>> reason")[1].split("// <<< reason")[0].split("\n", 1)[1]
+        tmp = disktmp.build_dir("ifizbox-tweakcheck-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        src, exe = os.path.join(tmp, "reason.c"), os.path.join(tmp, "reason")
+        with open(src, "w") as f:
+            f.write("#include <stdio.h>\n#include <string.h>\n" + part +
+                    "int main(int c, char **v) { char o[200]; shortReason(v[1], o, sizeof o); fputs(o, stdout); }\n")
+        subprocess.run(["cc", "-Wall", "-Werror", src, "-o", exe], check=True)
+        app = "/private/var/containers/Bundle/Application/680C61E4-C76E-4205-8C38-544F33948A86/P.app/Frameworks/"
+        head = "dlopen(@rpath/T.dylib, 0x0001): "
+        cases = {
+            head + "Library not loaded: @rpath/CydiaSubstrate.framework/CydiaSubstrate\n  Referenced from: <1> "
+            + app + "T.dylib\n  Reason: tried: '/usr/lib/x' (no such file)":
+                "Library not loaded: @rpath/CydiaSubstrate.framework/CydiaSubstrate",
+            head + "Symbol not found: _MSHookFunction\n  Referenced from: <1> x": "Symbol not found: _MSHookFunction",
+            head + "tried: '" + app + "T.dylib' (no such file)": "no such file",
+            head + "tried: '/usr/lib/T.dylib' (no such file), '" + app + "T.dylib' (code signature in <1> '" + app
+            + "T.dylib' not valid for use (Team IDs differ)), '/x/T.dylib' (no such file)":
+                "code signature in <1> 'T.dylib' not valid for use (Team IDs differ)",
+            head + "something else\nmore": "something else",
+        }
+        for err, want in cases.items():
+            with self.subTest(want=want):
+                self.assertEqual(subprocess.run([exe, err], capture_output=True, text=True, check=True).stdout, want)
 
 
 def load_commands(binary):

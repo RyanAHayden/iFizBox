@@ -166,6 +166,13 @@ bundle() {
   # files above.
   rm -rf "$app/LaunchThemes" && cp -R launch/themes "$app/LaunchThemes"
   cp bridge.js "$app/bridge.js"
+  # F620: the tweak check the signer injects beside a user's tweaks (Tweaks.swift TweakCheck); the IPA's only.
+  if [ -n "$overlay" ]; then
+    mkdir -p "$app/tweakcheck"
+    clang -target "$target" -isysroot "$sdk" -dynamiclib -fobjc-arc -O2 -Wall -Wextra -Werror -Wno-unused-parameter \
+      -fuse-ld=lld --ld-path="$lld" -Wl,-adhoc_codesign -install_name @rpath/ifizbox-tweakcheck.dylib \
+      -framework Foundation -framework UIKit -o "$app/tweakcheck/ifizbox-tweakcheck.dylib" tweakcheck/tweakcheck.m
+  fi
   # Apple's WWDR intermediates and roots, public certificates the on-device signer puts in each CMS (I6).
   mkdir -p "$app/certs" && cp sign/certs/*.cer "$app/certs/"
   sed -e "s/@VERSION@/$version/" -e "s/@BUILD@/$build/" -e "s/@MIN@/$min/" "${brand_sed[@]}" Info.plist > "$app/Info.plist"
