@@ -544,8 +544,10 @@ TrollStore hand-off.
 Measured on an iPhone 15 Pro (iOS 27.0.1) with LiveContainer 3.8.0's release IPA, signed with a free profile: bundle ID
 `com.kdt.livecontainer.<TEAM>`; entitlements application-identifier, team-identifier, get-task-allow, and keychain groups
 `<TEAM>.com.kdt.livecontainer.shared` plus `<TEAM>.com.kdt.livecontainer.shared.1` to `.shared.127`; its three extensions
-removed. Trust the developer once in Settings > General > VPN & Device Management. `livecontainer://certificate?cert=&password=`
+signed with their own App IDs. Trust the developer once in Settings > General > VPN & Device Management. `livecontainer://certificate?cert=&password=`
 gives it the certificate.
+
+On a free Apple ID, iFizBox registers the App Group `group.com.SideStore.SideStore.<TEAM>` and assigns it to LiveContainer's App ID and its extensions' App IDs, which LiveContainer's Share sheet list of guests and its Multitask need. LiveContainer reads its certificate from that group, so if it was given the certificate before the group existed, hand it over again with the link above.
 
 The Lite IPA runs as a guest. Pairing (This iPhone > Pair This iPhone; Developer Mode then lists "Pair with iFizBox"),
 verify, sign and install all work from inside the guest, through LocalDevVPN (the test phone's route; no other route was tried).
@@ -558,8 +560,8 @@ its Keychain items, the certificate and the pairing.
 Checked on the same phone with the host checks:
 
 - Install by URL works: `livecontainer://install?url=` installs a guest.
-- The app's own signer signs the original LiveContainer IPA, not only a desktop-signed copy. It removes the three
-  extensions, injects the groupfix, and cuts the entitlements to the ones the App ID has.
+- The app's own signer signs the original LiveContainer IPA, not only a desktop-signed copy. It injects the groupfix
+  and cuts the entitlements to the ones the App ID has.
 - A fresh profile renews the host, and the guests are kept.
 - Home Screen Quick Actions of a guest reach the guest.
 - A guest's notifications get no permission prompt: the request fails with `UNErrorDomain` code 1 (notifications not allowed).
@@ -568,7 +570,7 @@ RyukGram's in-app Installation check lists `ifizbox-groupfix` under Other tweaks
 expected. The groupfix stays in, because it keeps app groups and the Keychain (sign-in) working after a re-sign.
 
 A website link reaches a guest with `livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app`; `ifizbox://` does
-not. A guest gets no share sheet entry. LiveContainer itself still has to reach the phone by another route first: iOS 27
+not. A guest gets no share sheet entry of its own. LiveContainer itself still has to reach the phone by another route first: iOS 27
 refuses a free-profile app from itms-services.
 
 ## Not verified
