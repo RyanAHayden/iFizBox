@@ -1245,11 +1245,12 @@ export async function swipeDelete(li, a, { confirm = confirmDelete, forget = for
   return true;
 }
 
-// B112: the drawn apps list (not the Install IPAs row's table): in the pinned .search-results under the search bar
-// (C10), else straight in the page body, as drawAppList appends it.
+// B112: the drawn apps list (not the Tweak Upgrades or Install IPAs rows' tables, B752): in the pinned .search-results
+// under the search bar (C10), else straight in the page body, as drawAppList appends it.
 export function appListOf(view = latest.apps) {
   const box = view.results?.parentNode === view.body ? view.results : view.body;
-  return [...(box?.children ?? [])].find((n) => n.classList?.contains("table") && !n.classList.contains("install-ipas-top")) ?? null;
+  return [...(box?.children ?? [])].find((n) => n.classList?.contains("table")
+    && !n.classList.contains("install-ipas-top") && !n.classList.contains("tweak-updates-top")) ?? null;
 }
 
 function setEditing(on, button, appView) {
