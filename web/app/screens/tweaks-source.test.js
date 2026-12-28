@@ -24,9 +24,11 @@ test("tweakInfo reads the .deb once per package and version, and keeps the answe
   assert.ok(JSON.parse(s.m.get(INFO_KEY))["com.me.fixture@1.0-a"]);
   assert.deepEqual(cachedTweakInfo(st({ version: "1.0-a" }), { storage: s }).bundles, ["com.me.fixture"]);
   assert.equal(cachedTweakInfo(st({ version: "2.0" }), { storage: s }), null, "another version is checked again");
-  // not a .deb: kept as can't-take; a failed download isn't kept
-  const bad = await tweakInfo(st({ version: "bad" }), { fetchDeb: async () => new Uint8Array([1, 2, 3]), storage: s });
+  // a damaged .deb: kept as can't-take; something that isn't a .deb at all (B744) or a failed download isn't kept
+  const bad = await tweakInfo(st({ version: "bad" }), { fetchDeb: async () => new TextEncoder().encode("!<arch>\n".padEnd(68, "x")), storage: s });
   assert.equal(bad.ok, false);
+  await assert.rejects(tweakInfo(st({ version: "page" }), { fetchDeb: async () => new Uint8Array([1, 2, 3]), storage: s }), /something else instead/);
+  assert.equal(cachedTweakInfo(st({ version: "page" }), { storage: s }), null);
   await assert.rejects(tweakInfo(st({ version: "down" }), { fetchDeb: async () => { throw new Error("offline"); }, storage: s }), /couldn't be downloaded/);
   assert.equal(cachedTweakInfo(st({ version: "down" }), { storage: s }), null);
 });

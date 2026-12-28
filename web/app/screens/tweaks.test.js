@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addToApp, signedRecordFor, savedTweaks, keptTweakParams } from "./tweaks.js";
+import { addToApp, signedRecordFor, savedTweaks, keptTweakParams, cachedTweakInfo, INFO_KEY } from "./tweaks.js";
 import { resignJob } from "../core/appqueue.js";
 import { memoryIpaStore } from "../core/myipas.js";
 
@@ -60,6 +60,34 @@ test("Add to App on an app not signed here: says why, keeps the tweak for its ne
   assert.match(seen.alerts[0].message, /wasn't signed on this phone/);
   assert.doesNotMatch(seen.alerts[0].message, /next time/);
   assert.deepEqual((await savedTweaks("com.me.fixture", { store })).map((x) => x.name), ["com.me.fixture_9.deb"]);
+});
+
+// B744: a network's own page (HTTP 200) in place of the .deb, as the phone got for every BigBoss address
+const PAGE = () => new TextEncoder().encode("<!DOCTYPE html><html><title>Blocked</title></html>");
+const HTTP_ST = (version = "744") => st({ version, debUrl: "http://apt.example/clearpipbg.deb" }); // its own: .debs are kept per session
+
+test("Add to App when the source sends something else than the .deb: plain words, and nothing kept against the tweak", async () => {
+  const kept = storage();
+  const bad = run([], { fetchDeb: async () => PAGE(), storage: kept }, HTTP_ST());
+  assert.equal(await bad.p, null);
+  assert.equal(bad.seen.alerts.length, 1);
+  assert.equal(bad.seen.alerts[0].title, "Can't Add This Tweak");
+  assert.match(bad.seen.alerts[0].message, /sent something else instead of this tweak/);
+  assert.match(bad.seen.alerts[0].message, /network/);
+  assert.doesNotMatch(bad.seen.alerts[0].message, /ar header/);
+  assert.equal(cachedTweakInfo(HTTP_ST(), { storage: kept }), null, "not remembered as a tweak that can't go in");
+  // back on a network that passes the file through, the same tweak adds
+  const good = run([], { storage: kept }, HTTP_ST());
+  assert.equal((await good.p)?.bundleId, "com.me.fixture");
+  assert.deepEqual((await savedTweaks("com.me.fixture", { store: good.store })).map((x) => x.name), ["com.me.fixture_744.deb"]);
+});
+
+test("a refusal an earlier build kept for a page that wasn't a .deb is checked again", async () => {
+  const kept = storage();
+  kept.setItem(INFO_KEY, JSON.stringify({ "com.me.fixture@745": { v: 3, ok: false, why: "That isn't a .deb (no ar header).", bundles: [], anyApp: false } }));
+  assert.equal(cachedTweakInfo(HTTP_ST("745"), { storage: kept }), null);
+  const { p } = run([], { storage: kept }, HTTP_ST("745"));
+  assert.equal((await p)?.bundleId, "com.me.fixture");
 });
 
 test("signedRecordFor: by the record's bundle ID or the one it was signed from; none off the sideload app", async () => {

@@ -23,6 +23,7 @@ import { prepareTweaks, tweakProblem, tweakKind, TWEAK_ACCEPT, ELLEKIT, checkEll
 import { inspectTweakDeb, targetsApp, worksInText, TWEAK_LIMIT, UnpackError } from "../core/tweaks.js"; // F302
 import { isLibraryStanza, LIBRARY_WHY } from "../core/tweaks.js"; // B185
 import { detectMode } from "../core/settings.js"; // F302
+import { log, redact, size } from "../core/applog.js"; // B744
 import { debOf, tweakTitle, tweakSteps, madeFor, tweakUpdates, ipaEncrypted, ENCRYPTED_ALERT, HOW_TO_GET_ONE,
   HOW_TO_TEXT, tweakParams } from "../core/tweaks.js"; // F302a
 import { BUNDLE_ID } from "../brand.js"; // F302a
@@ -236,7 +237,9 @@ function infoStore(storage = globalThis.localStorage) {
   return {
     // B185: a refusal kept by an older build (no INFO_V) is checked again: its reason may be the old jargon
     // B695: only an older "any app" answer is checked again (it may be a SpringBoard tweak); other good answers stay
-    get: (k) => (map && typeof map[k] === "object" && map[k] && (map[k].v === INFO_V || (map[k].ok && !map[k].anyApp)) ? map[k] : null),
+    // B744: a refusal kept for a page that came in place of the .deb ("no ar header") is checked again
+    get: (k) => (map && typeof map[k] === "object" && map[k] && (map[k].v === INFO_V || (map[k].ok && !map[k].anyApp))
+      && !String(map[k].why ?? "").includes("no ar header") ? map[k] : null),
     keys: () => Object.keys(map ?? {}), // B377
     set(k, v) {
       map[k] = v;
@@ -301,7 +304,19 @@ async function defaultFetchDeb(url) {
   const { getBackend } = await import("../backend.js");
   const r = await getBackend().fetch(url);
   if (!r.ok) throw new Error(`The source answered HTTP ${r.status}.`);
-  return new Uint8Array(await r.arrayBuffer());
+  const data = new Uint8Array(await r.arrayBuffer());
+  data.contentType = r.headers.get("content-type"); // B744: for the log when it isn't a .deb
+  return data;
+}
+
+// B744: a block or sign-in page in place of the file (HTTP 200) is the download's fault, not the tweak's: it throws
+// before anything is kept, and its start and content type go to the app log. A bare .dylib is checked at signing.
+function checkDeb(st, data) {
+  if (isDylibTweak(st) || new TextDecoder().decode(data.subarray(0, 8)) === "!<arch>\n") return;
+  const start = JSON.stringify(new TextDecoder().decode(data.subarray(0, 160)));
+  log(`tweak ${redact(st.debUrl ?? st.package)}: not a .deb, ${size(data.length)}, content type ${data.contentType ?? "none"}, starts ${start}`);
+  const hint = /^http:/i.test(st.debUrl ?? "") ? " The network you're on may be blocking it: try another Wi-Fi or cellular data." : " Try again later.";
+  throw new Error(`The source sent something else instead of this tweak.${hint}`);
 }
 
 export async function tweakDeb(st, { fetchDeb = defaultFetchDeb, paid = null } = {}) {
@@ -318,6 +333,7 @@ export async function tweakDeb(st, { fetchDeb = defaultFetchDeb, paid = null } =
     try { data = await fetchDeb(st.debUrl); } catch (e) { throw new Error(`The .deb couldn't be downloaded. ${e?.message ?? ""}`.trim()); }
   }
   if (data.length > TWEAK_LIMIT) throw new Error("This tweak is too big to go into an app (64 MB at most).");
+  checkDeb(st, data);
   debs.set(k, data);
   for (const old of [...debs.keys()].slice(0, Math.max(0, debs.size - 4))) debs.delete(old);
   return data;
