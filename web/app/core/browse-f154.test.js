@@ -176,3 +176,16 @@ test("B730: the type wheel is Browse's categories only: no fixed list, no (No Se
   const withGenre = roulettePool([{ id: "z", name: "Z", section: "Apps (No Section)", bundle: "com.z" }], { jailbroken: false, genres: { "com.z": "Music" } });
   assert.ok(withGenre.some((t) => t.label === "Multimedia" && t.rows.some((r) => r.id === "z")));
 });
+
+test("B758: the catalog's roulette hands the App Store genres to the pool: apps with no category are typed by them", () => {
+  const app = (bundleIdentifier, name, category) => ({ bundleIdentifier, name, ...(category && { category }),
+    versions: [{ version: "1", downloadURL: `https://s.example/${name}.ipa`, date: "2026-01-01" }] });
+  const c = createCatalog();
+  c.loadAlt("alt:https://s.example/a.json", JSON.stringify({ name: "S", apps: [app("com.ex.Reader", "Reader"),
+    app("com.ex.ide", "Ide"), app("com.ex.game", "Game", "games")] }), "16.5");
+  c.setDevice({ ios: "16.5", jailbreak: "none" });
+  const genres = { "com.ex.reader": "Books", "com.ex.ide": "Developer Tools" };
+  const pool = runCatalog(c, "roulette", [{ genres }]);
+  assert.deepEqual(pool.map((t) => t.label), c.categories(genres).map((x) => x.name), "Browse's categories");
+  assert.equal(pool.length, 3);
+});
