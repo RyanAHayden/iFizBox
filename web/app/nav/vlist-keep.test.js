@@ -52,6 +52,16 @@ test("keepItems at the top: the rows under a gone one slide up into its place", 
   assert.deepEqual(s.row("r0").moved, []);
 });
 
+test("F628: keepItems with the same rows read again binds them again, without moving them", (t) => {
+  const s = setup(t, 8);
+  const r2 = s.row("r2");
+  s.bound.length = 0;
+  s.list.keepItems(s.items.map((it) => ({ ...it, tvos: true })));
+  assert.equal(s.row("r2"), r2);
+  assert.ok(s.bound.includes("r2"));
+  assert.deepEqual(r2.moved, []);
+});
+
 test("keepItems on a list not shown waits until it is", (t) => {
   const s = setup(t, 8);
   s.scroller.clientHeight = 0;

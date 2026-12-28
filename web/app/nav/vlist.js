@@ -237,7 +237,8 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     clearTimeout(heldTimer);
     held = null;
     if (collapsing) collapsing.finish();
-    if (list.length === items.length && list.every((it, i) => keyOf(it) === keyOf(items[i]))) return;
+    // F628: the same rows read again can say more about one (a tvOS badge), so only the very same items are left alone
+    if (list.length === items.length && list.every((it, i) => it === items[i])) return;
     if (scroller.clientHeight === 0) { held = list; return; } // onResize, once it is shown
     if (Date.now() - scrolledAt < 200) { held = list; heldTimer = setTimeout(() => keepItems(list), 200); return; }
     offset ??= listTop();
