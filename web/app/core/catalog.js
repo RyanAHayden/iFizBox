@@ -89,7 +89,7 @@ import { parseStatus, installedStanzas, findUpgrades } from "./installed.js";
 import { compat, compatCode, isIncompatible, normalizeDevice, needText } from "./compat.js";
 import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry } from "./altstore.js";
 import { depIndex, explain, explainApt } from "./deps.js";
-import { withIpaInfo } from "./ipainfo.js";
+import { withIpaInfo, withKnownPlatforms } from "./ipainfo.js";
 import { IdMap, IdSet, sameId } from "./apt.js"; // B407: package names compare ignoring case
 import { needsRestart } from "./queue.js";
 import { ratingOf, compareRatings, isStoreName } from "./sections.js"; // F450, F457
@@ -147,9 +147,10 @@ function makeRow(st, key) {
 const purposeOf = (st) => tagsOf(st).find((t) => t.startsWith("purpose::"))?.slice(9) || null;
 
 // `guess` (B391): the apps a Tweak Source's tweak with no verdict mentions, there only when it mentions one.
-const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, bundle, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, tv, bundle, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
   ...(bundle ? { bundle } : {}), // F514
   ...(tvos ? { tvos } : {}), // F473
+  ...(tv ? { tv } : {}), // F624a
   ...(_guess?.length ? { guess: _guess } : {}) });
 
 // A section filter value -> a row test: "group:Tweaks" (sectionGroup), a section's name, or null/"*" for any.
@@ -398,6 +399,9 @@ export const COLLECTIONS = [
     test: (r) => browseCategory(r) === "Social" },
   { id: "tools", title: "Tools", subtitle: "Utilities and developer tools", icon: "Utilities",
     test: (r) => ["Utilities", "Developer"].includes(browseCategory(r)) },
+  // F624a (concept K21): every app with a tvOS build, listed by Browse's page in the sideload build only.
+  { id: "tvos", title: "tvOS", subtitle: "Apps for Apple TV", icon: "Multimedia",
+    test: (r) => Boolean(r.tv) },
 ];
 export const collection = (id) => COLLECTIONS.find((c) => c.id === id) ?? null;
 export const collectionsFor = (jailbroken = true) => COLLECTIONS.filter((c) => Boolean(c.jailbreak) === Boolean(jailbroken));
@@ -665,6 +669,10 @@ export function createCatalog() {
     const said = e.stanza.kind === "ipa" && e.stanza.downloadURL ? ipaInfo.get(e.stanza.downloadURL)?.platform : null;
     if (e.row._tv0 === undefined) e.row._tv0 = e.row.tvos;
     e.row.tvos = said ? (said === "tvos" ? true : undefined) : e.row._tv0;
+    // F624a: `tv`, the version of the newest tvOS build among all the source lists (the stanza keeps only the
+    // iPhone's when the app has both). It says nothing about the badge: that stays `tvos`, for tvOS-only apps.
+    const builds = withKnownPlatforms(e.app?.versions ?? e.stanza.ipa?.versions, (url) => ipaInfo.get(url));
+    e.row.tv = builds.find((v) => v.platform === "tvos")?.version;
   };
 
   // F302: `opts.tweaks`: a Tweak Source of the sideload build: only what core/tweaks.js injectableFromFields keeps,
@@ -1182,7 +1190,25 @@ export function createCatalog() {
   function collectionRows(id) {
     const c = collection(id);
     if (!c || (appsOnly && c.jailbreak)) return [];
+    if (c.id === "tvos") return tvosApps();
     return visibleOf(ALL).filter((r) => c.test(r)).map(slim);
+  }
+
+  // F624a: All Sources' apps with a tvOS build, and those whose build only another source's copy has (a newer iPhone
+  // app under the same bundle ID outranks it there). That copy's row is marked `ownSource`: it opens in its source.
+  function tvosApps() {
+    const rows = visibleOf(ALL).filter((r) => r.tv);
+    const have = new Set(rows.map((r) => r.id));
+    const others = new Map(); // id -> the row with the newest tvOS build
+    for (const [key, { byId }] of sources) {
+      if (!inAll(key)) continue;
+      for (const { row: r } of byId.values()) {
+        if (!r.tv || have.has(r.id) || !listed(r) || filteredOut(r) || systemTweak(r) || misfit(r) || isHidden(r)) continue;
+        const cur = others.get(r.id);
+        if (!cur || compareVersions(cur.tv, r.tv) < 0) others.set(r.id, r);
+      }
+    }
+    return [...rows.map(slim), ...[...others.values()].map((r) => ({ ...slim(r), ownSource: true }))].sort(compareNames);
   }
   // F426b: filters and a sort for any list already drawn (Browse's lists): `rows` as that list gave them, handed back
   // as they are (New's `change` and `seen` too). A source filter keeps what that source lists, also where the row
