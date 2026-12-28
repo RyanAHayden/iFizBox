@@ -38,7 +38,10 @@ enum AppleTVSign {
                                certificate: certificate, bundleID: bundleID)
         let key = ASC.key()
         return ["state": TVSign.readiness(held: held != nil, hasKey: key != nil) {
-            if let k = key, let serial = ASC.serialHex(certificate) { _ = try ASC.certificateID(serial, k) }
+            guard let k = key, let serial = ASC.serialHex(certificate) else { return }
+            do { _ = try ASC.certificateID(serial, k) } catch let f as ASC.Failure where f.status == 401 {
+                throw SignError("key_refused", f.message) // B783: revoked, or a mistyped Key ID or Issuer ID
+            }
         }]
     }
 

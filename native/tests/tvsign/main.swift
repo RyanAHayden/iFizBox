@@ -90,6 +90,10 @@ check(TVSign.readiness(held: false, hasKey: false, checkKey: wrong) == "no_key" 
 check(TVSign.readiness(held: false, hasKey: true, checkKey: wrong) == "wrong_team", "the key's account lacks the certificate")
 check(TVSign.readiness(held: false, hasKey: true, checkKey: {}) == "ok", "the key's account has it")
 check(TVSign.readiness(held: false, hasKey: true, checkKey: { throw SignError("asc", "offline") }) == "ok", "left for signing to say")
+// B783: a revoked or mistyped key: App Store Connect answers 401
+let refused = { () throws -> Void in throw SignError("key_refused", "Apple didn't accept this key.") }
+check(TVSign.readiness(held: false, hasKey: true, checkKey: refused) == "bad_key", "Apple refuses the key")
+check(TVSign.readiness(held: true, hasKey: true, checkKey: refused) == "ok", "a held profile needs no key")
 
 let dir = work.appendingPathComponent("kept")
 check(TVSign.kept(in: dir).isEmpty, "none kept")

@@ -65,12 +65,16 @@ export function tvProfileAlert(state, tvName) {
     return wrap("Key Is From Another Account", "Your certificate is fine, but your App Store Connect API key is from a different developer account. "
       + `Apple needs a key from the certificate's account to make a profile that lists ${tvName}. Remove this key, then add that one.`, "Change Key");
   }
+  if (state === "bad_key") {
+    return wrap("Key Not Accepted", "Your certificate is fine, but Apple didn't accept your App Store Connect API key. It may be revoked or mistyped. "
+      + `Apple needs a working key to make a profile that lists ${tvName}. Remove this key, then add one from the certificate's account.`, "Change Key");
+  }
   return null;
 }
 
 export function appleTv(native) {
   return {
-    /** B775: whether a certificate can sign this app for this TV: {state: "ok" | "no_key" | "wrong_team"}. */
+    /** B775: whether a certificate can sign this app for this TV: {state: "ok" | "no_key" | "wrong_team" | "bad_key"}. */
     profile: (id, bundleId) => native.call("appletv.profile", { id, bundleId }),
     /** The paired TVs: [{id, name, model, udid, tvos?}]; `tvos` once apps() has reached the TV. */
     list: async () => (await native.call("appletv.list")).tvs,
