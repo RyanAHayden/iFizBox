@@ -509,6 +509,11 @@ html[data-style="ios26"][data-theme] .scope-segment.selected, html[data-style="i
   font-weight: 600; color: var(--i26-seg-text); border-color: var(--i26-seg-track); background: var(--i26-seg-pill);
   border-radius: 8px; box-shadow: inset 0 0 0 1px var(--i26-seg-track), var(--i26-seg-pill-shadow);
 }
+/* B747: a Filter that is on is filled blue, not a selected segment's pill. */
+html[data-style="ios26"] .scope-filter.selected,
+html[data-style="ios26"][data-theme] .scope-filter.selected {
+  color: #fff; border-color: var(--i26-tint); background: var(--i26-tint); box-shadow: none;
+}
 html[data-style="ios26"] .nav-segments .scope-segments { box-shadow: none; }
 html[data-style="ios26"] .bar-button.wish-button { letter-spacing: 0; } /* B386: as wide as the glass title it sizes */
 

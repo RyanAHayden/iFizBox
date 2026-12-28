@@ -407,18 +407,21 @@ html[data-sheet="card"] { --sheet-radius: 10px; }
 .scope-segment + .scope-segment { border-left-color: var(--scope-seg-divider); }
 .scope-segment:first-child { border-radius: 5px 0 0 5px; }
 .scope-segment:last-child { border-radius: 0 5px 5px 0; }
-.scope-segment.selected, .scope-filter.selected, .scope-filter:active {
+.scope-segment.selected, .scope-filter:active {
   border-color: var(--scope-seg-selected-edge); border-top-color: var(--scope-seg-selected-edge-top);
   border-bottom-color: var(--scope-seg-selected-edge-bottom); background: var(--scope-seg-selected); background-origin: border-box;
 }
 .scope-segment.selected + .scope-segment { border-left-color: var(--scope-seg-selected-divider); }
 .scope-filter { border-radius: 5px; box-shadow: var(--scope-seg-shadow); }
-/* Filter becomes a blue Done while its panel is open (the nav bar's Done colours, sources.css). */
-.scope-filter.done, html[data-theme="dark"] .scope-filter.done {
+/* Filter becomes a blue Done while its panel is open (the nav bar's Done colours, sources.css), and stays blue, still
+   called Filter, while filters are on (B747, .selected). */
+.scope-filter.done, html[data-theme="dark"] .scope-filter.done,
+.scope-filter.selected, html[data-theme="dark"] .scope-filter.selected {
   border-color: var(--scope-done-edge); border-top-color: var(--scope-done-edge-top);
   background: var(--scope-done); background-origin: border-box;
 }
-.scope-filter.done:active, html[data-theme="dark"] .scope-filter.done:active {
+.scope-filter.done:active, html[data-theme="dark"] .scope-filter.done:active,
+.scope-filter.selected:active, html[data-theme="dark"] .scope-filter.selected:active {
   background: var(--scope-done-pressed); background-origin: border-box;
 }
 html[data-theme="dark"] .search-bar.has-scope { background: var(--dk-search-bar); }
@@ -426,19 +429,10 @@ html[data-theme="dark"] .search-scope { background: linear-gradient(var(--dk-sea
 html[data-theme="dark"] .scope-segment, html[data-theme="dark"] .scope-filter {
   border-color: var(--dk-btn-edge); background: var(--dk-btn); background-origin: border-box;
 }
-html[data-theme="dark"] .scope-segment.selected,
-html[data-theme="dark"] .scope-filter.selected, html[data-theme="dark"] .scope-filter:active {
+html[data-theme="dark"] .scope-segment.selected, html[data-theme="dark"] .scope-filter:active {
   border-color: var(--scope-seg-dark-selected-edge); background: var(--dk-btn-pressed); background-origin: border-box;
 }
 html[data-theme="dark"] .scope-segments, html[data-theme="dark"] .scope-filter { box-shadow: 0 1px 0 var(--dk-ctl-hi); }
-/* B487: a Filter that is on wears the held look already (.selected), so a press of it showed no change: darken it,
-   the way the 4S's pressed art sits darker than the resting art. iOS 6 only (the eras' own :active rules are theirs). */
-html:not([data-style="ios7"]):not([data-style="ios13"]):not([data-style="ios26"]) .scope-filter.selected:active {
-  background: linear-gradient(rgba(0,0,0,.2), rgba(0,0,0,.2)), var(--scope-seg-selected); background-origin: border-box;
-}
-html[data-theme="dark"]:not([data-style="ios7"]):not([data-style="ios13"]):not([data-style="ios26"]) .scope-filter.selected:active {
-  background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), var(--dk-btn-pressed); background-origin: border-box;
-}
 .filter-sheet .filter-clear .cell-label { color: var(--detail); }
 /* ==== } look-only ==== */
 /* F449: the Source rows' icons, as on the Sources tab: the source's picture over its letter; All Sources keeps the
