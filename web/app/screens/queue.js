@@ -1339,7 +1339,13 @@ function followRunning(frag, running, redraw, later) {
   later(() => { if (mark.isConnected) redraw(); }, LIVE_MS);
 }
 
-export function logsPage(id, redraw = () => {}, { logs = runLogs, later = setTimeout } = {}) {
+// F623a: one log's text on the clipboard, then the "Copied" HUD.
+function copyLogGroup(text, { copy, copied }) {
+  return { rows: [{ label: "Copy Log", cls: "copy-log", onClick: () => copy(text).then(copied) }] };
+}
+
+export function logsPage(id, redraw = () => {}, { logs = runLogs, later = setTimeout, copy = copyText,
+  copied = () => showHUD("Copying").done("Copied") } = {}) {
   if (id) {
     const e = logs.get(decodeURIComponent(id));
     if (!e) return grouped([{ rows: [{ label: "This log is gone" }], footer: "Logs past the newest 20 are dropped." }]);
@@ -1348,6 +1354,7 @@ export function logsPage(id, redraw = () => {}, { logs = runLogs, later = setTim
     const g = el("div", "group");
     g.append(el("pre", "table grouped console-log", e.text || (e.state === "running" ? "(waiting for output)" : "(no output)")));
     frag.append(g);
+    if (e.text) frag.append(grouped([copyLogGroup(e.text, { copy, copied })]));
     frag.append(grouped([reportGroup(e.id, { logs, footer: "Opens a new issue on GitHub with this log and this iPhone's details." })]));
     followRunning(frag, e.state === "running", redraw, later);
     return frag;
