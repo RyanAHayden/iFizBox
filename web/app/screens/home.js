@@ -303,7 +303,8 @@ const BROWSE_ROUTES = [
     render: (body, route, ctx, b) => {
       const c = collection(b.value);
       return browse.renderSearchableList(body, route, () => catalog.partial.collection(c.id), { letters: true, label: `Search ${c.title}`, oneKind: ONE_KIND.has(c.id),
-        empty: `None of your sources' packages fit ${c.title} yet.` });
+        empty: c.id === "tvos" ? "Add a source with tvOS apps to see them here." // B799
+          : `None of your sources' packages fit ${c.title} yet.` });
     } },
   { match: "newweek", nav: () => ({ title: "New This Week", style: "plain" }),
     render: (body, route) => browse.renderSearchableList(body, route, LIST_VIEW.new.rows, { headers: LIST_VIEW.new.headers, order: LIST_VIEW.new.order,
@@ -1047,8 +1048,9 @@ export function browseGroups(cats, { jailbroken = true, iconOf = () => "icons/se
     if (c) lead.push(...subRows(name)); // no sub-rows under a category the catalog lacks
   }
   const all = iconRow({ label: "All Packages", href: format({ tab: "sources", path: ["*", "section:*"] }) }, "icons/sections/Packaging.png"); // the route Featured's row uses
-  // F624a (concept K21): tvOS closes the group. Only the sideload build counts it (browse.js), so only it lists it.
-  const tv = counts.tvos ? [iconRow({ label: collection("tvos").title, subtitle: collection("tvos").subtitle, detail: String(counts.tvos),
+  // F624a (concept K21): tvOS closes the group. Only the sideload build counts it (browse.js), so only it lists it,
+  // with no tvOS app too (B799).
+  const tv = counts.tvos != null ? [iconRow({ label: collection("tvos").title, subtitle: collection("tvos").subtitle, detail: String(counts.tvos),
     href: format({ tab: "home", path: ["browse", "collection:tvos"] }) }, `icons/sections/${collection("tvos").icon}.png`)] : [];
   return [{ header: "Categories", rows: [...lead, ...rows, all, ...tv],...(cats.length ? {} : { footer: "Add a source to browse its packages." }) }];
 }
