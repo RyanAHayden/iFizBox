@@ -55,6 +55,26 @@ test("an app's page: other IPA formats get their own app first; nothing to share
   assert.equal(sourceUrlOf({ uri: "javascript:alert(1)" }), null);
 });
 
+test("F642: an app page's LiveContainer row installs the shown version; without an http(s) downloadURL it adds the source", () => {
+  const opts = { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false, mode: "sideload" };
+  const row = (downloadURL, more) => shareItems(ALT, { ...opts, downloadURL, ...more }).find((i) => i.app === "LiveContainer");
+  const ipa = "https://dl.example/My App.ipa?v=1&t=a#x";
+  assert.equal(row(ipa).label, "Install in LiveContainer");
+  assert.equal(row(ipa).url, `livecontainer://install?url=${encodeURIComponent(ipa)}`);
+  assert.equal(row(ipa).letter, "L");
+  assert.equal(row("http://dl.example/a.ipa").url, "livecontainer://install?url=http%3A%2F%2Fdl.example%2Fa.ipa");
+  for (const none of [null, undefined, "", "file:///a.ipa", "a.ipa"]) {
+    assert.equal(row(none).label, "LiveContainer", String(none));
+    assert.equal(row(none).url, `livecontainer://source?url=${encodeURIComponent(ALT.uri)}`);
+  }
+  // Only LiveContainer's row changes.
+  const without = shareItems(ALT, opts);
+  const withIpa = shareItems(ALT, { ...opts, downloadURL: ipa });
+  assert.deepEqual(withIpa.filter((i) => i.app !== "LiveContainer"), without.filter((i) => i.app !== "LiveContainer"));
+  assert.equal(withIpa.length, without.length);
+  assert.equal(row(ipa, { mode: "jailbreak", jailbroken: true }), undefined, "F194: no sideload tools in the jailbreak build");
+});
+
 test("every app the hand-offs name has its own tile", () => {
   for (const app of ["Cydia", "Sileo", "Zebra", "Irisin", "AltStore Classic", "AltStore", "SideStore", "Feather", "LiveContainer", "StikStore", "TrollApps", "Scarlet", "ESign", "GBox"]) {
     assert.ok(APP_TILES[app], app);
@@ -120,7 +140,7 @@ test("F194: the app page puts Share on its header (storeHeader's action), not in
   const { readFileSync } = await import("node:fs");
   const alt = readFileSync(new URL("./altstore.js", import.meta.url), "utf8");
   const app = alt.slice(alt.indexOf("export function renderApp("), alt.indexOf("export function storeLookup("));
-  assert.match(app, /storeHeader\(\{[^]*?action: headerShareButton\(source \?\? \{ key: pkg\.key \}, \{ app: true, appId: pkg\.row\?\.id \?\? pkg\.stanza\.package, appName: app\.name, appIcon: app\.iconURL \}\)/);
+  assert.match(app, /storeHeader\(\{[^]*?action: headerShareButton\(source \?\? \{ key: pkg\.key \}, \{ app: true, appId: pkg\.row\?\.id \?\? pkg\.stanza\.package, appName: app\.name, appIcon: app\.iconURL, downloadURL: tvBadge\.hidden \? v\.downloadURL : null \}\)/);
   assert.doesNotMatch(app, /setSourceShare\(/, "one Share, on the header");
 });
 

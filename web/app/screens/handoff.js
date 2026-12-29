@@ -137,9 +137,10 @@ export function sourceUrlOf(source) {
 }
 
 // Pure: what the sheet lists. [{ kind: "copy", label, text } | { kind: "qr", label, link } | { kind: "open", label,
-// url, letter, color }]. app: true on an app's page. mode: "site" | "jailbreak" | "sideload" (core/settings.js
-// detectMode); the jailbreak build lists no SIDELOAD_TOOLS (F194).
-export function shareItems(source, { app = false, appId = null, appName = "", appIcon = "", jailbroken = settings.jailbroken(), origin = siteOrigin(globalThis.location),
+// app (the manager's name, for its icon), url, letter, color }]. app: true on an app's page. mode: "site" | "jailbreak" |
+// "sideload" (core/settings.js detectMode); the jailbreak build lists no SIDELOAD_TOOLS (F194). downloadURL: the shown
+// version's IPA, which LiveContainer's row installs (F642).
+export function shareItems(source, { app = false, appId = null, appName = "", appIcon = "", downloadURL = null, jailbroken = settings.jailbroken(), origin = siteOrigin(globalThis.location),
   mode = detectMode() } = {}) {
   if (!source) return [];
   const items = [];
@@ -154,7 +155,7 @@ export function shareItems(source, { app = false, appId = null, appName = "", ap
   // B767a: a source's sheet stops here; only an app's lists the apps that take its source (user 2026-11-17).
   const apt = formatOf(source) === "apt";
   if (!app || (apt && !jailbroken)) return items;
-  for (const l of sourceLinks(source)) if (!(mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app))) items.push({ kind: "open", label: l.app, url: l.url, ...tileOf(l.app) });
+  for (const l of sourceLinks(source, { downloadURL })) if (!(mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app))) items.push({ kind: "open", label: l.label ?? l.app, app: l.app, url: l.url, ...tileOf(l.app) });
   return items;
 }
 
@@ -171,7 +172,7 @@ export function showShareFor(source, opts) {
     if (it.kind === "copy") return { label: it.label, glyph: "copy", onSelect: () => copyText(it.text) };
     if (it.kind === "link") return { label: it.label, letter: it.letter, color: it.color, image: it.image, onSelect: () => shareLink(it.url) };
     if (it.kind === "qr") return { label: it.label, glyph: "qr", onSelect: () => showAddQR(it.link) };
-    return { label: it.label, letter: it.letter, color: it.color, image: appIcon(it.label), onSelect: () => { location.href = it.url; } };
+    return { label: it.label, letter: it.letter, color: it.color, image: appIcon(it.app), onSelect: () => { location.href = it.url; } };
   });
   return showShareSheet({ items });
 }
@@ -182,7 +183,7 @@ export function setSourceShare(body, source, opts) {
   const items = source ? shareItems(source, opts) : [];
   setShare(body, items.length ? () => showShareFor(source, opts) : null);
   // The apps' icons, fetched now so they're there by the time Share is tapped (cached after the first time).
-  loadAppIcons(items.filter((it) => it.kind === "open").map((it) => it.label));
+  loadAppIcons(items.filter((it) => it.kind === "open").map((it) => it.app));
 }
 
 // F194: the Share button on an app page's header (screens/storepage.js storeHeader's `action`), in the spot the App
@@ -191,7 +192,7 @@ export function setSourceShare(body, source, opts) {
 export function headerShareButton(source, opts) {
   const items = source ? shareItems(source, opts) : [];
   if (!items.length) return null;
-  loadAppIcons(items.filter((it) => it.kind === "open").map((it) => it.label));
+  loadAppIcons(items.filter((it) => it.kind === "open").map((it) => it.app));
   return shareHeadButton(() => showShareFor(source, opts));
 }
 
