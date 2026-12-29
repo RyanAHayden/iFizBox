@@ -479,6 +479,7 @@ export const APP_FOOTERS = {
   entry: "Signs up to 3 apps for 7 days at a time, no certificate needed.",
   password: "Your password is checked on this iPhone and never sent anywhere.",
   renew: "Refresh the profile each week. The certificate is kept for its year.",
+  inUse: "The certificate above comes from it. Importing another one replaces it.", // B790
   forget: "This removes the Free Apple ID's key and certificate from this iPhone, the one apps are signed with too. Apple keeps "
     + "the certificate (it isn't revoked); a new one can be made next time.",
 };
@@ -517,11 +518,12 @@ const redrawBlocks = () => {
 };
 
 // page: the flow's own page (settings.js drawFreePage); without it, the entry row.
-export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false, signIn = false, hud = progressHUD } = {}) {
+// inUse (B790): the app's certificate is the Free Apple ID's (settings.js freeInUse).
+export function freeRouteBlock({ alert, store, onChange = () => {}, native = null, page = false, signIn = false, hud = progressHUD, inUse = false } = {}) {
   const box = el("div", "free-route");
   box.hidden = true;
   const ask = async (opts) => (alert ?? (await import("../nav/alert.js")).showAlert)(opts);
-  const ctx = { ask, store, onChange, native, page, signIn, hud }; // B735: signIn: on a sheet, whose bar has Cancel
+  const ctx = { ask, store, onChange, native, page, signIn, hud, inUse }; // B735: signIn: on a sheet, whose bar has Cancel
   const draw = () => render(box, ctx);
   blocks.add({ box, draw });
   ctx.redraw = redrawBlocks;
@@ -547,13 +549,14 @@ function render(box, ctx) {
   const saved = loadFreeIdentity(store);
   const parts = [];
   if (!ctx.page) {
-    const has = saved ? "Set Up" : null;
+    // B790: in the app a saved record says nothing about the certificate in use; only that one is In Use
+    const has = ctx.native ? (ctx.inUse ? "In Use" : null) : saved ? "Set Up" : null;
     // F460: the app sends the user here after a computer install, so Finish Setup shows without opening the page
     const finish = ctx.native || !saved ? null : finishSetupSection(store);
     if (finish) parts.push(grouped([finish]));
     parts.push(grouped([{ header: "Free Apple ID",
       rows: [{ label: "Use a Free Apple ID", detail: has, href: freePageHref(), chevron: true }],
-      footer: ctx.native ? APP_FOOTERS.entry : FREE_ENTRY_FOOTER }]));
+      footer: ctx.native ? (ctx.inUse ? APP_FOOTERS.inUse : APP_FOOTERS.entry) : FREE_ENTRY_FOOTER }]));
   } else if (flow.view === "signin") parts.push(...signInView(ctx));
   else if (flow.view === "code") parts.push(...codeView(ctx));
   else if (flow.view === "setup") parts.push(...setupView(ctx));

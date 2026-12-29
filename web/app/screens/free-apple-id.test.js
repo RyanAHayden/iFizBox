@@ -280,6 +280,26 @@ test("F479: the Free Apple ID flow has its own page; Signing keeps a link row", 
   }
 });
 
+test("B790: in the app the Free Apple ID row says In Use only while its certificate is the one in use", async () => {
+  const { fakeDocument, memStorage } = await import("../fakes.test-helper.js");
+  const { freeRouteBlock, APP_FOOTERS } = await import("./free-apple-id.js");
+  const saved = { document: globalThis.document, localStorage: globalThis.localStorage };
+  globalThis.document = fakeDocument();
+  globalThis.localStorage = memStorage();
+  try {
+    saveFreeIdentity({ teamId: "T", serial: "0A", password: "p", p12: Uint8Array.of(1) }, globalThis.localStorage);
+    const native = { call: async () => ({}) };
+    const used = freeRouteBlock({ native, inUse: true }).textContent;
+    assert.match(used, /In Use/);
+    assert.ok(used.includes(APP_FOOTERS.inUse));
+    const other = freeRouteBlock({ native }).textContent; // a saved record, but that certificate isn't in use
+    assert.doesNotMatch(other, /In Use|Set Up/);
+    assert.ok(other.includes(APP_FOOTERS.entry));
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
+
 test("B473: the sign-in is kept across the Find UDID detour for 30 minutes at most, never past the token", async () => {
   const { keepFreeSession, keptFreeSession, dropFreeSession, FREE_SESSION_KEY } = await import("./free-apple-id.js");
   const store = memStore();

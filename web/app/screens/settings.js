@@ -1693,10 +1693,11 @@ export function settingsShown(route, el, { main = (e) => mainKept.get(e), instal
 onPageShow((r) => r.tab === "settings", (route, el) => settingsShown(route, el));
 
 // The Certificate page's rows as drawDeviceSigning draws them, from a fresh read (for the patch above).
-export function certificateRows({ kept, staged }) {
+export function certificateRows({ kept, staged, free = freeInUse(kept) }) {
   const info = deviceSummary(kept);
   const split = splitSummary(info.rows);
-  const cert = kept && split.certificate.length ? split.certificate : [{ label: "Certificate", detail: staged ? "Incomplete" : "None" }];
+  const cert = kept && split.certificate.length ? certificateSource(split.certificate, free)
+    : [{ label: "Certificate", detail: staged ? "Incomplete" : "None" }];
   return [...cert, ...split.profile, ...(deviceRows(info.device)?.rows ?? [])];
 }
 async function refreshCertificate(el) {
@@ -1719,6 +1720,9 @@ export function freeInUse(kept, store = globalThis.localStorage) {
   try { saved = JSON.parse(store?.getItem(FREE_ID_KEY) ?? "null"); } catch { return false; }
   return Boolean(n(saved?.serial)) && n(saved.serial) === n(kept?.serial);
 }
+// B790: the Certificate group's first row says where a Free Apple ID's certificate comes from: there is only ever one
+// certificate, and without this it reads as a second one beside the Free Apple ID group.
+export const certificateSource = (rows, free) => (free ? [{ label: "From", detail: "Free Apple ID" }, ...rows] : rows);
 async function drawSigningSub(el, sub) {
   if (sub === "certificate") return drawDeviceSigning(el, { only: CERTIFICATE_PARTS });
   watchReturn();
@@ -1746,8 +1750,9 @@ async function drawDeviceSigning(el, { only = null } = {}) {
   const notes = [failure ? `The signer didn't answer: ${deviceError(failure).message}` : null, status?.identityProblem ?? null,
     ...info.problems].filter(Boolean);
   const split = splitSummary(info.rows);
+  const free = freeInUse(kept);
   const parts = {
-    certificate: () => certificateGroup(el, { rows: split.certificate, has: Boolean(kept), staged, notes,
+    certificate: () => certificateGroup(el, { rows: certificateSource(split.certificate, free), has: Boolean(kept), staged, notes,
       footer: CERT_KEPT_FOOTER, remove: () => removeDeviceCertificate() }),
     files: () => certificateBlock(el, id, status ?? { identity: null }, { files: true }),
     profile: () => profileGroup(split.profile, info.device), // F236: with "This iPhone is in the profile"
@@ -1758,10 +1763,10 @@ async function drawDeviceSigning(el, { only = null } = {}) {
     help: () => helpGroup(),
     install: () => keptInstallation(el), // F271: Install Apps With and This iPhone's groups
     // F444: Use a Free Apple ID in the app: asks Apple from the phone, Ready keeps it as the signing identity
-    free: () => freeRouteBlock({ native: nativeBridge(), onChange: () => redrawAll() }),
+    free: () => freeRouteBlock({ native: nativeBridge(), onChange: () => redrawAll(), inUse: free }),
   };
   const layout = signingLayout({ mode: "sideload", certificate: Boolean(kept), staged, profile: split.profile.length > 0,
-    options: settings.sections().some((s) => s.page === "signing"), freeKept: freeInUse(kept) });
+    options: settings.sections().some((s) => s.page === "signing"), freeKept: free });
   if (only) { // F284: the Certificate page, with Share Your Certificate at its end
     parts.share = () => helpGroup({ howItWorks: false });
     showSigningPage(el, [...layout.filter((g) => only.includes(g)), "share"], parts);
