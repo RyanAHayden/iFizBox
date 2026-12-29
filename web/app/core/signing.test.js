@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { NAME } from "../brand.js";
 import {
   parseProfile, parseCert, parsePlist, checkP12Password, summary, profileCert, profileKind, normalizeServer,
-  bmpPassword, toBase64, APP_SERVER, LEGACY_SERVER, deviceError,
+  bmpPassword, toBase64, APP_SERVER, LEGACY_SERVER, deviceError, signingTile,
 } from "./signing.js";
 import { statusLayout, SIGNATURES_UNTIL } from "../screens/signed-apps.js";
 
@@ -210,6 +210,17 @@ test("B733: the expiry warning names the same local day as the Signatures Until 
     if (tz === undefined) delete process.env.TZ;
     else process.env.TZ = tz;
   }
+});
+
+test("B789b: a revoked certificate: Home's signing tile says so, over expiry and the server; setup still first", async () => {
+  const { slotTile } = await import("../screens/home.js");
+  const identity = { serial: "1", expires: "2030-01-01T00:00:00Z", revocation: { status: "revoked" } };
+  const slot = { setUp: true, identity, serverUp: false, server: "https://sign.example.com" };
+  const t = slotTile("sideload", slot, { certShown: false }); // Show Expiry Warning off doesn't hide it
+  assert.deepEqual([t.title, t.stage, t.kind], ["Certificate Revoked", "gone", "revoked"]);
+  assert.equal(signingTile({ setUp: false, revoked: true }).kind, "setup");
+  assert.equal(signingTile({ revoked: false }), null);
+  assert.equal(slotTile("sideload", { ...slot, serverUp: true, identity: { ...identity, revocation: { status: "unknown" } } }, { certShown: false }), null);
 });
 
 test("B444: an error that begins with the app's name keeps the name's case", () => {

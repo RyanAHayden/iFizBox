@@ -54,6 +54,8 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   let before = null;
   try { before = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return say("failed"); }
   if (!before) return say("no-host");
+  // B789b: a host signed again with a revoked certificate wouldn't open
+  if (await (await import("./signing/revocation.js")).stopIfRevoked({ native })) return "revoked";
   const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
   // B665: no Free Apple ID session = no fresh profile handed in, and the shell would sign under the old one (the expiry stays)
   const handed = await hand(native);

@@ -56,7 +56,7 @@ import * as why from "./why.js"; // F303: Why <NAME> (#/home/why)
 import { NAME } from "../brand.js";
 import { rowIcon, PAGE_ICONS } from "../icons/rowicons.js";
 import { nativeBridge } from "../native.js";
-import { routeFailure, needsPairing, ROUTE_KEY } from "../core/installroute.js"; // B316
+import { routeFailure, needsPairing, certificateRevoked, ROUTE_KEY } from "../core/installroute.js"; // B316
 import { refreshing as refreshingNow } from "../update-alert.js"; // B560
 
 export const title = "Home";
@@ -605,7 +605,8 @@ export async function signingSlot(mode, { setUp = (m) => signingSetUp(m), identi
 export function slotTile(mode, slot, { get, now, certShown = showsCertTile(mode) } = {}) {
   if (!showsSigningSlot(mode) || !slot) return null;
   const warning = certShown && slot.identity ? certWarning(slot.identity, { ...(get ? { get } : {}), ...(now ? { now } : {}) }) : null;
-  const t = signingTile({ setUp: slot.setUp, serverUp: slot.serverUp, server: slot.server, warning });
+  // B789b: revoked shows whatever Show Expiry Warning says
+  const t = signingTile({ setUp: slot.setUp, serverUp: slot.serverUp, server: slot.server, warning, revoked: certificateRevoked(slot.identity) });
   // B245: the sideload app with its Signing Server set (Installation & Signing says Ready to Install through it) and
   // no certificate yet: the tile names the step left instead of "Nothing can be installed yet".
   if (t?.kind === "setup" && mode === "sideload" && slot.server) return { ...t, subtitle: CERT_STEP_LEFT };
