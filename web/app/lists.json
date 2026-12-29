@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "updated": "2026-12-29",
+  "checked": "2026-11-18",
+  "directoryChecked": "2026-11-21",
+  "recommended": [
+    {"kind":"source","name":"FIZL0","tag":"dev","url":"https://fizl0.github.io/apps/source.json","own":true,"identifier":"io.github.fizl0","why":"openMX, OpenTennis and Party Board in one source: the games {name}'s default list is built around."},
+    {"kind":"source","name":"Cyanide","tag":"dev","url":"https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json","why":"Cyanide: in-app tweak runner for iOS 27.0-27.2.1, applying tweaks live over the Terminus kernel primitive, no jailbreak."},
+    {"kind":"source","name":"Havoc","url":"https://havoc.app/","jailbreak":true,"for":["dopamine","palera1n","nathanlr"],"why":"Havoc: over 500 paid and free tweaks, themes and apps, most with rootless builds, iOS 15 and later."},
+    {"kind":"source","name":"Chariz","url":"https://repo.chariz.com/","jailbreak":true,"for":["dopamine","palera1n","nathanlr"],"why":"Chariz: about 190 paid and free tweaks and themes, plus libraries like Cephei; rootless for iOS 15 to 17."},
+    {"kind":"source","name":"ElleKit","url":"https://ellekit.space/","jailbreak":true,"for":["dopamine","palera1n"],"why":"ElleKit: the tweak injection library rootless jailbreaks load tweaks with, and its legacy arm64e support."},
+    {"kind":"source","name":"palera1n","url":"https://repo.palera.in/","jailbreak":true,"for":["palera1n"],"why":"palera1n: its loader, PreferenceLoader and a few tweaks (Battery17, FakePass, Cocha) for palera1n phones."},
+    {"kind":"source","name":"Zebra","url":"https://getzbra.com/repo/","jailbreak":true,"for":["dopamine","palera1n","nathanlr"],"why":"Zebra: only the Zebra package manager itself, from its own developers."},
+    {"kind":"source","name":"AltStore","tag":"dev","url":"https://apps.altstore.io/","identifier":"com.rileytestut.AltStore","why":"AltStore: AltStore, the Delta game emulator and the Clip clipboard manager, each with a beta, iOS 16+."},
+    {"kind":"source","name":"SideStore","tag":"dev","url":"https://sidestore.io/apps-v2.json/","identifier":"com.SideStore.SideStore","why":"SideStore: the SideStore app, an AltStore that refreshes its apps on the phone without a computer."},
+    {"kind":"source","name":"Feather","tag":"dev","url":"https://raw.githubusercontent.com/claration/Feather/refs/heads/main/app-repo.json","identifier":"kh.crysalis.feather-repo","why":"Feather: the Feather on-device IPA signer and installer."},
+    {"kind":"source","name":"SideStore Team Picks","tag":"dev","url":"https://community-apps.sidestore.io/sidecommunity.json","identifier":"com.sidestoreapps.community","why":"Over 20 apps SideStore's team picked: RetroArch, PPSSPP, Play!, MAME4iOS, ScummVM, iSH, iTorrent and more."},
+    {"kind":"source","name":"StikDebug","tag":"dev","url":"https://stikdebug.xyz/index.json","identifier":"com.stik.stikdebug","why":"StikDebug and StikPair: turn on JIT for emulators on the phone, no computer needed."},
+    {"kind":"source","name":"LiveContainer","tag":"dev","url":"https://github.com/LiveContainer/LiveContainer/releases/download/1.0/apps.json","identifier":"com.livecontainer.source","why":"LiveContainer: runs other IPAs inside one app, past the free account's three-app limit."},
+    {"kind":"source","name":"Provenance","tag":"dev","url":"https://provenance-emu.com/apps.json","identifier":"com.provenance-emu.provenance.altstore","why":"Provenance and its alpha builds, plus iCube (GameCube and Wii) and iFly (Dreamcast): retro emulators."},
+    {"kind":"source","name":"Manic EMU","tag":"dev","url":"https://apps.manicemu.site/altstore","why":"Manic EMU: an all-in-one emulator, from NES and Game Boy to 3DS, GameCube and Wii, iOS 15+."},
+    {"kind":"source","name":"DolphiniOS","tag":"dev","url":"https://altstore.oatmealdome.me/","identifier":"me.oatmealdome.altstore","why":"DolphiniOS and its public beta: the Dolphin GameCube and Wii emulator for iPhone."},
+    {"kind":"source","name":"Flycast","tag":"dev","url":"https://github.com/chachillie/Flycast-iOS/raw/refs/heads/main/flycast-ios.json","identifier":"com.chachirie.source","why":"Flycast: the Sega Dreamcast, Naomi and Atomiswave emulator."},
+    {"kind":"source","name":"UTM","tag":"dev","url":"https://alt.getutm.app","identifier":"com.utmapp.repos.UTM","why":"UTM and UTM SE: virtual machines on the iPhone, for Windows, Linux and classic Mac OS."},
+    {"kind":"source","name":"Amethyst","tag":"dev","url":"https://alt.crystall1ne.dev","identifier":"dev.crystall1ne.alt","why":"Angel Aura Amethyst and PojavLauncher: launchers that run Minecraft: Java Edition."},
+    {"kind":"source","name":"RyukGram","tag":"modded","url":"https://source.ryuksign.com/","identifier":"com.ryuksign.source","why":"RyukGram: Instagram with downloads, a built-in gallery and privacy options, with no-plugin builds too."},
+    {"kind":"source","name":"PokeMMO","tag":"dev","url":"https://pokemmo.com/altstore","identifier":"eu.pokemmo.altstore","why":"PokeMMO: a free-to-play online multiplayer monster-catching RPG."}
+  ],
+  "directory": [
+    {"kind":"source","name":"iSH","tag":"dev","url":"https://ish.app/altstore.json","why":"iSH: a Linux shell on the iPhone (Alpine, with apk), from its own developers."},
+    {"kind":"source","name":"iTorrent","tag":"dev","url":"https://xitrix.github.io/iTorrent/AltStore.json","why":"iTorrent: an open-source torrent client, from its developer's own source."},
+    {"kind":"source","name":"Geode","tag":"dev","url":"https://ios-repo.geode-sdk.org/altsource/main.json","why":"Geode: the mod loader for Geometry Dash, from the Geode team."},
+    {"kind":"source","name":"uYouEnhanced","tag":"modded","url":"https://raw.githubusercontent.com/arichornlover/arichornlover.github.io/main/apps.json","why":"uYouEnhanced: YouTube with uYou's downloads, background play and ad blocking, from its maintainer."}
+  ]
+}

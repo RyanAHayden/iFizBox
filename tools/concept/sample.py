@@ -7,7 +7,7 @@ Everything comes from fixtures already in the repo, so the page needs no network
 - AltStore sources: web/app/core/fixtures/sources/*.json at the URLs of the real sources they were taken from,
   and the site's own source (web/app/source.json) at /repo/source.json.
 
-A source the sample hasn't got answers a made-up empty one (shell.js netAnswer), named after core/recommended.js's
+A source the sample hasn't got answers a made-up empty one (shell.js netAnswer), named after lists.json's
 entry when it has one, so adding a recommended source in a concept works.
 """
 import json
@@ -96,14 +96,12 @@ def apt():
 
 
 def names(app_dir):
-    """core/recommended.js's sources: URL -> {name, jailbreak}, for the made-up answers."""
-    out = {}
-    js = (Path(app_dir) / "core/recommended.js")
-    if not js.exists():
-        return out
-    for m in re.finditer(r'\{\s*kind:\s*"source",\s*name:\s*"([^"]+)",[^}]*?\burl:\s*"([^"]+)"([^}]*)\}', js.read_text(encoding="utf-8")):
-        out[m.group(2)] = {"name": m.group(1), "jailbreak": "jailbreak: true" in m.group(3)}
-    return out
+    """lists.json's recommended sources: URL -> {name, jailbreak}, for the made-up answers."""
+    path = Path(app_dir) / "lists.json"
+    if not path.exists():
+        return {}
+    listed = json.loads(path.read_text(encoding="utf-8"))["recommended"]
+    return {e["url"]: {"name": e["name"], "jailbreak": bool(e.get("jailbreak"))} for e in listed}
 
 
 if __name__ == "__main__":

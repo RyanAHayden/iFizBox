@@ -39,6 +39,7 @@ import {
   RECOMMENDED_SOURCES, detectJailbreak, jailbreakFromMarkers, recommendedFor, savedJailbreak,
 } from "../core/recommended.js";
 import { findAppSources } from "../core/appsources.js"; // B272: Find App Sources' directory
+import { readLists } from "../core/livelists.js"; // F645
 import { copyText, nativePaste } from "../nav/menu.js";
 import { builtinFirst, isBuiltin, exportable } from "../core/essential.js";
 import { lockMark } from "../nav/lock.js";
@@ -780,6 +781,7 @@ export async function currentJailbreak() {
 }
 
 export const recRows = async () => {
+  await readLists(); // F645: the lists in use (no network wait); checks for a newer one behind it
   const sources = await getBackend().sources().catch(() => []);
   const jailbroken = settings.deviceType() !== "none";
   const recs = jailbroken ? recommendedFor(RECOMMENDED_SOURCES, (await currentJailbreak()).id) : RECOMMENDED_SOURCES;
@@ -790,6 +792,7 @@ export const recRows = async () => {
 // added ones included, as recRows draws them, so the same ADD, preview and icon code serves both pages.
 const appSourceEntries = () => findAppSources(RECOMMENDED_SOURCES, { blocked: (u) => Boolean(sourceWarning(u)) });
 export const appSourceRows = async () => {
+  await readLists();
   const sources = await getBackend().sources().catch(() => []);
   return recommendedRows(appSourceEntries(), sources, { jailbroken: false, previews });
 };
