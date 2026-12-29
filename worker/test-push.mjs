@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import w from "./src/index.js";
 import { push, runPushCheck, parseRegistration, offers, updatesFor, expiringFor, alertFor, keepNotified, pushConfig, badgeFor,
-  runs, resetPushCache, APNS_PROD, APNS_DEV, EXPIRY_WARN, SELF_ID } from "./src/push.js";
+  runs, resetPushCache, APNS_PROD, APNS_DEV, EXPIRY_WARN, SELF_ID, MAX_SOURCES_RUN, MAX_OUTBOUND_RUN } from "./src/push.js";
 import { rateLimiter } from "./src/account.js";
 import { d1 } from "./src/d1-sqlite.js";
 import { NAME } from "../web/app/brand.js";
@@ -196,4 +196,95 @@ const log = console.log;
 console.log = (...x) => logs.push(x.join(" "));
 try { await w.scheduled({}, { ...env, APNS_HOST: "https://apns.example" }, {}); } finally { console.log = log; }
 assert.ok(logs.length === 1 && !logs[0].includes(TOKEN_B) && /^push: /.test(logs[0]), logs.join("\n"));
+
+// B796: more followed sources than one run reads. Devices take turns, so each source comes round.
+const many = (n, tag) => Array.from({ length: n }, (_, i) => `https://many.example/${tag}/${i}.json`);
+const tokenOf = (i) => i.toString(16).padStart(64, "0");
+async function fleet(lists) { // one device per list of source URLs -> a run over them
+  const e = { ...env, PUSH: d1(":memory:") };
+  const fetched = [], pushes = [], version = {}; // version[url]: what that source offers (1.0: nothing new)
+  const f = async (url, init) => {
+    url = String(url);
+    if (!url.startsWith("https://many.example/")) {
+      pushes.push({ token: url.split("/").at(-1), ...JSON.parse(init.body) });
+      return new Response(null, { status: 200 });
+    }
+    fetched.push(url);
+    return new Response(JSON.stringify({ apps: [{ name: url, bundleIdentifier: url, version: version[url] ?? "1.0" }] }));
+  };
+  const register = async (i) => assert.equal((await call("/api/push/register", { token: tokenOf(i), environment: "production",
+    topic: SELF_ID, apps: lists[i].map((source) => ({ id: source, name: source, version: "1.0", source })) }, { e })).status, 200);
+  for (let i = 0; i < lists.length; i++) await register(i);
+  let at = now;
+  const run = async () => {
+    fetched.length = pushes.length = 0;
+    const counts = await runPushCheck(e, { fetcher: f, now: (at += 1800000) });
+    return { counts, fetched: [...fetched], pushes: [...pushes] };
+  };
+  const row = (i) => e.PUSH.prepare("SELECT * FROM push_devices WHERE token = ?").bind(tokenOf(i)).first();
+  return { run, row, register, version };
+}
+{ // one source each, more devices than slots: all fetched within two runs
+  const urls = many(MAX_SOURCES_RUN + 10, "one");
+  const { run } = await fleet(urls.map((u) => [u]));
+  const seen = new Set([...(await run()).fetched, ...(await run()).fetched]);
+  assert.equal(seen.size, urls.length, "every followed source is fetched within two runs");
+}
+{ // a device with far more sources than a run reads leaves room for the next one
+  const heavy = many(MAX_SOURCES_RUN * 3, "heavy"), light = many(1, "light");
+  const { run } = await fleet([heavy, light]);
+  assert.ok((await run()).fetched.includes(light[0]), "one device's long list keeps no other device's source out");
+}
+{ // one device with a few more than a run reads: the rest come next run
+  const urls = many(MAX_SOURCES_RUN + 5, "solo");
+  const { run } = await fleet([urls]);
+  const seen = new Set([...(await run()).fetched, ...(await run()).fetched]);
+  assert.equal(seen.size, urls.length, "a device's own list is worked through");
+}
+{ // a device only partly read keeps its turn and what it was told: no second push, the badge keeps counting
+  const urls = many(MAX_SOURCES_RUN + 5, "part"), first = urls[0], last = urls.at(-1);
+  const { run, row, register, version } = await fleet([urls]);
+  version[first] = version[last] = "2.0";
+  let r = await run();
+  assert.deepEqual(r.pushes.map((p) => p.aps.badge), [1]);
+  assert.equal((await row(0)).checked, 0, "not all read: its old checked time");
+  await register(0);
+  r = await run();
+  assert.deepEqual(r.pushes.map((p) => [p.aps.alert.body, p.aps.badge]), [[`${last} 2.0`, 2]],
+    "only the new one; the badge still counts the one from a source not read this time");
+  assert.ok((await row(0)).checked > 0, "all read: to the back");
+  assert.deepEqual(JSON.parse((await row(0)).notified), [`${first} 2.0`, `${last} 2.0`]);
+  for (let i = 0; i < 3; i++) assert.equal((await run()).pushes.length, 0, "never pushed twice");
+}
+{ // fetches and pushes fit the run's limit; a push that doesn't fit waits, first in line
+  const urls = many(MAX_SOURCES_RUN * 2, "push");
+  const { run, version } = await fleet(urls.map((u) => [u]));
+  for (const u of urls) version[u] = "2.0";
+  const told = [];
+  for (let i = 0; i < 6; i++) {
+    const r = await run();
+    assert.ok(r.fetched.length + r.pushes.length <= MAX_OUTBOUND_RUN, "within the limit");
+    told.push(...r.pushes.map((p) => p.token));
+  }
+  assert.deepEqual([told.length, new Set(told).size], [urls.length, urls.length], "everyone told, once");
+}
+{ // many registrations with long lists can't hold the front of the line for good
+  const lists = Array.from({ length: MAX_SOURCES_RUN }, (_, i) => many(3, `long${i}`));
+  const { run } = await fleet([...lists, many(1, "last")]);
+  const seen = new Set();
+  for (let i = 0; i < 2; i++) for (const u of (await run()).fetched) seen.add(u);
+  assert.ok(seen.has("https://many.example/last/0.json"), "the one left out goes first next run");
+  for (let i = 0; i < 2; i++) for (const u of (await run()).fetched) seen.add(u);
+  assert.equal(seen.size, MAX_SOURCES_RUN * 3 + 1, "and everyone's list is worked through");
+}
+{ // a table made before `seen`, mid-way through: the column is added and the run works
+  const old = d1(":memory:");
+  await old.prepare(`CREATE TABLE push_devices (token TEXT PRIMARY KEY, environment TEXT NOT NULL, topic TEXT NOT NULL,
+    team TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '', ios TEXT NOT NULL DEFAULT '',
+    apps TEXT NOT NULL DEFAULT '[]', known TEXT NOT NULL DEFAULT '[]', expires TEXT NOT NULL DEFAULT '[]',
+    notified TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, updated INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0,
+    last_push INTEGER, last_status TEXT, counted TEXT)`).run();
+  await runPushCheck({ ...env, PUSH: old }, { fetcher, now });
+  assert.equal((await old.prepare("SELECT seen FROM push_devices").all()).results.length, 0);
+}
 console.log("worker push: ok");
