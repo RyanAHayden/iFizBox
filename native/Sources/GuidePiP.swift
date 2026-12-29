@@ -19,7 +19,10 @@ struct GuideStep: Equatable {
 
 enum GuideSteps {
     static let seconds = 2.5 // each step shows this long, then the next; after the last, the first again
-    static let maxSteps = 20, maxRows = 12, shownRows = 6
+    static let maxSteps = 20, maxRows = 12
+
+    // How many rows fit above the caption: a code takes the room of two.
+    static func shownRows(_ s: GuideStep) -> Int { s.code.isEmpty ? 5 : 3 }
 
     // nil when the list isn't usable: not 1...maxSteps steps, a field of the wrong type, a mark outside its rows, or
     // a step with nothing to show.
@@ -56,7 +59,7 @@ enum GuideSteps {
 
     // The first row drawn, so that the marked one is on screen.
     static func firstRow(_ s: GuideStep) -> Int {
-        max(0, min((s.mark ?? 0) - (shownRows - 3), s.rows.count - shownRows))
+        max(0, min((s.mark ?? 0) - (shownRows(s) - 3), s.rows.count - shownRows(s)))
     }
 }
 
@@ -360,7 +363,7 @@ enum GuideFrame {
             top += 160
         }
         let first = GuideSteps.firstRow(step)
-        let shown = Array(step.rows.indices.dropFirst(first).prefix(GuideSteps.shownRows))
+        let shown = Array(step.rows.indices.dropFirst(first).prefix(GuideSteps.shownRows(step)))
         let row: CGFloat = 92
         if !shown.isEmpty {
             box(CGRect(x: 24, y: top, width: w - 48, height: row * CGFloat(shown.count)), 28, card)

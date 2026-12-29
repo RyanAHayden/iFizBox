@@ -26,7 +26,14 @@ check("wrong types", parse(#"[{"caption": 3}]"#) == nil && parse(#"[{"rows": [1]
 check("nothing to show", parse(#"[{"header": "h"}]"#) == nil)
 check("loop", [0, 2.4, 2.5, 5, 7.6].map { GuideSteps.index(at: $0, count: 3) } == [0, 0, 1, 2, 0])
 let many = (0..<12).map { "\($0)" }
-check("marked row shows", [0, 3, 6, 11].map { GuideSteps.firstRow(GuideStep(rows: many, mark: $0)) } == [0, 0, 3, 6])
+check("first row", [0, 3, 6, 11].map { GuideSteps.firstRow(GuideStep(rows: many, mark: $0)) } == [0, 1, 4, 7])
+check("marked row shows, with a code too", ["", "123456"].allSatisfy { code in
+    many.indices.allSatisfy { mark in
+        let s = GuideStep(rows: many, mark: mark, code: code)
+        return (0..<GuideSteps.shownRows(s)).contains(mark - GuideSteps.firstRow(s))
+    }
+})
+check("a code leaves room for fewer rows", GuideSteps.shownRows(GuideStep(code: "1")) == 3)
 
 final class Fake: GuidePlayer {
     var supported = true, active = false, starts = true
