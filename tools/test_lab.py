@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """tools/lab/adapter.py without agent-lab installed: a stand-in for its lab.adapter module."""
-import importlib.util, shutil, sys, types, unittest
+import importlib.util, shutil, subprocess, sys, tempfile, types, unittest
 from dataclasses import dataclass, field
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -74,6 +75,27 @@ class Lab(unittest.TestCase):
         names = {p.name for p in self.app.watch()}
         self.assertTrue({"app.js", "ios6.css", "index.html"} <= names)
         self.assertFalse([n for n in names if ".test." in n])
+
+    def test_a_second_keep_files_its_own_task_after_the_first(self):
+        filed = []
+
+        def plan_add(cmd, **kw):  # agent-runner plan add: two lab texts read as the same work to it
+            if filed and "--force" not in cmd:
+                return subprocess.CompletedProcess(cmd, 3, "", "not added: already open, and may be the same work")
+            filed.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, f"added F90{len(filed)}\n", "")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(subprocess, "run", plan_add):
+            def keep(n, branch):
+                return self.app.file_task(f"change {n}", Path(tmp) / f"keep-{n}.patch", ["web/app/app.js"], branch)
+
+            for n, branch in ((1, "lab/a"), (2, "lab/a"), (3, "lab/b")):
+                ok, said = keep(n, branch)
+                self.assertTrue(ok, said)
+            self.app = load().App()  # the lab restarted: the chat's branch is still there
+            self.assertTrue(keep(4, "lab/a")[0])
+        after = [c[c.index("--after") + 1] if "--after" in c else "" for c in filed]
+        self.assertEqual(after, ["", "F901", "", "F901,F902"])
 
     @unittest.skipUnless(shutil.which("node"), "node isn't installed")
     def test_api_is_the_sites_server_and_refuses_private_hosts(self):
