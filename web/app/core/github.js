@@ -212,7 +212,10 @@ export function githubToAlt(releases) {
     if (m) { gh = { user: m[1], repo: m[2] }; break; }
   }
   if (!gh) gh = { user: "github", repo: "releases" };
-  const apps = githubAssets(list).apps;
+  const { apps, tweaks } = githubAssets(list);
+  // F651: a repo with tweaks too is in the list twice (a Tweak Source and this), and the catalog merges rows by id, so
+  // the app has its own. No package id from githubPackageId has a dot in the repo's part, so it can't be another's.
+  const id = tweaks.length ? `${githubPackageId(gh)}.ipa` : githubPackageId(gh);
   const versions = apps.map(({ release, asset }) => ({
     version: tagVersion(release.tag_name || release.name),
     date: release.published_at || undefined,
@@ -226,7 +229,7 @@ export function githubToAlt(releases) {
     iconURL: avatarUrl(gh),
     website: repoPageUrl(gh),
     apps: versions.length ? [{
-      name: gh.repo, bundleIdentifier: githubPackageId(gh), developerName: gh.user, iconURL: avatarUrl(gh),
+      name: gh.repo, bundleIdentifier: id, developerName: gh.user, iconURL: avatarUrl(gh),
       localizedDescription: `${gh.repo}, from ${repoLabel(gh)}'s releases.`, versions,
     }] : [],
   };
