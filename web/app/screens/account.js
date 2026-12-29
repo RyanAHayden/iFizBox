@@ -31,8 +31,7 @@ import { createWishlist } from "../core/wishlist.js";
 import { versionLines, applyVersionLines } from "../core/appupdates.js"; // F281
 import { apps, recordInstall, removeInstall } from "../core/installed.js";
 import { getBackend } from "../backend.js";
-import { loadIdentity, saveIdentity } from "../signing/identity.js";
-import { askToKeep } from "../signing/keep-storage.js";
+import { loadIdentity, saveIdentity, askToKeep } from "../signing/identity.js";
 import { settings } from "../settings-store.js";
 import { createSwitch } from "../nav/switch.js";
 import { NAME, DOMAIN } from "../brand.js";

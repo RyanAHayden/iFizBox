@@ -39,7 +39,6 @@ const LOGS = "logs"; // queue.js LOGS (#/settings/logs), here so a Settings page
 import { loadIdentity, saveIdentity, clearIdentity, getServer, setServer, serverStatus, defaultServer, getBring,
   setBring } from "../signing/identity.js";
 import { localSigning, browserSigning } from "../signing/common.js";
-import { keepWarning } from "../signing/keep-storage.js";
 import { deviceStatus, importToDevice, removeFromDevice, statusReady } from "../signing/device.js";
 import { signAndInstall } from "../signing/install.js";
 import { PASSWORD_EVENT } from "../signing/password.js";
@@ -2155,7 +2154,7 @@ async function drawSiteSigning(el) {
   const split = splitSummary(rows);
   const check = profile ? deviceCheck(profile, storedUdid()) : null; // F253: the UDID the profile service fetched
   watchUdid(() => redrawAll());
-  const keep = await keepWarning(); // F647
+  const keep = await import("../signing/keep-storage.js").then((m) => m.keepWarning()).catch(() => null); // F647
   const parts = {
     certificate: () => certificateGroup(el, { rows: split.certificate, has: ready && Boolean(profile), staged,
       ...siteCertificateText(info.problems, keep), remove: () => removeSiteCertificate(),

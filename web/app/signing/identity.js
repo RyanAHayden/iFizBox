@@ -4,7 +4,6 @@ import { readyStatus, statusReady } from "./device.js";
 import { confirmSoon, needsConfirm } from "./password.js";
 import { KEYS } from "../core/storagekeys.js";
 import { idbRunner } from "../core/cache.js";
-import { askToKeep } from "./keep-storage.js";
 import { defaultServer, getServer, setServer } from "./common.js";
 export { defaultServer, getServer, setServer };
 
@@ -16,6 +15,8 @@ let staged = null;
 // (identityNow); warmed when this module loads on the website.
 let known = null;
 export const identityNow = () => known;
+// F647: loaded on the first save, not at startup (module-graph.test.js); not awaited, the save is done
+export const askToKeep = () => { import("./keep-storage.js").then((m) => m.askToKeep()).catch(() => {}); };
 const DB = "ifizbox-signing", STORE = "identity", KEY = "current", BRING_KEY = KEYS.bringCertificate;
 
 function openDb() {
@@ -48,7 +49,7 @@ export async function saveIdentity(patch) {
     const next = { ...(stored ?? {}), ...patch, savedAt: Date.now() };
     await tx("readwrite", (st) => st.put(next, KEY));
     known = next;
-    if (next.p12) askToKeep(); // F647: not awaited, the save is done
+    if (next.p12) askToKeep(); // F647
     if (needsConfirm(next)) confirmSoon(); // F260
     return next;
   }

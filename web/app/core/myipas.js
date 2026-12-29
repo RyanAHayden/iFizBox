@@ -35,7 +35,9 @@ import { KEYS } from "./storagekeys.js";
 import { idbRunner } from "./cache.js";
 import { noteCopySource } from "./exactipa.js";
 import { isTvIpa } from "./appqueue.js"; // B773
-import { askToKeep } from "../signing/keep-storage.js";
+
+// F647: an IPA was saved in this browser; loaded then, not at startup (module-graph.test.js)
+const askToKeep = () => { import("../signing/keep-storage.js").then((m) => m.askToKeep()).catch(() => {}); };
 
 export const MYIPAS = "myipas"; // the Installed tab's path segment for the library
 
