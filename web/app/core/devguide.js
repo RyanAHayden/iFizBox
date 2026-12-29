@@ -21,8 +21,13 @@ export const SETTINGS_URL = "App-prefs:";
 // put it about where iOS has it) and what to do.
 const step = (header, rows, mark, caption) => ({ header, rows, mark, caption });
 
+// SETTINGS_URL opens Settings on whatever page it was left on, and iOS 27 has no link to its first one (a path or
+// root= lands on the Apps list), so both lists begin by going back there.
+const BACK = step("On another page?", ["‹ Back"], 0, "Tap ‹ back to Settings");
+
 export const DEV_MODE_GUIDE = [
-  step("Settings", ["", "", "Privacy & Security"], 2, "Tap Privacy & Security"),
+  BACK,
+  step("Settings",["", "", "Privacy & Security"], 2, "Tap Privacy & Security"),
   step("Privacy & Security", ["", "", "Developer Mode"], 2, "Tap Developer Mode"),
   step("Developer Mode", ["Developer Mode"], 0, "Turn it on"),
   step("Developer Mode", ["Restart"], 0, "Tap Restart"),
@@ -31,6 +36,7 @@ export const DEV_MODE_GUIDE = [
 export function trustGuide(email = "") {
   const developer = email ? `Apple Development: ${email}` : "Your Apple ID";
   return [
+    BACK,
     step("Settings", ["", "", "General"], 2, "Tap General"),
     step("General", ["", "", "VPN & Device Management"], 2, "Tap VPN & Device Management"),
     step("VPN & Device Management", ["", developer], 1, "Tap the developer"),
