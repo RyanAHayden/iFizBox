@@ -15,7 +15,7 @@
 //   shareSourceOf(source)      -> the URL an app source is added by, or null (F469)
 //
 // In the jailbreak app these rows give way to the real install queue (N4).
-import { isAltKey } from "./altstore.js";
+import { isAltKey, livecontainerInstallUrl } from "./altstore.js";
 import { DOMAIN } from "../brand.js";
 
 const enc = encodeURIComponent;
@@ -107,7 +107,7 @@ const keep = (list) => list.filter((l) => l.url);
 // F642: on an app's page LiveContainer is handed the app itself, not its source.
 function installInLiveContainer(links, downloadURL) {
   if (!isHttp(downloadURL)) return links;
-  const install = { app: "LiveContainer", label: "Install in LiveContainer", url: query("livecontainer://install?url=")(downloadURL) };
+  const install = { app: "LiveContainer", label: "Install in LiveContainer", url: livecontainerInstallUrl(downloadURL) };
   return links.map((l) => (l.app === install.app ? install : l));
 }
 
