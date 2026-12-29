@@ -412,3 +412,9 @@ _Said_: notification
 _On screen_: Re-sign Apple TV Apps
 _In code_: tvReminders, appletv.remind, AppleTVReminder, remindTvApps
 _Avoid_: background re-sign
+
+**Floating guide**:
+A small picture-in-picture window over Settings that shows, step by step, which row to tap
+_Said_: video pop out for tutorials
+_In code_: GuidePiP, guide.*
+_Avoid_: pop out, PiP tutorial, video guide

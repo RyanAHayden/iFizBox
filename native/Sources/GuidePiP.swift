@@ -123,6 +123,7 @@ final class GuidePiP: NSObject, GuidePlayer, AVPictureInPictureControllerDelegat
 
     var supported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
     var active: Bool { !stopping && controller?.isPictureInPictureActive == true }
+    var holdsAudio: Bool { controller != nil } // the window needs the audio session until it's gone
 
     func start(_ steps: [GuideStep], done: @escaping (Bool) -> Void) {
         if stopping { tearDown() }
@@ -176,7 +177,12 @@ final class GuidePiP: NSObject, GuidePlayer, AVPictureInPictureControllerDelegat
         guard this == run, let c = controller else { return }
         if c.isPictureInPicturePossible {
             c.startPictureInPicture()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            // iOS has ignored a first start without a word (iOS 27): ask once more before giving up.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self = self, this == self.run, !self.waiting.isEmpty, !c.isPictureInPictureActive else { return }
+                c.startPictureInPicture()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 guard let self = self, this == self.run, !self.waiting.isEmpty else { return }
                 self.fail("iOS didn't say it started")
             }

@@ -1770,6 +1770,7 @@ final class KeepAlive {
             guard self.holds == 0, let p = self.player else { return }
             p.stop()
             self.player = nil
+            if GuidePiP.shared.holdsAudio { return } // F630: its window plays on; it lets go of the session itself
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
