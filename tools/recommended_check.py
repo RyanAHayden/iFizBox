@@ -32,7 +32,7 @@ def get(url, limit=64 << 20):
 
 def entries():
     lists = json.loads((ROOT / "web/app/lists.json").read_text(encoding="utf-8"))
-    for e in lists["recommended"] + lists["directory"]:
+    for e in lists["recommended"] + lists["directory"] + lists["curated"]:
         yield e["name"], e["url"], bool(e.get("jailbreak"))
 
 
