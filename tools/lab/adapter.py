@@ -14,6 +14,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -67,10 +68,23 @@ class App(Adapter):
                 f"The page shows the {self.mode} build, on a fake phone (tools/lab/bridge.js).")
 
     def file_task(self, title, patch, files, branch):
-        text = (f"Lab change: {title}. Apply the patch {patch} (made in the lab chat, branch {branch}) with git apply. "
-                "Check: the web/app tests of the files it changes, and a look at it with tools/smoke/open.mjs")
-        r = subprocess.run(["agent-runner", "plan", "add", "F", text, "--files", ",".join(files)],
-                           cwd=self.origin, capture_output=True, text=True)
+        record = Path(patch).parent / "filed.json"  # each lab branch's tasks: a patch sits on the commits kept before it
+        filed = lambda: json.loads(record.read_text()) if record.exists() else {}
+        earlier = filed().get(branch, [])
+        on_top = f" It is made on top of the change of {', '.join(earlier)}." if earlier else ""
+        text = (f"Lab change: {title}. Apply the patch {patch} (made in the lab chat, branch {branch}) with git apply."
+                f"{on_top} Check: the web/app tests of the files it changes, and a look at it with tools/smoke/open.mjs")
+        # --force: agent-runner takes any two lab tasks for the same work, as they share this wording
+        cmd = ["agent-runner", "plan", "add", "F", text, "--files", ",".join(files), "--force"]
+        if earlier:
+            cmd += ["--after", ",".join(earlier)]
+        r = subprocess.run(cmd, cwd=self.origin, capture_output=True, text=True)
+        added = re.match(r"added (\w+)", r.stdout)
+        if r.returncode == 0 and added:
+            with self.lock:
+                got = filed()
+                got.setdefault(branch, []).append(added[1])
+                record.write_text(json.dumps(got))
         return r.returncode == 0, (r.stdout or r.stderr).strip()
 
     # ---- the page
