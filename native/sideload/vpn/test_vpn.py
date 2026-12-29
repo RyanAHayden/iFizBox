@@ -246,6 +246,27 @@ class App(unittest.TestCase):
         self.assertIn("sendto(fd, ", src[src.index("func beatPacket()"):])
         self.assertIn("let go = holds > 0 || installs > 0", src)
 
+    def test_log_reaches_share_all_logs(self):
+        """B798a: the VPN's lines are in the app log too (Share All Logs), one os_log line each."""
+        src = read("App", "LocalVPN.swift")
+        log = src[src.index("static func log(_ s: String)"):src.index("// ---- What this build has")]
+        self.assertIn('IDevice.ilog("vpn: \\(s)")', log)
+        self.assertIn('AppLog.write("vpn: \\(s)")', log)
+        self.assertNotIn("DeviceLog", log)  # it writes os_log too: a second line
+
+    def test_stall_says_why(self):
+        """B798a: each stalled attempt logs the connection's status and iOS's last disconnect error, briefly waited for."""
+        src = read("App", "LocalVPN.swift")
+        attempt = src[src.index("VPNStart.twice("):src.index("again: { stall in")]
+        self.assertEqual(attempt.count("logWhy(conn)"), 2)  # a stall, and connected without a tunnel
+        why = src[src.index("private static func logWhy("):src.index("/// Before a connect to iOS")]
+        self.assertIn("c.status.rawValue", why)
+        self.assertLess(why.index("#available(iOS 16.0, *)"), why.index("fetchLastDisconnectError"))
+        self.assertIn("sem.wait(timeout: .now() + whyLimit)", why)
+        limit = float(re.search(r"whyLimit: TimeInterval = (\d+)", src).group(1))
+        start = float(re.search(r"startLimit: TimeInterval = (\d+)", src).group(1))
+        self.assertLess(2 * (start + limit), 30)  # the session's watchdog: two stalled starts fit
+
     def test_status_is_plain(self):
         src = read("App", "LocalVPN.swift")
         status = src[src.index("static func status()"):src.index("/// The keys of")]
