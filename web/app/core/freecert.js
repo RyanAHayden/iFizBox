@@ -121,7 +121,7 @@ export function certSerial(cert) {
   const { f } = tbsFields(cert);
   let hex = "";
   for (let i = f[0].start; i < f[0].end; i++) hex += cert[i].toString(16).padStart(2, "0");
-  return hex.replace(/^(00)+(?=.)/, "").toUpperCase();
+  return hex.replace(/^0+(?=.)/, "").toUpperCase(); // as Apple's lists spell it: no leading zero digit
 }
 export function sameKey(cert, spki) {
   try {

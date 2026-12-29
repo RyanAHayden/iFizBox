@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeKey, makeCsr, makeP12, unpem, tlv, seq, oid, OIDS, certSpki, certSerial, sameKey, storedZip, crc32 } from "./freecert.js";
 import { runSetup, freeAppId, pickTeam, freeEntitlements, freeExpiry, FREE_EXPIRY_WARNING, setupError, SETUP_STEPS,
   atCertLimit, otherTool, MACHINE_NAME, otherProfiles, refreshApps,
-  appIdExpired, ensureAppId, ensureExtensionAppIds, forgetDeleted } from "./freeroute.js";
+  appIdExpired, ensureAppId, ensureExtensionAppIds, forgetDeleted, savedCertListed } from "./freeroute.js";
 import { der, children, checkP12Password, oidString } from "./signing.js";
 import { unzipEntries } from "./certfiles.js";
 import { DevPortal, encodePlist } from "./gsa.js";
@@ -153,7 +153,7 @@ test("setup: new phone, no certificate, no App ID -> every step runs and ticks i
   assert.deepEqual(events, SETUP_STEPS.flatMap((s) => [`${s.id}:running`, `${s.id}:done`]));
   assert.deepEqual(portal.log, ["listDevices", `addDevice ${UDID}`, "listCerts", `submitCsr ${MACHINE_NAME}`, "listCerts",
     "listAppIds", `addAppId com.x.${TEAM}`, "downloadProfile ID1"]);
-  assert.equal(r.identity.serial, "0F0E");
+  assert.equal(r.identity.serial, "F0E");
   assert.equal(r.identity.made, true);
   assert.equal(r.identity.password, "pw");
   assert.equal(r.identity.teamId, TEAM);
@@ -208,6 +208,23 @@ test("B478: a computer install's carried certificate is reused while Apple lists
   assert.equal(r.identity.made, false);
   assert.equal(r.identity.serial, "6C7616E2");
   assert.ok(!portal.log.some((l) => l.startsWith("submitCsr")));
+});
+
+// B791: a first serial byte below 0x10 is "0D2D…" byte for byte, and Apple's list says "D2D…". Records saved before
+// certSerial dropped the zero still hold it.
+test("B791: a serial starting with a zero digit matches Apple's, for new and already saved records", async () => {
+  const spki = seq(seq(oid("1.2.840.113549.1.1.1")), tlv(0x03, Uint8Array.of(0, 4, 2)));
+  assert.equal(certSerial(fakeCert(spki, [0x0d, 0x2d])), "D2D");
+  assert.equal(certSerial(fakeCert(spki, [0x00])), "0");
+  for (const serial of ["D2D", "0D2D"]) {
+    const portal = fakePortal({ devices: [{ deviceNumber: UDID }], appIds: [{ identifier: `com.x.${TEAM}`, appIdId: "OLD" }],
+      limit: true, certs: [{ serialNumber: "D2D", status: "Issued", machineName: MACHINE_NAME }] });
+    const saved = { teamId: TEAM, serial, p12: Uint8Array.of(1), password: "s" };
+    assert.equal(await savedCertListed({ portal, teamId: TEAM, saved }), true, serial);
+    const r = await runSetup({ portal, teamId: TEAM, phone: { udid: UDID }, saved, bundleId: "com.x", make: fakeMake(portal),
+      askRevoke: async () => assert.fail(`Certificate Limit asked although ${serial} is listed`) });
+    assert.equal(r.identity.made, false, serial);
+  }
 });
 
 // B478: what R103 saw. The carried certificate had been revoked elsewhere (another setup with the same Apple ID), so it is
