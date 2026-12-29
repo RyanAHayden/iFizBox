@@ -463,13 +463,16 @@ const SPRINGBOARD_CLASS = /(?:^|[^A-Za-z0-9_])(?:SB[A-Z][a-z][A-Za-z0-9]{3,}|CS(
 const usesSpringBoard = (bytes) => SPRINGBOARD_CLASS.test(new TextDecoder("latin1").decode(bytes));
 const isSystem = (id) => /^com\.apple\./i.test(id) && !ANY_APP.has(id.toLowerCase());
 
-// The real check, on the .deb's bytes. Throws UnpackError when it isn't a readable .deb.
-export function inspectTweakDeb(data) {
+// The real check, on the .deb's bytes. Throws UnpackError when it isn't a readable .deb. `limit` caps what data.tar
+// unpacks to; `onUnpacked` is told what it did (B801: the Tweak Index's CPU budget).
+export function inspectTweakDeb(data, { limit = TWEAK_LIMIT, onUnpacked } = {}) {
   const members = readAr(data instanceof Uint8Array ? data : new Uint8Array(data));
   if (!members.some((m) => m.name === "debian-binary")) fail("This isn't a .deb (no debian-binary).");
   const dataTar = members.find((m) => /^data\.tar(\.|$)/.test(m.name));
   if (!dataTar) fail("This .deb has no data.tar.");
-  const entries = readTar(decompress(dataTar.name, dataTar.data, TWEAK_LIMIT));
+  const tar = decompress(dataTar.name, dataTar.data, limit);
+  onUnpacked?.(tar.length);
+  const entries = readTar(tar);
   const dylibs = [], dylibData = new Map(), plists = new Map(), bad = new Set(), other = new Set();
   for (const e of entries) {
     if (e.type !== "file" && e.type !== "symlink") continue;
