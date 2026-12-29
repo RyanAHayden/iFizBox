@@ -57,7 +57,8 @@ enum IDeviceBridge {
             }
             lock.lock()
             let to = session.call
-            if pairing === session {
+            let latest = pairing === session
+            if latest {
                 if let p = e["pin"] { now["pin"] = p }
                 if let st = e["step"] { now["step"] = st }
                 if let t = e["text"] { now["text"] = t; now["error"] = "" }
@@ -70,7 +71,7 @@ enum IDeviceBridge {
             // F631: the floating guide turns to the code here, natively: the page may be asleep
             if case .step("connected", _) = ev {
                 postCode(session.code)
-                GuidePiP.pairingCode(session.code)
+                if latest { GuidePiP.pairingCode(session.code) } // never a superseded pairing's code
             }
         }
         return status()

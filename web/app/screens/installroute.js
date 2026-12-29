@@ -879,7 +879,7 @@ export function setupGroups(state, st, p, { retry = () => {}, check = () => {}, 
   return [intro, conn,
     p && !p.pin ? { header: "Pairing Code", spinner: "Getting the Code…" } : { header: "Pairing Code", pin: true },
     // F631: only while a pairing waits, and only where the shell has the floating guide (openSettings)
-    ...(p && openSettings ? [{ rows: [{ label: PAIR_WINDOW_ROW, cls: "sign-import", onClick: openSettings }], footer: PAIR_WINDOW_FOOTER }] : []),
+    ...(p?.pin && openSettings ? [{ rows: [{ label: PAIR_WINDOW_ROW, cls: "sign-import", onClick: openSettings }], footer: PAIR_WINDOW_FOOTER }] : []),
     { header: "Where to Type It", guide: true, ...(waiting ? { spinner: line } : { footer: line }) },
     ...(failed && !p ? [{ rows: [{ label: "Try Again", cls: "sign-import", onClick: retry }] }] : [])];
 }
