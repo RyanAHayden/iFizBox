@@ -165,6 +165,8 @@ function parseApp(a) {
     if (legacy) versions = [legacy];
   }
   if (!versions.length) return null;
+  // F643: the source says the app is for LiveContainer only; each build carries it (core/altstore.js installOptions).
+  if (str(a.marketplaceID) === "LiveContainer") for (const v of versions) v.livecontainer = true;
   return {
     bundleIdentifier, name: str(a.name) || bundleIdentifier, developerName: str(a.developerName),
     subtitle: str(a.subtitle), localizedDescription: str(a.localizedDescription), iconURL: httpUrl(a.iconURL),

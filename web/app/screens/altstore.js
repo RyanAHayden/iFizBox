@@ -416,7 +416,7 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
     version: `${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}` });
   // F376: an update is out for this app: What's New in the newest version at the very top of Details.
   details.append(updateNewsSlot(app, { href: deeper(route, `versions:${pkg.row.id}`) }, { alive: () => body.isConnected }));
-  if (rowsPlan.addTweaks && !tv?.only) {
+  if (rowsPlan.addTweaks && !tv?.only && !installOptions(v, app.sourceUrl).livecontainer) { // F643: tweaks would need signing
     const tw = addTweaksGroup({ bundleId: app.bundleIdentifier, name: app.name }).el;
     tw.querySelector(".group-footer")?.remove();
     details.append(tileCells(tw, "pkgTweaks"));
@@ -519,7 +519,7 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
     { ...(queued ? { customize: (o) => appPageCustom(pkg, source, o) } : {}), appId: pkg.row?.id ?? st.package ?? app.bundleIdentifier,
       bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v) });
   const installGroup = grouped(installSections(rows, { gated, itms: Boolean(options.itms),
-    jailbreak: Boolean(options.download && ipaInstallAvailable()), local: localSigning(), download: Boolean(options.download) }));
+    jailbreak: Boolean(options.download && ipaInstallAvailable()), local: localSigning(), download: Boolean(options.download), livecontainer: Boolean(options.livecontainer) }));
   const installBox = installGroup.firstElementChild; // grouped() gives a fragment, empty once appended
   const phone = !tv?.only; // F612d: an app for Apple TV only gets none of the iPhone's rows below
   if (phone) details.append(installGroup);
