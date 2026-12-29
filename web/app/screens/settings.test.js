@@ -251,6 +251,20 @@ test("B118: Remove Certificate is beside Replace Certificate, in the Certificate
   assert.deepEqual(certificateActions({ has: false, staged: false, removable: true }), ["Import Certificate", "Remove Certificate"]);
 });
 
+// B790: one certificate, and the page says when it is the Free Apple ID's.
+test("B790: the Certificate group says a free certificate is from the Free Apple ID, an imported one doesn't", async () => {
+  const { certificateRows, certificateSource } = await import("./settings.js");
+  const identity = (free) => ({ name: "iPhone Developer: a@b.c", team: "T", serial: "0A", profile: { free, devices: 1 } });
+  const free = certificateRows({ kept: identity(true), staged: false });
+  assert.deepEqual(free[0], { label: "From", detail: "Free Apple ID" });
+  assert.equal(free[1].label, "Name");
+  const imported = certificateRows({ kept: identity(false), staged: false });
+  assert.equal(imported[0].label, "Name");
+  assert.ok(!imported.some((r) => r.detail === "Free Apple ID"));
+  assert.equal(certificateRows({ kept: null, staged: false })[0].detail, "None");
+  assert.deepEqual(certificateSource([], false), []);
+});
+
 test("F134: the walkthrough is How Signing Works, a page below Signing", async () => {
   const { nav } = await import("./settings.js");
   assert.equal(nav({ path: ["signing", "help"] }).title, "How Signing Works");
