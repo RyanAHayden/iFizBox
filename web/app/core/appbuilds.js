@@ -29,7 +29,9 @@ export { withKnownPlatforms };
 export function tvBuilds(versions, infoOf = deviceInfo) {
   const list = withKnownPlatforms(versions, infoOf);
   return {
-    newest: list.find((x) => x.platform === "tvos" && signableDownload(x.downloadURL).ok) ?? null,
+    // F650: the source's own tvOS build before one it left out of its releases
+    newest: list.find((x) => x.platform === "tvos" && !x.fromGithub && signableDownload(x.downloadURL).ok)
+      ?? list.find((x) => x.platform === "tvos" && signableDownload(x.downloadURL).ok) ?? null,
     only: list.length > 0 && list.every((x) => x.platform === "tvos"),
   };
 }
@@ -40,9 +42,11 @@ export function sameBuilds(versions, v, infoOf = deviceInfo) {
   // a tvOS entry listed first stands for the version's first iOS build
   const base = v && (offered(v) ? v : v.platform === "tvos" ? list.find((x) => offered(x) && x.version === v.version) : null);
   if (!base) return [];
+  // F650: a build the source left out is never asked about beside the source's: picked by itself, it is the one
+  if (base.fromGithub) return [base];
   const seen = new Set();
   return list.filter((x) => {
-    if (!offered(x) || x.version !== base.version || (x.buildVersion || null) !== (base.buildVersion || null)) return false;
+    if (x.fromGithub || !offered(x) || x.version !== base.version || (x.buildVersion || null) !== (base.buildVersion || null)) return false;
     if (seen.has(x.downloadURL)) return false;
     seen.add(x.downloadURL);
     return true;
