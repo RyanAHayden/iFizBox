@@ -5,7 +5,7 @@
 // The bridge calls are core/appletv.js's. What the TV doesn't say (when each app expires, which IPA it came from) is
 // remembered here, at KEYS.appleTv: {tvs, apps: {tvId: [app]}, installs: {tvId: {bundleID: record}}, updates}.
 import { el, grouped, buttonZone } from "../nav/ui.js";
-import { format } from "../router.js";
+import { format, settingsRoute } from "../router.js";
 import { showAlert } from "../nav/alert.js";
 import { liveHUD } from "../nav/hud.js";
 import { go } from "../nav/go.js";
@@ -137,6 +137,7 @@ const defaultDeps = (native = nativeBridge()) => ({
   alert: showAlert,
   go,
   openAccount: async () => (await import("./devaccount.js")).showAccount(go),
+  openSigning: async () => go(format(settingsRoute(["signing"]))),
 });
 
 // F612d: an app signed under the App Store YouTube's own ID (not a free Apple ID's, which adds the team's).
@@ -177,7 +178,9 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
       if (ask) {
         if (deps.quiet) throw new Error(ask.message); // nobody to ask: this app fails, the next is still tried
         step(null);
-        if ((await deps.alert(ask)).index === 0) await deps.openAccount();
+        const { index } = await deps.alert(ask);
+        if (index === 0) await deps.openAccount();
+        else if (index === 1) await deps.openSigning(); // F634: the Apple TV Certificate group is there
         return null;
       }
     }

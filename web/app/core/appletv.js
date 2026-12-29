@@ -53,10 +53,10 @@ export function tvCode(typed) {
 
 /**
  * B775: what to ask when a certificate's app can't get a tvOS profile, `state` as profile() answers it; null when it
- * can. The first button adds (or changes) the key, the last is Cancel: more ways can go between them.
+ * can. The buttons: add (or change) the key; Import Certificate (F634: an Apple TV certificate someone bought); Cancel.
  */
 export function tvProfileAlert(state, tvName) {
-  const wrap = (title, message, first) => ({ title, message, buttons: [first, "Cancel"], cancel: 1 });
+  const wrap = (title, message, first) => ({ title, message, buttons: [first, "Import Certificate", "Cancel"], cancel: 2 });
   if (state === "no_key") {
     return wrap("Apple TV Needs a Profile", `Your certificate is fine, but Apple also needs a profile that lists ${tvName}. `
       + "It can be made here with an App Store Connect API key from the same developer account as your certificate.", "Add Key");
