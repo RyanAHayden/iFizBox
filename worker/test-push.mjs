@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import w from "./src/index.js";
 import { push, runPushCheck, parseRegistration, offers, updatesFor, expiringFor, alertFor, keepNotified, pushConfig, badgeFor,
   runs, resetPushCache, APNS_PROD, APNS_DEV, EXPIRY_WARN, SELF_ID, MAX_SOURCES_RUN, MAX_OUTBOUND_RUN, MAX_DEVICES_RUN,
-  RUN_LIST_BYTES } from "./src/push.js";
+  RUN_LIST_BYTES, SOURCE_MAX_BYTES, RUN_SOURCE_BYTES,
+  SOURCE_MAX_VALUES } from "./src/push.js";
 import { rateLimiter } from "./src/account.js";
 import { d1 } from "./src/d1-sqlite.js";
 import { NAME } from "../web/app/brand.js";
@@ -363,5 +364,51 @@ const ember = (version) => ({ id: "com.example.ember", name: "Ember", version, s
   try { await w.scheduled({}, { ...env, PUSH: broken, TWEAKS: db }, {}); } finally { console.log = log; }
   assert.ok(n.queries > 0, "the Tweak Index ran");
   assert.ok(logs.some((l) => /^push: .*push database down/.test(l)), logs.join("\n"));
+}
+// B803: one iPhone following 20 very large sources keeps the run within 128 MB: it reads a few a run.
+{
+  const urls = many(20, "big"), e = { ...env, PUSH: d1(":memory:") };
+  const body = (mb) => Buffer.from(JSON.stringify({ apps: [{ name: "Big", bundleIdentifier: "big", version: "2.0",
+    localizedDescription: "d".repeat(mb << 20) }] }));
+  const big = body(3);
+  let served = 0, fetched = [];
+  const f = async (url) => {
+    if (!String(url).startsWith("https://many.example/")) return new Response(null, { status: 200 });
+    fetched.push(String(url));
+    served += big.length;
+    return new Response(big);
+  };
+  await call("/api/push/register", { token: tokenOf(1), environment: "production", topic: SELF_ID,
+    apps: urls.map((source, i) => ({ id: `big${i}`, version: "1.0", source })) }, { e });
+  const seen = new Set();
+  for (let i = 0; i < urls.length && seen.size < urls.length; i++) {
+    served = 0; fetched = [];
+    const counts = await runPushCheck(e, { fetcher: f, now: now + i * 1800000 });
+    assert.ok(served <= RUN_SOURCE_BYTES + 6 * SOURCE_MAX_BYTES, `${served >> 20} MB of sources read in one run`);
+    assert.equal(counts.sources, fetched.length, "counts what was read");
+    for (const u of fetched) seen.add(u);
+  }
+  assert.equal(seen.size, urls.length, "and all are read over later runs");
+  assert.notEqual((await e.PUSH.prepare("SELECT checked FROM push_devices").first()).checked, 0);
+}
+{ // a source over the maximum that doesn't say so is dropped as soon as it passes it
+  const e = { ...env, PUSH: d1(":memory:") }, chunk = new Uint8Array(1 << 20).fill(32);
+  let pulled = 0;
+  const f = async () => new Response(new ReadableStream({ pull(c) {
+    if (pulled >= 64) return c.close();
+    pulled++; c.enqueue(chunk.slice());
+  } }));
+  await call("/api/push/register", { ...reg, token: tokenOf(2), apps: [{ id: "a", version: "1", source: SRC }] }, { e });
+  await runPushCheck(e, { fetcher: f, now });
+  assert.ok(pulled <= (SOURCE_MAX_BYTES >> 20) + 2, `${pulled} MB pulled`);
+}
+{ // a source of countless tiny entries is left unparsed; a large one of ordinary entries is read
+  const e = { ...env, PUSH: d1(":memory:") };
+  const entry = { bundleIdentifier: "a", version: "2.0" };
+  await call("/api/push/register", { ...reg, token: tokenOf(3), known: [], apps: [{ id: "a", version: "1", source: SRC }] }, { e });
+  const run = async (apps) => (await runPushCheck(e, { now,
+    fetcher: async (url) => String(url) === SRC ? new Response(JSON.stringify({ apps })) : new Response(null, { status: 200 }) })).pushed;
+  assert.equal(await run([entry, ...Array(SOURCE_MAX_VALUES).fill({})]), 0, "too many values");
+  assert.equal(await run([{ ...entry, localizedDescription: "d".repeat(1 << 20) }]), 1);
 }
 console.log("worker push: ok");
