@@ -98,7 +98,7 @@ test("B141: importing the website's sources loads them at once, with no Refresh 
   const w = world();
   useContext(w.ctx); // app.js hands the app's ctx at start
   const url = await encodeLink({ sources: [UNBOUND, READY], settings: {}, holds: [] });
-  assert.equal(await reviewAndImport(url, { native: null, backend: getBackend(), store, ...ui }), "imported");
+  assert.equal(await reviewAndImport(url, { native: null, backend: getBackend(), store, ...ui, ask: false }), "imported");
   await until(() => w.search("unbound").length && w.search("ready").length, "the imported sources never reached the catalog");
   assert.deepEqual(w.asked, [[altKey(UNBOUND)]], "the never-read source was refreshed; the one already read was not");
   assert.equal(w.bars.length, 1, "under the reload bar");

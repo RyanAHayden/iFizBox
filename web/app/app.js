@@ -559,7 +559,8 @@ if (nativeBridge()) {
 router.start();
 askFromInstallLink(installLink, { install: () => home.installiFizBox() }).catch(() => {});
 // F93 (as before F89): first launch of a iFizBox installed from the website: its signed copy carries the website's
-// sources and settings as web/transfer.link (signed in the browser, websign-job.js); import them once, no question.
+// sources and settings as web/transfer.link (signed in the browser, websign-job.js); import them once, no question
+// (B794: the one import that doesn't ask; a tapped ifizbox://import link does).
 // Only on the very first launch (user 2026-11-17: the website is rarely used after that).
 if (nativeBridge()) {
   let done = null;
@@ -569,7 +570,7 @@ if (nativeBridge()) {
     if (!link || !link.startsWith("ifizbox://import?")) return;
     try { localStorage.setItem(KEYS.transferDone, "1"); } catch { /* imports again next launch */ }
     const { handleIncoming } = await import("./incoming.js");
-    await handleIncoming(link);
+    await handleIncoming(link, { ask: false });
   }).catch(() => {});
 }
 upgradeNotices.start();

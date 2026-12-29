@@ -582,15 +582,18 @@ Signing. Tests: `web/app/signing-client-device.test.js`, `web/app/screens/signin
 
 - **Open in iFizBox App** (Settings; Not Jailbroken only): `ifizbox://import?d=<base64url of
   gzipped JSON>`, the source list as export lines, the settings in `core/settings.js TRAVELS`, Ignored Upgrades and
-  the website's certificate, after a banner saying to press Open. The app adds what's new
-  straight away and puts the certificate into the Keychain (`signing.import`). Gzip keeps 400 sources around 5 kB.
-  No Signing Server travels.
+  the website's certificate, after a banner saying to press Open. A tapped link first shows an Import / Cancel alert
+  listing what it brings: new sources, changed settings, Ignored Upgrades and versions, and in iFizBox Lite a line
+  that the certificate replaces the one in use. Cancel changes nothing. Sources on the Source Warning list are left
+  out, and with nothing to change there is no question. Import adds what's new and puts the certificate into the
+  Keychain (`signing.import`). Gzip keeps 400 sources around 5 kB. No Signing Server travels.
 - `ifizbox://install?url=…&name=…`: the app's Install IPA alert, for links already out there (the website doesn't
   send it; "The website signs in the browser", above).
 - `ifizbox://renew`: a guest iFizBox re-signs and reinstalls its host LiveContainer, with no alert (`web/app/renewlink.js`;
   the weekly Shortcuts recipe is in shortcuts.md). Not yet tried on the phone.
 - **Install iFizBox App** on the website: iFizBox's IPA, signed in the browser, carries `ifizbox-identity.plist`
-  (Bring My Certificate) and `web/transfer.link` (sources and settings), imported on first launch.
+  (Bring My Certificate) and `web/transfer.link` (sources and settings), imported on first launch without the Import
+  alert, the one import that doesn't ask.
 - **iFizBox first** (`web/app/websign-gate.js`): the website asks "Install iFizBox First" at launch until iFizBox
   is installed from it or the user taps Not Now. Other apps' pages offer **Install in iFizBox**
   (`ifizbox://package?id=<id>`: the app opens that app's page, Search's `package:<id>`), Download IPA, then **Install
