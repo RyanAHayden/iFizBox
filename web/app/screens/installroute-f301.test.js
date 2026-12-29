@@ -43,7 +43,7 @@ test("the read goes out at once; the status says Checking… until it answers", 
   const native = bridge({ "idevice.status": () => dev.p });
   const box = make("div");
   const done = drawInstallation(box, "iphone", { store: store(), native });
-  assert.deepEqual(native.calls, ["idevice.status"]);
+  assert.deepEqual(native.calls, ["signing.status", "idevice.status"]); // B792: and the certificate
   assert.ok(labels(box).includes("Checking…"));
   assert.ok(spins(box, "Check Connection"));
   dev.answer(PAIRED_ON);

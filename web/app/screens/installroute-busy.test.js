@@ -69,7 +69,7 @@ test("the main page: the status says Checking… while idevice.status answers; n
   await done;
   assert.ok(labels(box).includes("Ready to Install"));
   assert.ok(!labels(box).includes("Developer Mode"), labels(box).join(", "));
-  assert.deepEqual(native.calls, ["idevice.status"], "Developer Mode isn't asked");
+  assert.deepEqual(native.calls.filter((c) => c !== "signing.status"), ["idevice.status"], "Developer Mode isn't asked"); // B792: the certificate is read too
   assert.equal(withClass(box, "loading-spinner").length, 0, "nothing spins once everything answered");
 });
 

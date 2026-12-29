@@ -1698,13 +1698,16 @@ onPageShow((r) => r.tab === "settings", (route, el) => settingsShown(route, el))
 export function certificateRows({ kept, staged, free = freeInUse(kept) }) {
   const info = deviceSummary(kept);
   const split = splitSummary(info.rows);
-  const cert = kept && split.certificate.length ? certificateSource(split.certificate, free)
+  const cert = kept && split.certificate.length ? certificateStatusRows(split.certificate, kept, free)
     : [{ label: "Certificate", detail: staged ? "Incomplete" : "None" }];
   return [...cert, ...split.profile, ...(deviceRows(info.device)?.rows ?? [])];
 }
 async function refreshCertificate(el) {
   const { id, failure, kept } = await deviceSigningState(el);
   if (failure) return;
+  // B792: revoked (or replaced) since it was drawn: the Status row and the footer come or go, so drawn again
+  const shown = cellsOf(el).some((c) => c.label === "Status" && c.detail?.textContent === "Revoked");
+  if (shown !== certificateRevoked(kept)) return drawDeviceSigning(el, { only: CERTIFICATE_PARTS });
   patchEl(el, certificateRows({ kept, staged: Boolean(id?.p12 || id?.profile) }));
 }
 
@@ -1725,6 +1728,10 @@ export function freeInUse(kept, store = globalThis.localStorage) {
 // B790: the Certificate group's first row says where a Free Apple ID's certificate comes from: there is only ever one
 // certificate, and without this it reads as a second one beside the Free Apple ID group.
 export const certificateSource = (rows, free) => (free ? [{ label: "From", detail: "Free Apple ID" }, ...rows] : rows);
+// B792: a revoked certificate's group says so before its dates, and its footer what to do.
+export const certificateStatusRows = (rows, kept, free) =>
+  [...(certificateRevoked(kept) ? [{ label: "Status", detail: "Revoked" }] : []), ...certificateSource(rows, free)];
+export const REVOKED_NOTE = "Apps signed with it won't open. You need a new certificate.";
 async function drawSigningSub(el, sub) {
   if (sub === "certificate") return drawDeviceSigning(el, { only: CERTIFICATE_PARTS });
   watchReturn();
@@ -1741,20 +1748,23 @@ async function drawSigningSub(el, sub) {
   el.scrollTop = top;
 }
 
-async function drawDeviceSigning(el, { only = null } = {}) {
+async function drawDeviceSigning(el, { only = null, revoked = false } = {}) {
   if (!only && merged()) return drawMain(el);
   watchReturn();
-  const { id, status, failure, kept } = await deviceSigningState(el);
+  const { id, status, failure, kept: read } = await deviceSigningState(el);
+  // B792: `revoked`: Apple's answer while the page was open (B789b's ask, not waited for), drawn again with it
+  const kept = revoked && read ? { ...read, revocation: { status: "revoked" } } : read;
+  if (only && kept) import("../signing/revocation.js").then((r) => r.askOnOpen(kept, { onRevoked: () => drawDeviceSigning(el, { only, revoked: true }) })).catch(() => {});
   // F244: Home's certificate tile follows the status this page just read (an import, a removal, a new profile)
   if (!failure && typeof CustomEvent === "function") globalThis.dispatchEvent?.(new CustomEvent("ifizbox:signing-status", { detail: kept }));
   const info = deviceSummary(kept);
   const staged = Boolean(id?.p12 || id?.profile);
   const notes = [failure ? `The signer didn't answer: ${deviceError(failure).message}` : null, status?.identityProblem ?? null,
-    ...info.problems].filter(Boolean);
+    certificateRevoked(kept) ? REVOKED_NOTE : null, ...info.problems].filter(Boolean);
   const split = splitSummary(info.rows);
   const free = freeInUse(kept);
   const parts = {
-    certificate: () => certificateGroup(el, { rows: certificateSource(split.certificate, free), has: Boolean(kept), staged, notes,
+    certificate: () => certificateGroup(el, { rows: certificateStatusRows(split.certificate, kept, free), has: Boolean(kept), staged, notes,
       footer: CERT_KEPT_FOOTER, remove: () => removeDeviceCertificate() }),
     files: () => certificateBlock(el, id, status ?? { identity: null }, { files: true }),
     profile: () => profileGroup(split.profile, info.device), // F236: with "This iPhone is in the profile"
@@ -1895,6 +1905,7 @@ function certificateGroup(el, { rows, has, staged, notes = [], footer, remove, r
     pair.append(input); // beside the buttons, not in one: a click inside a button would bubble back to its handler
   } else frag.querySelector(".sign-import")?.append(input);
   if (notes.length) frag.querySelector(".group-footer")?.classList.add("sign-warning");
+  for (const d of frag.querySelectorAll?.(".cell-detail") ?? []) if (d.textContent === "Revoked") d.classList.add("install-red"); // B792
   return frag;
 }
 
