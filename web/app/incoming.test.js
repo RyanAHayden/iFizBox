@@ -107,9 +107,9 @@ test("review in the app: Import adds only the new, keeps the user's own, no dupl
   const store = fakeStore({ appearance: "light", worksOnMyPhone: true }, ["two"]); // no Device in the app
   const u = ui();
   const banners = [];
-  assert.equal(await reviewAndImport(url, { native: null, backend, store, ...u.deps, banner: (b) => banners.push(b) }), "imported"); // no question first
+  assert.equal(await reviewAndImport(url, { native: null, backend, store, ...u.deps, banner: (b) => banners.push(b) }), "imported");
   assert.equal(backend.added.length, 1); // b; a was listed; fail failed and is reported
-  assert.equal(u.alerts.length, 0); // no second popup: a failed source is a banner after the checkmark
+  assert.deepEqual(u.alerts.map((a) => a.buttons), [["Cancel", "Import"]]); // B794: the question, and no popup after it: a failed source is a banner
   assert.match(banners[0].message, /fail\.example/);
   assert.equal(store.v.appearance, "dark");
   assert.equal("device" in store.v, false);

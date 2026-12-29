@@ -146,7 +146,7 @@ export function onReceiving({ hud = liveHUD } = {}) {
 }
 
 export async function handleIncoming(url, { native = nativeBridge(), alert = showAlert, hud = showHUD,
-  review = null, appLink = null, add = null, shared = null, install = null, signIn = null, finish = null, renew = null, on = otherLinksOn, open = goHash, now = Date.now, reload = reloadInstalled, drop = dropMyIpas } = {}) {
+  review = null, ask = true, appLink = null, add = null, shared = null, install = null, signIn = null, finish = null, renew = null, on = otherLinksOn, open = goHash, now = Date.now, reload = reloadInstalled, drop = dropMyIpas } = {}) {
   const u = String(url ?? "");
   if (/^ifizbox:\/\/install\b/i.test(u)) {
     const ask = installAsk(u);
@@ -200,7 +200,7 @@ export async function handleIncoming(url, { native = nativeBridge(), alert = sho
   }
   if (/^ifizbox:\/\/import\b/i.test(u)) {
     const run = review ?? (await import("./screens/importlink.js")).reviewAndImport;
-    await run(u, { native });
+    await run(u, { native, ask }); // B794: asks first, unless the caller is the first launch (app.js)
     return "import";
   }
   const tab = tabOf(u);

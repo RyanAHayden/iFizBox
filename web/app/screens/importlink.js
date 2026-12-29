@@ -2,7 +2,8 @@
 // Home's Install iFizBox App area) a row that opens ifizbox://import?d=<base64url of gzipped JSON> with the visitor's
 // sources, the settings that travel (core/settings.js TRAVELS), Ignored Upgrades and, F93, the certificate saved in
 // the website's Settings > Signing (as before F89; no Signing Server). In the app, incoming.js hands the link to
-// reviewAndImport, which adds only what's new and puts the certificate into the Keychain (signing.import).
+// reviewAndImport, which asks (Import / Cancel, B794), then adds only what's new and puts the certificate into the
+// Keychain (signing.import).
 //
 //   openInAppSection()                   the website's group, Not Jailbroken (an empty box anywhere else)
 //   await openInApp()                    builds the link, shows the banner, opens it
@@ -67,7 +68,8 @@ async function openInApp() {
 }
 
 const labelOf = (key) => SETTINGS.find((d) => d.key === key)?.label ?? key;
-const optionOf = (key, v) => SETTINGS.find((d) => d.key === key)?.options?.find((o) => o.value === v)?.label ?? String(v);
+const optionOf = (key, v) => SETTINGS.find((d) => d.key === key)?.options?.find((o) => o.value === v)?.label
+  ?? (typeof v === "boolean" ? (v ? "On" : "Off") : String(v));
 
 export function reviewText(r) {
   const lines = [];
@@ -80,11 +82,12 @@ export function reviewText(r) {
   if (r.holds.length) lines.push(`Ignored Upgrades: ${r.holds.length} more.`);
   const nv = Object.keys(r.versions ?? {}).length; // F281
   if (nv) lines.push(`Ignored versions: ${nv} more.`);
+  if (r.identity) lines.push("Certificate: replaces the one in use."); // B794: nothing of the link's own text
   return lines.join("\n");
 }
 
 export async function reviewAndImport(url, { native = nativeBridge(), backend = getBackend(), store = settings,
-  alert = showAlert, hud = showHUD, banner = showBanner,
+  alert = showAlert, hud = showHUD, banner = showBanner, ask = true,
   // B141: manage.js's onSourcesChanged listeners (loaded here, not imported: settings.js -> this -> manage.js ->
   // settings.js would be a cycle at start-up). screens/sources.js loads the new sources under the reload bar and
   // puts them in the catalog; an open Search runs its query again.
@@ -102,7 +105,21 @@ export async function reviewAndImport(url, { native = nativeBridge(), backend = 
     have, get: (k) => (store.isShown(k) ? store.get(k) : undefined), shown: (k) => store.isShown(k),
     holds: store.holds.list(), versions: store.ignoredVersions?.all?.() ?? {},
   });
-  // Straight away, no question (user 2026-11-17): the user asked for it by opening the link.
+  if (r.empty && !payload.identity) {
+    await alert({ title: "Nothing New", message: `${NAME} already has the website's sources and settings.`, buttons: ["OK"] });
+    return "nothing";
+  }
+  // Sources on the Source Warning list (core/warnings.js) stay out, as Manage's import leaves them unticked.
+  const sources = r.sources.filter((x) => !x.warning);
+  // B794: any web page or app can send this link, so it asks first, listing what would be written (the jailbreak app
+  // takes no certificate). `ask: false` is only for the first launch's own web/transfer.link (app.js).
+  if (ask) {
+    const message = reviewText({ ...r, sources, identity: !!(payload.identity && native?.call) && detectMode() !== "jailbreak" });
+    if (message) {
+      const { index } = await alert({ title: `Import into ${NAME}?`, message, buttons: ["Cancel", "Import"], cancel: 0 });
+      if (index !== 1) return "cancelled";
+    }
+  }
   const hide = hud("Importing");
   const failed = [];
   // F93: the website's certificate into the Keychain, as before F89.
@@ -114,14 +131,8 @@ export async function reviewAndImport(url, { native = nativeBridge(), backend = 
       await saveIdentity({ p12Name: payload.identity.p12Name, profileName: payload.identity.profileName }).catch(() => {});
     } catch (err) { failed.push(`Certificate: ${err?.message ?? err}`); }
   }
-  if (r.empty && !payload.identity) {
-    hide();
-    await alert({ title: "Nothing New", message: `${NAME} already has the website's sources and settings.`, buttons: ["OK"] });
-    return "nothing";
-  }
-  // Sources on the Source Warning list (core/warnings.js) stay out, as Manage's import leaves them unticked.
   let added = 0;
-  for (const e of r.sources.filter((x) => !x.warning)) {
+  for (const e of sources) {
     try { await backend.addSource(e.input); added++; } catch (err) { failed.push(`${e.uri}: ${err?.message ?? err}`); }
   }
   // B141: the new sources load now (the launch refresh ran before this import ended), not on the next Refresh.
