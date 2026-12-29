@@ -2,11 +2,12 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createLists, parseLists, useLists, RECOMMENDED } from "./livelists.js";
+import { createLists, parseLists, useLists, readLists, RECOMMENDED } from "./livelists.js";
 import { sourceWarning, SOURCE_WARNINGS, PIRACY_WARNINGS } from "./warnings.js";
 import { malwareIpa, malwareHashes, MALWARE_IPAS } from "./malicious.js";
 import { exposureOf, patchesFor, EXPLOITABLE_IOS } from "./ios-exposure.js";
-import { knownSafe, KNOWN_SAFE } from "./safe-sources.js";
+import { knownSafe, KNOWN_SAFE, KNOWN_SAFE_EXTRA } from "./safe-sources.js";
+import { installSafety } from "../screens/safety.js";
 
 const BUNDLED = readFileSync(new URL("../lists.json", import.meta.url), "utf8");
 const NOW = Date.parse("2027-01-10T12:00:00Z");
@@ -87,18 +88,48 @@ test("an empty or hostile file leaves every bundled entry in force", async () =>
     file("2027-01-05", { warnings: [], malware: [], exploitable: [], knownSafe: [] }),
     file("2027-01-05", { warnings: null, malware: "none", exploitable: {}, knownSafe: 0 }),
     file("2027-01-05", { warnings: [null, 1, { host: "com", reason: "x", link }, { host: SOURCE_WARNINGS[0].host }],
-      malware: [null, {}, { name: "All", reason: "x" }, { bundleId: "a", versions: "1", name: "a", reason: "x" }, { sha256: "zz", name: "a", reason: "x" }],
+      malware: [null, {}, { name: "All", reason: "x" }, { sha256: [SHA], name: "a", reason: "x" },{ bundleId: "a", versions: "1", name: "a", reason: "x" }, { sha256: "zz", name: "a", reason: "x" }],
       exploitable: [null, { id: "x", name: "x", from: "1.0", through: "99", fixed: "1.0", link }],
       knownSafe: [null, { url: "http://a.example/", name: "a", reason: "x", link }] }),
   ];
-  const known = KNOWN_SAFE.length;
-  for (const h of hostile) {
-    await fetched(h);
-    bundledInForce();
-    assert.equal(malwareIpa({ bundleId: "a", version: "1" }), null);
-    assert.equal(exposureOf("99.0"), null);
-    assert.ok(KNOWN_SAFE.length <= known, h);
-  }
+  const known = KNOWN_SAFE.map((e) => e.place);
+  MALWARE_IPAS.push({ bundleId: "com.shipped.bad", name: "Shipped", reason: "Bad.", link }); // the app's list is empty today
+  try {
+    for (const h of hostile) {
+      useLists(parseLists(BUNDLED));
+      await fetched(h);
+      bundledInForce();
+      assert.equal(malwareIpa({ bundleId: "a", version: "1" }), null);
+      assert.equal(malwareIpa({ sha256: SHA }), null);
+      assert.equal(exposureOf("99.0"), null);
+      // a file that is taken may change Recommended; the app's own Known Safe entries stay
+      for (const e of KNOWN_SAFE_EXTRA) assert.ok(knownSafe(e.url), `${e.url} ${h}`);
+      assert.ok(KNOWN_SAFE.every((e) => known.includes(e.place) || e.place === "own.example"), h);
+    }
+  } finally { MALWARE_IPAS.length = 0; }
+});
+
+test("a bad hash drops its entry only, the rest of the file is taken", async () => {
+  await fetched(file("2027-01-05", { malware: [{ sha256: [SHA], name: "a", reason: "x" }, ...SAFETY.malware] }));
+  assert.equal(malwareIpa({ bundleId: "com.bad.vpn", version: "2.1" }).name, "Bad VPN");
+});
+
+test("the install is refused for a fetched malware IPA", async () => {
+  await readLists(); // the page's own first load, before the file under test is put in use
+  await fetched(file("2027-01-05", SAFETY));
+  const shown = [];
+  const ok = await installSafety([{ id: "com.bad.vpn", version: "2.1", name: "Bad VPN" }], {
+    alert: async (a) => { shown.push(a.title); return { index: a.cancel }; },
+    mode: "sideload", ios: () => "17.4", storage: null, trusted: new Set(), summary: async () => null, machine: async () => null,
+  });
+  assert.equal(ok, false);
+  assert.deepEqual(shown, ["Known Malware"]);
+});
+
+test("a fetched warning takes Known Safe from a source key too", async () => {
+  await fetched(file("2027-01-05", { warnings: [{ host: "apt.procurs.us", reason: "Flagged.", link }] }));
+  assert.equal(knownSafe("deb:https://apt.procurs.us/:1800"), null);
+  assert.equal(knownSafe({ uri: "https://apt.procurs.us/" }), null);
 });
 
 test("the bundled file's entries stay when a newer file leaves them out; fetched ones can be taken back", async () => {

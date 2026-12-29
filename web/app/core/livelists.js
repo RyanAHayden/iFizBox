@@ -82,7 +82,7 @@ function malware(e) {
   const { bundleId = null, sha256 = null, versions = null, link = null } = e;
   if (bundleId === null && sha256 === null) return null;
   if (bundleId !== null && !text(bundleId, 200)) return null;
-  if (sha256 !== null && !/^[0-9a-f]{64}$/i.test(sha256)) return null;
+  if (sha256 !== null && !(typeof sha256 === "string" && /^[0-9a-f]{64}$/i.test(sha256))) return null;
   if (versions !== null && !(Array.isArray(versions) && versions.every((v) => text(v, 64)))) return null;
   if (link !== null && !https(link)) return null;
   return { name: e.name, reason: e.reason, link, ...(bundleId ? { bundleId } : {}), ...(sha256 ? { sha256: sha256.toLowerCase() } : {}), ...(versions ? { versions } : {}) };
@@ -92,7 +92,7 @@ function exploit(e) {
   if (!e || !text(e.id, 60) || !text(e.name, 60) || !https(e.link)) return null;
   if (!version(e.from) || !version(e.through) || !version(e.fixed)) return null;
   if (compareVersions(e.from, e.through) > 0 || compareVersions(e.fixed, e.through) <= 0) return null;
-  const cve = /^CVE-\d{4}-\d+$/.test(e.cve) ? e.cve : null;
+  const cve = typeof e.cve === "string" && /^CVE-\d{4}-\d+$/.test(e.cve) ? e.cve : null;
   return { id: e.id, name: e.name, cve, from: e.from, through: e.through, fixed: e.fixed, link: e.link, patches: [] };
 }
 
