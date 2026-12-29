@@ -5,7 +5,7 @@
 // Re-sign (OriginalIPA) is read once instead.
 //   links.status        {available, apps: {"<bundle id>": ["domain", ...]}, seen?}: available false in the jailbreak
 //                       build or a build without the extension; seen: when Safari last asked (ISO 8601)
-//   links.openSettings  Settings: Safari's extensions page where iOS opens it, else this app's page: {opened: "safari"|"app"}
+//   links.openSettings  {appSteps?}: Settings: Safari's extensions page where iOS opens it, else this app's page (and a floating guide takes appSteps): {opened: "safari"|"app"}
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import UIKit

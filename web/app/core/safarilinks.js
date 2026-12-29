@@ -3,7 +3,9 @@
 //   links.status        {available, apps: {"<bundle id>": ["domain", ...]}, seen?}: available false in the jailbreak
 //                       app or a build without the extension; seen: when Safari last asked for the map (ISO 8601)
 //   links.setBanner     {on}: the Open banner on or off (links.status's banner, default true)
-//   links.openSettings  Settings, Safari's extensions page where iOS opens it, else the app's own: {opened: "safari"|"app"}
+//   links.openSettings  {appSteps?}: Settings, Safari's extensions page where iOS opens it, else the app's own (and a
+//                       floating guide that is up takes appSteps): {opened: "safari"|"app"}
+import { NAME } from "../brand.js";
 
 const NONE = { available: false, apps: {}, banner: true };
 
@@ -18,7 +20,37 @@ export async function linksStatus(native) {
   }
 }
 
-export const openLinkSettings = (native) => native.call("links.openSettings");
+// F632: the floating guide (guide.*, F630) over Settings, with the rows as iOS 27 words them. SAFARI_GUIDE starts on
+// Safari's page; APP_GUIDE on this app's own page, where the button lands when iOS refuses the Safari link. The
+// extension carries the app's name.
+const EXTENSION_GUIDE = [
+  { header: "Extensions", rows: [NAME], mark: 0, caption: `tap ${NAME}` },
+  { header: NAME, rows: ["Allow Extension", "Allow in Private Browsing"], mark: 0, caption: "turn it on" },
+  { header: NAME, rows: ["All Websites"], mark: 0, caption: "tap All Websites" },
+  { header: "All Websites", rows: ["Ask", "Deny", "Allow"], mark: 2, caption: "tap Allow" },
+];
+export const SAFARI_GUIDE = [
+  { header: "Safari", rows: ["AutoFill", "Start Page Favorites", "Block Pop-ups", "Extensions", "Downloads"], mark: 3, caption: "scroll to Extensions" },
+  ...EXTENSION_GUIDE,
+];
+export const APP_GUIDE = [
+  { header: NAME, rows: ["‹"], mark: 0, caption: "tap ‹ at the top" }, // the app's page: only a back arrow, to Apps
+  { header: "Apps", rows: ["Safari"], mark: 0, caption: "scroll to Safari" },
+  ...SAFARI_GUIDE,
+];
+
+// Opens Settings, with the guide floating over it where it can start. It has to start first: iOS only does that while
+// the app is in front. The shell swaps in appSteps itself when it has to open the app's page.
+export async function openLinkSettings(native) {
+  let floating = false;
+  try { floating = Boolean((await native.call("guide.start", { steps: SAFARI_GUIDE }))?.supported); } catch { /* no guide: open as before */ }
+  try {
+    return await native.call("links.openSettings", floating ? { appSteps: APP_GUIDE } : {});
+  } catch (e) {
+    if (floating) native.call("guide.stop").catch(() => {});
+    throw e;
+  }
+}
 
 // F602: the Set Up page. iOS doesn't say whether a Safari extension is on, so the one proof is that Safari asked for the
 // map (links.status's `seen`): the first two steps are done together, like This iPhone's Allow step.

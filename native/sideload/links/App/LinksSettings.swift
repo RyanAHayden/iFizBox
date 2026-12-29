@@ -15,6 +15,8 @@ enum LinksSettings {
         guard let safari = URL(string: safariSettingsURL()) else { return }
         UIApplication.shared.open(safari, options: [:]) { ok in
             if ok { return c.reply(["opened": "safari"], nil) }
+            // F632: the floating guide is up with Safari's rows; on the app's page the way starts somewhere else
+            if let steps = GuideSteps.parse(c.params["appSteps"]) { GuidePiP.shared.update(steps) }
             guard let app = URL(string: UIApplication.openSettingsURLString) else { return c.reply(nil, "no settings link") }
             UIApplication.shared.open(app, options: [:]) { ok in c.reply(ok ? ["opened": "app"] : nil, ok ? nil : "Settings didn't open") }
         }
