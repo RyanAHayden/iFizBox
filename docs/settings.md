@@ -75,7 +75,7 @@ rows or change footers. Top to bottom:
   checks stay silent. Installs there follow On Cellular. A tapped Check Connection, once the phone has answered, also
   checks Cellular Installs when Use Shortcut is chosen (never the automatic check): a failure shows "Shortcut Didn't Run"
   with Not Now and Add Shortcut Again (Try Again when the Shortcut itself isn't at fault). On cellular only the
-  Shortcut is checked (its check touches no cellular data), after "Can't Check on Cellular". With Signing Server chosen: Ready to Install through the server, Check Server.
+  Shortcut is checked (its check touches no cellular data), after "Can't Check on Cellular". When the last certificate check said revoked, the cell shows a red Certificate Revoked on either install way, with the action Replace Certificate, which opens the Certificate page. With Signing Server chosen: Ready to Install through the server, Check Server.
   With the built-in VPN (the app's profile has Network Extensions): Ready to Install, "Straight onto this iPhone,
   through iFizBox VPN".
 - **Install Apps With**: This iPhone ("Works offline") and Signing Server ("Default - Uses ifizbox.com"), a row each
@@ -85,7 +85,7 @@ rows or change footers. Top to bottom:
   keep the pick. On iOS 6 the row has a blue detail disclosure (the 4S's, `--accessory-detail`); on iOS 7, 13 and 26 it
   is an info circle (`--accessory-info`, in the era's tint). Tapping that button opens the way's page (`installation/iphone`,
   `installation/server`) with the push slide.
-- **Signing**: Certificate › (`signing/certificate`, days left: the Certificate, Files, Provisioning Profile,
+- **Signing**: Certificate › (`signing/certificate`; its detail is "Revoked" in red when the last certificate check said so, otherwise the days left until the earlier of the certificate's and the profile's end; the page holds the Certificate, Files, Provisioning Profile,
   Apple Developer Account and options groups, and Share Your Certificate), Signed Apps › (`signing/apps`, the
   count: Certificate Status and the list).
 - How Signing Works › (`signing/help`).

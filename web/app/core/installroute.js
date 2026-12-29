@@ -200,18 +200,22 @@ export const ALERTS = {
 // `action` is a key of STATUS_ACTIONS. Every subtitle fits two lines at 320pt (the cell keeps two lines' height).
 export const STATUS_ACTIONS = {
   check: "Check Connection", fix: FIX, checkServer: "Check Server", setup: SET_UP, start: "Start Setup", test: "Test Connection",
-  certificate: "Import Certificate",
+  certificate: "Import Certificate", replace: "Replace Certificate",
 };
 export const CHECKING = { state: "checking", title: "Checking…", subtitle: "Pairing and the VPN.", action: "check", tone: "wait", local: false };
 // B250: `certificate` is whether signing.status has an identity (signing/device.js statusReady): false says Import Your
 // Certificate on either route, since every install stops at Set Up Signing without one (signing/device.js
 // firstInstallCheck); undefined (not read yet, or the read failed) leaves the route's own answer.
 export const NO_CERTIFICATE = { state: "certificate", title: "Import Your Certificate", subtitle: "Installs need your certificate and its profile first.", action: "certificate", tone: "warn", local: false };
+// B789a: `revoked` (certificateRevoked) says so on either route, over every other answer: nothing it signs opens.
+export const certificateRevoked = (identity) => identity?.revocation?.status === "revoked";
+export const CERTIFICATE_REVOKED = { state: "revoked", title: "Certificate Revoked", subtitle: "Apps signed with it won't open. You need a new certificate.", action: "replace", tone: "warn", red: true, local: false };
 // The Signing Server route before signing.status first answers: no Ready to Install until the certificate is known.
 export const CHECKING_SERVER = { ...CHECKING, subtitle: "Your certificate." };
 // B316: `failure` (routeFailure: the last check or install on this iPhone failed, and no check has passed since) turns
 // Ready to Install into that failure, red with its fix, until a check passes; any other answer stands as it is.
-export function installStatus(choice, st, { host = DOMAIN, certificate, failure = null } = {}) {
+export function installStatus(choice, st, { host = DOMAIN, certificate, revoked = false, failure = null } = {}) {
+  if (revoked && certificate !== false) return CERTIFICATE_REVOKED;
   const s = routeStatus(choice, st, { host, certificate });
   return failure && (s.state === "ready" || s.state === "finish") ? failureStatus(failure) : s;
 }
@@ -231,11 +235,15 @@ function routeStatus(choice, st, { host = DOMAIN, certificate } = {}) {
 export const serverDetail = (status, host = DOMAIN) => (status?.local ? "This iPhone" : host);
 
 // The Certificate row's detail from signing.status's identity (`kept`, null for none) and whether files are picked.
+// B789a: Revoked wins; the days run to signatureExpires (the earlier of the certificate's and the profile's end).
 export function certificateDetail(kept, { staged = false, now = Date.now() } = {}) {
   if (!kept) return { text: staged ? "Incomplete" : "None" };
-  const t = Date.parse(kept.expires || "");
+  if (certificateRevoked(kept)) return { text: "Revoked", red: true };
+  const t = Date.parse(kept.signatureExpires || kept.expires || "");
   if (!Number.isFinite(t)) return { text: "In Keychain" };
-  const days = Math.floor((t - now) / 86400000);
+  const whole = Math.floor((t - now) / 86400000);
+  // B474's hour of grace, as Home's warning counts: a 7-day profile made minutes ago has 7 days left, not 6
+  const days = whole >= 2 ? Math.floor((t - now + 3600000) / 86400000) : whole;
   if (days < 0) return { text: "Expired", red: true };
   return { text: `${days} day${days === 1 ? "" : "s"} left`, red: days <= 7 };
 }
