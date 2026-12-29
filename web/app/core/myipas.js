@@ -35,6 +35,7 @@ import { KEYS } from "./storagekeys.js";
 import { idbRunner } from "./cache.js";
 import { noteCopySource } from "./exactipa.js";
 import { isTvIpa } from "./appqueue.js"; // B773
+import { askToKeep } from "../signing/keep-storage.js";
 
 export const MYIPAS = "myipas"; // the Installed tab's path segment for the library
 
@@ -167,6 +168,7 @@ export function addSiteUrl(storage, url, now = Date.now(), about = null) {
   for (let n = 2; taken.has(file); n++) file = `${base.slice(0, -4)} ${n}.ipa`;
   const entry = { file, url: parsed.href, name: file.slice(0, -4), added: new Date(now).toISOString(), ...extra };
   saveSite(storage, [...list, entry]);
+  askToKeep(); // F647
   return entry;
 }
 
@@ -260,6 +262,7 @@ export async function addSiteFile(file, { storage = globalThis.localStorage, sto
   const entry = { file: name, stored: true, name: info.name, bundleId: info.bundleId, version: info.version || "", size,
     minimumOS: info.minimumOS ?? null, icon: info.icon ?? null, added: new Date(now).toISOString() };
   saveSite(storage, [...list, entry]);
+  askToKeep(); // F647
   return entry;
 }
 

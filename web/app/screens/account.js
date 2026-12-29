@@ -32,6 +32,7 @@ import { versionLines, applyVersionLines } from "../core/appupdates.js"; // F281
 import { apps, recordInstall, removeInstall } from "../core/installed.js";
 import { getBackend } from "../backend.js";
 import { loadIdentity, saveIdentity } from "../signing/identity.js";
+import { askToKeep } from "../signing/keep-storage.js";
 import { settings } from "../settings-store.js";
 import { createSwitch } from "../nav/switch.js";
 import { NAME, DOMAIN } from "../brand.js";
@@ -66,7 +67,8 @@ function idbKeys(name = "ifizbox-account") {
 // The app's Keychain (no Face ID: the key is read at every launch), or IndexedDB in a shell without account.key.*.
 export function keyStore(native = nativeBridge()) {
   const idb = idbKeys();
-  if (!native?.call) return idb;
+  // F647: the website asks the browser to keep the key; an app's IndexedDB fallback doesn't need to
+  if (!native?.call) return { ...idb, set: (code) => idb.set(code).then(() => { askToKeep(); }) };
   let old = false;
   const via = (method, params, fallback) => (old ? fallback() : native.call(method, params).catch((e) => {
     if (!/unknown|no handler|not found/i.test(String(e?.message ?? e))) throw e;

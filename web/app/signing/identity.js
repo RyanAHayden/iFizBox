@@ -4,6 +4,7 @@ import { readyStatus, statusReady } from "./device.js";
 import { confirmSoon, needsConfirm } from "./password.js";
 import { KEYS } from "../core/storagekeys.js";
 import { idbRunner } from "../core/cache.js";
+import { askToKeep } from "./keep-storage.js";
 import { defaultServer, getServer, setServer } from "./common.js";
 export { defaultServer, getServer, setServer };
 
@@ -47,6 +48,7 @@ export async function saveIdentity(patch) {
     const next = { ...(stored ?? {}), ...patch, savedAt: Date.now() };
     await tx("readwrite", (st) => st.put(next, KEY));
     known = next;
+    if (next.p12) askToKeep(); // F647: not awaited, the save is done
     if (needsConfirm(next)) confirmSoon(); // F260
     return next;
   }

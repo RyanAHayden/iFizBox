@@ -39,6 +39,7 @@ const LOGS = "logs"; // queue.js LOGS (#/settings/logs), here so a Settings page
 import { loadIdentity, saveIdentity, clearIdentity, getServer, setServer, serverStatus, defaultServer, getBring,
   setBring } from "../signing/identity.js";
 import { localSigning, browserSigning } from "../signing/common.js";
+import { keepWarning } from "../signing/keep-storage.js";
 import { deviceStatus, importToDevice, removeFromDevice, statusReady } from "../signing/device.js";
 import { signAndInstall } from "../signing/install.js";
 import { PASSWORD_EVENT } from "../signing/password.js";
@@ -1883,9 +1884,14 @@ export function certificateActions({ has = false, staged = false, removable = ha
 }
 export const CERT_KEPT_FOOTER = "Kept in this iPhone's Keychain.";
 export const CERT_NONE_FOOTER = "Choose your .p12, its .mobileprovision and the password file, or their .zip.";
-export const certificateFooter = ({ notes = [], has = false, footer = CERT_KEPT_FOOTER } = {}) =>
-  (notes.length ? notes[0] : has ? footer : CERT_NONE_FOOTER);
-function certificateGroup(el, { rows, has, staged, notes = [], footer, remove, removable }) {
+export const certificateFooter = ({ notes = [], has = false, footer = CERT_KEPT_FOOTER, none = CERT_NONE_FOOTER } = {}) =>
+  (notes.length ? notes[0] : has ? footer : none);
+export const CERT_SITE_FOOTER = "Kept in this browser only. Apps are signed here, not on a server.";
+// F647: the website's certificate footer: what's wrong, else `keep` (keep-storage.js: Safari may delete it, said with
+// or without a certificate, so it is read before one is imported), else the usual words.
+export const siteCertificateText = (problems = [], keep = null) =>
+  ({ notes: problems, footer: keep ?? CERT_SITE_FOOTER, ...(keep ? { none: keep } : {}) });
+function certificateGroup(el, { rows, has, staged, notes = [], footer, none, remove, removable }) {
   const list = has && rows.length ? rows : [{ label: "Certificate", detail: staged ? "Incomplete" : "None" }];
   const accept = ".p12,.pfx,.mobileprovision,.txt,.zip,application/x-pkcs12,application/zip,text/plain";
   const [input] = browseButton(accept, true, (files) => chooseFiles(el, files, null));
@@ -1893,7 +1899,7 @@ function certificateGroup(el, { rows, has, staged, notes = [], footer, remove, r
   const action = { label: pick, cls: "sign-import", onClick: () => input.click() };
   // F316: only the most important problem (the first: the signer, then the identity, then expiry and password)
   const frag = grouped([{ header: "Certificate", rows: removeLabel ? list : [...list, action],
-    footer: certificateFooter({ notes, has, footer }) }]);
+    footer: certificateFooter({ notes, has, footer, none }) }]);
   if (removeLabel) {
     const button = (label, cls, onClick) => Object.assign(document.createElement("button"),
       { type: "button", className: `cell-inner pair-button ${cls}`, textContent: label, onclick: onClick });
@@ -2149,9 +2155,10 @@ async function drawSiteSigning(el) {
   const split = splitSummary(rows);
   const check = profile ? deviceCheck(profile, storedUdid()) : null; // F253: the UDID the profile service fetched
   watchUdid(() => redrawAll());
+  const keep = await keepWarning(); // F647
   const parts = {
-    certificate: () => certificateGroup(el, { rows: split.certificate, has: ready && Boolean(profile), staged, notes: info.problems,
-      footer: "Kept in this browser only. Apps are signed here, not on a server.", remove: () => removeSiteCertificate(),
+    certificate: () => certificateGroup(el, { rows: split.certificate, has: ready && Boolean(profile), staged,
+      ...siteCertificateText(info.problems, keep), remove: () => removeSiteCertificate(),
       removable: ready || staged }),
     files: () => certificateBlock(el, id, null, { files: true }),
     // F236: the website can't read the UDID itself: F253's profile fetches it (Find This iPhone's UDID), else a
