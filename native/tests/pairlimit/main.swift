@@ -66,7 +66,15 @@ final class UNUserNotificationCenter {
     func removeDeliveredNotifications(withIdentifiers: [String]) { Notes.shown.with { $0 = nil } }
 }
 
+/// F631: the floating guide: what the pairing told it, in order.
+enum GuidePiP {
+    static let log = Guarded<[String]>([])
+    static func pairingCode(_ c: String) { log.with { $0.append("code \(c)") } }
+    static func pairingEnded() { log.with { $0.append("ended") } }
+}
+
 enum IDevice {
+    static let tapped = Guarded(false) // F631: Pair tapped in Settings: the next look sends "connected"
     struct Failure: LocalizedError { let code: String, text: String; var errorDescription: String? { "\(code): \(text)" } }
     final class PairCancel: Sendable {
         private let canceled = Guarded(false)
@@ -87,6 +95,7 @@ enum IDevice {
         defer { running.with { $0 -= 1 } }
         event(.step("advertised", "Waiting"))
         while true {
+            if tapped.value { tapped.with { $0 = false }; event(.step("connected", "Connected")) }
             if paired.value { paired.with { $0 = false }; return }
             if cancel.isCanceled && !stuck.value { throw Failure(code: "canceled", text: "pairing stopped") }
             usleep(2000)
@@ -219,6 +228,34 @@ do { // paired in the moment the limit ran out
     Clock.advance(600)
     wait("expiry") { c.answer.value != nil }
     idle()
+}
+do { // F631: the floating guide gets the code when Pair is tapped, and closes with the pairing
+    GuidePiP.log.with { $0 = [] }
+    let a = Pairing()
+    wait("start") { IDevice.running.value == 1 }
+    check("nothing for the window before Pair is tapped", GuidePiP.log.value.isEmpty)
+    IDevice.tapped.with { $0 = true }
+    wait("connected") { !GuidePiP.log.value.isEmpty }
+    check("Pair tapped shows this pairing's code", GuidePiP.log.value == ["code \(a.pin.value!)"])
+    IDevice.paired.with { $0 = true }
+    wait("paired") { a.answer.value != nil }
+    idle()
+    check("paired closes the window", GuidePiP.log.value.last == "ended")
+    GuidePiP.log.with { $0 = [] }
+    let b = Pairing()
+    wait("start") { IDevice.running.value == 1 }
+    Clock.advance(600)
+    wait("expiry") { b.answer.value != nil }
+    idle()
+    check("expired closes the window", GuidePiP.log.value == ["ended"])
+    GuidePiP.log.with { $0 = [] }
+    _ = Pairing()
+    wait("start") { IDevice.running.value == 1 }
+    leavePage()
+    check("cancel closes the window", GuidePiP.log.value == ["ended"])
+    Clock.advance(90)
+    idle()
+    Clock.advance(1000)
 }
 do { // the permission alert answered after the limit
     Notes.late.with { $0 = true }

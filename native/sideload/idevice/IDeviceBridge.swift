@@ -57,7 +57,8 @@ enum IDeviceBridge {
             }
             lock.lock()
             let to = session.call
-            if pairing === session {
+            let latest = pairing === session
+            if latest {
                 if let p = e["pin"] { now["pin"] = p }
                 if let st = e["step"] { now["step"] = st }
                 if let t = e["text"] { now["text"] = t; now["error"] = "" }
@@ -67,7 +68,11 @@ enum IDeviceBridge {
             if let to = to { DispatchQueue.main.async { to.emit([e]) } }
             // F467: Settings connects when Pair is tapped, each try anew, and then shows the code field: the banner
             // posted at the start has gone by then
-            if case .step("connected", _) = ev { postCode(session.code) }
+            // F631: the floating guide turns to the code here, natively: the page may be asleep
+            if case .step("connected", _) = ev {
+                postCode(session.code)
+                if latest { GuidePiP.pairingCode(session.code) } // never a superseded pairing's code
+            }
         }
         return status()
     }
@@ -177,7 +182,8 @@ enum IDeviceBridge {
                 if expired { failure = "expired: the pairing code expired" }
                 lock.unlock()
                 KeepAlive.shared.end()
-                if latest { removeCode() } // else the notification is the later pairing's
+                // else the notification and the floating guide are the later pairing's
+                if latest { removeCode(); GuidePiP.pairingEnded() } // F631: paired, expired, failed or canceled
                 if let to = to { Apt.reply(to, result, failure) }
             }
         }
@@ -200,6 +206,7 @@ enum IDeviceBridge {
             }
             lock.unlock()
             if let e = earlier { Apt.reply(e, nil, "canceled: pairing stopped") }
+            GuidePiP.pairingEnded() // F631
             Apt.reply(c, ["ok": true], nil)
         }
         b.on("idevice.verify") { c in run(c) {

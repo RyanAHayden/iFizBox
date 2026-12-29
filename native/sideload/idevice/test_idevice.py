@@ -239,7 +239,8 @@ class CodeNotification(unittest.TestCase):
     def test_posted_again_on_connected(self):
         src = read("IDeviceBridge.swift")
         events = src[src.index("static func pair(_ session"):src.index("static func limit(")]
-        self.assertIn('if case .step("connected", _) = ev { postCode(session.code) }', events)
+        # F631: the floating guide gets the code in the same block
+        self.assertRegex(events, r'if case \.step\("connected", _\) = ev \{\s*postCode\(session\.code\)\n')
         self.assertIn('event(.step("connected"', read("IDevice.swift"))
 
 

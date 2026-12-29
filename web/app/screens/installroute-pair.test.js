@@ -93,6 +93,58 @@ test("F300: a tap on This iPhone is checked at once, paired or not (Pairing show
   assert.deepEqual(did, ["iphone", "server"]);
 });
 
+test("F631: Open Settings shows only while a pairing waits and the shell has the floating guide", () => {
+  const openSettings = () => {};
+  const rows = (p, more) => setupGroups("pairing", null, p, more).flatMap((s) => s.rows ?? []).map((r) => r.label);
+  assert.ok(rows({ pin: "123456" }, { openSettings }).includes("Open Settings"));
+  assert.ok(rows({ pin: "123456", error: "no" }, { openSettings }).includes("Open Settings")); // still listening
+  assert.ok(!rows({ pin: "123456" }, {}).includes("Open Settings"));
+  assert.ok(!rows(null, { openSettings, failed: true }).includes("Open Settings"));
+  assert.ok(!rows(null, { openSettings, expired: true }).includes("Open Settings"));
+});
+
+// The pairing page on iOS 27 with a pairing that waits; `supported` is guide.status's answer.
+async function pairingPage(supported) {
+  let stop;
+  const calls = [];
+  const native = { call: (m, p, ev) => {
+    calls.push([m, p]);
+    if (m === "idevice.status") return Promise.resolve(NOT_PAIRED);
+    if (m === "idevice.pair") return new Promise((_, no) => { ev?.({ pin: "123456" }); stop = () => no(Object.assign(new Error("canceled"), { code: "canceled" })); });
+    if (m === "guide.status") return Promise.resolve({ supported, active: false });
+    return Promise.resolve(null);
+  } };
+  const box = make("div");
+  const s = store("iphone");
+  const draw = () => drawInstallation(box, "pair", { store: s, native, alert: async () => ({ index: 0 }) });
+  await draw();
+  await new Promise((r) => setTimeout(r, 20)); // the module loads and guide.status answers
+  await draw(); // the router's redraw
+  return { box, calls, end: () => { leave(); stop(); } };
+}
+
+test("F631: Open Settings starts the floating guide with the pairing steps, then opens Settings", async () => {
+  const { box, calls, end } = await pairingPage(true);
+  const label = withClass(box, "cell-label").find((n) => n.textContent === "Open Settings");
+  assert.ok(label, `rows: ${labels(box)}`);
+  const row = all(box).find((n) => n._cls.has("sign-import") && n.textContent.includes("Open Settings"));
+  await all(row).find((n) => n.listeners?.click).click();
+  await new Promise((r) => setTimeout(r, 20));
+  const sent = calls.filter(([m]) => m === "guide.start" || m === "app.openURL");
+  assert.deepEqual(sent.map(([m]) => m), ["guide.start", "app.openURL"]);
+  assert.equal(sent[0][1].tag, "pairing");
+  assert.deepEqual(sent[0][1].steps.map((x) => x.caption), ["Tap Privacy & Security", "Tap Developer Mode", "Tap Pair with iFizBox"]);
+  assert.ok(sent[0][1].steps.every((x) => x.rows[x.mark]));
+  end();
+});
+
+test("F631: where guide.status says unsupported there is no button, and the written steps stay", async () => {
+  const { box, end } = await pairingPage(false);
+  assert.ok(!labels(box).includes("Open Settings"));
+  assert.equal(withClass(box, "pair-steps").length, 1);
+  end();
+});
+
 test("while pairing, the VPN row names the built-in VPN", () => {
   assert.equal(setupGroups("pairing", null, { pin: "1" })[1].rows[0].label, "iFizBox VPN");
 });
