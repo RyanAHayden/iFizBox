@@ -7,8 +7,21 @@ enum VPNStart {
     /// NEVPNStatus, as far as a start needs it. other: on its way down.
     enum State: String { case off, starting, on, other }
 
-    /// How a start ended without connecting. neverBegan: the status never left off.
-    enum Stall: String { case neverBegan = "never began", turnedOff = "turned off as it started", timeout = "didn't connect" }
+    /// How a start failed. neverBegan: the status never started connecting. noRoute: connected, yet the tunnel
+    /// interface isn't there (LocalVPN sees that, not watch()). The raw value is the log's word.
+    enum Stall: String {
+        case neverBegan = "never began", turnedOff = "turned off as it started", timeout = "didn't connect", noRoute = "connected without a route"
+
+        /// B798b: the error's text, after the VPN's name.
+        func said(limit: TimeInterval) -> String {
+            switch self {
+            case .neverBegan: return "didn't start: iOS never began connecting it"
+            case .turnedOff: return "turned off as it started"
+            case .timeout: return "was still connecting after \(Int(limit)) s"
+            case .noRoute: return "connected, but this iPhone got no route through it"
+            }
+        }
+    }
 
     /// quiet: how long the first start may stay off. The second has the whole limit.
     static func quiet(_ attempt: Int, limit: TimeInterval) -> TimeInterval { attempt == 1 ? min(3, limit) : limit }
@@ -28,7 +41,7 @@ enum VPNStart {
                 if t >= quiet { return .neverBegan }
             case .other: break
             }
-            if t >= limit { return .timeout }
+            if t >= limit { return began ? .timeout : .neverBegan }
             if clock().timeIntervalSince(stepped) >= 1 {
                 try step()
                 stepped = clock()

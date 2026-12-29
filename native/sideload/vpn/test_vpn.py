@@ -267,6 +267,15 @@ class App(unittest.TestCase):
         start = float(re.search(r"startLimit: TimeInterval = (\d+)", src).group(1))
         self.assertLess(2 * (start + limit), 30)  # the session's watchdog: two stalled starts fit
 
+    def test_each_start_failure_says_which(self):
+        """B798b: connected without a route is its own end, not a timeout, and the error is that end's own text."""
+        src = read("App", "LocalVPN.swift")
+        start = src[src.index("VPNStart.twice("):src.index("/// B798a: after a stalled attempt")]
+        route = start[start.index("if stall == nil, !routeUp(wait: routeWait)"):start.index("if let s = stall {")]
+        self.assertIn("return .noRoute", route)
+        self.assertIn('IDevice.Failure(code: "vpn_failed", text: "\\(name) \\(stall.said(limit: startLimit))")', start)
+        self.assertNotIn("didn't connect in", start)
+
     def test_status_is_plain(self):
         src = read("App", "LocalVPN.swift")
         status = src[src.index("static func status()"):src.index("/// The keys of")]

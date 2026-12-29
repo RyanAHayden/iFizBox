@@ -629,7 +629,7 @@ enum LocalVPN {
                 // B574: connected, yet no route to 10.7.0.1 on the phone: the connect after it would be refused
                 log("No tunnel after \(Int(routeWait)) s")
                 logWhy(conn)
-                return .timeout
+                return .noRoute
             }
             if let s = stall {
                 log("Start \(attempt): \(stateOf(conn.status).rawValue) after \(took) s")
@@ -647,11 +647,7 @@ enum LocalVPN {
             takeDown(m) // stuck on its way up: a start would be ignored
             return true
         })
-        switch stall {
-        case nil: return
-        case .turnedOff?: throw IDevice.Failure(code: "vpn_failed", text: "\(name) turned off as it started")
-        default: throw IDevice.Failure(code: "vpn_failed", text: "\(name) didn't connect in \(Int(startLimit)) s")
-        }
+        if let stall { throw IDevice.Failure(code: "vpn_failed", text: "\(name) \(stall.said(limit: startLimit))") }
     }
 
     /// B798a: after a stalled attempt, what iOS says of the connection: its status (NEVPNStatus) and, from iOS 16, why

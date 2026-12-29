@@ -32,6 +32,16 @@ test("an install that hit vpn_failed still offers the Signing Server", () => {
   assert.equal(serverFallback(noNetwork(), { route: "server" }, ST), null);
 });
 
+test("B798b: each start failure keeps its own words and the Signing Server offer", () => {
+  for (const said of ["didn't start: iOS never began connecting it", "was still connecting after 10 s",
+    "connected, but this iPhone got no route through it"]) {
+    const err = Object.assign(new Error(`vpn_failed: ${BUILTIN_VPN} ${said}`), { code: "vpn_failed" });
+    const f = serverFallback(err, { route: "idevice" }, ST);
+    assert.equal(f?.message, `${BUILTIN_VPN} ${said}.`);
+    assert.equal(f.short, `${BUILTIN_VPN} didn't start.`);
+  }
+});
+
 test("another vpn_failed reason keeps its own words", () => {
   const f = routeFailureOf({ code: "vpn_failed", message: `vpn_failed: ${BUILTIN_VPN} didn't connect in 20 s` }, ST);
   assert.equal(f.message, `${BUILTIN_VPN} didn't connect in 20 s.`);
