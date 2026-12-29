@@ -76,19 +76,22 @@ export const atAppIdLimit = (e) => Number(e?.code) === 9401 || /maximum.*app id|
 // The reuse summary: the website keeps the record in the browser; the app's may come from the app or a computer install.
 export const reusedSummary = (app) => (app ? "Reused the saved certificate" : "Reused this browser's certificate");
 
+// B791: a record saved with a leading zero ("0D2D…") is the certificate Apple lists as "D2D…".
+const serialKey = (s) => String(s ?? "").toUpperCase().replace(/^0+(?=.)/, "");
+
 // B537: is the saved certificate still on the team's list? Apple revokes it when another sign-in or the 3-certificate
 // limit replaces it, and an IPA signed with it fails on the computer (0xe8008018). Gone, revoked or expired: false.
 export async function savedCertListed({ portal, teamId, saved }) {
-  const serial = String(saved?.serial ?? "").toUpperCase();
+  const serial = serialKey(saved?.serial);
   if (!serial || saved.teamId !== teamId) return false;
   const certs = await portal.listCerts(teamId);
-  return certs.some((c) => String(c.serialNumber ?? "").toUpperCase() === serial && issued(c));
+  return certs.some((c) => serialKey(c.serialNumber) === serial && issued(c));
 }
 
 async function certificate({ portal, teamId, saved, askRevoke, make, name, app }) {
   let certs = await portal.listCerts(teamId);
   const mine = saved && saved.teamId === teamId && saved.p12 && saved.serial
-    ? certs.find((c) => String(c.serialNumber ?? "").toUpperCase() === saved.serial && issued(c)) : null;
+    ? certs.find((c) => serialKey(c.serialNumber) === serialKey(saved.serial) && issued(c)) : null;
   if (mine) return { identity: { ...saved, made: false }, summary: reusedSummary(app) };
 
   const key = await make.key();
