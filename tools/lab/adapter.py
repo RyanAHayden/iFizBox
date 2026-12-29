@@ -14,6 +14,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -156,7 +157,11 @@ class App(Adapter):
         except OSError as e:
             return Answer.of_json({"error": f"the lab's server: {e}", "code": "network"}, 502)
         with res:
-            return Answer(res.status, res.headers.get("Content-Type") or "application/octet-stream", res.read())
+            body = res.read()
+            if res.status == 200 and self.mode == "jailbreak" and request.query == {"url": "https://repo.chariz.com/", "kind": "packages"}:
+                body += sample._extra_packages().encode()  # the fake phone's sample tweaks get their updates (Changes)
+            return Answer(res.status, res.headers.get("Content-Type") or "application/octet-stream", body)
 
 
 ADAPTER = App()
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # so atexit stops the site's server when the lab is stopped

@@ -10,17 +10,18 @@
   window.fetch = function (input, init) {
     return realFetch(typeof input === "string" && input.indexOf(site + "/") === 0 ? input.slice(site.length) : input, init);
   };
+  // an iPhone's user agent, but for the site opened wide: there it is the PC's page (reload after a width change)
+  if (!/iPhone|iPad/.test(navigator.userAgent) && (L.mode !== "site" || innerWidth < 500)) {
+    var nav = { platform: "iPhone", maxTouchPoints: 5, vendor: "Apple Computer, Inc.",
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" };
+    Object.keys(nav).forEach(function (k) { Object.defineProperty(navigator, k, { get: function () { return nav[k]; }, configurable: true }); });
+  }
   if (L.mode === "site") {
     try { if (!localStorage.getItem("ifizbox.firstVisit")) localStorage.setItem("ifizbox.firstVisit", "later"); } catch (e) { /* no storage */ }
     return;
   }
 
-  // the shell's web view: an iPhone's user agent, and data-shell as native/Sources/App.swift sets it
-  if (!/iPhone|iPad/.test(navigator.userAgent)) {
-    var nav = { platform: "iPhone", maxTouchPoints: 5, vendor: "Apple Computer, Inc.",
-      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" };
-    Object.keys(nav).forEach(function (k) { Object.defineProperty(navigator, k, { get: function () { return nav[k]; }, configurable: true }); });
-  }
+  // as native/Sources/App.swift does at document start
   document.documentElement.setAttribute("data-shell", "app");
 
   var jb = L.mode === "jailbreak";

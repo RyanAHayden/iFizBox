@@ -134,6 +134,13 @@ cmd = "tools/install-build.sh --bg sim release"
 label = "Install main"
 cmd = "tools/install-build.sh --bg sim main"
 
+[run.tools.lab]
+check = "command -v agent-lab"
+label = "Lab"
+description = "The real web/app live in a browser on a fake phone, with a chat that changes it (docs/lab.md)."
+page = "https://omarchy-desktop.beetal-ling.ts.net:10004/"
+start = "tools/lab/serve.sh"
+
 [run.tools.liveapp]
 check = "true"
 label = "Live app (main)"
