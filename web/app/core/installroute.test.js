@@ -190,6 +190,38 @@ test("setRestoreVPN: vpn.setRestore with a plain boolean", async () => {
   assert.deepEqual(sent, [["vpn.setRestore", { on: true }], ["vpn.setRestore", { on: false }]]);
 });
 
+// B809: a Lite at launch: what Install Apps With ends up as, from the shell's kept route and signing.status.
+async function launched({ kept = null, free = true, stored = null } = {}) {
+  const { keepRoute } = await import("./installroute.js");
+  const items = new Map(stored ? [[STORAGE_KEY, stored]] : []);
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v) };
+  const settings = { isShown: () => true, onChange() {}, get: () => storedRoute(storage), set: (_k, v) => storage.setItem(STORAGE_KEY, v) };
+  const native = { call: async (name) => (name === "route.kept" ? kept : name === "signing.status" ? { identity: { profile: { free } } } : null) };
+  keepRoute({ settings, native, storage });
+  await new Promise((ok) => setTimeout(ok, 0));
+  return storedRoute(storage);
+}
+
+test("B809: a free-profile Lite defaults to This iPhone, not the Signing Server", async () => {
+  assert.equal(await launched(), "iphone");
+  assert.equal(await launched({ free: false }), "server");
+  // a route already picked, here or kept from before a re-sign, stands
+  assert.equal(await launched({ stored: "server" }), "server");
+  assert.equal(await launched({ kept: "server" }), "server");
+});
+
+test("B809: on a free profile the status cell never says Ready through the Signing Server", () => {
+  const picked = installStatus("server", undefined, { certificate: true, free: true });
+  assert.notEqual(picked.title, "Ready to Install");
+  assert.equal(picked.action, "use");
+  assert.equal(STATUS_ACTIONS[picked.action], "Use This iPhone");
+  // nor does This iPhone, not set up or unreachable, fall back on it
+  for (const st of [{ paired: null, vpn: { available: false, via: "app" } }, null, {}]) {
+    assert.doesNotMatch(installStatus("iphone", st, { free: true }).subtitle, /Signing Server|for now/);
+  }
+  assert.equal(installStatus("server", undefined, { certificate: true }).title, "Ready to Install");
+});
+
 test("F428a: Restore My VPN's footer says Don't Ask Again was chosen", () => {
   const st = (o) => ({ paired: "rp", vpn: vpn({ restore: true, remembered: true, ...o }) });
   const usual = restoreFooter(st({}), "");

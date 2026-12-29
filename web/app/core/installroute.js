@@ -15,6 +15,8 @@ export const ROUTE_OPTIONS = [
   { value: "iphone", label: "This iPhone", subtitle: "Works offline" },
   { value: "server", label: "Signing Server", subtitle: `Default - Uses ${DOMAIN}` },
 ];
+// B809: on a free Apple ID's profile the Signing Server isn't the default (freeRouteDefault).
+export const routeOptions = (free = false) => (free ? ROUTE_OPTIONS.map((o) => (o.value === "server" ? { ...o, subtitle: `Uses ${DOMAIN}` } : o)) : ROUTE_OPTIONS);
 
 // ---- The built-in VPN (native/sideload/vpn): This iPhone's only way in
 // idevice.status's `vpn` ({available, tested, cellular, wifi, otherVPN}) says the app can run it: its
@@ -203,8 +205,10 @@ export const ALERTS = {
 // `action` is a key of STATUS_ACTIONS. Every subtitle fits two lines at 320pt (the cell keeps two lines' height).
 export const STATUS_ACTIONS = {
   check: "Check Connection", fix: FIX, checkServer: "Check Server", setup: SET_UP, start: "Start Setup", test: "Test Connection",
-  certificate: "Import Certificate", replace: "Replace Certificate",
+  certificate: "Import Certificate", replace: "Replace Certificate", use: "Use This iPhone",
 };
+// B809: the Signing Server picked on a free Apple ID's profile: iOS refuses those apps from it, so never Ready.
+export const FREE_SERVER = { state: "freeServer", title: "Choose This iPhone", subtitle: "A free Apple ID's apps don't install from the Signing Server.", action: "use", tone: "warn", local: false };
 export const CHECKING = { state: "checking", title: "Checking…", subtitle: "Pairing and the VPN.", action: "check", tone: "wait", local: false };
 // B250: `certificate` is whether signing.status has an identity (signing/device.js statusReady): false says Import Your
 // Certificate on either route, since every install stops at Set Up Signing without one (signing/device.js
@@ -217,19 +221,21 @@ export const CERTIFICATE_REVOKED = { state: "revoked", title: "Certificate Revok
 export const CHECKING_SERVER = { ...CHECKING, subtitle: "Your certificate." };
 // B316: `failure` (routeFailure: the last check or install on this iPhone failed, and no check has passed since) turns
 // Ready to Install into that failure, red with its fix, until a check passes; any other answer stands as it is.
-export function installStatus(choice, st, { host = DOMAIN, certificate, revoked = false, failure = null } = {}) {
+// B809: `free` (core/signing.js freeProfile): nothing falls back to the Signing Server, so nothing says it does.
+export function installStatus(choice, st, { host = DOMAIN, certificate, revoked = false, failure = null, free = false } = {}) {
   if (revoked && certificate !== false) return CERTIFICATE_REVOKED;
-  const s = routeStatus(choice, st, { host, certificate });
+  const s = routeStatus(choice, st, { host, certificate, free });
   return failure && (s.state === "ready" || s.state === "finish") ? failureStatus(failure) : s;
 }
-function routeStatus(choice, st, { host = DOMAIN, certificate } = {}) {
+function routeStatus(choice, st, { host = DOMAIN, certificate, free = false } = {}) {
   if (certificate === false) return NO_CERTIFICATE;
+  if (choice !== "iphone" && free) return FREE_SERVER;
   if (choice !== "iphone") return { state: "server", title: "Ready to Install", subtitle: `Through the Signing Server, ${host}.`, action: "checkServer", tone: "ok", local: false };
   if (st === undefined) return CHECKING;
-  const later = `Installs use ${host} for now.`;
+  const later = free ? "Nothing can install until then." : `Installs use ${host} for now.`;
   if (!st) return { state: "noStatus", title: "Can't Reach This iPhone", subtitle: later, action: "fix", tone: "warn", local: false };
   if (!canConnect(st)) return { state: "noVPN", title: NO_VPN.title, subtitle: `This profile can't connect. ${later}`, action: "fix", tone: "warn", local: false };
-  if (!st.paired) return { state: "pair", title: SET_UP, subtitle: "Takes about a minute, once. Until then installs use the Signing Server.", action: "setup", tone: "warn", local: false };
+  if (!st.paired) return { state: "pair", title: SET_UP, subtitle: free ? "Takes about a minute, once. Nothing can install until then." : "Takes about a minute, once. Until then installs use the Signing Server.", action: "setup", tone: "warn", local: false };
   if (!st.vpn.tested) return { state: "finish", title: "Finish Setting Up", subtitle: FINISH_LINE, action: "setup", tone: "warn", local: true }; // F414
   return { state: "ready", via: routeVPN(st), title: "Ready to Install", subtitle: `Straight onto this iPhone, through ${routeVPN(st)}.`, action: "check", tone: "ok", local: true };
 }
@@ -532,7 +538,20 @@ export function keepRoute({ settings, native = null, storage = globalThis.localS
   call("route.kept").then((v) => {
     // a pick made while the shell answered stands
     if ((v === "iphone" || v === "server") && stored() === null) settings.set(ROUTE_KEY, v);
-  }).catch(() => {});
+  }).catch(() => {})
+    .then(() => call("signing.status", {}))
+    .then((st) => freeRouteDefault(settings, typeof st === "string" ? JSON.parse(st) : st, storage))
+    .catch(() => {});
+  return true;
+}
+
+// B809: nothing picked and the certificate in use is a free Apple ID's: This iPhone, the only route iOS installs its
+// apps on. Run at launch (keepRoute) and when Installation & Signing reads signing.status (a sign-in since).
+export function freeRouteDefault(settings, status, storage = globalThis.localStorage) {
+  // core/signing.js freeProfile, read here: that module imports this one
+  if (status?.identity?.profile?.free !== true || !settings?.isShown?.(ROUTE_KEY)) return false;
+  try { if (storage?.getItem(STORAGE_KEY) != null) return false; } catch { return false; }
+  settings.set(ROUTE_KEY, "iphone");
   return true;
 }
 

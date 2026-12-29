@@ -287,7 +287,7 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   own screenshots and the code notification are unchanged. Paired:
   "Paired" with a check, Check Connection (`idevice.verify`, Fix while it fails) and Forget Pairing. On cellular without Wi-Fi, iOS refuses
   the connect, so Check Connection, Fix and the other checks that the user asked for read `idevice.status` first and say
-  "Can't Check on Cellular" instead, with nothing kept as a Route Failure; the automatic checks stay silent.
+  "Can't Check on Cellular" instead, with nothing kept as a Route Failure; the automatic checks stay silent. With a free Apple ID profile and no install route picked, This iPhone is the default; if the Signing Server was picked on a free profile, the status says Choose This iPhone, with a Use This iPhone button.
   Before iOS 27 a pairing file made on a computer is taken from Documents at launch (the computer setup puts it there), or imported. Settings shows no Developer Mode row (iOS needs it
   for every kind of profile, iOS 27's Ad Hoc too, and an app can't open without it): an install that fails because of it
   says so in its alert, with the steps to turn it on (core/installroute.js `developerModeFailure`). Each install
