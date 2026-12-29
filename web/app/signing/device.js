@@ -67,9 +67,10 @@ export async function removeFromDevice(native) {
 // B39: `from`, the page Install was tapped on (taken before any wait), is where Signing returns once it's ready.
 export async function firstInstallCheck({ native, server = getServer(), go = openRoute, wait = sleep, from = here(), alert = showAlert } = {}) {
   const { missingStep, openAt, rememberReturn } = await import("../screens/signing.js");
-  const step = missingStep(await readyStatus(native, wait), server);
+  const status = await readyStatus(native, wait);
+  const step = missingStep(status, server);
   // B789b: a revoked certificate stops the install here, before anything downloads
-  if (step !== "certificate" && await (await import("./revocation.js")).stopIfRevoked({ native, alert })) return "cancel";
+  if (step !== "certificate" && await (await import("./revocation.js")).stopIfRevoked({ native, status, alert })) return "cancel";
   if (!step) return null;
   // Say why before leaving the page: Signing opens only on Set Up.
   const { index } = await alert({ title: "Set Up Signing", message: SETUP_WHY[step] ?? SETUP_WHY.certificate, buttons: ["Cancel", "Set Up"], cancel: 0 });

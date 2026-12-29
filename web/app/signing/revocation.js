@@ -57,10 +57,11 @@ const open = (path) => { location.hash = format(settingsRoute(path)).replace(/^#
 
 const day = (iso) => { const d = new Date(iso ?? ""); return Number.isNaN(d.getTime()) ? "" : ` on ${d.toLocaleDateString()}`; };
 
-export async function stopIfRevoked({ native, alert = showAlert, go = open, patience = PATIENCE } = {}) {
+// `status`: a signing.status answer the caller already has.
+export async function stopIfRevoked({ native, status = null, alert = showAlert, go = open, patience = PATIENCE } = {}) {
   let identity, revocation;
   try {
-    let status = await bridge(native).call("signing.status", {});
+    status ??= await bridge(native).call("signing.status", {});
     if (typeof status === "string") status = JSON.parse(status);
     identity = status?.identity;
     if (!identity) return false;
