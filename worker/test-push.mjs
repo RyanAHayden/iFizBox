@@ -287,4 +287,50 @@ async function fleet(lists) { // one device per list of source URLs -> a run ove
   await runPushCheck({ ...env, PUSH: old }, { fetcher, now });
   assert.equal((await old.prepare("SELECT seen FROM push_devices").all()).results.length, 0);
 }
+// B802: Workers Free allows 1,000 D1 queries a run (a db.batch is one) and 100,000 rows written a day.
+function counted(db) { // db -> the same database, counting queries
+  const n = { queries: 0 };
+  const wrap = (s) => ({ raw: s, bind: (...v) => wrap(s.bind(...v)),
+    first: () => { n.queries++; return s.first(); }, all: () => { n.queries++; return s.all(); },
+    run: () => { n.queries++; return s.run(); } });
+  return { n, db: { prepare: (q) => wrap(db.prepare(q)), batch: (list) => { n.queries++; return db.batch(list.map((s) => s.raw)); } } };
+}
+{ // 1,200 iPhones fit one run, some of them with a push to get
+  const DEVICES = 1200, real = d1(":memory:"), { n, db } = counted(real);
+  await runPushCheck({ ...env, PUSH: db }, { fetcher, now }); // makes the tables
+  const insert = real.prepare(`INSERT INTO push_devices (token, environment, topic, apps, created, updated)
+    VALUES (?, 'production', ?, ?, 0, 0)`);
+  const apps = (version) => JSON.stringify([{ id: "com.example.ember", name: "Ember", version, source: SRC }]);
+  await real.batch(Array.from({ length: DEVICES }, (_, i) => insert.bind(tokenOf(i), SELF_ID, apps(i < 40 ? "1.0" : "99"))));
+  n.queries = 0;
+  const counts = await runPushCheck({ ...env, PUSH: db }, { fetcher, now });
+  assert.ok(n.queries <= 1000, `${n.queries} queries for ${DEVICES} devices`);
+  assert.deepEqual([counts.devices, counts.pushed], [DEVICES, MAX_OUTBOUND_RUN - 1]);
+  const left = await real.prepare("SELECT COUNT(*) AS n FROM push_devices WHERE checked = ?").bind(now).first();
+  assert.equal(left.n, DEVICES - (40 - (MAX_OUTBOUND_RUN - 1)), "all checked but those whose push waits");
+}
+{ // one row written a device a run: no index on `checked`, and a table that had one loses it
+  const indexes = async (db) => (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'push_devices_checked'").all()).results.length;
+  const fresh = d1(":memory:");
+  await runPushCheck({ ...env, PUSH: fresh }, { fetcher, now });
+  assert.equal(await indexes(fresh), 0);
+  const old = d1(":memory:");
+  await old.prepare(`CREATE TABLE push_devices (token TEXT PRIMARY KEY, environment TEXT NOT NULL, topic TEXT NOT NULL,
+    team TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '', ios TEXT NOT NULL DEFAULT '',
+    apps TEXT NOT NULL DEFAULT '[]', known TEXT NOT NULL DEFAULT '[]', expires TEXT NOT NULL DEFAULT '[]',
+    notified TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, updated INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0,
+    last_push INTEGER, last_status TEXT)`).run();
+  await old.prepare("CREATE INDEX push_devices_checked ON push_devices (checked)").run();
+  await runPushCheck({ ...env, PUSH: old }, { fetcher, now });
+  assert.equal(await indexes(old), 0, "the old index is dropped");
+}
+{ // a push check that fails still lets the Tweak Index run
+  const tweaks = d1(":memory:"), { n, db } = counted(tweaks);
+  const broken = { prepare: () => { throw new Error("push database down"); } };
+  const logs = [], log = console.log;
+  console.log = (...x) => logs.push(x.join(" "));
+  try { await w.scheduled({}, { ...env, PUSH: broken, TWEAKS: db }, {}); } finally { console.log = log; }
+  assert.ok(n.queries > 0, "the Tweak Index ran");
+  assert.ok(logs.some((l) => /^push: .*push database down/.test(l)), logs.join("\n"));
+}
 console.log("worker push: ok");

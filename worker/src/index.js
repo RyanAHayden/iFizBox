@@ -896,7 +896,7 @@ export default {
   // F280: the Cron Trigger (wrangler.toml [triggers]): the push check (src/push.js), off without an APNs key.
   // F344: and the tweak index (src/tweakindex.js), off without the TWEAKS binding.
   async scheduled(event, env, ctx) {
-    await pushScheduled(event, env, ctx);
+    await pushScheduled(event, env, ctx).catch((e) => console.log(`push: failed: ${e?.message ?? e}`));
     await tweakIndexScheduled(event, env, ctx).catch((e) => console.log(`tweak index: ${e?.message ?? e}`));
   },
   async fetch(req, env, ctx) {

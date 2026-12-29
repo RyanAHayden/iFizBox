@@ -38,6 +38,9 @@ export const MAX_APPS = 500, MAX_KNOWN = 1000, MAX_EXPIRES = 50, MAX_DEVICES_RUN
 // B796: Workers Free allows 50 outside requests a run, and the cron's tweak index (tweakindex.js PER_RUN, 20) runs in
 // the same one. This check gets the other 30: up to 20 for sources, what they leave for pushes.
 export const MAX_SOURCES_RUN = 20, MAX_OUTBOUND_RUN = 30;
+// B802: it also allows 1,000 D1 queries a run, a db.batch counting as one, so devices with no push are written this many
+// at a time; and 100,000 rows written a day, so push_devices has no index a run would have to write too.
+const WRITE_BATCH = 500;
 export const SOURCE_MAX_BYTES = 8 << 20, SOURCE_TIMEOUT = 15000;
 export const EXPIRY_WARN = 2 * 86400 * 1000; // a signature ending within two days gets one push
 export const APNS_PROD = "https://api.push.apple.com", APNS_DEV = "https://api.sandbox.push.apple.com";
@@ -60,7 +63,7 @@ const SCHEMA = [
     apps TEXT NOT NULL DEFAULT '[]', known TEXT NOT NULL DEFAULT '[]', expires TEXT NOT NULL DEFAULT '[]',
     notified TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, updated INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0,
     last_push INTEGER, last_status TEXT)`,
-  "CREATE INDEX IF NOT EXISTS push_devices_checked ON push_devices (checked)",
+  "DROP INDEX IF EXISTS push_devices_checked", // B802: no query used it (the run orders by turn first)
 ];
 const ready = new WeakMap();
 // B207: `counted` (JSON keys, NULL = same as `known`) came after the first tables were made: added where missing.
@@ -466,12 +469,13 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
     return out;
   };
   const counts = { enabled: true, reason: null, devices: devices.length, sources: urls.length, pushed: 0, failed: 0, gone: 0 };
+  const quiet = []; // B802: the writes for devices that got no push, sent together at the end
   for (const d of devices) {
     const offersBy = offersFor(d);
     const ups = updatesFor(d, offersBy), exp = expiringFor(d, now);
     const alert = alertFor(ups, exp, now);
     if (alert && ups.length) alert.badge = badgeFor(d, offersBy, ups); // B207: an update alert badges the icon
-    let notified = d.notified;
+    let notified = null; // set only by a delivered push
     if (alert) {
       if (pushesLeft <= 0) continue; // nothing saved: it goes first next run, with the same sources
       pushesLeft--;
@@ -480,15 +484,19 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
       if (r.gone) { counts.gone++; continue; }
       if (!r.ok) { counts.failed++; } else {
         counts.pushed++;
-        notified = [...notified, ...ups.map((u) => u.key), ...exp.map((e) => e.key)].slice(-MAX_KNOWN);
+        notified = [...d.notified, ...ups.map((u) => u.key), ...exp.map((e) => e.key)].slice(-MAX_KNOWN);
       }
     }
     const mine = sourcesOf(d), had = new Set(d.seen);
     const seen = mine.filter((s) => had.has(s) || texts.has(s)), done = seen.length === mine.length;
     const turn = done || seen.some((s) => !had.has(s));
-    await db.prepare("UPDATE push_devices SET checked = COALESCE(?, checked), turn = COALESCE(?, turn), seen = ?, notified = ? WHERE token = ?")
-      .bind(done ? now : null, turn ? now : null, JSON.stringify(done ? [] : seen), JSON.stringify(notified), d.token).run();
+    const row = [done ? now : null, turn ? now : null, JSON.stringify(done ? [] : seen)];
+    const set = "UPDATE push_devices SET checked = COALESCE(?, checked), turn = COALESCE(?, turn), seen = ?";
+    // a delivered push is written at once, so a run that dies later can't send it again
+    if (notified) await db.prepare(`${set}, notified = ? WHERE token = ?`).bind(...row, JSON.stringify(notified), d.token).run();
+    else quiet.push(db.prepare(`${set} WHERE token = ?`).bind(...row, d.token));
   }
+  for (let i = 0; i < quiet.length; i += WRITE_BATCH) await db.batch(quiet.slice(i, i + WRITE_BATCH));
   return counts;
 }
 
