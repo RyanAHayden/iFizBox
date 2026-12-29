@@ -48,9 +48,12 @@ export const SOURCE_TIMEOUT = 15000;
 // B803: Workers Free has 128 MB of memory, and anyone can register large sources. A source over SOURCE_MAX_BYTES isn't
 // read, nor parsed with more than SOURCE_MAX_VALUES values in it (tiny ones take many times their text once parsed);
 // once a run has taken RUN_SOURCE_BYTES it starts no more sources (they come in later runs); and of each only the
-// followed apps' versions are kept. So the text held never passes RUN_SOURCE_BYTES and one SOURCE_MAX_BYTES per read
+// followed apps' versions are kept. So the bytes held never pass RUN_SOURCE_BYTES and one SOURCE_MAX_BYTES per read
 // in flight.
-export const SOURCE_MAX_BYTES = 4 << 20, RUN_SOURCE_BYTES = 2 << 20, SOURCE_MAX_VALUES = 200_000;
+// B806: parsing is also CPU (10 ms a run), so a run parses only RUN_SOURCE_BYTES' worth, in pick order (unread first,
+// so each gets its turn); the rest of what it read waits for a later run. A source costs its size, or VALUE_BYTES a
+// value if that is more; the first one is always parsed.
+export const SOURCE_MAX_BYTES = 2 << 20, RUN_SOURCE_BYTES = 2 << 20, SOURCE_MAX_VALUES = 50_000, VALUE_BYTES = 40;
 export const EXPIRY_WARN = 2 * 86400 * 1000; // a signature ending within two days gets one push
 export const APNS_PROD = "https://api.push.apple.com", APNS_DEV = "https://api.sandbox.push.apple.com";
 const JWT_LIFE = 40 * 60 * 1000; // APNs wants a new token at most every 20 min and at least every 60
@@ -416,17 +419,17 @@ export async function push(req, env = {}, { fetcher = fetch, now = Date.now(), l
 
 // At least as many as the values in a JSON text: each but the first of an object or array follows a `,`, and each
 // object or array opens with its bracket (those in strings count too).
-function tooManyValues(t) {
-  if (t.length <= SOURCE_MAX_VALUES) return false;
+// Counting stops once past SOURCE_MAX_VALUES.
+function countValues(t) {
   const mark = /[,{[]/g;
-  for (let n = 0; mark.test(t);) if (++n > SOURCE_MAX_VALUES) return true;
-  return false;
+  let n = 0;
+  while (n <= SOURCE_MAX_VALUES && mark.test(t)) n++;
+  return n;
 }
 
 // An AltStore source's text -> the same source with only what offers() reads, of the apps in `wanted` (bundle IDs).
 function slim(t, wanted) {
   let root;
-  if (tooManyValues(t)) return null;
   try { root = JSON.parse(t); } catch { return { apps: [] }; }
   const version = (v) => ({ version: text(v.version, 100), marketingVersion: text(v.marketingVersion, 100),
     minOSVersion: text(v.minOSVersion, 20), maxOSVersion: text(v.maxOSVersion, 20) });
@@ -440,7 +443,7 @@ function slim(t, wanted) {
   return { apps };
 }
 
-// -> the slimmed source, or null (failed, or too large). What is read is added to `run.bytes` as it arrives.
+// -> {chunks, size}, or null (failed, or too large). What is read is added to `run.bytes` as it arrives.
 async function fetchSource(url, fetcher, run) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), SOURCE_TIMEOUT);
@@ -448,18 +451,42 @@ async function fetchSource(url, fetcher, run) {
     const r = await fetcher(url, { signal: ctl.signal, headers: { Accept: "application/json", "User-Agent": `${NAME}-push` },
       cf: { cacheTtl: 600, cacheEverything: true } });
     if (!r.ok || Number(r.headers.get("Content-Length") || 0) > SOURCE_MAX_BYTES) { r.body?.cancel?.(); return null; }
-    const reader = r.body?.getReader(), utf8 = new TextDecoder();
-    let t = "", size = 0;
+    const reader = r.body?.getReader(), chunks = [];
+    let size = 0;
     while (reader) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
       run.bytes += value.byteLength;
       if (size > SOURCE_MAX_BYTES) { reader.cancel().catch(() => {}); return null; } // no Content-Length, or a wrong one
-      t += utf8.decode(value, { stream: true });
+      chunks.push(value);
     }
-    return slim(t + utf8.decode(), run.wanted);
+    return { chunks, size };
   } catch { return null; } finally { clearTimeout(timer); }
+}
+
+// The bodies read for urls[0..] -> url -> slimmed source (null: failed, or too large). One left for a later run isn't
+// in it, and isn't even decoded when its size alone says so.
+function parseSources(urls, bodies, wanted) {
+  const sources = new Map();
+  let spent = 0;
+  const fits = (cost) => !spent || spent + cost <= RUN_SOURCE_BYTES;
+  bodies.forEach((body, i) => {
+    if (body && !fits(body.size)) return;
+    let source = null;
+    if (body) {
+      const utf8 = new TextDecoder();
+      const t = body.chunks.map((c) => utf8.decode(c, { stream: true })).join("") + utf8.decode();
+      const values = countValues(t), ok = values <= SOURCE_MAX_VALUES;
+      const cost = ok ? Math.max(body.size, values * VALUE_BYTES) : body.size;
+      if (!fits(cost)) return;
+      spent += cost;
+      if (ok) source = slim(t, wanted);
+      bodies[i] = null;
+    }
+    sources.set(urls[i], source);
+  });
+  return sources;
 }
 
 const sourcesOf = (d) => [...new Set(d.apps.map((a) => a.source))];
@@ -503,15 +530,16 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
   const rows = (await db.prepare(SLICE).bind(MAX_DEVICES_RUN, RUN_LIST_BYTES).all()).results ?? [];
   const devices = rows.map(rowDevice);
   const urls = pickSources(devices);
-  const sources = new Map(); // url -> slimmed source; a url not reached this run isn't in it
-  const run = { bytes: 0, wanted: new Set(devices.flatMap((d) => d.apps.map((a) => a.id))) };
+  const run = { bytes: 0 }, bodies = [];
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, async () => {
     while (next < urls.length && run.bytes < RUN_SOURCE_BYTES) {
-      const url = urls[next++];
-      sources.set(url, await fetchSource(url, fetcher, run));
+      const i = next++;
+      bodies[i] = await fetchSource(urls[i], fetcher, run);
     }
   }));
+  // url -> slimmed source; a url not reached this run isn't in it
+  const sources = parseSources(urls, bodies, new Set(devices.flatMap((d) => d.apps.map((a) => a.id))));
   let pushesLeft = MAX_OUTBOUND_RUN - next;
   const parsed = new Map(); // `${ios}\n${url}` -> offers
   const offersFor = (d) => {
