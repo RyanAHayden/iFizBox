@@ -38,7 +38,7 @@ class Start(unittest.TestCase):
         self.assertIn("if on && routeUp(wait: 0) { return }", self.start)
         attempt = self.start[self.start.index("VPNStart.twice("):self.start.index("again: {")]
         self.assertOrder(attempt, ["if m.connection.status == .connected {", "routeUp(wait: 1)", "takeDown(m)", "startVPNTunnel()",
-                                   "VPNStart.watch(", "!routeUp(wait: routeWait)", "return .timeout"])
+                                   "VPNStart.watch(", "!routeUp(wait: routeWait)", "return .noRoute"])
 
     @unittest.skipUnless(SWIFTC, "no Swift toolchain (SWIFT_TOOLCHAIN or swiftc on PATH): VPNStart.swift not tested")
     def test_rules(self):
