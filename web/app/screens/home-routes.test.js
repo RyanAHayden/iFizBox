@@ -10,7 +10,6 @@ test("each of Home's plain routes has its own title", () => {
   assert.deepEqual(nav(at("credits")), { title: "Credits" });
   assert.deepEqual(nav(at("help")), { title: "Help" });
   assert.deepEqual(nav(at("featured")), { title: "Featured" });
-  assert.deepEqual(nav(at("sources")), { title: "More Sources" });
   assert.deepEqual(nav(at("wishlist")), { title: "Wish List", style: "plain" });
 });
 

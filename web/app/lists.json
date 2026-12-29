@@ -7,14 +7,6 @@
   "malware": [],
   "exploitable": [],
   "knownSafe": [],
-  "curated": [
-    {"kind":"source","name":"Chariz","url":"https://repo.chariz.com/","why":"tweaks and themes, free and paid"},
-    {"kind":"source","name":"Havoc","url":"https://havoc.app/","why":"tweaks and themes, free and paid"},
-    {"kind":"source","name":"Twickd","url":"https://repo.twickd.com/","why":"tweaks from the Twickd team"},
-    {"kind":"source","name":"SparkDev","url":"https://sparkdev.me/","why":"SparkDev's tweaks"},
-    {"kind":"source","name":"ElleKit","url":"https://ellekit.space/","why":"the tweak injection library"},
-    {"kind":"source","name":"palera1n","url":"https://repo.palera.in/","why":"palera1n's own packages"}
-  ],
   "recommended": [
     {"kind":"source","name":"FIZL0","tag":"dev","url":"https://fizl0.github.io/apps/source.json","own":true,"identifier":"io.github.fizl0","why":"openMX, OpenTennis and Party Board in one source: the games {name}'s default list is built around."},
     {"kind":"source","name":"Cyanide","tag":"dev","url":"https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json","why":"Cyanide: in-app tweak runner for iOS 27.0-27.2.1, applying tweaks live over the Terminus kernel primitive, no jailbreak."},

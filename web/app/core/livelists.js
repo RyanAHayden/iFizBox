@@ -3,10 +3,7 @@
 // Tweak Index's file. A list only says what is offered: it never adds or removes a source the user has.
 //
 //   { "v": 1, "updated": "YYYY-MM-DD", "checked": "…", "directoryChecked": "…",
-//     "recommended": [entry], "directory": [entry], "curated": [entry] }
-//
-// `curated` is Home's More Sources page (screens/home.js): flat APT repos, `why` the row's subtitle. A file with no
-// good one there keeps the bundled file's.
+//     "recommended": [entry], "directory": [entry] }
 //
 // F646: the file also carries safety entries, all optional, each list ADDED to the one the app's code ships
 // (core/warnings.js, core/malicious.js MALWARE_IPAS, core/ios-exposure.js, core/safe-sources.js) and never replacing
@@ -25,7 +22,7 @@
 // ignored. Fields not named here are ignored, and an entry that isn't good or whose URL is on the piracy list is
 // dropped, so an old app keeps working with a newer file.
 //
-//   RECOMMENDED, DIRECTORY, CURATED, CHECKED, DIRECTORY_CHECKED   the lists in use, changed in place when a newer file comes
+//   RECOMMENDED, DIRECTORY, CHECKED,DIRECTORY_CHECKED   the lists in use, changed in place when a newer file comes
 //   parseLists(text, { now })    a checked file, or null: too big, not JSON, another `v`, nothing recommended, or
 //                                (with `now`, ms) dated in the future
 //   createLists({ bundled, store, get, url, enabled, now })
@@ -116,7 +113,7 @@ export function parseLists(json, { now = null } = {}) {
   if (!recommended.length) return null;
   return {
     updated: f.updated, checked: String(f.checked ?? ""), directoryChecked: String(f.directoryChecked ?? ""),
-    recommended, directory: entries(f.directory), curated: Array.isArray(f.curated) ? entries(f.curated) : [],
+    recommended, directory: entries(f.directory),
     ...safety(f),
   };
 }
@@ -128,8 +125,7 @@ export function createLists({ bundled, store, get = (u, o) => globalThis.fetch(u
   let current = null, currentText = "", shipped = null, loading = null, refreshing = null, asked = 0, tried = -Infinity;
   const listeners = new Set();
   const take = (parsed, json) => {
-    const file = !shipped ? parsed
-      : { ...parsed, ...both(shipped, parsed), curated: parsed.curated.length ? parsed.curated : shipped.curated };
+    const file = !shipped ? parsed : { ...parsed, ...both(shipped, parsed) };
     const changed = JSON.stringify(file) !== JSON.stringify(current);
     current = file;
     currentText = json;
@@ -191,7 +187,7 @@ export function createLists({ bundled, store, get = (u, o) => globalThis.fetch(u
 
 // ---- this page's lists -----------------------------------------------------------------------------------------------
 
-export const RECOMMENDED = [], DIRECTORY = [], CURATED = [], KNOWN_SAFE_LIVE = [];
+export const RECOMMENDED = [], DIRECTORY = [], KNOWN_SAFE_LIVE = [];
 export let CHECKED = "", DIRECTORY_CHECKED = "";
 const inUse = new Set();
 export function useLists(file) {
@@ -201,7 +197,6 @@ export function useLists(file) {
   const unwarned = (list) => list.filter((e) => !sourceWarning(e.url));
   RECOMMENDED.splice(0, RECOMMENDED.length, ...unwarned(file.recommended));
   DIRECTORY.splice(0, DIRECTORY.length, ...unwarned(file.directory));
-  CURATED.splice(0, CURATED.length, ...unwarned(file.curated));
   KNOWN_SAFE_LIVE.splice(0, KNOWN_SAFE_LIVE.length, ...file.knownSafe);
   CHECKED = file.checked;
   DIRECTORY_CHECKED = file.directoryChecked;
