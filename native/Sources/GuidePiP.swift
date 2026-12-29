@@ -180,7 +180,9 @@ final class GuidePiP: NSObject, GuidePlayer, AVPictureInPictureControllerDelegat
         host = view
         let c = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: layer, playbackDelegate: self))
         c.delegate = self
-        c.requiresLinearPlayback = true // no skip buttons
+        c.requiresLinearPlayback = true // skipping off; iOS 27 still draws the two skip buttons, dead (B786)
+        // AVKit's own style switch, not public: 1 leaves only close and back-to-app, so no skip or pause buttons.
+        if c.responds(to: NSSelectorFromString("setControlsStyle:")) { c.setValue(1, forKey: "controlsStyle") }
         controller = c
         self.steps = steps
         since = Date()
