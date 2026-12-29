@@ -50,10 +50,15 @@ test("an IPA read on the phone as tvOS marks its app", () => {
   assert.ok(c.collection("tvos").some((r) => r.id === "a.phone"));
 });
 
-test("Browse ends its Categories with tvOS, when counted", () => {
+// B799: the sideload build counts tvOS (browse.js), so it lists the row even at 0, as no default source has a tvOS app.
+// The jailbreak app and the site count none.
+test("Browse ends its Categories with tvOS in the sideload build, with no tvOS app too", () => {
   const cats = [{ name: "Games", count: 2 }];
-  const labels = (counts) => browseGroups(cats, { jailbroken: false, counts })[0].rows.map((r) => r.label);
+  const rows = (counts, jailbroken = false) => browseGroups(cats, { jailbroken, counts })[0].rows;
+  const labels = (counts) => rows(counts).map((r) => r.label);
   assert.deepEqual(labels({ tvos: 2 }), ["Games", "All Packages", "tvOS"]);
-  assert.deepEqual(labels({ tvos: 0 }), ["Games", "All Packages"]);
-  assert.deepEqual(labels({}), ["Games", "All Packages"]);
+  assert.deepEqual(labels({ tvos: 0 }), ["Games", "All Packages", "tvOS"]);
+  assert.equal(rows({ tvos: 0 }).at(-1).detail, "0");
+  assert.deepEqual(labels({}), ["Games", "All Packages"]); // not the sideload build
+  assert.ok(!rows({}, true).some((r) => r.label === "tvOS"));
 });
