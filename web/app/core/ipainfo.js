@@ -228,12 +228,14 @@ export function checkIpa(url, { get, store = null, fallback = null, text = "", n
 // A name never decides the platform (F473). It only says which IPAs are worth reading: the IPA's DTPlatformName decides.
 //
 //   tvHintUrls(app, current)  -> the download URLs to read for a parsed source app: builds with no platform field whose
-//                                file name mentions tvOS or Apple TV, and, when the app's name or bundle ID does, its
+//                                file name mentions tvOS or Apple TV or ends a word in "TV" (B810: ManicEMUTV), and, when
+//                                the app's name or bundle ID mentions tvOS or Apple TV, its
 //                                newest build and the one listed (`current`, a download URL)
 //   readTvHints(urls, { get, store, queue, tried, found }) -> asks each URL once (kept on the device; a failed read is
 //                                not asked again while the app runs), two at a time; found(url, info) per answer
 
 const TV_HINT = /tv[\s._-]?os|apple[\s._-]?tv/i;
+const TV_SUFFIX = /TV(?![A-Za-z])/; // file names only, capitals only: "ManicEMUTV.v2.1.0.ipa", "App-TV.ipa"
 const fileName = (url) => {
   const last = str(url).split(/[?#]/)[0].split("/").pop();
   try { return decodeURIComponent(last); } catch { return last; }
@@ -243,7 +245,8 @@ export function tvHintUrls(app, current = null) {
   const all = Array.isArray(app?.versions) ? app.versions : [];
   const open = all.filter((v) => !v.platform && !v.platformSaid && httpUrl(v.downloadURL));
   const named = TV_HINT.test(str(app?.name)) || TV_HINT.test(str(app?.bundleIdentifier));
-  const urls = open.filter((v) => TV_HINT.test(fileName(v.downloadURL))).map((v) => v.downloadURL);
+  const hinted = (file) => TV_HINT.test(file) || TV_SUFFIX.test(file);
+  const urls = open.filter((v) => hinted(fileName(v.downloadURL))).map((v) => v.downloadURL);
   if (named) urls.push(...open.filter((v) => v === all[0] || v.downloadURL === current).map((v) => v.downloadURL));
   return [...new Set(urls.filter(Boolean).map(str))];
 }

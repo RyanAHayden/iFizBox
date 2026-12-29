@@ -130,17 +130,28 @@ export function tweakAsset(rel) {
   for (const a of assetsOf(rel)) if (tweakScore(a) > (best ? tweakScore(best) : 0)) best = a;
   return best;
 }
-// The app of a release: its first .ipa (a "TrollStore" .tipa build is no .ipa).
-export const ipaAsset = (rel) => assetsOf(rel).find(isIpa) ?? null;
+// B810: a file named for what no iPhone, iPad or Apple TV runs: a Mac's or Vision Pro's build, or a watch app alone.
+// The platform word comes after the app's name, so "macOS.Theme.ipa" is kept, as is a file that names iOS or tvOS too.
+// (No lookbehind: iOS 15's web view can't parse it.)
+const NOT_HERE = /[\s._()[\]+-](?:mac[_-]?os(?:x)?|mac[_-]?catalyst|vision[_-]?os|xr[_-]?os|watch[_-]?os)(?![a-z])/i;
+const HERE_TOO = /(?:^|[\s._()[\]+-])(?:iOS|iPadOS|tvOS)(?![a-z])/i;
+const WITH_WATCH = /(?:with[\s._-]*|\+)watch[_-]?os/gi; // the iPhone app with its watch app
+function runsHere(a) {
+  const name = a.name.replace(/\.ipa$/i, "").replace(WITH_WATCH, "");
+  return HERE_TOO.test(name) || !NOT_HERE.test(name);
+}
+// The apps of a release: every .ipa an iPhone, iPad or Apple TV may run, in GitHub's order, each a build of the
+// release's version (B810). A "TrollStore" .tipa build is no .ipa.
+export const ipaAssets = (rel) => assetsOf(rel).filter((a) => isIpa(a) && runsHere(a));
 
-// What a repo's releases carry: { tweaks: [{ release, asset }], apps: [{ release, asset }] }, newest release first.
+// What a repo's releases carry: { tweaks: [{ release, asset }], apps: [{ release, asset }] }, newest release first
+// (one tweak file per release, every app file).
 export function githubAssets(releases) {
   const tweaks = [], apps = [];
   for (const rel of Array.isArray(releases) ? releases : []) {
     const t = tweakAsset(rel);
     if (t) tweaks.push({ release: rel, asset: t });
-    const i = ipaAsset(rel);
-    if (i) apps.push({ release: rel, asset: i });
+    for (const i of ipaAssets(rel)) apps.push({ release: rel, asset: i });
   }
   return { tweaks, apps };
 }
@@ -202,8 +213,8 @@ export function githubPackagesText({ info = {}, releases = [] } = {}, gh) {
   return stanzas.length ? `${stanzas.join("\n\n")}\n` : "";
 }
 
-// The releases' .ipa files as AltStore source JSON (core/sources/ipa.js toAltSource "github"): one app, each release
-// a version. The owner and repo come from the releases' own URLs (the releases API answer is all an app source has).
+// The releases' .ipa files as AltStore source JSON (core/sources/ipa.js toAltSource "github"): one app, each .ipa a
+// version entry (several of one release are its builds: core/appbuilds.js asks Which Build?). The owner and repo come from the releases' own URLs (the releases API answer is all an app source has).
 export function githubToAlt(releases) {
   const list = Array.isArray(releases) ? releases.filter((r) => r && typeof r === "object" && !r.draft) : [];
   let gh = null;
