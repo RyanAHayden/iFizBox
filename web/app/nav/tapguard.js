@@ -118,6 +118,61 @@ export function cancelDragTaps(doc, { win = doc?.defaultView ?? globalThis.windo
   };
 }
 
+// B807a: while a sheet, action sheet or alert moves in or out, touches do nothing, as UIKit: a second quick tap
+// must not reach the button sliding up, nor the page still (or already) showing around it. While a hold is on, a
+// touch click anywhere is dropped (window, capture phase), and so is the click of a finger that went down during one
+// and lifted after. Keyboard and scripted clicks (detail 0) and the mouse's still run. Nothing looks disabled.
+//
+//   const release = holdTaps({ max })   // until release() (or `max` ms, so a forgotten hold never locks the app)
+//   holdWhile(element.animate(…), ms)   // while that animation runs: finished, cancelled, or `ms` and a bit
+export const HOLD_MAX = 1000;
+const HOLD_SLACK = 300;       // ms past its length an animation gets before it counts as never ending
+const holders = new WeakMap(); // doc -> { holds, mouse, during }
+
+function holder(doc) {
+  let s = holders.get(doc);
+  if (s) return s;
+  holders.set(doc, (s = { holds: 0, mouse: false, during: false }));
+  const host = doc.defaultView ?? globalThis.window;
+  const on = host?.addEventListener ? host : doc;
+  on.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary === false) return;
+    s.mouse = e.pointerType === "mouse";
+    s.during = s.holds > 0;
+  }, { capture: true, passive: true });
+  on.addEventListener("click", (e) => {
+    if (e.detail === 0 || s.mouse || !(s.holds > 0 || s.during)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  return s;
+}
+
+export function holdTaps({ doc = globalThis.document, max = HOLD_MAX } = {}) {
+  if (!doc?.addEventListener) return () => {};
+  const s = holder(doc);
+  s.holds++;
+  let held = true;
+  let timer = 0;
+  const release = () => {
+    if (!held) return;
+    held = false;
+    clearTimeout(timer);
+    s.holds--;
+  };
+  if (Number.isFinite(max)) timer = setTimeout(release, max);
+  return release;
+}
+
+// For a tap that doesn't come as a touch click: the native glass bars relay a finger as a scripted click (glass.js).
+export const tapsHeld = (doc = globalThis.document) => (holders.get(doc)?.holds ?? 0) > 0;
+
+export function holdWhile(animation, ms, doc) {
+  if (!animation?.finished?.then) return; // no Web Animations: it jumps there, nothing to wait for
+  const release = holdTaps({ doc, max: ms + HOLD_SLACK });
+  animation.finished.then(release, release);
+}
+
 // B471: the control a touch at (x, y) opens, as iOS's WebKit picks it, so the pressed look covers the same area. A
 // touch on nothing clickable (a grouped table's edge, the gap between Home's tiles, the nav bar beside About) still
 // clicks a control close by: WebKit (WebCore LocalFrame::qualifyingNodeAtViewportLocation) takes the element under

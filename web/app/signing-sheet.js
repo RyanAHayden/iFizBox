@@ -35,6 +35,7 @@ import { tweaksGroup } from "./screens/tweaks.js"; // F288
 import { tweakParams } from "./core/tweaks.js";
 import { toBase64 } from "./core/signing.js";
 import { loadStyle, EASE, DURATION } from "./nav/motion.js";
+import { holdWhile } from "./nav/tapguard.js";
 import { nativeBridge } from "./native.js";
 
 const ICON_SIZE = 180; // the 60pt @3x icon; the signer writes the same PNG as @2x and @3x
@@ -458,7 +459,7 @@ export function signFirstSheet({ free = false } = {}, { doc = globalThis.documen
     const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(null); } };
     doc.addEventListener("keydown", onKey);
     dim.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: "ease-out" });
-    sheet.animate?.([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DURATION, easing: EASE });
+    holdWhile(sheet.animate?.([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DURATION, easing: EASE }), DURATION, doc);
     cancel.focus?.({ preventScroll: true });
     let done = false;
     function close(id) {
@@ -472,6 +473,7 @@ export function signFirstSheet({ free = false } = {}, { doc = globalThis.documen
       try {
         dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: "ease-in", fill: "forwards" });
         const a = sheet.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 250, easing: EASE, fill: "forwards" });
+        holdWhile(a, 250, doc);
         timer = setTimeout(end, 250 + 300);
         a.finished.then(end, end);
       } catch { end(); }

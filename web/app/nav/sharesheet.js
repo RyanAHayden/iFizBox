@@ -19,6 +19,7 @@ import { el } from "./ui.js";
 import { EASE, DURATION } from "./motion.js";
 import { navItemOf } from "./navbar.js";
 import { showActionSheet } from "./actionsheet.js";
+import { holdWhile } from "./tapguard.js";
 
 const PER_PAGE = 9;
 
@@ -155,7 +156,7 @@ export function showShareSheet({ items = [], cancel = "Cancel", title = "Share" 
     const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(-1); } };
     document.addEventListener("keydown", onKey);
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: "ease-out" });
-    sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DURATION, easing: EASE });
+    holdWhile(sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DURATION, easing: EASE }), DURATION);
     cancelButton.focus({ preventScroll: true });
 
     let done = false;
@@ -167,6 +168,7 @@ export function showShareSheet({ items = [], cancel = "Cancel", title = "Share" 
       dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: "ease-in", fill: "forwards" });
       const a = sheet.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 250, easing: EASE, fill: "forwards" });
       const end = () => scrim.remove();
+      holdWhile(a, 250);
       a.finished.then(end, end);
       // Run the item's action inside the tap (clipboard writes and app links need the user's gesture).
       if (index >= 0) {

@@ -20,6 +20,7 @@
 import { nativeBridge, hasNativeCall } from "../native.js";
 import { icon } from "../icons/rowicons.js";
 import { FLOAT_OWN_TAB } from "./tabbar.js";
+import { tapsHeld } from "./tapguard.js";
 
 export const GLASS_KEY = "bars";
 const POPUP = '[aria-modal="true"], [role="dialog"], [role="alertdialog"]'; // nav/popups.js POPUPS, inline (startup modules)
@@ -376,7 +377,7 @@ function tapped(id, doc) {
   const [kind, name] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
   const el = kind === "tab" ? [...(barOf(doc)?.querySelectorAll("a.tab") ?? [])].find((a) => a.dataset.tab === name) : st.byId.get(name);
   if (kind === "tab") { st.sent = null; scheduleGlassSync(); }
-  el?.click?.();
+  if (!tapsHeld(doc)) el?.click?.(); // B807a: not while a sheet, menu or alert moves
 }
 
 // The shell's glass is gone without a close from here: forget it, so the next sync opens it again.
