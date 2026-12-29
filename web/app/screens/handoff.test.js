@@ -55,6 +55,13 @@ test("an app's page: other IPA formats get their own app first; nothing to share
   assert.equal(sourceUrlOf({ uri: "javascript:alert(1)" }), null);
 });
 
+test("B797: inside LiveContainer the app page offers no install there (it drops it), only the source", () => {
+  const items = shareItems(ALT, { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false, mode: "sideload",
+    downloadURL: "https://dl.example/a.ipa", guest: true });
+  assert.ok(!items.some((i) => i.label === "Install in LiveContainer"));
+  assert.match(items.find((i) => i.app === "LiveContainer").url, /^livecontainer:\/\/source\?url=/);
+});
+
 test("F642: an app page's LiveContainer row installs the shown version; without an http(s) downloadURL it adds the source", () => {
   const opts = { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false, mode: "sideload" };
   const row = (downloadURL, more) => shareItems(ALT, { ...opts, downloadURL, ...more }).find((i) => i.app === "LiveContainer");

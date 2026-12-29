@@ -1446,6 +1446,12 @@ test("F552: HostBundle finds the host's .app and writes its record") {
     check(HostBundle.bundle(for: id, main: host, executable: exe) == nil, "not a guest: the executable is the main bundle's")
     check(HostBundle.bundle(for: "com.kdt.livecontainer.OTHER", main: guest, executable: exe) == nil, "another ID")
     check(HostBundle.bundle(for: "dev.ifizbox.fixture", main: guest, executable: exe) == nil, "not a host ID")
+    // B797: the mark the page reads
+    check(HostBundle.inGuest(main: guest, executable: exe), "a guest")
+    check(HostBundle.inGuest(main: guest, executable: host.appendingPathComponent("PlugIns/LiveProcess.appex/LiveProcess").path), "a Multitask guest")
+    check(!HostBundle.inGuest(main: host, executable: exe), "the app itself")
+    check(!HostBundle.inGuest(main: guest, executable: nil), "no path")
+    check(!HostBundle.inGuest(main: guest, executable: work.appendingPathComponent("hostapp/Other.app/Other").path), "not a host")
     let r = HostBundle.record(bundleID: id, app: host)
     check(r?.url == HostBundle.url && r?.version == "3.8.0" && r?.name == "LiveContainer" && r?.expires == nil, "record: \(String(describing: r))")
     check(r?.options.keepBundleID == true && r?.originalBundleID == id, "keeps its ID")

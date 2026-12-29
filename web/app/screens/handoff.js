@@ -15,6 +15,7 @@ import { appIcon, loadAppIcons } from "../app-icons.js";
 import { NAME } from "../brand.js";
 import { nativeBridge } from "../native.js";
 import { getBackend } from "../backend.js";
+import { inLiveContainer } from "../guest.js"; // B797
 
 // pkg: an id for a package's page; leave it out on a source's page.
 // Only the visitor's format: APT managers run on jailbroken iPhones, so a phone set to Not Jailbroken (Settings >
@@ -139,9 +140,10 @@ export function sourceUrlOf(source) {
 // Pure: what the sheet lists. [{ kind: "copy", label, text } | { kind: "qr", label, link } | { kind: "open", label,
 // app (the manager's name, for its icon), url, letter, color }]. app: true on an app's page. mode: "site" | "jailbreak" |
 // "sideload" (core/settings.js detectMode); the jailbreak build lists no SIDELOAD_TOOLS (F194). downloadURL: the shown
-// version's IPA, which LiveContainer's row installs (F642).
+// version's IPA, which LiveContainer's row installs (F642). guest: inside LiveContainer, which drops that install
+// (B797), so the row only adds the source.
 export function shareItems(source, { app = false, appId = null, appName = "", appIcon = "", downloadURL = null, jailbroken = settings.jailbroken(), origin = siteOrigin(globalThis.location),
-  mode = detectMode() } = {}) {
+  mode = detectMode(), guest = inLiveContainer() } = {}) {
   if (!source) return [];
   const items = [];
   const url = sourceUrlOf(source);
@@ -155,7 +157,7 @@ export function shareItems(source, { app = false, appId = null, appName = "", ap
   // B767a: a source's sheet stops here; only an app's lists the apps that take its source (user 2026-11-17).
   const apt = formatOf(source) === "apt";
   if (!app || (apt && !jailbroken)) return items;
-  for (const l of sourceLinks(source, { downloadURL })) if (!(mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app))) items.push({ kind: "open", label: l.label ?? l.app, app: l.app, url: l.url, ...tileOf(l.app) });
+  for (const l of sourceLinks(source, { downloadURL: guest ? null : downloadURL })) if (!(mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app))) items.push({ kind: "open", label: l.label ?? l.app, app: l.app, url: l.url, ...tileOf(l.app) });
   return items;
 }
 

@@ -53,6 +53,18 @@ enum HostBundle {
         return app
     }
 
+    // B797: whether this process is a guest of LiveContainer: the .app holding the executable (LiveContainer's own, or
+    // the one around LiveProcess.appex under Multitask) is a host's and not Bundle.main.
+    static func inGuest(main: URL = Bundle.main.bundleURL, executable: String? = executablePath()) -> Bool {
+        guard let exe = executable else { return false }
+        var dir = URL(fileURLWithPath: exe).resolvingSymlinksInPath().deletingLastPathComponent()
+        while dir.pathExtension != "app" && dir.pathComponents.count > 1 { dir.deleteLastPathComponent() }
+        guard dir.standardizedFileURL.path != main.resolvingSymlinksInPath().standardizedFileURL.path,
+              let info = NSDictionary(contentsOf: dir.appendingPathComponent("Info.plist")),
+              let id = info["CFBundleIdentifier"] as? String else { return false }
+        return isHostID(id)
+    }
+
     // B764: signing.installed's entry for an adopted host under a free team. A free signature keeps only the extensions
     // that were handed a profile, and the host is signed from its installed bundle, so one left out is gone for good. The
     // record knows none before the first re-sign, so the page is told them from the bundle: each extension's App ID as

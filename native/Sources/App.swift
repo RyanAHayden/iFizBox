@@ -417,6 +417,11 @@ enum Web {
         c.userContentController.addUserScript(WKUserScript(
             source: "document.documentElement.setAttribute('data-shell', 'app')",
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        if HostBundle.inGuest() { // B797: LiveContainer drops an install its guest asks for (web/app/guest.js)
+            c.userContentController.addUserScript(WKUserScript(
+                source: "document.documentElement.setAttribute('data-guest', 'livecontainer')",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        }
         // WebKit holds requestAnimationFrame near 60 Hz by default on iOS; the JS edge swipe needs 120 (R3).
         WebKitFeature.set({ $0 == "PreferPageRenderingUpdatesNear60FPSEnabled" }, false, c.preferences)
         let w = PageWebView(frame: .zero, configuration: c)

@@ -432,3 +432,9 @@ _Said_: live lists
 _On screen_: Recommended; Find App Sources
 _In code_: web/app/lists.json, core/livelists.js, worker/src/lists.js, GET /api/lists.json, readLists
 _Avoid_: remote config, feed
+
+**LiveContainer guest**:
+iFizBox, or any app, running inside LiveContainer instead of from its own Home Screen icon
+_Said_: guest
+_On screen_: inside LiveContainer
+_In code_: inGuest, inLiveContainer, data-guest

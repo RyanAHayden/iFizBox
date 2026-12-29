@@ -63,6 +63,7 @@ import { addTweaksGroup } from "./tweaks.js"; // F302a
 import { EASE, DURATION } from "../nav/motion.js";
 import { coverDark } from "../nav/statusbar.js"; // B401
 import { nativeBridge } from "../native.js";
+import { inLiveContainer } from "../guest.js"; // B797
 
 
 // The install rows for a version (user 2026-11-17: iFizBox's own signing is the way in the app):
@@ -89,7 +90,7 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   queue = null, name = "", { custom = localSigning() && !ipaInstallAvailable(), customize = null, jailbreak = ipaInstallAvailable(),
     ipaInstall = openIpaInstall, site = detectMode() === "site", needsCertificate = siteCertificateAlert, appId = null,
     gate = siteGateRows, bundleId = null, sign = signAndInstall, iconUrl = null, builds = [], ask = showActionSheet,
-    win = globalThis, storage, open = (u) => { location.href = u; } } = {}) {
+    win = globalThis, storage, open = (u) => { location.href = u; }, guest = inLiveContainer(), warn = showAlert } = {}) {
   // F452: a successful install counts once for Popular (best effort; the App Store hand-off below isn't counted)
   const counted = onInstall;
   onInstall = () => { try { (getBackend().installs ?? null)?.count(appId || bundleId)?.catch?.(() => {}); } catch { /* best effort */ } counted(); };
@@ -111,7 +112,11 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
     const row = downloadRow(o.download, opener);
     return choosing ? { ...row, subtitle: `${builds.length} builds`, onClick: withBuild((url) => opener(url)) } : row;
   };
-  if (o.livecontainer && !jailbreak) {
+  if (o.livecontainer && !jailbreak && guest) {
+    // B797: LiveContainer refuses an install asked by its own guest ("Please restart LiveContainer…") and drops the link,
+    // so nothing opens. The footer says what to do; the tap (also the nav bar's Install and Version History) repeats it.
+    rows.push({ label: "Install", subtitle: GUEST_SUBTITLE, onClick: () => warn({ title: "Can't Install Here", message: GUEST_FOOTER, buttons: ["OK"], cancel: 0 }) });
+  } else if (o.livecontainer && !jailbreak) {
     // F643: meant for LiveContainer only: its own link installs it, in both builds that would sign it. Not signed, and
     // not recorded as installed: it is a guest there, not an app on the phone that could be re-signed or updated.
     rows.push({ label: "Install", subtitle: LIVECONTAINER_SUBTITLE, onClick: withBuild((url) => open(livecontainerInstallUrl(url))) });
@@ -186,15 +191,17 @@ export const LOCAL_INSTALL_FOOTER = "Signed with your certificate on this iPhone
 export const ITMS_FOOTER = "Installs over the air with the source's signed link.";
 export const LIVECONTAINER_SUBTITLE = "In LiveContainer"; // F643
 export const LIVECONTAINER_FOOTER = "Installs in LiveContainer, which must be on your iPhone first.";
-export const GATE_FOOTER = `Opens in the ${NAME} app, which signs and installs it.`;
+export const GUEST_SUBTITLE = "Not from inside LiveContainer"; // B797
+export const GUEST_FOOTER = `Add it in LiveContainer itself, or with ${NAME} from the Home Screen.`;
+export const GATE_FOOTER =`Opens in the ${NAME} app, which signs and installs it.`;
 export const SITE_SLOW_FOOTER = "Signs here in the browser: slower, and can fail on big apps.";
-export function installSections(rows, { gated = false, itms = false, jailbreak = false, local = false, download = true, livecontainer = false } = {}) {
+export function installSections(rows, { gated = false, itms = false, jailbreak = false, local = false, download = true, livecontainer = false, guest = inLiveContainer() } = {}) {
   const isDownload = (r) => r.label === "Download IPA";
   if (gated) {
     return rows.map((r, i) => (i === 0 ? { header: "Install", rows: [r], footer: GATE_FOOTER }
       : isDownload(r) ? { rows: [r] } : { rows: [r], footer: SITE_SLOW_FOOTER }));
   }
-  const footer = jailbreak ? IPA_FOOTER : livecontainer ? LIVECONTAINER_FOOTER : itms ? ITMS_FOOTER : local ? LOCAL_INSTALL_FOOTER : download ? SITE_INSTALL_FOOTER : null;
+  const footer = jailbreak ? IPA_FOOTER : livecontainer ? (guest ? GUEST_FOOTER : LIVECONTAINER_FOOTER) : itms ? ITMS_FOOTER : local ? LOCAL_INSTALL_FOOTER : download ? SITE_INSTALL_FOOTER : null;
   const keep = rows.filter(isDownload);
   return [{ header: "Install", rows: rows.filter((r) => !isDownload(r)), footer }, ...(keep.length ? [{ rows: keep }] : [])];
 }
