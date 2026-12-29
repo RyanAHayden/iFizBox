@@ -99,6 +99,13 @@ export function appleTv(native) {
     install: (id, path, onStep = () => {}) => native.call("appletv.install", { id, path }, (ev) => { if (ev?.step) onStep(ev.step, ev.done); }),
     /** F627: the notifications to have waiting (core/tvreminders.js), replacing the last ones. */
     remind: (notes) => native.call("appletv.remind", { notes }),
+    /**
+     * F625: the separate Apple TV certificates kept beside the iPhone's; each call answers those kept now:
+     * [{id, name, team, expires, profile, expired, tvs: [{id, name}]}]. `what`: {p12, password, profile}, files base64.
+     */
+    certs: async () => (await native.call("appletv.cert.list")).certs,
+    importCert: async (what) => (await native.call("appletv.cert.import", what)).certs,
+    removeCert: async (id) => (await native.call("appletv.cert.remove", { id })).certs,
     /** Drops the pairing; the TVs still paired. */
     forget: async (id) => (await native.call("appletv.forget", { id })).tvs,
   };

@@ -60,6 +60,7 @@ enum OwnKeychain {
         move(ASC.query)
         move(AccountKey.query)
         move(ReviewToken.query)
+        for a in SignStore.tvAccounts() { move(SignStore.tvQuery(a)) } // F625: each alone, a duplicate drops only itself
     }
 
     // The running signature's entitlement (SecTask, looked up at run time: not in the iOS SDK's headers).
