@@ -19,6 +19,8 @@ export function parse(hash) {
   const parts = String(hash || "").replace(/^#/, "").split("/").filter(Boolean).map(safeDecode);
   const [tab, ...path] = parts;
   if (tab === IN_HOME) return settingsRoute(path); // links made before F123 (#/settings/signing) and format({ tab: "settings" })
+  // C86: Home's old sources page is gone; its link opens Sources > More Sources.
+  if (tab === "home" && path.length === 1 && path[0] === "sources") return { tab: "sources", path: ["more"] };
   return TABS.includes(tab) ? { tab, path } : { tab: DEFAULT_TAB, path: [] };
 }
 
