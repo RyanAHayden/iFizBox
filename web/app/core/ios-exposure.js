@@ -5,7 +5,8 @@
 // jailbreak); instead, when an entry lists a security patch package for the phone's version and it isn't installed,
 // it offers that package (patchesFor, patchAlert, patchRow), never installing it by itself.
 //
-// The list ships in the app like core/piracy-list.js: nothing is fetched. Each entry is one public exploit (or a
+// The list ships in the app like core/piracy-list.js; lists.json's `exploitable` adds entries (F646,
+// core/livelists.js), without patch packages. Each entry is one public exploit (or a
 // family of them) with the versions it works on, the first version that fixes it, and a public page that backs it up
 // (the CVE's NVD page, or the write-up when there is no CVE). To add one, give those three; a patch package needs its
 // package ID, its repo and a link.
@@ -72,6 +73,11 @@ export const EXPLOITABLE_IOS = [
     link: NVD("CVE-2025-43520"), patches: [] },
 ];
 
+// F646: the live file's entries (core/livelists.js), added to the ones above.
+const LIVE = [];
+export function setLiveExploits(list) { LIVE.splice(0, LIVE.length, ...list); }
+const allExploits = () => [...EXPLOITABLE_IOS, ...LIVE];
+
 const clean = (v) => {
   const p = parseVersion(v);
   return p ? p.join(".") : null;
@@ -103,7 +109,7 @@ const reachable = (v, line) => {
 // among the entries that the phone can get (`machine`, or `lastLine` directly); when that version is itself listed
 // (17.0 closes landa but Gruber runs on it) the newest reachable fix of that one follows, until a clean version.
 // `stuck`: the phone's model is known and no update in its reach is clean.
-export function exposureOf(ios, list = EXPLOITABLE_IOS, { machine = null, lastLine = lastIosLine(machine) } = {}) {
+export function exposureOf(ios, list = allExploits(),{ machine = null, lastLine = lastIosLine(machine) } = {}) {
   const v = clean(ios);
   if (!v) return null;
   const entries = list.filter((e) => inRange(v, e));
@@ -121,7 +127,7 @@ export function exposureOf(ios, list = EXPLOITABLE_IOS, { machine = null, lastLi
 
 // The alert shows in the sideload app and on the website (never the jailbreak build), on a listed version, when the
 // install comes from a source the user hasn't trusted, and once per iOS version.
-export function exposureDue({ mode, ios, untrusted, seen = null, list = EXPLOITABLE_IOS }) {
+export function exposureDue({ mode, ios, untrusted, seen = null, list = allExploits() }) {
   if (mode === "jailbreak" || !untrusted) return false;
   const ex = exposureOf(ios, list);
   return Boolean(ex) && seen !== ex.ios;
@@ -156,7 +162,7 @@ export function markSeen(storage, ios) {
 
 // ---- the jailbreak build: security patch packages ---------------------------------------------------------------
 
-export function patchesFor(ios, list = EXPLOITABLE_IOS) {
+export function patchesFor(ios, list = allExploits()) {
   const ex = exposureOf(ios, list);
   if (!ex) return [];
   const seen = new Set();

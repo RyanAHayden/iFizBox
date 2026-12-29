@@ -96,10 +96,16 @@ export function reportedAlert(name) {
 
 // ---- known-malware IPAs ----------------------------------------------------------------------------------------
 // Confirmed by the maintainer, each with a public page that backs it up. None confirmed yet: the list starts empty,
-// and the checks below already run on every install.
+// and the checks below already run on every install. F646: lists.json's `malware` adds entries without a release
+// (core/livelists.js).
 export const MALWARE_IPAS = [];
 
-export function malwareIpa({ bundleId = null, version = null, sha256 = null } = {}, list = MALWARE_IPAS) {
+// F646: the live file's entries (core/livelists.js), checked beside the app's own, never in place of them.
+const LIVE = [];
+export function setLiveMalware(list) { LIVE.splice(0, LIVE.length, ...list); }
+const allMalware = () => [...MALWARE_IPAS, ...LIVE];
+
+export function malwareIpa({ bundleId = null, version = null, sha256 = null } = {}, list = allMalware()) {
   const h = typeof sha256 === "string" ? sha256.toLowerCase() : null;
   return list.find((e) => (h && e.sha256 && e.sha256.toLowerCase() === h)
     || (bundleId && e.bundleId === bundleId && (!e.versions?.length || (version != null && e.versions.includes(String(version)))))) ?? null;
@@ -138,7 +144,7 @@ export function rememberSigned(storage, { ids = [], versions = [], sha256 = null
 
 // F292: the known-malware hashes, lowercased, for the signers to refuse before signing (the native shell's
 // signing.install / signing.prepare `refuseSha256`, the website's signing worker).
-export const malwareHashes = (list = MALWARE_IPAS) =>
+export const malwareHashes = (list = allMalware()) =>
   [...new Set(list.map((e) => String(e?.sha256 ?? "").toLowerCase()).filter((h) => SHA.test(h)))];
 
 // F292: the refusal a signer gives for one of them (code "malware").

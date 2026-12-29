@@ -55,6 +55,7 @@ export async function installSafety(jobs, { alert = showAlert, mode = detectMode
   summary = (id, v) => reports().summary(id, v), wait = REPORTS_WAIT, machine = currentMachine } = {}) {
   const list = (jobs ?? []).filter((j) => j && j.op !== "remove");
   const idOf = (j) => (typeof j.bundleId === "string" && j.bundleId) || (typeof j.id === "string" && !j.id.startsWith("library:") ? j.id : null);
+  await readLists().catch(() => {}); // F646: the kept live entries are in before the check; no network wait
   for (const j of list) {
     const bad = malwareIpa({ bundleId: idOf(j), version: j.version ?? null, sha256: j.sha256 ?? null });
     if (!bad) continue;

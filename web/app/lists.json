@@ -3,6 +3,10 @@
   "updated": "2026-12-29",
   "checked": "2026-11-18",
   "directoryChecked": "2026-11-21",
+  "warnings": [],
+  "malware": [],
+  "exploitable": [],
+  "knownSafe": [],
   "curated": [
     {"kind":"source","name":"Chariz","url":"https://repo.chariz.com/","why":"tweaks and themes, free and paid"},
     {"kind":"source","name":"Havoc","url":"https://havoc.app/","why":"tweaks and themes, free and paid"},
