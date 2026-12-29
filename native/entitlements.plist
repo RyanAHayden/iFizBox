@@ -9,6 +9,8 @@
 	<key>com.apple.private.persona-mgmt</key><true/>
 	<!-- F492: shared app links (https://ifizbox.com/app?…, /add?…) open here; the jailbreak build needs no profile -->
 	<key>com.apple.developer.associated-domains</key><array><string>applinks:ifizbox.com</string></array>
+	<!-- B787: without it chronod refuses the app's widget reload (ChronoCoreErrorDomain 10) on this jailbreak -->
+	<key>com.apple.chronoservices</key><true/>
 	<!-- N8: the App Group the widget extension reads the update count from (intents/App/WidgetStore.swift) -->
 	<key>com.apple.security.application-groups</key><array><string>group.com.ryha.ifizbox</string></array>
 	<!-- F57 (Paid.swift): Keychain items for vendors' payment secrets, and the UDID vendors ask for (as Sileo has) -->

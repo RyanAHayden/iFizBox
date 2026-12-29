@@ -3,8 +3,8 @@
 // with the update count, and in the jailbreak build Respring and Userspace Reboot as Control Center controls (iOS 18,
 // Controls.swift, built with -D IFIZBOX_JAILBREAK; also what the Action button can run).
 // The count comes from the App Group's defaults, which the app writes (native/intents/App/WidgetStore.swift: Check for
-// Updates, Install All Updates and every count the page shows in Changes); in the jailbreak build also from N5's
-// daemon's state file (its daily apt check), whichever is newer. Without the App Group and before any check it says
+// Updates, Install All Updates and every count the page shows in Changes); in the jailbreak build also from the app's
+// count file (B787) and N5's daemon's state file (its daily apt check), whichever is newest. With none of them it says
 // "Open iFizBox".
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
@@ -33,8 +33,9 @@ struct UpdatesProvider: TimelineProvider {
         let shared = WidgetShare.signedGroups.map { WidgetShare.decode(UserDefaults(suiteName: $0)?.object(forKey: WidgetShare.key)) }
             .reduce(nil, WidgetShare.pick)
         #if IFIZBOX_JAILBREAK
-        let daemon = PhoneHost.shared.read("/var/lib/ifizbox/upgrades.state").flatMap(WidgetShare.daemonState)
-        return WidgetShare.pick(shared, daemon)
+        let file = WidgetShare.fileSnapshot(FileManager.default.contents(atPath: WidgetShare.file(PhoneHost.shared.prefix)))
+        let daemon = PhoneHost.shared.read(WidgetShare.daemonFile).flatMap(WidgetShare.daemonState)
+        return WidgetShare.pick(WidgetShare.pick(shared, file), daemon)
         #else
         return shared
         #endif
