@@ -4,10 +4,19 @@ The real `web/app/` in a browser at phone, tablet or wide width, with a chat bes
 while you watch. It runs on [agent-lab](https://github.com/FIZL0/agent-lab); this repo's side is `tools/lab/`.
 
     uv tool install git+https://github.com/FIZL0/agent-lab    # once
-    tools/lab/serve.sh
+    agent-lab open --adapter . --chat --tailnet              # from the repo folder
 
-Open http://127.0.0.1:8104 on the desktop. With Tailscale up it is also served over HTTPS on the tailnet, port 10004;
-that is the Lab entry on the run's Tools page. Anyone on the tailnet can use the chat while it runs.
+`open` prints the URL to use (HTTPS on the tailnet, path /lab/chat?t=lab) and returns at once; the lab runs in the
+background. On the desktop it also prints the local address (stderr); its port is picked at start. The tailnet port is
+stable per checkout (in 10100-10899). Without `--idle`, the lab stops itself after 15 minutes unused; `--idle 0` keeps
+it up. Stop it with `agent-lab stop --adapter .`. Its chats are saved and come back.
+
+Without Tailscale up, `--tailnet` fails with exit code 3 but the lab still runs and its local URL is printed; leave
+`--tailnet` off for just the local URL. A copy of agent-lab too old to have `open` needs `uv tool upgrade agent-lab`.
+
+The Lab entry on the run's Tools page (`[run.tools.lab]` in runner.toml) starts it with `--idle 0` and keeps it up until
+you press Stop; its Use link is the tailnet address for the main checkout. Anyone on the tailnet can use the chat while
+it runs.
 
 - **Change something**: write it in the chat, or press Pick and click the part you mean. Each chat edits a git worktree
   of its own, never the main checkout, and the page reloads on every edit of its
