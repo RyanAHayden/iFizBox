@@ -492,6 +492,14 @@ final class IPASigner {
                 var data = fixed(exe, try contents(exe, files, zip))
                 // B413: each bundle's own original signature says whether it gets the profile's data protection
                 let dataProtection = isApp ? signing.originalDataProtection(Inspect.entitlements(data), signedBefore: signedBefore) : nil
+                // B784: an extension keeps its own original keychain groups, as the app does (F515). LiveContainer's
+                // LiveProcess runs Multitask's guest, so it also takes the host's shared ones: a renewal signs the
+                // installed bundle, where an earlier signature may have left them out.
+                var keychain = ownKeychain
+                if dir != appDir {
+                    keychain = isApp ? (Inspect.entitlements(data)?["keychain-access-groups"] as? [Any] ?? []).compactMap { $0 as? String } : []
+                    if dir == appDir + "PlugIns/LiveProcess.appex/" { keychain += ownKeychain.filter { $0.contains(".com.kdt.livecontainer.shared") } }
+                }
                 if dir == appDir, let t = tweaks, !t.inject.isEmpty { // F288
                     do { (data, injected) = try MachOEdit.inject(data, t.inject) } catch {
                         // F620: the check never costs a sign: with no room for its load command too, it stays out
@@ -517,7 +525,7 @@ final class IPASigner {
                 }
                 let ownID = own[dir]?.appID ?? (keep || id == newID ? entID : id)
                 var ents = isApp ? signing.entitlements(for: ownID, keptID: keep ? newID : nil, dataProtection: dataProtection,
-                                                          ownGroups: dir == appDir ? ownKeychain : []) : nil
+                                                          ownGroups: keychain) : nil
                 if own[dir] != nil, let e = ents { // F463c: it shares the app's keychain
                     ents = FreeAppID.sharingKeychain(e, appGroup: "\(profile.team).\(entID)", allowed: signing.entitlements["keychain-access-groups"])
                 }
