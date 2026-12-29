@@ -1,6 +1,7 @@
 // The floating guide (F630): a picture-in-picture window over Settings that shows which row to tap, one step after
 // another. No video files: each frame is drawn here from the step data and shown on an AVSampleBufferDisplayLayer.
-//   guide.start {steps}   -> {supported, active}; supported false where the window can't start: go on without it
+//   guide.start {steps, tag?} -> {supported, active}; supported false where the window can't start: go on without it.
+//                            tag "pairing": the running idevice.pair shows its code in it and closes it (F631)
 //   guide.update {steps}  -> {supported, active}; new steps for a window that is up, else nothing happens
 //   guide.stop            -> {supported, active}
 //   guide.status          -> {supported, active}
@@ -108,12 +109,29 @@ final class GuidePiP: NSObject, GuidePlayer, AVPictureInPictureControllerDelegat
             DispatchQueue.main.async { GuideCalls.handle(method, c.params, shared, reply: c.reply) }
         }
         // The names spelled out: test_bridge_contract.py reads them.
-        b.on("guide.start") { c in handle("guide.start", c) }
+        b.on("guide.start") { c in
+            DispatchQueue.main.async { shared.tag = c.params["tag"] as? String } // before the start, on the same queue
+            handle("guide.start", c)
+        }
         b.on("guide.update") { c in handle("guide.update", c) }
         b.on("guide.stop") { c in handle("guide.stop", c) }
         b.on("guide.status") { c in handle("guide.status", c) }
     }
 
+    // F631: what a This iPhone pairing does to the window it opened (guide.start {tag: "pairing"}), and to no other:
+    // the code once Pair is tapped, closed once the pairing is over. Called by IDeviceBridge, from any queue.
+    static func pairingCode(_ code: String) {
+        DispatchQueue.main.async {
+            guard shared.tag == "pairing" else { return }
+            shared.update([GuideStep(header: "Pairing Code", caption: "Type this code", code: "\(code.prefix(3)) \(code.suffix(3))")])
+        }
+    }
+
+    static func pairingEnded() {
+        DispatchQueue.main.async { if shared.tag == "pairing" { shared.stop() } }
+    }
+
+    private var tag: String? // whose window it is: guide.start's `tag`
     private var steps: [GuideStep] = []
     private var since = Date()
     private var controller: AVPictureInPictureController?
@@ -358,10 +376,14 @@ enum GuideFrame {
              color: gray(dark ? 0.6 : 0.45))
         var top: CGFloat = 92
         if !step.code.isEmpty {
-            box(CGRect(x: 24, y: top, width: w - 48, height: 140), 28, card)
-            text(step.code, in: CGRect(x: 44, y: top, width: w - 88, height: 140), size: 92, weight: .bold, color: ink,
-                 centred: true, mono: true)
-            top += 160
+            // With no rows the code is all there is to read: bigger, in the middle.
+            let alone = step.rows.isEmpty
+            let height: CGFloat = alone ? 260 : 140
+            if alone { top = 250 }
+            box(CGRect(x: 24, y: top, width: w - 48, height: height), 28, card)
+            text(step.code, in: CGRect(x: 44, y: top, width: w - 88, height: height), size: alone ? 140 : 92, weight: .bold,
+                 color: ink, centred: true, mono: true)
+            top += height + 20
         }
         let first = GuideSteps.firstRow(step)
         let shown = Array(step.rows.indices.dropFirst(first).prefix(GuideSteps.shownRows(step)))

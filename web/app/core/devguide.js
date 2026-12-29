@@ -43,9 +43,9 @@ export async function guideSupported(native) {
   try { return (await native.call("guide.status"))?.supported === true; } catch { return false; } // an older shell
 }
 
-export async function openGuide(native, steps) {
+export async function openGuide(native, steps, extra = {}) { // extra: more of guide.start's params (F631's tag)
   // Started first: iOS starts the window only while the app is in front.
-  try { await native.call("guide.start", { steps }); } catch { /* no window: Settings opens all the same */ }
+  try { await native.call("guide.start", { steps, ...extra }); } catch { /* no window: Settings opens all the same */ }
   try { await native.call("app.openURL", { url: SETTINGS_URL }); } catch { /* the written steps were just read */ }
 }
 
