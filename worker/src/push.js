@@ -44,7 +44,13 @@ export const MAX_SOURCES_RUN = 20, MAX_OUTBOUND_RUN = 30;
 // B802: it also allows 1,000 D1 queries a run, a db.batch counting as one, so devices with no push are written this many
 // at a time; and 100,000 rows written a day, so push_devices has no index a run would have to write too.
 const WRITE_BATCH = 500;
-export const SOURCE_MAX_BYTES = 8 << 20, SOURCE_TIMEOUT = 15000;
+export const SOURCE_TIMEOUT = 15000;
+// B803: Workers Free has 128 MB of memory, and anyone can register large sources. A source over SOURCE_MAX_BYTES isn't
+// read, nor parsed with more than SOURCE_MAX_VALUES values in it (tiny ones take many times their text once parsed);
+// once a run has taken RUN_SOURCE_BYTES it starts no more sources (they come in later runs); and of each only the
+// followed apps' versions are kept. So the text held never passes RUN_SOURCE_BYTES and one SOURCE_MAX_BYTES per read
+// in flight.
+export const SOURCE_MAX_BYTES = 4 << 20, RUN_SOURCE_BYTES = 2 << 20, SOURCE_MAX_VALUES = 200_000;
 export const EXPIRY_WARN = 2 * 86400 * 1000; // a signature ending within two days gets one push
 export const APNS_PROD = "https://api.push.apple.com", APNS_DEV = "https://api.sandbox.push.apple.com";
 const JWT_LIFE = 40 * 60 * 1000; // APNs wants a new token at most every 20 min and at least every 60
@@ -408,15 +414,51 @@ export async function push(req, env = {}, { fetcher = fetch, now = Date.now(), l
 
 // ---- the scheduled check ---------------------------------------------------------------------------------------
 
-async function fetchSource(url, fetcher) {
+// At least as many as the values in a JSON text: each but the first of an object or array follows a `,`, and each
+// object or array opens with its bracket (those in strings count too).
+function tooManyValues(t) {
+  if (t.length <= SOURCE_MAX_VALUES) return false;
+  const mark = /[,{[]/g;
+  for (let n = 0; mark.test(t);) if (++n > SOURCE_MAX_VALUES) return true;
+  return false;
+}
+
+// An AltStore source's text -> the same source with only what offers() reads, of the apps in `wanted` (bundle IDs).
+function slim(t, wanted) {
+  let root;
+  if (tooManyValues(t)) return null;
+  try { root = JSON.parse(t); } catch { return { apps: [] }; }
+  const version = (v) => ({ version: text(v.version, 100), marketingVersion: text(v.marketingVersion, 100),
+    minOSVersion: text(v.minOSVersion, 20), maxOSVersion: text(v.maxOSVersion, 20) });
+  const apps = [];
+  for (const a of Array.isArray(root?.apps) ? root.apps : []) {
+    const bundleIdentifier = text(a?.bundleIdentifier, 200);
+    if (!bundleIdentifier || !wanted.has(bundleIdentifier)) continue;
+    const list = (Array.isArray(a.versions) ? a.versions : []).filter((v) => v && typeof v === "object");
+    apps.push({ bundleIdentifier, name: text(a.name), versions: (list.length ? list : [a]).map(version) });
+  }
+  return { apps };
+}
+
+// -> the slimmed source, or null (failed, or too large). What is read is added to `run.bytes` as it arrives.
+async function fetchSource(url, fetcher, run) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), SOURCE_TIMEOUT);
   try {
     const r = await fetcher(url, { signal: ctl.signal, headers: { Accept: "application/json", "User-Agent": `${NAME}-push` },
       cf: { cacheTtl: 600, cacheEverything: true } });
     if (!r.ok || Number(r.headers.get("Content-Length") || 0) > SOURCE_MAX_BYTES) { r.body?.cancel?.(); return null; }
-    const t = await r.text();
-    return t.length > SOURCE_MAX_BYTES ? null : t;
+    const reader = r.body?.getReader(), utf8 = new TextDecoder();
+    let t = "", size = 0;
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      run.bytes += value.byteLength;
+      if (size > SOURCE_MAX_BYTES) { reader.cancel().catch(() => {}); return null; } // no Content-Length, or a wrong one
+      t += utf8.decode(value, { stream: true });
+    }
+    return slim(t + utf8.decode(), run.wanted);
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
@@ -461,25 +503,29 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
   const rows = (await db.prepare(SLICE).bind(MAX_DEVICES_RUN, RUN_LIST_BYTES).all()).results ?? [];
   const devices = rows.map(rowDevice);
   const urls = pickSources(devices);
-  let pushesLeft = MAX_OUTBOUND_RUN - urls.length;
-  const texts = new Map();
+  const sources = new Map(); // url -> slimmed source; a url not reached this run isn't in it
+  const run = { bytes: 0, wanted: new Set(devices.flatMap((d) => d.apps.map((a) => a.id))) };
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, async () => {
-    while (next < urls.length) { const url = urls[next++]; texts.set(url, await fetchSource(url, fetcher)); }
+    while (next < urls.length && run.bytes < RUN_SOURCE_BYTES) {
+      const url = urls[next++];
+      sources.set(url, await fetchSource(url, fetcher, run));
+    }
   }));
+  let pushesLeft = MAX_OUTBOUND_RUN - next;
   const parsed = new Map(); // `${ios}\n${url}` -> offers
   const offersFor = (d) => {
     const out = {};
     for (const a of d.apps) {
-      const t = texts.get(a.source);
-      if (t == null) continue;
+      const s = sources.get(a.source);
+      if (s == null) continue;
       const k = `${d.ios}\n${a.source}`;
-      if (!parsed.has(k)) parsed.set(k, offers(t, d.ios));
+      if (!parsed.has(k)) parsed.set(k, offers(s, d.ios));
       out[a.source] = parsed.get(k);
     }
     return out;
   };
-  const counts = { enabled: true, reason: null, devices: devices.length, sources: urls.length, pushed: 0, failed: 0, gone: 0 };
+  const counts = { enabled: true, reason: null, devices: devices.length, sources: next, pushed: 0, failed: 0, gone: 0 };
   const quiet = []; // B802: the writes for devices that got no push, sent together at the end
   for (const d of devices) {
     const offersBy = offersFor(d);
@@ -499,7 +545,7 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
       }
     }
     const mine = sourcesOf(d), had = new Set(d.seen);
-    const seen = mine.filter((s) => had.has(s) || texts.has(s)), done = seen.length === mine.length;
+    const seen = mine.filter((s) => had.has(s) || sources.has(s)), done = seen.length === mine.length;
     const turn = done || seen.some((s) => !had.has(s));
     const row = [done ? now : null, turn ? now : null, JSON.stringify(done ? [] : seen)];
     const set = "UPDATE push_devices SET checked = COALESCE(?, checked), turn = COALESCE(?, turn), seen = ?";
