@@ -1,6 +1,7 @@
 // F645: the curated lists' files, from main: a merge is enough to change what every app and the website offers, with
 // no release and no site deploy. GET /api/lists.json (web/app/core/livelists.js reads it) is web/app/lists.json as
 // GitHub has it on main, kept 5 minutes; the deployed copy (ASSETS) when GitHub fails or its file is no good.
+// F645a: the default source lists the same way, at their own paths (/app-sources.json, /tweak-sources.json).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { NAME } from "../../web/app/brand.js";
@@ -13,6 +14,8 @@ const HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Cont
 
 // lists.json as the app would take it (livelists.js parseLists): this version, something recommended.
 const isLists = (v) => v?.v === 1 && Array.isArray(v.recommended) && v.recommended.length > 0 && Array.isArray(v.directory);
+// F645a: app-sources.json and tweak-sources.json (core/sources.js): a list with something in it.
+export const isSourceList = (v) => Array.isArray(v) && v.length > 0;
 // Says the answer is the deployed copy, which may lag main: the app takes it only when it is dated later.
 const DEPLOYED = { "X-Deployed-Copy": "1", "Access-Control-Expose-Headers": "X-Deployed-Copy" };
 

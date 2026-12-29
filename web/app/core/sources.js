@@ -28,8 +28,9 @@ const MIN_FIELD = "x-ifizbox-minimum-version";
 //   web/app/tweak-sources.json  the APT repos, [{ name, uri, dist, components }]
 //   web/app/app-sources.json    the AltStore sources, [url]: the app's own first, as "/repo/source.json" (read
 //                               against https://<DOMAIN>/, like core/appoffer.js APP_SOURCE_URL; tools/altsource.py)
-// The site serves both (https://<DOMAIN>/tweak-sources.json, /app-sources.json), so changing a list is a site
-// deploy, not an app release. A new store seeds from them once (a default the user deletes stays deleted):
+// The site serves both (https://<DOMAIN>/tweak-sources.json, /app-sources.json) as GitHub main has them
+// (worker/src/lists.js), so changing a list is a merge, not an app release or a site deploy.
+// A new store seeds from them once (a default the user deletes stays deleted):
 // loadTweakSources / loadAppSources ask the site's copy first through `remote` (the app's backend.text, its own
 // fetch path) within DEFAULTS_TIMEOUT, and fall back to the copy bundled with the frontend (offline, a first
 // launch without network). The site itself passes no `remote`: its bundled copy is the site's copy.
