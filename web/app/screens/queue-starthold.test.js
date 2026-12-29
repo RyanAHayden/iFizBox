@@ -135,6 +135,28 @@ test("app Confirm runs once", on(async (p) => {
   await p.settle();
 }));
 
+test("a Confirm the start opens (AppSync Unified's), closed unconfirmed, leaves the page usable", on(async (p) => {
+  const backend = getBackend();
+  const saved = { queueInfo: catalog.queueInfo, history: catalog.history };
+  Object.assign(catalog, { queueInfo: async () => ({}), history: async () => null });
+  backend.simulate = () => new Promise(() => {});
+  try {
+    await started(p); // a start that never ends: it waits for that sheet's run
+    await p.settle();
+    installQueue.add({ op: "install", id: "com.x.appsync" }, { quiet: true });
+    openConfirm();
+    await p.settle();
+    p.tap(p.find(p.doc.body, (e) => e.tagName === "BUTTON" && e.textContent === "Close")); // settles as it slides out
+    await p.settle();
+    await p.tap(p.modify);
+    assert.equal(p.hits(), 1);
+  } finally {
+    installQueue.clearAll();
+    Object.assign(catalog, saved);
+    delete backend.simulate;
+  }
+}));
+
 test("jailbreak apps: held again after AppSync's step, until the apps' page is up", on(async (p) => {
   const queue = queued();
   let end;

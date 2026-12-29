@@ -52,7 +52,7 @@ import { rowIcon } from "../icons/rowicons.js";
 import { runQueue, TAP_LEVELS, markNeededBy } from "./queuerun.js";
 import { createQueueHint } from "../nav/queuehint.js";
 import { showSheet } from "../nav/sheet.js";
-import { holdPage } from "../nav/tapguard.js";
+import { holdPage, releasePage } from "../nav/tapguard.js";
 import { nativeBridge } from "../native.js";
 import { issueUrl, reportLog } from "../core/report-issue.js"; // F362
 import { allLogsText, fileName as logFileName, text as appLogText, ready as appLogReady } from "../core/applog.js"; // F601
@@ -137,6 +137,9 @@ export function confirmCancel() {
 export function openConfirm({ footer = null } = {}) {
   if (confirm || running) { confirm?.refresh(); return; }
   if (!installQueue.size && !jbAppJobs().length) return;
+  // B807b: a Confirm a start opens (AppSync Unified's) is the person's turn again: closed unconfirmed, that start
+  // never settles. Its own Confirm holds the page anew.
+  releasePage();
   const cancel = confirmCancel();
   const closer = barButton("Close"); // B404: until apt agrees, the left button leaves the queue alone
   const ok = barButton("Confirm", "done");
