@@ -73,7 +73,8 @@ enum AppleTVSign {
             throw SignError("not_paired", "Pair this Apple TV first.")
         }
         let bundleID = c.params["bundleId"] as? String ?? ""
-        if ownCertificate(udid: tv.udid, bundleID: bundleID) != nil { return ["state": "ok"] }
+        // F626: own: the page then asks for no iPhone certificate or Apple ID sign-in
+        if ownCertificate(udid: tv.udid, bundleID: bundleID) != nil { return ["state": "ok", "own": true] }
         guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }
         let certificate = try KeychainIdentity(keychain).certificate
         let held = TVSign.held(kept: TVSign.kept(in: profilesDir), imported: SignStore.profile(), udid: tv.udid,

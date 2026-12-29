@@ -72,9 +72,18 @@ export function tvProfileAlert(state, tvName) {
   return null;
 }
 
+/** F626: the kept Apple TV certificate (certs()) a TV's apps are signed with: in date and listing it, else null. */
+export function tvCertFor(certs, tvId) {
+  return (certs ?? []).filter((c) => !c.expired && c.tvs?.some((t) => t.id === tvId))
+    .sort((a, b) => String(b.expires ?? "").localeCompare(String(a.expires ?? "")))[0] ?? null;
+}
+
 export function appleTv(native) {
   return {
-    /** B775: whether a certificate can sign this app for this TV: {state: "ok" | "no_key" | "wrong_team" | "bad_key"}. */
+    /**
+     * B775: whether a certificate can sign this app for this TV: {state: "ok" | "no_key" | "wrong_team" | "bad_key"};
+     * F626: `own` when an Apple TV certificate does, so neither the iPhone's nor a free Apple ID is needed.
+     */
     profile: (id, bundleId) => native.call("appletv.profile", { id, bundleId }),
     /** The paired TVs: [{id, name, model, udid, tvos?}]; `tvos` once apps() has reached the TV. */
     list: async () => (await native.call("appletv.list")).tvs,
