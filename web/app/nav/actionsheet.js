@@ -31,6 +31,7 @@
 // native menu's answer copyText falls back to the shell's clipboard); i is -1 for Cancel, a tap on the dim or Escape.
 import { EASE, DURATION } from "./motion.js";
 import { nativeBridge, hasNativeCall } from "../native.js";
+import { holdWhile } from "./tapguard.js";
 
 // A button's label, with its icon in front when it has one.
 function fillButton(b, label, icon) {
@@ -171,7 +172,7 @@ function bottomSheet(opts = {}) {
     const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(-1); } };
     document.addEventListener("keydown", onKey);
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION, easing: "ease-out" });
-    sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DURATION, easing: EASE });
+    holdWhile(sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: DURATION, easing: EASE }), DURATION);
     (cancelButton || sheet.querySelector(".action-button"))?.focus({ preventScroll: true });
 
     let done = false;
@@ -189,6 +190,7 @@ function bottomSheet(opts = {}) {
       try {
         dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: "ease-in", fill: "forwards" });
         const a = sheet.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 250, easing: EASE, fill: "forwards" });
+        holdWhile(a, 250);
         timer = setTimeout(end, 250 + 300); // an animation iOS drops (the app went to the background) still ends
         a.finished.then(end, end);
       } catch {

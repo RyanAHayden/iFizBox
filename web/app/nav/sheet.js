@@ -27,6 +27,7 @@
 // behind the sheet moves.
 import { EASE, DURATION, SHEET_IN } from "./motion.js";
 import { coverDark } from "./statusbar.js";
+import { holdWhile } from "./tapguard.js";
 
 const PAGE = ["navbar", "screens", "tabbar"];  // index.html's page, under every sheet
 let behind = null;                            // the page's open card animations, while a card sheet is up
@@ -113,7 +114,7 @@ export function showSheet({ title = "", body = null, onClose = () => {}, left = 
   sheet.append(bar, content);
   doc.body.append(sheet);
 
-  sheet.animate?.([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: SHEET_IN, easing: EASE });
+  holdWhile(sheet.animate?.([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: SHEET_IN, easing: EASE }), SHEET_IN, doc);
   const card = cardSheets(doc);
   let sunk = false; // the page behind is back for this card
   const sink = (on) => {
@@ -139,6 +140,7 @@ export function showSheet({ title = "", body = null, onClose = () => {}, left = 
         try { onClose(); } finally { resolve(); }
       };
       const a = sheet.animate?.([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: DURATION, easing: EASE, fill: "forwards" });
+      holdWhile(a, DURATION, doc);
       if (a?.finished) a.finished.then(end, end); else end();
     });
     return gone;

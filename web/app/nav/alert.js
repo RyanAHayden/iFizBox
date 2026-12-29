@@ -24,6 +24,7 @@
 // style get the CSS alert. F377: `input.pasteSubmits` goes along, so the native field's Paste answers for that button
 // too.
 import { nativeBridge, hasNativeCall } from "../native.js";
+import { holdWhile } from "./tapguard.js";
 
 export const alertOK = (title, message, alert = showAlert) => alert({ title, message, buttons: ["OK"] });
 
@@ -188,12 +189,12 @@ function cssAlert({ title = "", message = "", input = null, buttons = ["OK"], ca
     };
     document.addEventListener("keydown", onKey);
     scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
-    box.animate([
+    holdWhile(box.animate([
       { transform: "scale(1.15)", opacity: 0 },
       { transform: "scale(.95)", opacity: 1, offset: 0.55 },
       { transform: "scale(1.02)", offset: 0.8 },
       { transform: "scale(1)" },
-    ], { duration: 360, easing: "ease-out" });
+    ], { duration: 360, easing: "ease-out" }), 360);
     (field || [...row.children].reverse().find((b) => !b.disabled) || row.lastChild).focus({ preventScroll: true });
 
     let done = false;
@@ -209,6 +210,7 @@ function cssAlert({ title = "", message = "", input = null, buttons = ["OK"], ca
       const value = field ? field.value : undefined;
       field?.blur();
       const a = scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in", fill: "forwards" });
+      holdWhile(a, 200);
       a.finished.then(() => scrim.remove(), () => scrim.remove());
       if (index >= 0) onTap?.(index);
       resolve({ index, value });

@@ -46,6 +46,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el, barButton, segments } from "./ui.js";
 import { showSheet } from "./sheet.js";
+import { holdWhile } from "./tapguard.js";
 import { createFollow, hudLine } from "../core/progress.js";
 import { NAME } from "../brand.js";
 import { FINISH_LABEL } from "../core/queue.js";
@@ -296,8 +297,9 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
       if (closed || hiddenPage) return;
       hiddenPage = true;
       shell.away(true); // B401, B408: the theme's status-bar text, and the page behind forward again, while it is away
-      sheet.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: DURATION, easing: EASE, fill: "forwards" })
-        .finished.then(() => { if (hiddenPage) sheet.style.visibility = "hidden"; }, () => {});
+      const down = sheet.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: DURATION, easing: EASE, fill: "forwards" });
+      holdWhile(down, DURATION, doc);
+      down.finished.then(() => { if (hiddenPage) sheet.style.visibility = "hidden"; }, () => {});
     },
     show() {
       if (closed || !hiddenPage) return;
@@ -305,7 +307,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
       shell.away(false);
       sheet.style.visibility = "";
       sheet.getAnimations?.().forEach((a) => a.cancel());
-      sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: SHEET_IN, easing: EASE });
+      holdWhile(sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: SHEET_IN, easing: EASE }), SHEET_IN, doc);
       flush();
       if (follow.shouldScroll()) toBottom();
     },
