@@ -159,9 +159,13 @@ final class GuidePiP: NSObject, GuidePlayer, AVPictureInPictureControllerDelegat
                   .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }) else { return done(false) }
         // Playback, mixed with others: PiP needs a playback session, and the person's music keeps playing.
         let session = AVAudioSession.sharedInstance()
+        // While KeepAlive holds it (a pairing, an install) it is that already, and is left as it is: changing it under
+        // its playing loop paused the music (F631a).
         do {
-            try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
-            try session.setActive(true)
+            if KeepAlive.shared.holds == 0 {
+                try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+                try session.setActive(true)
+            }
         } catch {
             DeviceLog.say("\(Brand.name) guide: no audio session: \(error.localizedDescription)")
             return done(false)
