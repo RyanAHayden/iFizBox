@@ -4,7 +4,8 @@ The sideload app's update alerts come from two places:
 
 - **the background check** (`native/Sources/BackgroundCheck.swift`): iOS runs it when it likes, often hours apart;
 - **push** (Settings > Updates > Checking for Updates > Push): the signing server checks the same list every 30
-  minutes and sends the alert through Apple's push service (APNs) at once.
+  minutes and sends the alert through Apple's push service (APNs) at once. One run reads a limited number of sources
+  (20, to fit Cloudflare's Free plan), and devices take turns, so with more followed sources each is checked less often.
 
 Both stay on together; push only makes the alert come sooner. The jailbreak build has neither: its daemon checks apt.
 

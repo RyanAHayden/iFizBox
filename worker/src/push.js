@@ -34,7 +34,10 @@ import { entryName } from "../../web/app/core/altparse.js";
 import { NAME, BUNDLE_ID, DOMAIN } from "../../web/app/brand.js";
 
 export const SELF_ID = BUNDLE_ID;
-export const MAX_APPS = 500, MAX_KNOWN = 1000, MAX_EXPIRES = 50, MAX_SOURCES_RUN = 200, MAX_DEVICES_RUN = 2000;
+export const MAX_APPS = 500, MAX_KNOWN = 1000, MAX_EXPIRES = 50, MAX_DEVICES_RUN = 2000;
+// B796: Workers Free allows 50 outside requests a run, and the cron's tweak index (tweakindex.js PER_RUN, 20) runs in
+// the same one. This check gets the other 30: up to 20 for sources, what they leave for pushes.
+export const MAX_SOURCES_RUN = 20, MAX_OUTBOUND_RUN = 30;
 export const SOURCE_MAX_BYTES = 8 << 20, SOURCE_TIMEOUT = 15000;
 export const EXPIRY_WARN = 2 * 86400 * 1000; // a signature ending within two days gets one push
 export const APNS_PROD = "https://api.push.apple.com", APNS_DEV = "https://api.sandbox.push.apple.com";
@@ -61,11 +64,13 @@ const SCHEMA = [
 ];
 const ready = new WeakMap();
 // B207: `counted` (JSON keys, NULL = same as `known`) came after the first tables were made: added where missing.
-const COUNTED = "ALTER TABLE push_devices ADD COLUMN counted TEXT";
+// B796: so did `seen` (JSON source URLs already read for this device since `checked`) and `turn` (the last run that
+// read something new for it).
+const ADDED = ["counted TEXT", "seen TEXT", "turn INTEGER NOT NULL DEFAULT 0"].map((c) => `ALTER TABLE push_devices ADD COLUMN ${c}`);
 function schema(db) {
   if (!ready.has(db)) {
     ready.set(db, db.batch(SCHEMA.map((s) => db.prepare(s)))
-      .then(() => db.prepare(COUNTED).run().catch(() => { /* already there */ }))
+      .then(async () => { for (const s of ADDED) await db.prepare(s).run().catch(() => { /* already there */ }); })
       .catch((e) => { ready.delete(db); throw e; }));
   }
   return ready.get(db);
@@ -194,7 +199,10 @@ const keyId = (k) => { const i = String(k).lastIndexOf(" "); return i > 0 ? Stri
 export function badgeFor(device, offersBy, pushed = []) {
   const known = new Set(device.known ?? []);
   const ids = new Set((device.counted ?? device.known ?? []).map(keyId).filter(Boolean));
+  // B796: a source not read this run still counts what was pushed from it
+  const waiting = new Set((device.notified ?? []).filter((k) => !k.startsWith("expires ") && !known.has(k)).map(keyId));
   for (const w of device.apps ?? []) {
+    if (!offersBy[w.source]) { if (waiting.has(w.id)) ids.add(w.id); continue; }
     const o = offerOf(offersBy[w.source], w);
     if (o && compareVersions(o.version, w.version) > 0 && !known.has(`${w.id} ${o.version}`)) ids.add(w.id);
   }
@@ -298,7 +306,7 @@ export async function sendPush(device, alert, env, { fetcher = fetch, now = Date
 const parse = (s, fallback = []) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
 const rowDevice = (r) => r && { token: r.token, environment: r.environment, topic: r.topic, team: r.team, version: r.version, ios: r.ios,
   apps: parse(r.apps), known: parse(r.known), counted: r.counted == null ? null : parse(r.counted, null),
-  expires: parse(r.expires), notified: parse(r.notified),
+  expires: parse(r.expires), notified: parse(r.notified), seen: parse(r.seen),
   lastPush: r.last_push ?? null, lastStatus: r.last_status ?? null };
 
 // The notified keys still worth keeping: an app still followed and not yet at that version, an expiry still listed.
@@ -406,18 +414,40 @@ async function fetchSource(url, fetcher) {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
-// One run: every device (oldest checked first, up to MAX_DEVICES_RUN), each source fetched once (up to
-// MAX_SOURCES_RUN; the rest wait for the next run). Returns counts only, which is all it logs.
+const sourcesOf = (d) => [...new Set(d.apps.map((a) => a.source))];
+
+// B796: the sources one run reads. Devices take turns (in the order given), one more source each per round, until
+// `max`; a source another device already took costs no turn. A device's sources not yet `seen` come first.
+export function pickSources(devices, max = MAX_SOURCES_RUN) {
+  const picked = new Set();
+  let queues = devices.map((d) => {
+    const seen = new Set(d.seen), all = sourcesOf(d);
+    return { i: 0, list: [...all.filter((s) => !seen.has(s)), ...all.filter((s) => seen.has(s))] };
+  });
+  while (queues.length && picked.size < max) {
+    queues = queues.filter((q) => {
+      while (q.i < q.list.length && picked.has(q.list[q.i])) q.i++;
+      if (q.i >= q.list.length || picked.size >= max) return false;
+      picked.add(q.list[q.i++]);
+      return true;
+    });
+  }
+  return [...picked];
+}
+
+// One run: every device (up to MAX_DEVICES_RUN: longest without a turn first, then oldest checked), each source
+// fetched once (up to MAX_SOURCES_RUN, shared out by pickSources). A device is `checked` once all its sources have been
+// read, over as many runs as that takes, and any alert has had its turn; until then it keeps its old `checked`. Returns
+// counts only, which is all it logs.
 export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), concurrency = 6 } = {}) {
   const cfg = pushConfig(env);
   if (!cfg.enabled) return { enabled: false, reason: cfg.reason, devices: 0, sources: 0, pushed: 0, failed: 0, gone: 0 };
   const db = env.PUSH;
   await schema(db);
-  const rows = (await db.prepare("SELECT * FROM push_devices ORDER BY checked ASC LIMIT ?").bind(MAX_DEVICES_RUN).all()).results ?? [];
+  const rows = (await db.prepare("SELECT * FROM push_devices ORDER BY turn ASC, checked ASC LIMIT ?").bind(MAX_DEVICES_RUN).all()).results ?? [];
   const devices = rows.map(rowDevice);
-  const wanted = [];
-  for (const d of devices) for (const a of d.apps) if (!wanted.includes(a.source)) wanted.push(a.source);
-  const urls = wanted.slice(0, MAX_SOURCES_RUN);
+  const urls = pickSources(devices);
+  let pushesLeft = MAX_OUTBOUND_RUN - urls.length;
   const texts = new Map();
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, async () => {
@@ -443,6 +473,8 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
     if (alert && ups.length) alert.badge = badgeFor(d, offersBy, ups); // B207: an update alert badges the icon
     let notified = d.notified;
     if (alert) {
+      if (pushesLeft <= 0) continue; // nothing saved: it goes first next run, with the same sources
+      pushesLeft--;
       const r = await sendPush(d, alert, env, { fetcher, now });
       await record(db, d.token, r, now);
       if (r.gone) { counts.gone++; continue; }
@@ -451,7 +483,11 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
         notified = [...notified, ...ups.map((u) => u.key), ...exp.map((e) => e.key)].slice(-MAX_KNOWN);
       }
     }
-    await db.prepare("UPDATE push_devices SET checked = ?, notified = ? WHERE token = ?").bind(now, JSON.stringify(notified), d.token).run();
+    const mine = sourcesOf(d), had = new Set(d.seen);
+    const seen = mine.filter((s) => had.has(s) || texts.has(s)), done = seen.length === mine.length;
+    const turn = done || seen.some((s) => !had.has(s));
+    await db.prepare("UPDATE push_devices SET checked = COALESCE(?, checked), turn = COALESCE(?, turn), seen = ?, notified = ? WHERE token = ?")
+      .bind(done ? now : null, turn ? now : null, JSON.stringify(done ? [] : seen), JSON.stringify(notified), d.token).run();
   }
   return counts;
 }
