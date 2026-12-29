@@ -73,7 +73,8 @@ mkdir -p "$rd"
 rm -rf "$rd/shims" && cp -r "$tc/usr/lib/swift/shims" "$rd/shims"
 ln -sfn "$tc/usr/lib/swift/clang" "$rd/clang"
 sideload/idevice/build.sh # F15: build/idevice/{lib/libidevice_ffi.a,include}, once per pin
-"$swiftc" -parse-as-library -O -wmo -swift-version 5 -runtime-compatibility-version none \
+# memretry.py: agent-runner kills this compile when the machine is short of memory; it then waits and runs again
+python3 memretry.py "$swiftc" -parse-as-library -O -wmo -swift-version 5 -runtime-compatibility-version none \
   -target "$target" -sdk "$sdk" -resource-dir "$rd" -I "$rd/shims" -module-cache-path "$out/modules" \
   -Xcc -Wno-nullability-completeness -Xcc -Wno-nullability-inferred-on-nested-type \
   -import-objc-header Sources/iFizBox-Bridging-Header.h -I "$out/idevice/include" \
