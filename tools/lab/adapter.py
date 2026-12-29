@@ -1,6 +1,6 @@
 """The app's agent-lab adapter (github.com/FIZL0/agent-lab): the real web/app, live in a browser (docs/lab.md).
 
-    tools/lab/serve.sh      the lab chat, on this desktop and over the tailnet
+    agent-lab open --adapter . --chat --tailnet      the lab chat, on this desktop and over the tailnet
 
 - web/app is served as it is, reloaded on an edit. Only index.html gets something added: bridge.js, first in <head>.
 - GET /api/* is answered by the site's own server code (worker/node.mjs on a loopback port), so sources, icons and app

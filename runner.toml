@@ -138,8 +138,9 @@ cmd = "tools/install-build.sh --bg sim main"
 check = "command -v agent-lab"
 label = "Lab"
 description = "The real web/app live in a browser on a fake phone, with a chat that changes it (docs/lab.md)."
-page = "https://omarchy-desktop.beetal-ling.ts.net:10004/"
-start = "tools/lab/serve.sh"
+page = "https://omarchy-desktop.beetal-ling.ts.net:10556/lab/chat?t=lab"  # what start prints in the main checkout
+# open returns at once: the sleep keeps the tool "running" (Use, Stop; Stop ends the lab too), so no idle stop
+start = "agent-lab open --adapter . --chat --tailnet --idle 0 && exec sleep infinity"
 
 [run.tools.liveapp]
 check = "true"
