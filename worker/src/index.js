@@ -72,7 +72,7 @@ import { appCard } from "./appmeta.js"; // F491
 import { addCard } from "./addmeta.js"; // B679
 import { aasa, isAasaPath } from "./aasa.js"; // F492
 import { limited } from "./limits.js"; // F312
-import { liveFile } from "./lists.js"; // F645
+import { liveFile, isSourceList } from "./lists.js"; // F645
 import { tweakIndex, isTweakIndexPath, tweakIndexFile, isTweakIndexFilePath, scheduled as tweakIndexScheduled } from "./tweakindex.js"; // F344
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -923,6 +923,7 @@ export default {
     if (u.pathname === "/api/ipainfo" && req.method === "GET") return ipaInfo(u, env, { fetcher: env.FETCH }); // F160
     if (u.pathname === "/repo" || u.pathname.startsWith("/repo/")) return repo(req, u, env);
     if (u.pathname === "/api/lists.json") return liveFile(req, u, env, "lists.json", { repo: SELF_REPO, fetcher: env.FETCH }); // F645
+    if (u.pathname === "/app-sources.json" || u.pathname === "/tweak-sources.json") return liveFile(req, u, env, u.pathname.slice(1), { repo: SELF_REPO, fetcher: env.FETCH, check: isSourceList }); // F645a: the default sources
     if (isAasaPath(u.pathname)) return aasa(req, env); // F492: universal links (src/aasa.js)
     if (u.pathname === "/healthz") return new Response("ok\n", { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
     if (u.pathname === "/sign/status") return json({ ok: true, ttl, worker: true, zsign: false, upload: uploadCap(env) });
