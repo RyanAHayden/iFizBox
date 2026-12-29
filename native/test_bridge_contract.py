@@ -110,6 +110,11 @@ def js_calls(files=None, namespaces=None):
     return calls, unknown
 
 
+# Handlers that landed ahead of the page code that calls them: the floating guide's (F630), for F631, F632 and F633.
+# Take a name out once the page calls it.
+NOT_CALLED_YET = {"guide.start", "guide.update", "guide.stop", "guide.status"}
+
+
 def missing(calls, handlers):
     return {name: where for name, where in sorted(calls.items()) if name not in handlers}
 
@@ -127,7 +132,7 @@ class BridgeContract(unittest.TestCase):
 
     def test_every_handler_is_called(self):
         # The other way round: a handler nothing calls is dead code with the shell's privileges (remove it, or call it).
-        dead = {n: w for n, w in sorted(self.handlers.items()) if n not in self.calls}
+        dead = {n: w for n, w in sorted(self.handlers.items()) if n not in self.calls and n not in NOT_CALLED_YET}
         self.assertEqual(dead, {}, "Swift bridge handlers no page code calls")
 
     def test_templates_are_listed(self):

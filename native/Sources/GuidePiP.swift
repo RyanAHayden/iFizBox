@@ -72,8 +72,6 @@ protocol GuidePlayer: AnyObject {
 }
 
 enum GuideCalls {
-    static let methods = ["guide.start", "guide.update", "guide.stop", "guide.status"]
-
     static func handle(_ method: String, _ params: [String: Any], _ player: GuidePlayer,
                        reply: @escaping (Any?, String?) -> Void) {
         func state(_ supported: Bool) { reply(["supported": supported, "active": player.active], nil) }
@@ -106,11 +104,14 @@ final class GuidePiP: NSObject, GuidePlayer, AVPictureInPictureControllerDelegat
     static let shared = GuidePiP()
 
     static func register(_ b: Bridge) {
-        for method in GuideCalls.methods {
-            b.on(method) { c in
-                DispatchQueue.main.async { GuideCalls.handle(method, c.params, shared, reply: c.reply) }
-            }
+        func handle(_ method: String, _ c: Bridge.Call) {
+            DispatchQueue.main.async { GuideCalls.handle(method, c.params, shared, reply: c.reply) }
         }
+        // The names spelled out: test_bridge_contract.py reads them.
+        b.on("guide.start") { c in handle("guide.start", c) }
+        b.on("guide.update") { c in handle("guide.update", c) }
+        b.on("guide.stop") { c in handle("guide.stop", c) }
+        b.on("guide.status") { c in handle("guide.status", c) }
     }
 
     private var steps: [GuideStep] = []

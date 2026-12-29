@@ -59,7 +59,6 @@ func call(_ method: String, _ player: Fake, _ params: String = "{}") -> String {
 
 let steps = "{\"steps\": \(two)}"
 let p = Fake()
-check("methods", GuideCalls.methods == ["guide.start", "guide.update", "guide.stop", "guide.status"])
 check("status idle", call("guide.status", p) == "supported true, active false")
 check("start", call("guide.start", p, steps) == "supported true, active true")
 check("status up", call("guide.status", p) == "supported true, active true")
