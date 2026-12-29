@@ -470,6 +470,20 @@ enum WidgetShare {
         return Snapshot(count: max(0, n), names: (d["names"] as? [String]) ?? [], checked: Date(timeIntervalSince1970: t))
     }
 
+    // B787: jailbroken, the widget does not see the app's App Group defaults (iOS 15), so the app also writes the count
+    // to this file of its own, which both read and write by path. `prefix`: the jailbreak's (PhoneHost.prefix).
+    static func file(_ prefix: String) -> String { prefix + "/var/mobile/Library/Preferences/\(group).widget.plist" }
+
+    static func fileData(_ s: Snapshot) -> Data? {
+        try? PropertyListSerialization.data(fromPropertyList: encode(s), format: .binary, options: 0)
+    }
+
+    static func fileSnapshot(_ d: Data?) -> Snapshot? {
+        d.flatMap { decode(try? PropertyListSerialization.propertyList(from: $0, options: [], format: nil)) }
+    }
+
+    static let daemonFile = "/var/lib/ifizbox/upgrades.state" // under the jailbreak's prefix
+
     // N5's daemon's state file (native/daemon/upgrades.h upd_state): "last <time>", then one "<id>=<to>" per upgrade.
     static func daemonState(_ text: String) -> Snapshot? {
         var last: Double?

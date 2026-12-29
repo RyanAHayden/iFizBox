@@ -286,6 +286,19 @@ class Wiring(unittest.TestCase):
             self.assertIn("WidgetShare.signedGroups", read(*p), p)
             self.assertNotIn("suiteName: WidgetShare.group", read(*p), p)
 
+    def test_widget_reads_the_apps_count_file(self):
+        # B787: a jailbroken iOS 15 widget does not see the app's App Group defaults
+        for p in (("intents", "App", "WidgetStore.swift"), ("widget", "Widget.swift")):
+            self.assertIn("WidgetShare.file(PhoneHost.shared.prefix)", read(*p), p)
+
+    def test_jailbreak_app_may_reload_the_widget(self):
+        # B787: chronod refuses WidgetKit's reload from the jailbreak app; ChronoServices' needs the entitlement
+        with open(os.path.join(NATIVE, "entitlements.plist"), "rb") as f:
+            self.assertTrue(plistlib.load(f).get("com.apple.chronoservices"))
+        with open(os.path.join(NATIVE, "entitlements-sideload.plist"), "rb") as f:
+            self.assertNotIn("com.apple.chronoservices", plistlib.load(f))
+        self.assertIn("CHSTimelineController", read("intents", "App", "WidgetStore.swift"))
+
     def test_entitlements_have_the_group(self):
         for p in ("entitlements.plist", "entitlements-sideload.plist", "widget/entitlements.plist", "widget/entitlements-sideload.plist"):
             with open(os.path.join(NATIVE, p), "rb") as f:

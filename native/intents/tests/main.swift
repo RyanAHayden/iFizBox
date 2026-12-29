@@ -286,6 +286,10 @@ test("widget share: app snapshot, daemon state, the newer wins") {
     let s = WidgetShare.Snapshot(count: 3, names: ["a", "b", "c"], checked: Date(timeIntervalSince1970: 100))
     check(WidgetShare.decode(WidgetShare.encode(s)) == s, "round trip")
     check(WidgetShare.decode(["count": "x"]) == nil, "bad")
+    // B787: the jailbreak count file
+    check(WidgetShare.file("/var/jb") == "/var/jb/var/mobile/Library/Preferences/\(WidgetShare.group).widget.plist", "file path")
+    check(WidgetShare.fileSnapshot(WidgetShare.fileData(s)) == s, "file round trip")
+    check(WidgetShare.fileSnapshot(nil) == nil && WidgetShare.fileSnapshot(Data("junk".utf8)) == nil, "no file")
     let d = WidgetShare.daemonState("last 200\napt=2.7.0\ncom.example.tweak=1.1\n")
     check(d == WidgetShare.Snapshot(count: 2, names: ["apt", "com.example.tweak"], checked: Date(timeIntervalSince1970: 200)), "\(String(describing: d))")
     check(WidgetShare.daemonState("apt=1\n") == nil, "no last")
