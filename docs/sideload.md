@@ -280,7 +280,11 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   of the Settings row (Privacy & Security, Developer Mode, "Pair with iFizBox"; `web/app/img/pair/`, the user's own iPhone
   screenshots, named in Credits). Pairing keeps listening while the page is open, and ends when it's left. The code also
   goes out as a notification ("iFizBox Pairing Code"): posted when pairing starts, again each time Pair is tapped in
-  Settings (iOS 27 may show that one a few seconds late), and removed when pairing ends. Paired:
+  Settings (iOS 27 may show that one a few seconds late), and removed when pairing ends. While a pairing waits, an Open Settings
+  row starts the floating guide and opens Settings; it loops Privacy & Security, Developer Mode, "Pair with iFizBox". When Pair is
+  tapped, the app itself (not the page, which may be asleep) switches the window to the code, with "Type this code". The window
+  closes when the pairing is paired, expired, failed or cancelled. Where `guide.status` says unsupported there is no row; the page's
+  own screenshots and the code notification are unchanged. Paired:
   "Paired" with a check, Check Connection (`idevice.verify`, Fix while it fails) and Forget Pairing. On cellular without Wi-Fi, iOS refuses
   the connect, so Check Connection, Fix and the other checks that the user asked for read `idevice.status` first and say
   "Can't Check on Cellular" instead, with nothing kept as a Route Failure; the automatic checks stay silent.

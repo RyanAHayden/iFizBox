@@ -446,8 +446,10 @@ at run time from the step data (CoreGraphics, shown on an `AVSampleBufferDisplay
 
 The bridge calls are in `native/Sources/GuidePiP.swift`:
 
-- `guide.start {steps}` opens the window and answers `{supported, active}`. Await it before opening Settings, since iOS
-  starts the window only while the app is in front. If it answers `supported: false`, carry on without the guide.
+- `guide.start {steps, tag?}` opens the window and answers `{supported, active}`. Await it before opening Settings, since iOS
+  starts the window only while the app is in front. If it answers `supported: false`, carry on without the guide. Tag
+  `"pairing"` means the running `idevice.pair` shows its code in that window when Pair is tapped, and closes it when the
+  pairing ends. Other windows are left alone.
 - `guide.update {steps}` swaps in new steps for a window that is up; otherwise it does nothing.
 - `guide.stop` and `guide.status` answer `{supported, active}`.
 

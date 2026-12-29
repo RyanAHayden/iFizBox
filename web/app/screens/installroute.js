@@ -26,6 +26,7 @@ import { SETUP_FOOTER, setupSteps, iphoneStatus, fixQuestion } from "../core/ins
 import { builtinVPN, setupFooter, iphoneSetUp, vpnTestResult, NO_VPN, BUILTIN_VPN } from "../core/installroute.js"; // F372
 import { ROUTE_APP, ROUTE_APP_LINK, ROUTE_MODULE_LINK, viaApp, canConnect, ownVPN, routeVPN, setVia, connectFooter, howSteps } from "../core/installroute.js"; // F447
 import { quietCheckDue, quietCheckAllowed, markQuietCheck } from "../core/installroute.js"; // F410b
+import { PAIR_WINDOW_STEPS, PAIR_WINDOW_TAG, PAIR_WINDOW_ROW, PAIR_WINDOW_FOOTER } from "../core/installroute.js"; // F631
 import { onCellular, cellularCheck, connectRefused } from "../core/installroute.js"; // B428a
 import { RESTORE_VPN, restoreShown, restoreFooter, setRestoreVPN } from "../core/installroute.js"; // F412
 import { restoreLeft, RESTORE_FIX, REMEMBER_AGAIN, REMEMBER_AGAIN_FOOTER } from "../core/installroute.js"; // F420
@@ -847,7 +848,7 @@ let visit = null; // this visit of the page: { started, asked, failed, expired, 
 export const IMPORT_PAIRING = "Import Pairing File";
 export const TESTING_AFTER_PAIRING = "Testing the Connection…";
 export function setupGroups(state, st, p, { retry = () => {}, check = () => {}, forget = () => {}, failed = false, expired = false, failing = false,
-  importFile = () => {} } = {}) {
+  importFile = () => {}, openSettings = null } = {}) {
   const intro = { header: "Install on This iPhone", footer: IPHONE_INTRO };
   if (state === "paired") {
     return [intro,
@@ -877,6 +878,8 @@ export function setupGroups(state, st, p, { retry = () => {}, check = () => {}, 
   const waiting = Boolean(p && !p.error);
   return [intro, conn,
     p && !p.pin ? { header: "Pairing Code", spinner: "Getting the Code…" } : { header: "Pairing Code", pin: true },
+    // F631: only while a pairing waits, and only where the shell has the floating guide (openSettings)
+    ...(p?.pin && openSettings ? [{ rows: [{ label: PAIR_WINDOW_ROW, cls: "sign-import", onClick: openSettings }], footer: PAIR_WINDOW_FOOTER }] : []),
     { header: "Where to Type It", guide: true, ...(waiting ? { spinner: line } : { footer: line }) },
     ...(failed && !p ? [{ rows: [{ label: "Try Again", cls: "sign-import", onClick: retry }] }] : [])];
 }
@@ -1056,6 +1059,15 @@ async function drawPair(box, { store, native, alert, redraw }) {
   v.checking = false;
   rememberStatus(st);
   const state = setupState(st, pairing);
+  // F631: asked once a visit; the module is loaded only here (not at startup)
+  if (state === "pairing" && v.guide === undefined) {
+    v.guide = null;
+    import("../core/devguide.js").then(async (guide) => {
+      if (!(await guide.guideSupported(native)) || visit !== v) return;
+      v.guide = guide;
+      redraw();
+    }).catch(() => {}); // no window: the page's own steps stay
+  }
 
   const start = async () => {
     if (pairing) return;
@@ -1102,6 +1114,7 @@ async function drawPair(box, { store, native, alert, redraw }) {
     expired: v.expired,
     failing: Boolean(routeFailure()), // F409: the row says Fix
     retry: start,
+    openSettings: v.guide ? () => v.guide.openGuide(native, PAIR_WINDOW_STEPS, { tag: PAIR_WINDOW_TAG }) : null,
     check: () => check(native, alert, recheck, store, checkButton, { fix: Boolean(routeFailure()) }),
     forget: async () => {
       await busy("Forgetting Pairing", () => call(native, "idevice.forget").catch(() => {}));

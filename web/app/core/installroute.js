@@ -290,6 +290,18 @@ export const PAIR_GUIDE = [
   { text: "Type the code above" },
 ];
 
+// F631: the same steps for the floating guide over Settings (native/Sources/GuidePiP.swift), looping. Once Pair is
+// tapped the shell swaps them for the code itself (IDeviceBridge.swift): this page may be asleep by then. `tag` marks
+// the window as the pairing's, so the shell only changes and closes this one.
+export const PAIR_WINDOW_TAG = "pairing";
+export const PAIR_WINDOW_STEPS = [
+  { header: "Settings", rows: ["", "", "Privacy & Security"], mark: 2, caption: "Tap Privacy & Security" },
+  { header: "Privacy & Security", rows: ["", "", "Developer Mode"], mark: 2, caption: "Tap Developer Mode" },
+  { header: "Developer Mode", rows: ["", `Pair with ${NAME}`], mark: 1, caption: `Tap Pair with ${NAME}` },
+];
+export const PAIR_WINDOW_ROW = "Open Settings";
+export const PAIR_WINDOW_FOOTER = "A small window shows where to tap, then the code.";
+
 // The ring over a step's row: absolute-position styles for an element laid over the image, `pad` CSS px outside the
 // row on every side so the outline sits around it with even margins.
 export function ringStyle(box, pad = 3) {
