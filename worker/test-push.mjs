@@ -370,7 +370,7 @@ const ember = (version) => ({ id: "com.example.ember", name: "Ember", version, s
   const urls = many(20, "big"), e = { ...env, PUSH: d1(":memory:") };
   const body = (mb) => Buffer.from(JSON.stringify({ apps: [{ name: "Big", bundleIdentifier: "big", version: "2.0",
     localizedDescription: "d".repeat(mb << 20) }] }));
-  const big = body(3);
+  const big = body(1);
   let served = 0, fetched = [];
   const f = async (url) => {
     if (!String(url).startsWith("https://many.example/")) return new Response(null, { status: 200 });
@@ -381,7 +381,8 @@ const ember = (version) => ({ id: "com.example.ember", name: "Ember", version, s
   await call("/api/push/register", { token: tokenOf(1), environment: "production", topic: SELF_ID,
     apps: urls.map((source, i) => ({ id: `big${i}`, version: "1.0", source })) }, { e });
   const seen = new Set();
-  for (let i = 0; i < urls.length && seen.size < urls.length; i++) {
+  const unchecked = async () => (await e.PUSH.prepare("SELECT checked FROM push_devices").first()).checked === 0;
+  for (let i = 0; i < 2 * urls.length && await unchecked(); i++) {
     served = 0; fetched = [];
     const counts = await runPushCheck(e, { fetcher: f, now: now + i * 1800000 });
     assert.ok(served <= RUN_SOURCE_BYTES + 6 * SOURCE_MAX_BYTES, `${served >> 20} MB of sources read in one run`);
@@ -389,7 +390,24 @@ const ember = (version) => ({ id: "com.example.ember", name: "Ember", version, s
     for (const u of fetched) seen.add(u);
   }
   assert.equal(seen.size, urls.length, "and all are read over later runs");
-  assert.notEqual((await e.PUSH.prepare("SELECT checked FROM push_devices").first()).checked, 0);
+  assert.equal(await unchecked(), false);
+}
+// B806: a run parses only so much. Each case: one iPhone following three sources that each have an update.
+for (const [what, pad] of [["large", { localizedDescription: "d".repeat(1.5 * (1 << 20)) }],
+  ["many tiny values", { screenshots: Array(SOURCE_MAX_VALUES * 0.7).fill(0) }]]) {
+  const urls = many(3, "parse"), e = { ...env, PUSH: d1(":memory:") };
+  const f = async (url) => String(url).startsWith("https://many.example/")
+    ? new Response(JSON.stringify({ apps: [{ bundleIdentifier: `a${urls.indexOf(String(url))}`, version: "2.0", ...pad }] }))
+    : new Response(null, { status: 200 });
+  await call("/api/push/register", { ...reg, token: tokenOf(4), known: [],
+    apps: urls.map((source, i) => ({ id: `a${i}`, version: "1.0", source })) }, { e });
+  const row = () => e.PUSH.prepare("SELECT checked, seen, notified FROM push_devices").first();
+  for (let i = 1; i <= urls.length; i++) {
+    await runPushCheck(e, { fetcher: f, now: now + i * 1800000 });
+    const r = await row();
+    assert.equal(JSON.parse(r.notified).length, i, `${what}: one source parsed a run`);
+    assert.equal(r.checked !== 0, i === urls.length, `${what}: checked once all are read`);
+  }
 }
 { // a source over the maximum that doesn't say so is dropped as soon as it passes it
   const e = { ...env, PUSH: d1(":memory:") }, chunk = new Uint8Array(1 << 20).fill(32);
