@@ -368,7 +368,7 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
   const tvBadge = el("span", "tv-badge", "tvOS");
   tvBadge.hidden = keptAny?.platform ? keptAny.platform !== "tvos" : v.platform !== "tvos"; // the IPA's word wins
   const header = storeHeader({ art: icon, name: app.name, author: app.developerName || null, mark: tvBadge,
-    action: headerShareButton(source ?? { key: pkg.key }, { app: true, appId: pkg.row?.id ?? pkg.stanza.package, appName: app.name, appIcon: app.iconURL }),
+    action: headerShareButton(source ?? { key: pkg.key }, { app: true, appId: pkg.row?.id ?? pkg.stanza.package, appName: app.name, appIcon: app.iconURL, downloadURL: tvBadge.hidden ? v.downloadURL : null }), // F642: LiveContainer installs this IPA (not a tvOS one)
     line: headerLine({ version: `${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`, size, price: "Free" }) });
   page.append(header.head);
 

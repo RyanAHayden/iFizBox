@@ -3,6 +3,8 @@
 // device. Pure JS, no DOM. Every scheme here was checked in that app's own source (journal/2026-11-17-f8-handoff):
 //
 //   sourceLinks(source)        -> [{ app, url }]  APT ({ uri, dist, components }) or AltStore ({ key: "alt:…" })
+//   sourceLinks(source, { downloadURL }) (F642: an app's page) -> LiveContainer's row installs that IPA there instead:
+//                                 { app, label: "Install in LiveContainer", url }
 //   packageLinks(id, source)   -> [{ app, url }]  an APT package, or an AltStore app (its source's add links)
 //   formatOf(source)           -> "apt" | "altstore" | "esign" | "scarlet" | "gbox" (F50: an alt: record's `format`)
 //   isIpaFormat(format)        -> true for every alt: (IPA) format
@@ -70,6 +72,7 @@ function irisinAdd({ uri, dist, components }) {
 //   SideStore          DeepLinks/URLHandler.swift case "source": queryItems["url"]
 //   Feather            FeatherApp.swift validatedScheme(after: "/source/"), which requires "https://"
 //   LiveContainer      LCAltStoreSourcesView.swift handleURL: host "source", queryItems "url"
+//                      LCAppListOperations.swift handleURL: host "install", queryItems "url" (an IPA to install, F642)
 //   StikStore          stikstore://add-source?url=<encoded>, as AltDirect sends it (no public source found)
 //   TrollApps          SourcesView.swift onOpenURL: hasPrefix("trollapps://add?url=") then queryItems["url"]
 const query = (prefix) => (u) => `${prefix}${enc(u)}`;
@@ -101,6 +104,13 @@ const ALT_READABLE = new Set(["altstore", "esign"]);
 
 const keep = (list) => list.filter((l) => l.url);
 
+// F642: on an app's page LiveContainer is handed the app itself, not its source.
+function installInLiveContainer(links, downloadURL) {
+  if (!isHttp(downloadURL)) return links;
+  const install = { app: "LiveContainer", label: "Install in LiveContainer", url: query("livecontainer://install?url=")(downloadURL) };
+  return links.map((l) => (l.app === install.app ? install : l));
+}
+
 function ipaLinks(source) {
   const url = altUrl(source);
   if (!isHttp(url)) return [];
@@ -113,9 +123,9 @@ function ipaLinks(source) {
 // F304: a GitHub repo read through its releases (core/github.js) is a source only this app reads: no other app's link.
 const githubOnly = (source) => Boolean(source?.github) || source?.format === "github";
 
-export function sourceLinks(source) {
+export function sourceLinks(source, { downloadURL = null } = {}) {
   if (!source || githubOnly(source)) return [];
-  if (isIpaFormat(formatOf(source))) return ipaLinks(source);
+  if (isIpaFormat(formatOf(source))) return installInLiveContainer(ipaLinks(source), downloadURL);
   if (!isHttp(source.uri)) return [];
   return keep(APT_MANAGERS.map((m) => ({ app: m.app, url: m.source(source) })));
 }
