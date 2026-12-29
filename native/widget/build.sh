@@ -41,9 +41,12 @@ fi
   -Xcc -Wno-nullability-completeness -Xcc -Wno-nullability-inferred-on-nested-type \
   "${flags[@]}" -module-name ${BRAND_NAME}Widget -c "${sources[@]}" -o "$obj/${BRAND_NAME}Widget.o"
 clang -target "$target" -isysroot "$SDK" -O2 -c "$native/Sources/availability.c" -o "$obj/availability.o"
+#
+# B782: an app extension starts in Foundation's NSExtensionMain, as Xcode links it (it calls the @main bundle through
+# __swift5_entry). Started in its own main, iOS 27 traps in ExtensionFoundation and never offers the widget.
 clang -target "$target" -isysroot "$SDK" -fuse-ld=lld --ld-path="$LLD" -fapplication-extension "$obj/${BRAND_NAME}Widget.o" \
   "${cobjs[@]}" -L "$SDK/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -Wl,-dead_strip -Wl,-adhoc_codesign \
-  -Wl,-weak_framework,AppIntents -o "$appex/${BRAND_NAME}Widget"
+  -Wl,-e,_NSExtensionMain -framework Foundation -Wl,-weak_framework,AppIntents -o "$appex/${BRAND_NAME}Widget"
 # As build.sh checks the app's: a strong AppIntents stops the widget launching on iOS 15.
 od=$(command -v llvm-objdump || echo "$(dirname "$SWIFTC")/llvm-objdump")
 if [ -x "$od" ]; then
