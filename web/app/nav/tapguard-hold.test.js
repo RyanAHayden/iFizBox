@@ -7,6 +7,10 @@ import { showSheet } from "./sheet.js";
 import { showActionSheet } from "./actionsheet.js";
 import { showAlert } from "./alert.js";
 import { openProgress } from "./progress.js";
+import { showShareSheet } from "./sharesheet.js";
+import { signFirstSheet } from "../signing-sheet.js";
+import { tapsHeld } from "./tapguard.js";
+import { readFileSync } from "node:fs";
 
 // A page whose window sees every tap first (capture), and whose animations end only when the test says.
 function page() {
@@ -139,6 +143,31 @@ test("an action sheet sliding in and out", on(async (p) => {
   await p.settle();
   await p.tap(p.behind);
   assert.equal(p.hits(), 1);
+}));
+
+test("the share sheet and the signing picker sliding in and out", on(async (p) => {
+  const through = async () => { const n = p.hits(); await p.tap(p.behind); return p.hits() - n; };
+  const share = () => showShareSheet({ items: [{ label: "Copy Link" }] });
+  for (const [open, cls] of [[share, ".share-cancel"], [() => signFirstSheet({}, { doc: p.doc }), ".cancel"]]) {
+    open();
+    const scrim = p.doc.body.children.at(-1);
+    assert.equal(await through(), 0);
+    await p.settle();
+    await p.tap(scrim.querySelector(cls));
+    assert.equal(await through(), 0);
+    await p.settle();
+    assert.equal(await through(), 1);
+  }
+}));
+
+test("tapsHeld: what the native glass bars' taps ask, as their click() is a scripted one", on(async (p) => {
+  assert.equal(tapsHeld(p.doc), false);
+  showSheet({ title: "Confirm" });
+  assert.equal(tapsHeld(p.doc), true);
+  await p.settle();
+  assert.equal(tapsHeld(p.doc), false);
+  const glass = readFileSync(new URL("./glass.js", import.meta.url), "utf8");
+  assert.match(glass, /if \(!tapsHeld\(doc\)\) el\?\.click\?\.\(\);/);
 }));
 
 test("a CSS alert popping in and fading out", on(async (p) => {

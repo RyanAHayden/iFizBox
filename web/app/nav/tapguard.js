@@ -164,6 +164,9 @@ export function holdTaps({ doc = globalThis.document, max = HOLD_MAX } = {}) {
   return release;
 }
 
+// For a tap that doesn't come as a touch click: the native glass bars relay a finger as a scripted click (glass.js).
+export const tapsHeld = (doc = globalThis.document) => (holders.get(doc)?.holds ?? 0) > 0;
+
 export function holdWhile(animation, ms, doc) {
   if (!animation?.finished?.then) return; // no Web Animations: it jumps there, nothing to wait for
   const release = holdTaps({ doc, max: ms + HOLD_SLACK });
