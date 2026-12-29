@@ -6,7 +6,9 @@ The sideload app's update alerts come from two places:
 - **push** (Settings > Updates > Checking for Updates > Push): the signing server checks the same list every 30
   minutes and sends the alert through Apple's push service (APNs) at once. One run reads up to 500 iPhones, fewer if their
   lists pass 512 KB, to fit Cloudflare's Free plan; the rest wait for later runs, longest-waiting first, so with many
-  iPhones each is checked less often than every 30 minutes.
+  iPhones each is checked less often than every 30 minutes. A source larger than 4 MB, or with far more entries than a
+  real one, gets no push alert (the background check still finds its updates); one run stops starting new source reads
+  once it has taken about 2 MB, so large or many sources are read over later runs.
 
 Both stay on together; push only makes the alert come sooner. The jailbreak build has neither: its daemon checks apt.
 
