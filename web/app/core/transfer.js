@@ -12,28 +12,15 @@
 // password, p12Name, profileName } }. A link's server is left out.
 import { parseImport, reviewImport } from "./sourcelist.js";
 import { SETTINGS, TRAVELS } from "./settings.js";
+import { toB64url, fromB64url } from "./signing.js";
+
+export { toB64url, fromB64url };
 
 // B795: anyone can write a link, so only a setting that travels, with a value it takes (as settings.set() judges).
 const takes = (key, value) => {
   const d = TRAVELS.includes(key) ? SETTINGS.find((s) => s.key === key) : null;
   return Boolean(d && (d.options.some((o) => o.value === value) || d.accepts?.(value)));
 };
-
-export function toB64url(bytes) {
-  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let s = "";
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export function fromB64url(text) {
-  const s = String(text ?? "").replace(/-/g, "+").replace(/_/g, "/");
-  if (!/^[A-Za-z0-9+/]*$/.test(s)) throw new Error("not base64url");
-  const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 // F93: a certificate in a link: both files as base64url text, or null.
 function identityOf(id) {

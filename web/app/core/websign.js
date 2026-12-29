@@ -15,9 +15,8 @@
 //   isZip(bytes)                            starts with PK (an IPA is a zip)
 //   WEB_SIGNER_VERSION, webSignerStamp, webSignerNow, groupFixHash, signatureEnd   F342: the signer stamp and end a record keeps
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { parsePlist, parseProfile } from "./signing.js";
+import { parsePlist, parseProfile, toB64url, fromB64url } from "./signing.js"; // F460
 import { KEYS } from "./storagekeys.js";
-import { toB64url, fromB64url } from "./transfer.js"; // F460
 
 export const IPA_MAX = 512 * 1024 * 1024; // the Worker's own cap (worker/src/index.js MAX_UPLOAD)
 
