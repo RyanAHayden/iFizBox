@@ -5,7 +5,7 @@
 //   source: { kind: "source", url, name, why, jailbreak?, for?, identifier? }   jailbreak: an APT repo (hidden on Not
 //                                                                 Jailbroken); for: the jailbreaks it suits (F19)
 //   identifier   B273: an AltStore source's own `identifier`, read from its JSON (2026-11-21), so the row shows Added
-//                when the list has that source under another URL; none where the JSON has none (Manic EMU)
+//                when the list has that source under another URL; none where the JSON has none (Manic EMU, Cyanide)
 //   tag: "dev" | "modded"   F327: every AltStore source says which More Sources group it goes in: From the Developer
 //                           (the app's own makers, or a team's pick of open-source apps) or Modded Apps (a store app
 //                           with a tweak built in, from that mod's own maintainer). Never a source of cracked or
@@ -31,6 +31,8 @@ export const CHECKED = "2026-11-18";
 export const RECOMMENDED_SOURCES = [
   { kind: "source", name: "FIZL0", tag: "dev", url: "https://fizl0.github.io/apps/source.json", own: true, identifier: "io.github.fizl0",
     why: `openMX, OpenTennis and Party Board in one source: the games ${NAME}'s default list is built around.` },
+  { kind: "source", name: "Cyanide", tag: "dev", url: "https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json",
+    why: "Cyanide: in-app tweak runner for iOS 27.0-27.2.1, applying tweaks live over the Terminus kernel primitive, no jailbreak." },
   // ---- APT repos: the jailbreak build ----
   { kind: "source", name: "Havoc", url: "https://havoc.app/", jailbreak: true, for: ["dopamine", "palera1n", "nathanlr"],
     why: "Havoc: over 500 paid and free tweaks, themes and apps, most with rootless builds, iOS 15 and later." },
@@ -68,10 +70,6 @@ export const RECOMMENDED_SOURCES = [
   { kind: "source", name: "Amethyst", tag: "dev", url: "https://alt.crystall1ne.dev", identifier: "dev.crystall1ne.alt",
     why: "Angel Aura Amethyst and PojavLauncher: launchers that run Minecraft: Java Edition." },
   // Asked for by the user (2026-11-18): tweaked-app sources, each from the app's own maintainer or its README.
-  { kind: "source", name: "YouMod", tag: "modded", url: "https://raw.githubusercontent.com/MountainofPenguin/Altstore-Repository/main/apps.json", identifier: "com.MountainofPenguin.org",
-    why: "YouMod: YouTube with ad blocking, background play, Return YouTube Dislike and YTUHD built in." },
-  { kind: "source", name: "Unbound", tag: "modded", url: "https://repo.unbound.rip/app-repo.json", identifier: "app.unbound.ios.repo",
-    why: "Unbound: a Discord client mod with plugins and themes, plus its TestFlight builds." },
   { kind: "source", name: "RyukGram", tag: "modded", url: "https://source.ryuksign.com/", identifier: "com.ryuksign.source",
     why: "RyukGram: Instagram with downloads, a built-in gallery and privacy options, with no-plugin builds too." },
   { kind: "source", name: "PokeMMO", tag: "dev", url: "https://pokemmo.com/altstore", identifier: "eu.pokemmo.altstore",

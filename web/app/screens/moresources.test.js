@@ -155,7 +155,7 @@ test("F327: every recommended app source is tagged dev or modded; no source on t
     else assert.ok(r.tag === "dev" || r.tag === "modded", `${r.name}: ${r.tag}`);
     assert.equal(sourceWarning(r.url), null, `${r.name} is not a piracy source`);
   }
-  assert.deepEqual(RECOMMENDED_SOURCES.filter((r) => r.tag === "modded").map((r) => r.name), ["YouMod", "Unbound", "RyukGram"]);
+  assert.deepEqual(RECOMMENDED_SOURCES.filter((r) => r.tag === "modded").map((r) => r.name), ["RyukGram"]);
   const rows = RECOMMENDED_SOURCES.map((rec) => ({ rec }));
   assert.deepEqual(recommendedGroups(rows).map((g) => g.id), ["tweaks", "dev", "modded"]);
   assert.equal(recGroupOf({ jailbreak: true, tag: "modded" }), "tweaks");
