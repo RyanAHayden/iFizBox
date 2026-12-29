@@ -29,6 +29,7 @@ import { quietCheckDue, quietCheckAllowed, markQuietCheck } from "../core/instal
 import { PAIR_WINDOW_STEPS, PAIR_WINDOW_TAG, PAIR_WINDOW_ROW, PAIR_WINDOW_FOOTER } from "../core/installroute.js"; // F631
 import { onCellular, cellularCheck, connectRefused } from "../core/installroute.js"; // B428a
 import { RESTORE_VPN, restoreShown, restoreFooter, setRestoreVPN } from "../core/installroute.js"; // F412
+import { certificateRevoked } from "../core/installroute.js"; // B792
 import { restoreLeft, RESTORE_FIX, REMEMBER_AGAIN, REMEMBER_AGAIN_FOOTER } from "../core/installroute.js"; // F420
 import { ON_CELLULAR, cellularOptions, cellularFooter, onCellularChoice, setOnCellular, ADD_AGAIN, ADD_AGAIN_FOOTER } from "../core/cellular.js"; // F417
 import { createSwitch } from "../nav/switch.js";
@@ -138,7 +139,7 @@ function spinRows(frag, sections) {
 // F301: `late: {device}` idevice.status didn't answer in time: the status says Not Responding.
 export function installationGroups(choice, st, { pick = () => {}, test = () => {},
   reading = false, picking = false, hint = null, server = () => [],
-  late = {}, testing = false, failure = null, fix = () => {}, fixing = false, pairChecking = false, checkNow, forget, setUp, cellular, setCellular, shortcut, adding, addAgain, remember, remembering, connect, connecting } = {}) {
+  late = {}, testing = false, failure = null, fix = () => {}, fixing = false, pairChecking = false, checkNow, forget, setUp, cellular, setCellular, shortcut, adding, addAgain, remember, remembering, connect, connecting, revoked, certPending } = {}) {
   const groups = [{
     header: "Install Apps With",
     rows: ROUTE_OPTIONS.map((o) => ({ label: o.label, subtitle: o.subtitle, cls: "route-row", icon: rowIcon(ROUTE_ICON[o.value]), checked: o.value === choice, onClick: () => pick(o.value),
@@ -150,7 +151,7 @@ export function installationGroups(choice, st, { pick = () => {}, test = () => {
   if (choice !== "iphone") return [...groups, ...(server() ?? [])];
   // F372: the built-in VPN is the way in: This iPhone's page is Set Up and How It Works, drawn from the first frame
   // (rows Checking… until idevice.status answers). A profile without Network Extensions says so there (core NO_VPN).
-  return [...groups, ...localGroups(st ?? hint, { reading: reading && !hint && !st, pairChecking, test, testing, failure, fix, fixing, checkNow, forget, setUp, cellular, setCellular, shortcut, adding, addAgain, remember, remembering, connect, connecting, late: Boolean(late.device) })];
+  return [...groups, ...localGroups(st ?? hint, { reading: reading && !hint && !st, pairChecking, test, testing, failure, fix, fixing, checkNow, forget, setUp, cellular, setCellular, shortcut, adding, addAgain, remember, remembering, connect, connecting, late: Boolean(late.device), revoked, certPending })];
 }
 
 // ---- F372: This iPhone with the built-in VPN (core BUILTIN_VPN; native/sideload/vpn)
@@ -161,14 +162,15 @@ export function installationGroups(choice, st, { pick = () => {}, test = () => {
 // the status, red, and its action is Fix.
 export function localGroups(st, { reading = false, pairChecking = false, test = () => {}, testing = false, failure = null, fix = () => {}, fixing = false, late = false,
   checkNow = () => {}, forget = () => {}, setUp = () => goTo("pair"), cellular = "ask", setCellular = () => {}, shortcut = false, adding = false, addAgain = () => {}, remember = () => {}, remembering = false,
-  connect = () => {}, connecting = null, openApp = () => openVPNApp(), openModule = () => openVPNApp(undefined, ROUTE_MODULE_LINK) } = {}) {
+  connect = () => {}, connecting = null, openApp = () => openVPNApp(), openModule = () => openVPNApp(undefined, ROUTE_MODULE_LINK),
+  revoked = false, certPending = false, replace = () => navGo(format(settingsRoute(["signing", "certificate"]))) } = {}) {
   const howGroup = { rows: [{ label: "How It Works", icon: rowIcon("help"), href: route("how") }] };
   // A profile without Network Extensions on a shell that has no LocalDevVPN: nothing to set up, and the page says so
   if (st && !reading && !late && !canConnect(st)) {
     return [{ header: "Set Up", rows: [{ label: "Network Extensions", detail: "Missing" }], footer: NO_VPN.message, warn: true }, howGroup];
   }
-  const s = iphoneStatus(st, { reading, running: testing || fixing || pairChecking, late, failure });
-  const acts = { check: checkNow, fix, start: setUp, test };
+  const s = iphoneStatus(st, { reading, running: testing || fixing || pairChecking, late, failure, revoked, certPending });
+  const acts = { check: checkNow, fix, start: setUp, test, replace };
   const groups = [{ key: "status", rows: [
     { label: s.title, subtitle: s.subtitle, cls: "install-status", tone: s.tone, red: Boolean(s.red) },
     { label: STATUS_ACTIONS[s.action], cls: "install-action", dim: Boolean(s.dim), onClick: s.busy || s.dim ? () => {} : acts[s.action], ...(s.busy || s.dim ? { spin: true } : {}) },
@@ -361,6 +363,7 @@ async function paintInstallation(el, { store, native, alert, redraw, server = ()
   let view = lastStatus;
   const cached = Boolean(view);
   const got = { device: false }, late = { device: false };
+  let certRead = false; // B792: signing.status has answered (or failed) for this paint
   // B320: recheckPairing's spinner here: the Pairing row, not the HUD
   const pairSpin = () => { pairChecking = true; paint(); return () => { pairChecking = false; redraw(); }; };
   // F414: the page's check: a failure paints before its question; Check Connection here keeps the pick (F392)
@@ -465,6 +468,7 @@ async function paintInstallation(el, { store, native, alert, redraw, server = ()
       late, testing, fixing, pairChecking,
       hint: lastStatus, server, picking: devWait && picked === choice,
       failure: choice === "iphone" ? routeFailure() : null, // B316
+      revoked: Boolean(lastRevoked), certPending: !certRead && lastRevoked === null, // B792
       fix: () => {
         const f = routeFailure();
         if (f?.fix === "pair" && !checking) return goTo("pair");
@@ -503,6 +507,14 @@ async function paintInstallation(el, { store, native, alert, redraw, server = ()
     syncRestore(el, restore);
   };
   paint();
+  // B792: This iPhone's status cell says Certificate Revoked, so it reads the certificate too (not waited for)
+  if (choice === "iphone") {
+    readCertificate(native, () => { lastRevoked = true; repaint(); }).then((revoked) => {
+      if (revoked !== null) lastRevoked = revoked;
+      certRead = true;
+      if (mine()) paint();
+    });
+  }
   // F301: idevice.status is read for the Signing Server choice too (the choice row's spinner waits on it)
   await readStatus(native).then(({ st }) => {
     if (!mine()) return;
@@ -520,6 +532,19 @@ async function paintInstallation(el, { store, native, alert, redraw, server = ()
     if (choice !== "iphone" && !wasPicked) return; // nothing on the page waited on the answer
     paint();
   });
+}
+
+// B792: whether signing.status's certificate is revoked (null: the read failed). Opening asks Apple, as Installation &
+// Signing does (B789b; once a day); `onRevoked` when that answer is the news.
+async function readCertificate(native, onRevoked) {
+  try {
+    let st = await native.call("signing.status", {});
+    if (typeof st === "string") st = JSON.parse(st);
+    const identity = st?.identity;
+    if (certificateRevoked(identity)) return true;
+    if (identity) import("../signing/revocation.js").then((r) => r.askOnOpen(identity, { native, onRevoked })).catch(() => {});
+    return false;
+  } catch { return null; }
 }
 
 // F301: a repaint of a page's groups changes only what changed, in place: a group whose rows are the same keeps its

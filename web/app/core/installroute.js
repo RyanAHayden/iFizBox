@@ -120,7 +120,9 @@ export function setupSteps(st) {
 }
 // F414: This iPhone's own page: its status cell and action ({ state, title, subtitle, tone, red, action, busy }). `failure`
 // (routeFailure) counts only while paired; `running`: a check, test or Fix runs; `late`: idevice.status didn't answer.
-export function iphoneStatus(st, { reading = false, running = false, late = false, failure = null } = {}) {
+// B792: `revoked` (certificateRevoked) is over every other answer; `certPending` (signing.status not read yet) holds Ready.
+export function iphoneStatus(st, { reading = false, running = false, late = false, failure = null, revoked = false, certPending = false } = {}) {
+  if (revoked) return CERTIFICATE_REVOKED;
   const action = !st ? "check" : !st.paired ? "start" : failure ? "fix" : !st.vpn?.tested ? "test" : "check";
   if (running) return { state: "checking", title: CHECKING.title, subtitle: viaApp(st) ? `Reaching this iPhone through ${ROUTE_APP}.` : "Turning on the VPN and reaching this iPhone.", tone: "wait", action, busy: true };
   if (late) return { state: "late", title: "Not Responding", subtitle: "This iPhone didn't answer.", tone: "warn", red: true, action: "check" };
@@ -128,6 +130,7 @@ export function iphoneStatus(st, { reading = false, running = false, late = fals
   if (!st.paired) return { state: "setup", title: "Not Set Up", subtitle: "Installs straight onto this iPhone, with no server and no popups.", tone: "warn", action };
   if (failure) { const f = failureStatus(failure); return { state: "failed", title: f.title, subtitle: f.subtitle, tone: f.tone, red: true, action }; }
   if (!st.vpn?.tested) return { state: "finish", title: "Almost Done", subtitle: FINISH_LINE, tone: "warn", action };
+  if (certPending) return { ...CHECKING_SERVER, dim: true };
   return { state: "ready", title: "Ready to Install", subtitle: `Straight onto this iPhone, through ${routeVPN(st)}.`, tone: "ok", action };
 }
 const FINISH_LINE = "Paired. Test the connection once to finish.";
