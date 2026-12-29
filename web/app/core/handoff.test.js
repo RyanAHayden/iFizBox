@@ -48,6 +48,15 @@ test("AltStore source: every sideloader, in AltDirect's order", () => {
   assert.equal(sourceLinks({ key: ALT.key }).length, 7);
 });
 
+test("an app's page: LiveContainer's row installs the IPA, the others still add the source", () => {
+  const plain = sourceLinks(ALT);
+  const links = sourceLinks(ALT, { downloadURL: "https://example.com/a.ipa?x=1&y=2" });
+  assert.deepEqual(links.find((l) => l.app === "LiveContainer"), { app: "LiveContainer", label: "Install in LiveContainer",
+    url: "livecontainer://install?url=https%3A%2F%2Fexample.com%2Fa.ipa%3Fx%3D1%26y%3D2" });
+  assert.deepEqual(links.filter((l) => l.app !== "LiveContainer"), plain.filter((l) => l.app !== "LiveContainer"));
+  assert.deepEqual(sourceLinks(ALT, { downloadURL: "itms-services://?url=x" }), plain);
+});
+
 test("Feather only takes https sources", () => {
   const apps = sourceLinks({ key: "alt:http://example.com/a.json" }).map((l) => l.app);
   assert.ok(!apps.includes("Feather"));
