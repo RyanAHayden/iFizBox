@@ -437,3 +437,32 @@ Information, AltStore Website and `installRows`' default opener (`window.open`);
 **Not tried on a phone yet.** What to check: Home > Source Code opens Safari (or the GitHub app). An AltStore app's
 Get or Open in Feather opens Feather, or iOS says no app opens it. Install with a signed link brings up iOS's
 install prompt. More Information opens Safari, and iFizBox stays where it was.
+
+## The floating guide over Settings
+
+A picture-in-picture window that shows which row to tap in iOS Settings, one step after another. Its frames are drawn
+at run time from the step data (CoreGraphics, shown on an `AVSampleBufferDisplayLayer` through an
+`AVPictureInPictureController`, iOS 15+): no video files and no Apple icons. It makes no sound.
+
+The bridge calls are in `native/Sources/GuidePiP.swift`:
+
+- `guide.start {steps}` opens the window and answers `{supported, active}`. Await it before opening Settings, since iOS
+  starts the window only while the app is in front. If it answers `supported: false`, carry on without the guide.
+- `guide.update {steps}` swaps in new steps for a window that is up; otherwise it does nothing.
+- `guide.stop` and `guide.status` answer `{supported, active}`.
+
+A step is `{header?, rows?, mark?, caption?, code?}`. `rows` are the Settings rows as text and `mark` is the index of
+the row to tap. Only the marked row's text is drawn; the others are grey placeholders. The limits are in `GuideSteps`.
+Each step shows for 2.5 s, then the next, and the list loops. A bad step list is refused with `bad_params: steps`.
+
+The window ends when it is closed or when the person comes back to the app. Its audio session is playback mixed with
+others (background audio is on in both builds), so the person's music keeps playing. That is intended, but it has not
+been checked by ear.
+
+iOS once ignored a first start without any callback. So the start is asked again after 1.5 s, and given up after 4 s
+if iOS still hasn't said it started (the call then answers `supported: false`).
+
+Checked on an iPhone 15 Pro (iOS 27, sideload build): it starts, stays over Settings, changes steps (still updating
+after 45 s), and ends on return to the app and on close. **Not tried yet:** the jailbreak build.
+
+Tests: `native/test_guidepip.py`.

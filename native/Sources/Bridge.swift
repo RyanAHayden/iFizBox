@@ -77,6 +77,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         NativeMenus.register(self) // F345c: ui.actionSheet and ui.menu, its sheets and UIMenus (NativeMenus.swift)
         NativeSegments.register(self) // F345d: ui.segments, its pinned scope bar as a UISegmentedControl (NativeSegments.swift)
         AppLog.register(self) // F601: app.log and app.shareLog, Share All Logs (AppLog.swift)
+        GuidePiP.register(self) // F630: guide.*, the floating guide over Settings (GuidePiP.swift)
         NativeGlass.register(self) // F367/F369: ui.glass, the glass bars (a real UITabBar, glass bar buttons) on iOS 26+ (NativeGlass.swift)
         // B748: {on}, iOS's text gestures in the page (magnifier, selection, Paste); web/app/nav/noselect.js has
         // them on only while the finger is on a field or selectable text.
