@@ -21,16 +21,19 @@ const marked = (steps) => steps.map((s) => s.rows[s.mark]);
 const usable = (steps) => steps.length >= 1 && steps.length <= 20 && steps.every((s) => s.header && s.caption
   && s.rows.length <= 12 && s.rows.every((r) => typeof r === "string") && s.rows[s.mark]);
 
-test("Developer Mode steps: Privacy & Security, Developer Mode, turn it on, Restart", () => {
-  assert.deepEqual(marked(DEV_MODE_GUIDE), ["Privacy & Security", "Developer Mode", "Developer Mode", "Restart"]);
-  assert.deepEqual(captions(DEV_MODE_GUIDE), ["Tap Privacy & Security", "Tap Developer Mode", "Turn it on", "Tap Restart"]);
+// Settings reopens on the page it was left on, so both lists start by going back to its first one.
+const BACK = "Tap ‹ back to Settings";
+
+test("Developer Mode steps: back to Settings, Privacy & Security, Developer Mode, turn it on, Restart", () => {
+  assert.deepEqual(marked(DEV_MODE_GUIDE), ["‹ Back", "Privacy & Security", "Developer Mode", "Developer Mode", "Restart"]);
+  assert.deepEqual(captions(DEV_MODE_GUIDE), [BACK, "Tap Privacy & Security", "Tap Developer Mode", "Turn it on", "Tap Restart"]);
   assert.ok(usable(DEV_MODE_GUIDE));
 });
 
-test("Trust steps: General, VPN & Device Management, the developer, Trust", () => {
+test("Trust steps: back to Settings, General, VPN & Device Management, the developer, Trust", () => {
   const steps = trustGuide("me@example.org");
-  assert.deepEqual(marked(steps), ["General", "VPN & Device Management", "Apple Development: me@example.org", "Trust"]);
-  assert.deepEqual(captions(steps), ["Tap General", "Tap VPN & Device Management", "Tap the developer", "Tap Trust"]);
+  assert.deepEqual(marked(steps), ["‹ Back", "General", "VPN & Device Management", "Apple Development: me@example.org", "Trust"]);
+  assert.deepEqual(captions(steps), [BACK, "Tap General", "Tap VPN & Device Management", "Tap the developer", "Tap Trust"]);
   assert.ok(usable(steps) && usable(trustGuide()));
   assert.doesNotMatch(JSON.stringify(trustGuide()), /undefined/);
 });
