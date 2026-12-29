@@ -33,6 +33,7 @@ test("marked: Install opens LiveContainer's link, on the sideload app and the we
     assert.deepEqual(r.recorded, []); // not on the Installed list: it lives inside LiveContainer
     const [group] = installSections(r.rows, { livecontainer: Boolean(r.options.livecontainer), local: !opts.site });
     assert.equal(group.footer, LIVECONTAINER_FOOTER);
+    assert.match(group.footer, /development certificate/); // B800
   }
 });
 

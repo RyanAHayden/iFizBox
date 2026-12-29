@@ -239,6 +239,18 @@ export function profileKind(p) {
   return p.devices ? "Ad Hoc" : "Distribution";
 }
 
+// B800: LiveContainer (with or without a free profile's team suffix) runs only signed with a Development profile.
+export const isLiveContainer = (id) => /^com\.kdt\.livecontainer(\.|$)/i.test(String(id ?? ""));
+// The kind of profile the phone would sign an app with, from signing.status's profile: a free Apple ID's is always
+// Development; with an App Store Connect key and Keep Bundle IDs on, the shell makes the app its own Ad Hoc profile
+// (ASC.swift); else the imported one's. null when the status doesn't say.
+export function installProfileKind(profile, { keep = true, ascKey = false } = {}) {
+  if (!profile) return null;
+  if (profile.free) return "Development";
+  if (keep && ascKey) return "Ad Hoc";
+  return profile.kind ?? null;
+}
+
 // ---- the .p12's password --------------------------------------------------------------------------------------
 
 const HASHES = {

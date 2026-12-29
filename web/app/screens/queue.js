@@ -650,6 +650,10 @@ export async function installCustom(job, { sc, follow = null, now = Date.now(), 
 // (`deps`: installOnDevice's, for tests). signing.install records it, so it is a signed app with a pill from then on.
 export async function resignApp(job, { sc, native = nativeBridge(), hud = null, alert = showAlert, deps, stallOpts = null, session = null } = {}) {
   sc ??= await import("../signing-client.js");
+  // B800: a re-sign signs under today's certificate: LiveContainer asks first when that one can't run it
+  const { isLiveContainer } = await import("../core/signing.js");
+  if (isLiveContainer(job.id) && (!job.url || sc.localSigning())
+    && !(await (await import("../signing/livecontainer.js")).confirmLiveContainer({ native, alert }))) return false;
   if (job.url) {
     if (sc.localSigning() && !sc.isSelfIpa(job.url)) return sc.installOnDevice({ url: job.url, name: job.name || "", resign: true, ...listedOf(job) }, deps);
     return sc.signAndInstall(siteInstallArgs(job));
@@ -718,7 +722,18 @@ export function saveCustomIpa(job, { native = nativeBridge() } = {}) {
 async function readyToInstall(jobs = []) {
   if (!(await (await import("./safety.js")).installSafety(jobs))) return false;
   const sc = await import("../signing-client.js");
-  return !(sc.localSigning() && await sc.firstInstallCheck());
+  if (!sc.localSigning()) return true;
+  return !(await sc.firstInstallCheck()) && liveContainerReady(jobs);
+}
+
+// B800: the run's LiveContainer (under its source ID, the installed one or a typed one) when the profile it would get
+// can't run it: one alert before anything downloads; Cancel starts nothing and leaves the queue as it was.
+export async function liveContainerReady(jobs, { native, alert } = {}) {
+  const { isLiveContainer } = await import("../core/signing.js");
+  const job = (jobs ?? []).find((j) => [j.bundleId, j.id, j.options?.edits?.bundleId].some(isLiveContainer));
+  if (!job) return true;
+  const { confirmLiveContainer } = await import("../signing/livecontainer.js");
+  return confirmLiveContainer({ keep: job.options?.edits?.keepBundleId, native, alert });
 }
 
 // Confirm's run: each app in turn (runOrder: iFizBox last), each one out of the queue once iOS has it; the first

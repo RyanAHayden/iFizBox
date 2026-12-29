@@ -48,7 +48,7 @@ export function runFix(fix, { go = openRoute, later = setTimeout } = {}) {
 }
 import { format, settingsRoute } from "../router.js";
 import { showBanner } from "../nav/banner.js";
-import { phaseLabel, deviceError, rateText } from "../core/signing.js"; // rateText: B262
+import { phaseLabel, deviceError, rateText, isLiveContainer } from "../core/signing.js"; // rateText: B262
 import { IFIZBOX_ID } from "../core/websign.js";
 import { withKeep, keptOffLine } from "../core/keepid.js";
 import { progressHUD, RESTART_BY_HAND, RETURN_LABEL, lockSelfUpdate, WAITING_LABEL } from "../nav/progress.js";
@@ -82,7 +82,14 @@ export async function installOnDevice(opts, deps) {
   // once the IPA downloads or copies; signing.install holds it too while it runs, so this ends with the call
   const keep = deps?.keep ?? holdApp;
   keep(deps?.native, true);
-  try { return await installOnDeviceOnce(opts, deps); } finally { installing = false; keep(deps?.native, false); }
+  try {
+    // B800: LiveContainer under a profile it can't run on: asked before anything downloads
+    if ([opts.bundleId, opts.params?.bundleId].some(isLiveContainer)) {
+      const lc = await import("./livecontainer.js");
+      if (!(await lc.confirmLiveContainer({ keep: opts.params?.keepBundleId ?? undefined, native: deps?.native, alert: deps?.alert }))) return false;
+    }
+    return await installOnDeviceOnce(opts, deps);
+  } finally { installing = false; keep(deps?.native, false); }
 }
 
 // B252: signing.hold {on} (Sideload.hold): KeepAlive for the page's install, from Confirm until it ends. Not waited
