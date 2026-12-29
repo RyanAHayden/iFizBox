@@ -418,3 +418,10 @@ A small picture-in-picture window over Settings that shows, step by step, which 
 _Said_: video pop out for tutorials
 _In code_: GuidePiP, guide.*
 _Avoid_: pop out, PiP tutorial, video guide
+
+**Apple TV certificate**:
+A certificate and tvOS profile bought for an Apple TV, kept beside the iPhone's and used for the TVs its profile lists
+_Said_: Apple TV certificate
+_On screen_: Apple TV Certificate
+_In code_: SignStore.TVCertificate, appletv.cert.*, tvCertSlot, tvCertFor
+_Avoid_: TV identity, second certificate

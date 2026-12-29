@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, openApp, pairingLost, pairTv, readState,
-  resignable, resignOf, sendApp, tileSubtitle, writeState } from "./appletv.js";
+  resignable, resignOf, sendApp, tileSubtitle, writeState, certificateRow, deviceIdSection, ownSigns } from "./appletv.js";
 import { appleTv } from "../core/appletv.js";
 import { appleTvRow, nav } from "./home.js";
 import { lazyFor } from "../router.js";
@@ -150,6 +150,34 @@ test("no signing identity says where to set it up; a closed free Apple ID sign-i
   const deps = fakeDeps({ status: { identity: { profile: { free: true } } } });
   assert.equal(await sendApp(TV, app, undefined, deps), null);
   assert.deepEqual(deps.calls, []);
+});
+
+test("F626: the TV's own certificate signs with no iPhone certificate, Apple ID sign-in or profile question", async () => {
+  for (const status of [{}, { identity: { profile: { free: true } } }, { identity: { name: "Mine" } }]) {
+    const deps = fakeDeps({ status });
+    deps.tvs.profile = async () => ({ state: "ok", own: true });
+    deps.session = deps.signIn = deps.alert = async () => assert.fail("asked");
+    await sendApp(TV, app, undefined, deps);
+    assert.deepEqual(deps.calls[1], ["sign", "tv1", { file: "new.ipa" }]);
+  }
+});
+
+test("F626: the TV page says which certificate it uses and its Device ID; own certificates need no sign-in", async () => {
+  const cert = { name: "Seller", expired: false, expires: "2027-12-01T00:00:00Z", tvs: [{ id: "tv1" }] };
+  assert.deepEqual(certificateRow([cert], "tv1", {}), { label: "Certificate", subtitle: "Seller" });
+  const one = { ...cert, appId: "com.a", expires: "2028-01-01T00:00:00Z" };
+  assert.equal(certificateRow([one], "tv1", {}).subtitle, "Seller, for com.a only");
+  assert.equal(certificateRow([one, { ...cert, appId: "*" }], "tv1", {}).subtitle, "Seller");
+  assert.equal(certificateRow([], "tv1", { identity: { name: "Mine" } }).detail, "iPhone's");
+  assert.equal(certificateRow([], "tv1", { identity: { profile: { free: true } } }).detail, "Free Apple ID");
+  assert.equal(certificateRow([], "tv1", null).detail, "None");
+  const section = deviceIdSection("ABC", () => {});
+  assert.deepEqual(section.rows.map((r) => r.label), ["Device ID", "Copy Device ID"]);
+  assert.equal(section.rows[0].subtitle, "ABC");
+  const tvs = { profile: async (id, bundleId) => ({ state: "ok", own: bundleId === "a" }) };
+  assert.equal(await ownSigns(tvs, "tv1", [{ bundleId: "a" }]), true);
+  assert.equal(await ownSigns(tvs, "tv1", [{ bundleId: "a" }, { bundleId: "b" }]), false);
+  assert.equal(await ownSigns(tvs, "tv1", []), false);
 });
 
 test("OPEN starts the app on the TV through the bridge; a refusal says why and how else to open it", async () => {

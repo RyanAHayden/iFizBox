@@ -1664,9 +1664,13 @@ function drawMain(el) {
     });
     mainKept.set(el, m);
     el.replaceChildren(m.el);
+    const tvBox = document.createElement("div"); // F626: Apple TV Certificate, under the Signing rows
+    m.el.append(tvBox);
+    import("./tvcert.js").then(({ tvCertSlot }) => { m.tvCerts = tvCertSlot(); tvBox.append(m.tvCerts); });
     safariLinks().then(({ linksRowSlot }) => { m.linksRow = linksRowSlot(); m.el.append(m.linksRow); }); // F602: Open Links in Apps, under the Signing rows
   }
   m.refresh();
+  m.tvCerts?.refresh();
   m.linksRow?.refresh();
 }
 
@@ -1680,7 +1684,7 @@ const patchEl = (el, rows) => patchDetails(cellsOf(el), rows);
 export function settingsShown(route, el, { main = (e) => mainKept.get(e), installation = refreshInstallation, certificate = refreshCertificate,
   isMerged = merged } = {}) {
   const [first, second] = pathOf(route);
-  if (opensMerged([first, second], isMerged())) { main(el)?.linksRow?.refresh(); return main(el)?.refresh(); } // F602
+  if (opensMerged([first, second], isMerged())) { main(el)?.tvCerts?.refresh(); main(el)?.linksRow?.refresh(); return main(el)?.refresh(); } // F602, F626
   if (first === INSTALLATION && second === LINKS_SUB) return undefined; // F602: draws itself
   if (first === INSTALLATION && second && second !== "pair") return installation(el, second, { store: settings, patch: patchEl });
   if (opensSigningSub([first, second], isMerged()) && second === "certificate") return certificate(el);

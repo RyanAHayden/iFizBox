@@ -13,7 +13,7 @@ import { loadStyle } from "../nav/motion.js";
 import { catalog } from "../catalog.js";
 import { nativeBridge } from "../native.js";
 import { libraryCall } from "../signing/library.js";
-import { appleTv, tvCode, tvFreeSign, tvProfileAlert } from "../core/appletv.js";
+import { appleTv, tvCertFor, tvCode, tvFreeSign, tvProfileAlert } from "../core/appletv.js";
 import { freeProfile, phaseLabel, resignWindow, RESIGN_WINDOW } from "../core/signing.js";
 import { settings } from "../settings-store.js";
 import { compareVersions } from "../core/apt.js";
@@ -157,25 +157,29 @@ async function downloadOf(app, deps) {
  * closed the free Apple ID's sign-in, or (B775) when no profile can be had, which is said before the download.
  */
 export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
-  const status = await deps.native.call("signing.status", {});
-  const free = freeProfile(status);
-  if (!free && !status?.identity) throw new Error("Set up signing first: Settings > Signing.");
+  // B775: an app too old to answer leaves it to sign()
+  const ready = await deps.tvs.profile?.(tv.id, app.bundleId).then((r) => r, () => null);
   let session = null;
-  if (free) {
-    session = await deps.session();
-    if (!session) {
-      step(null); // the sign-in is a page of its own
-      if (await deps.signIn()) session = await deps.session();
-      if (!session) return null;
-    }
-  } else {
-    // B775: an app too old to answer leaves it to sign()
-    const ask = tvProfileAlert(await deps.tvs.profile?.(tv.id, app.bundleId).then((r) => r?.state, () => null), tv.name);
-    if (ask) {
-      if (deps.quiet) throw new Error(ask.message); // nobody to ask: this app fails, the next is still tried
-      step(null);
-      if ((await deps.alert(ask)).index === 0) await deps.openAccount();
-      return null;
+  // F626: the TV's own certificate signs it: nothing of the iPhone's is asked for
+  if (!ready?.own) {
+    const status = await deps.native.call("signing.status", {});
+    const free = freeProfile(status);
+    if (!free && !status?.identity) throw new Error("Set up signing first: Settings > Signing.");
+    if (free) {
+      session = await deps.session();
+      if (!session) {
+        step(null); // the sign-in is a page of its own
+        if (await deps.signIn()) session = await deps.session();
+        if (!session) return null;
+      }
+    } else {
+      const ask = tvProfileAlert(ready?.state, tv.name);
+      if (ask) {
+        if (deps.quiet) throw new Error(ask.message); // nobody to ask: this app fails, the next is still tried
+        step(null);
+        if ((await deps.alert(ask)).index === 0) await deps.openAccount();
+        return null;
+      }
     }
   }
   let file = app.file;
@@ -237,6 +241,39 @@ export async function remindTvApps(deps = defaultDeps(), { days = resignWindow((
 
 export async function needsSignIn(native, session = async () => (await import("../signing/freeappid.js")).liveSession()) {
   return freeProfile(await native.call("signing.status", {})) && !(await session());
+}
+
+/** F626: whether an Apple TV certificate signs every one of these (resignable()'s apps) for the TV. */
+export async function ownSigns(tvs, tvId, apps) {
+  const answers = await Promise.all(apps.map((a) => Promise.resolve(tvs.profile?.(tvId, a.bundleId)).catch(() => null)));
+  return apps.length > 0 && answers.every((r) => r?.own);
+}
+
+/** F626: the TV page's Certificate row: the one its apps are signed with. `status`: signing.status's answer. */
+export function certificateRow(certs, tvId, status) {
+  const own = tvCertFor(certs, tvId);
+  if (own) {
+    const name = own.name || "Apple TV Certificate";
+    // a profile for some apps only: the others are signed another way
+    return { label: "Certificate", subtitle: own.appId && own.appId !== "*" ? `${name}, for ${own.appId} only` : name };
+  }
+  return { label: "Certificate", detail: freeProfile(status) ? "Free Apple ID" : status?.identity ? "iPhone's" : "None" };
+}
+
+/** F626: the TV page's Device ID group (a seller needs it to make a certificate), with Copy. */
+export function deviceIdSection(udid, copy) {
+  return { rows: [{ label: "Device ID", subtitle: udid }, { label: "Copy Device ID", cls: "sign-import", onClick: copy }],
+    footer: "A seller needs this to make a certificate for this Apple TV." };
+}
+
+async function copyId(udid, e) {
+  const label = e?.currentTarget?.querySelector?.(".cell-label") ?? null;
+  try {
+    await navigator.clipboard.writeText(udid);
+    if (label) label.textContent = "Copied";
+  } catch {
+    await showAlert({ title: "Device ID", message: udid, buttons: ["OK"] }); // no clipboard: copy it by hand
+  }
 }
 
 const updateOf = (a) => ({ name: a.row.name, bundleId: a.row.bundle ?? a.row.id, version: a.row.version, row: a.row });
@@ -551,7 +588,19 @@ function tvPage(page, id) {
   // F627: notifications off in iOS Settings: the footer doesn't promise one
   native.call("app.notifyStatus", {}).then((s) => { blocked = s?.status === "denied"; if (blocked && page.isConnected) draw(); }).catch(() => {});
   // F612e: a free Apple ID without its sign-in can't re-sign by itself
-  needsSignIn(native).then((v) => { signedOut = v; if (v && page.isConnected) draw(); }).catch(() => {});
+  // F626: which certificate the TV's apps are signed with, and whether re-signing waits for a sign-in; read again on
+  // each return (Settings may have changed both)
+  let signing = null;
+  const readSigning = async () => {
+    const [certs, st, out] = await Promise.all([tvs.certs().catch(() => []),
+      native.call("signing.status", {}).catch(() => null), needsSignIn(native).catch(() => false)]);
+    signing = { certs: certs ?? [], status: st };
+    const state = readState();
+    signedOut = out && !(await ownSigns(tvs, id, resignable(state.apps[id], state.installs[id])));
+    if (page.isConnected) draw();
+  };
+  readSigning();
+  onReturn(page, tvHref(id), readSigning);
 
   const draw = () => {
     if (!tv) return page.replaceChildren(grouped([{ rows: [{ label: "Not Paired" }] }]));
@@ -562,6 +611,7 @@ function tvPage(page, id) {
     const then = async (apps, done) => { await run(tv, apps, done); if (page.isConnected) draw(); };
     const out = [grouped([{ rows: [{ label: "Status", detail: status }, { label: "Model", detail: modelName(tv.model) },
       ...(tv.tvos ? [{ label: "tvOS", detail: tv.tvos }] : []),
+      ...(signing ? [certificateRow(signing.certs, id, signing.status)] : []),
       ...(lost ? [{ label: "Pair Again", href: PAIR }] : problem ? [{ label: "Try Again", onClick: () => refresh() }] : [])],
       footer: problem || null }])];
     if (mine.length) {
@@ -587,6 +637,7 @@ function tvPage(page, id) {
       ...(ups.length ? [{ rows: [{ label: `Update All (${ups.length})`, onClick: () => then(ups.map(updateOf)) }] }] : []),
       ...(records.length ? [{ rows: [{ label: "Re-sign Apps Now", onClick: () => then(records, "Done") }],
         footer: resignFooter(signedOut, !blocked && resignWindow((k) => settings.get(k)) > 0) }] : []),
+      ...(tv.udid ? [deviceIdSection(tv.udid, (e) => copyId(tv.udid, e))] : []), // F626
       { rows: [{ label: "Forget This Apple TV", onClick: forget }] },
     ]));
     page.replaceChildren(...out);
