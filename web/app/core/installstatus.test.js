@@ -63,3 +63,24 @@ test("the Certificate row: days left, Expired in red, None or Incomplete", () =>
   assert.deepEqual(certificateDetail(null), { text: "None" });
   assert.deepEqual(certificateDetail(null, { staged: true }), { text: "Incomplete" });
 });
+
+test("B789a: the Certificate row says Revoked in red, and counts to the profile's earlier end", () => {
+  const now = Date.parse("2026-12-29T12:00:00Z");
+  const year = { expires: "2027-12-28T12:00:00Z" };
+  assert.deepEqual(certificateDetail({ ...year, revocation: { status: "revoked" } }, { now }), { text: "Revoked", red: true });
+  assert.deepEqual(certificateDetail({ ...year, signatureExpires: "2027-01-04T12:00:00Z" }, { now }), { text: "6 days left", red: true });
+  assert.deepEqual(certificateDetail({ ...year, revocation: { status: "good" } }, { now }), { text: "364 days left", red: false });
+  // a 7-day profile made minutes ago
+  assert.equal(certificateDetail({ ...year, signatureExpires: "2027-01-05T11:50:00Z" }, { now }).text, "7 days left");
+});
+
+test("B789a: a revoked certificate is never Ready to Install: Certificate Revoked, to the Certificate page", () => {
+  for (const s of [installStatus("server", undefined, { certificate: true, revoked: true }),
+    installStatus("iphone", paired(), { certificate: true, revoked: true }),
+    installStatus("iphone", undefined, { revoked: true })]) {
+    assert.deepEqual([s.title, s.red, s.local, STATUS_ACTIONS[s.action]], ["Certificate Revoked", true, false, "Replace Certificate"]);
+    assert.ok(s.subtitle.length <= 72, s.subtitle);
+  }
+  // removed since: the step left is importing one
+  assert.equal(installStatus("server", undefined, { certificate: false, revoked: true }).state, "certificate");
+});

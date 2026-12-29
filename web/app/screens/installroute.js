@@ -84,6 +84,8 @@ async function refusedOnCellular(native, err) {
 // F301: the last idevice.status answer, shown at once the next time a page draws (its rows spinning while it's read
 // again). Kept for this run of the app only: after a relaunch the VPN may well be another, so the first read waits.
 let lastStatus = null;
+// B789a: signing.status last said revoked: a page built again shows it from its first paint, never Ready meanwhile.
+let lastRevoked = null; // null: not read yet in this run of the app
 // F412: a status read that began before a tap on Restore My VPN doesn't bring the old setting back (a read ends within TIMEOUTS.status)
 let restoreTap = null; // { on, at, was, sending }: the last tap; was = the setting before it, as last confirmed
 export function rememberStatus(st) {
@@ -650,8 +652,8 @@ export async function recheckPairing(native, alert, redraw, { spin = null, tell 
 //                 the detail disclosure opens its page (installation/iphone: Set Up, How It Works; installation/server)
 //   Signing       Certificate > (days left), Signed Apps > (count)
 //   How Signing Works >
-// `links` holds the hrefs, `signing()` resolves {certificate: {text, red}, ready} (`ready`: a certificate kept; false turns
-// the status cell into Import Your Certificate, B250), `apps()` the Signed Apps count (text),
+// `links` holds the hrefs, `signing()` resolves {certificate: {text, red}, ready, revoked} (`ready`: a certificate kept; false
+// turns the status cell into Import Your Certificate, B250; `revoked`: into Certificate Revoked, B789a), `apps()` the Signed Apps count (text),
 // `checkServer` is Settings' Check Server and `host()` the Signing Server's host.
 export const MAIN_ROWS = ["status", "action", "iphone", "server", "certificate", "apps", "help"]; // F372: both ways
 
@@ -745,6 +747,7 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
   let known; // idevice.status once read
   let certRead = false; // B250: signing() has answered once (or failed)
   let certificate; // B250: signing.status has an identity (signing()'s `ready`); undefined until read
+  let revoked = Boolean(lastRevoked); // B789a: kept through a failed read
   const paintStatus = (s) => {
     now = s;
     icon.className = `status-icon tone-${s.tone}`;
@@ -780,8 +783,11 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
     showRoute(choice);
     const h = host();
     // B250: the Signing Server route says nothing until signing.status first answers (no Ready without a certificate)
-    const cell = (c, st) => (c !== "iphone" ? (certRead ? installStatus(c, undefined, { host: h, certificate }) : CHECKING_SERVER)
-      : installStatus(c, st, { host: h, certificate, failure: routeFailure() })); // B316: a failed check or install shows until one passes
+    // B789a: in a run that hasn't read signing.status yet, This iPhone's Ready waits for it too: it may be revoked
+    const cold = !lastStatus; // a kept answer still shows at once (F301)
+    const held = (s) => (s.state === "ready" && cold && !certRead && lastRevoked === null ? CHECKING_SERVER : s);
+    const cell = (c, st) => (c !== "iphone" ? (certRead ? installStatus(c, undefined, { host: h, certificate, revoked }) : CHECKING_SERVER)
+      : held(installStatus(c, st, { host: h, certificate, revoked, failure: routeFailure() }))); // B316: a failed check or install shows until one passes
     cellOf = cell;
     if (choice !== "iphone") { paintStatus(cell(choice)); slots.with.set(withDetail(choice)); }
     else if (lastChoice && lastChoice !== choice) { paintStatus(CHECKING); title.wait(); subtitle.wait(); slots.with.wait(); } // just picked
@@ -804,11 +810,12 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
         if (n < signingShown) return;
         signingShown = n;
         // B250: no certificate kept: the status cell says Import Your Certificate (and back once one is)
-        const had = certificate, first = !certRead;
+        const had = certificate, first = !certRead, was = revoked;
         certificate = typeof v?.ready === "boolean" ? v.ready : undefined;
+        if (certificate !== undefined) revoked = lastRevoked = Boolean(v.revoked);
         certRead = true;
         const c = store.get(ROUTE_KEY);
-        if (certificate !== had || (first && c !== "iphone")) {
+        if (certificate !== had || revoked !== was || (first && (c !== "iphone" || now === CHECKING_SERVER))) {
           // This iPhone with this refresh's idevice.status still out: Checking… until it answers
           const st = c !== "iphone" ? undefined : statusShown === n ? known : undefined;
           paintStatus(cell(c, st));
@@ -830,7 +837,7 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
     if (a === "check") return check(native, alert, after, store, checkButton).then(after);
     if (a === "checkServer") return checkServer();
     if (a === "setup") return goTo("iphone"); // F414
-    if (a === "certificate") return navGo(links.certificate); // B250: the Certificate page, as its row opens
+    if (a === "certificate" || a === "replace") return navGo(links.certificate); // B250, B789a: the Certificate page, as its row opens
   };
   return { el: box, refresh, known: () => known, status: () => now };
 }

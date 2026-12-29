@@ -70,7 +70,7 @@ import { ROUTE_KEY } from "../core/installroute.js";
 import { mainPage } from "./installroute.js";
 const LINKS_SUB = "links", LINKS_TITLE = "Open Links in Apps"; // F602: screens/safarilinks.js loads when needed (startup module limit)
 const safariLinks = () => import("./safarilinks.js");
-import { certificateDetail } from "../core/installroute.js";
+import { certificateDetail, certificateRevoked } from "../core/installroute.js";
 import { signedAppRows } from "../core/signing.js";
 import { onPageShow, patchDetails, cellsOf } from "../nav/pagestate.js";
 import { refreshInstallation } from "./installroute.js";
@@ -1653,7 +1653,7 @@ function drawMain(el) {
         offerInstall(missingStep(status, getServer()) == null); // F177
         // B250: `ready` (a certificate kept) lets the status cell say Import Your Certificate; unknown when the read failed
         return { certificate: failure ? { text: "Unknown" } : certificateDetail(kept, { staged: Boolean(id?.p12 || id?.profile) }),
-          ...(failure ? {} : { ready: Boolean(kept) }) };
+          ...(failure ? {} : { ready: Boolean(kept), revoked: certificateRevoked(kept) }) };
       },
       apps: async () => {
         const n = nativeBridge();
