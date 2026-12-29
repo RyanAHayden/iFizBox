@@ -34,7 +34,10 @@ import { entryName } from "../../web/app/core/altparse.js";
 import { NAME, BUNDLE_ID, DOMAIN } from "../../web/app/brand.js";
 
 export const SELF_ID = BUNDLE_ID;
-export const MAX_APPS = 500, MAX_KNOWN = 1000, MAX_EXPIRES = 50, MAX_DEVICES_RUN = 2000;
+export const MAX_APPS = 500, MAX_KNOWN = 1000, MAX_EXPIRES = 50;
+// B804: Workers Free allows 10 ms of CPU a run, and reading iPhones' lists is most of it. A run takes a slice: the next
+// MAX_DEVICES_RUN iPhones in line, stopping once their lists pass RUN_LIST_BYTES (the one that passes it is still read).
+export const MAX_DEVICES_RUN = 500, RUN_LIST_BYTES = 512 << 10;
 // B796: Workers Free allows 50 outside requests a run, and the cron's tweak index (tweakindex.js PER_RUN, 20) runs in
 // the same one. This check gets the other 30: up to 20 for sources, what they leave for pushes.
 export const MAX_SOURCES_RUN = 20, MAX_OUTBOUND_RUN = 30;
@@ -438,7 +441,15 @@ export function pickSources(devices, max = MAX_SOURCES_RUN) {
   return [...picked];
 }
 
-// One run: every device (up to MAX_DEVICES_RUN: longest without a turn first, then oldest checked), each source
+// B804: the run's slice of the line, cut in SQL so that the rows left out cost the Worker nothing.
+const LINE = "turn ASC, checked ASC, token ASC";
+const SLICE = `SELECT * FROM push_devices WHERE token IN (SELECT token FROM (
+  SELECT token, SUM(size) OVER (ORDER BY ${LINE} ROWS UNBOUNDED PRECEDING) - size AS before FROM (
+    SELECT token, turn, checked, length(apps) + length(known) + COALESCE(length(counted), 0) + length(expires)
+      + length(notified) + COALESCE(length(seen), 0) AS size FROM push_devices ORDER BY ${LINE} LIMIT ?)
+  ) WHERE before < ?) ORDER BY ${LINE}`;
+
+// One run: a slice of the devices (longest without a turn first, then oldest checked), each source
 // fetched once (up to MAX_SOURCES_RUN, shared out by pickSources). A device is `checked` once all its sources have been
 // read, over as many runs as that takes, and any alert has had its turn; until then it keeps its old `checked`. Returns
 // counts only, which is all it logs.
@@ -447,7 +458,7 @@ export async function runPushCheck(env, { fetcher = fetch, now = Date.now(), con
   if (!cfg.enabled) return { enabled: false, reason: cfg.reason, devices: 0, sources: 0, pushed: 0, failed: 0, gone: 0 };
   const db = env.PUSH;
   await schema(db);
-  const rows = (await db.prepare("SELECT * FROM push_devices ORDER BY turn ASC, checked ASC LIMIT ?").bind(MAX_DEVICES_RUN).all()).results ?? [];
+  const rows = (await db.prepare(SLICE).bind(MAX_DEVICES_RUN, RUN_LIST_BYTES).all()).results ?? [];
   const devices = rows.map(rowDevice);
   const urls = pickSources(devices);
   let pushesLeft = MAX_OUTBOUND_RUN - urls.length;
