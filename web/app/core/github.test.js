@@ -67,7 +67,7 @@ test("icon: the GitHub avatar when the source gives none of its own", () => {
 
 test("the F28 defaults: every GitHub-hosted one gets a user title and a short subtitle", () => {
   const gh = DEFAULT_ALT_SOURCES.filter((u) => githubRepo(u));
-  assert.equal(gh.length, 5); // main dropped the three FIZL0 release-URL defaults (c8f4846); F178 moved iFizBox's own to its domain
+  assert.equal(gh.length, 4); // main dropped the three FIZL0 release-URL defaults (c8f4846); F178 moved iFizBox's own to its domain
   for (const u of gh) {
     const s = seedRecord(u);
     assert.equal(s.key, altKey(u));

@@ -31,14 +31,16 @@ const SOURCES = {
   "https://repo.unbound.rip/app-repo.json": ["unbound", "Unbound App Repo", 2],
 };
 // Test sources that are no default (still parsed, added and listed like any source someone adds by hand): AppTesters
-// left the defaults and Known Safe on 2026-11-20 (user).
-const NOT_DEFAULT = ["https://repository.apptesters.org/"];
+// left the defaults and Known Safe on 2026-11-20 (user); YouMod's repo and Unbound's left the defaults with F636.
+const NOT_DEFAULT = ["https://repository.apptesters.org/",
+  "https://raw.githubusercontent.com/MountainofPenguin/Altstore-Repository/main/apps.json",
+  "https://repo.unbound.rip/app-repo.json"];
 const DEFAULT_URLS = Object.keys(SOURCES).filter((u) => !NOT_DEFAULT.includes(u));
 const parse = (name) => parseAltSource(fixture(name));
 const ids = (p) => p.apps.map((a) => a.bundleIdentifier);
 const versions = (app) => app.versions.map((v) => v.version);
 
-test("F28: the default AltStore list is the user's 13 sources, deduped, each with a fixture", () => {
+test("F28: the default AltStore list is the user's sources, deduped, each with a fixture", () => {
   assert.deepEqual(DEFAULT_ALT_SOURCES, DEFAULT_URLS);
   for (const u of NOT_DEFAULT) assert.ok(!DEFAULT_ALT_SOURCES.includes(u), u);
   assert.deepEqual(dedupeUrls(["https://A.example/x.json", "https://a.example/x.json", "https://b.example", "ftp://c/",
