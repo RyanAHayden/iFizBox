@@ -28,19 +28,7 @@ enum SignStore {
 
     static func importIdentity(p12: Data, password: String, profile profileData: Data) throws -> Profile {
         let profile = try Profile(profileData)
-        var items: CFArray?
-        let rc = SecPKCS12Import(p12 as CFData, [kSecImportExportPassphrase as String: password] as CFDictionary, &items)
-        if rc == errSecAuthFailed { throw SignError("wrong_password", "The password doesn't open that .p12.") }
-        guard rc == errSecSuccess, let first = (items as? [[String: Any]])?.first,
-              let idRef = first[kSecImportItemIdentity as String] else {
-            throw SignError("bad_p12", "That file isn't a .p12 with a certificate and its key (\(rc)).")
-        }
-        let identity = idRef as! SecIdentity // swiftlint:disable:this force_cast
-        var certRef: SecCertificate?
-        guard SecIdentityCopyCertificate(identity, &certRef) == errSecSuccess, let cert = certRef else {
-            throw SignError("bad_p12", "The .p12 has no certificate.")
-        }
-        let der = SecCertificateCopyData(cert) as Data
+        let (identity, der) = try openP12(p12, password: password)
         if let problem = profile.problem(with: der) { throw problem }
         removeIdentity()
         let add = OwnKeychain.scoped([kSecValueRef as String: identity, kSecAttrLabel as String: label,
@@ -55,6 +43,20 @@ enum SignStore {
         UserDefaults.standard.set(sha256(der).base64EncodedString(), forKey: certKey)
         keepSetup(certSHA256: sha256(der).base64EncodedString(), profile: profileData)
         return profile
+    }
+
+    // A .p12's identity and certificate, in memory: on iOS SecPKCS12Import adds nothing to the Keychain.
+    static func openP12(_ p12: Data, password: String) throws -> (identity: SecIdentity, der: Data) {
+        var items: CFArray?
+        let rc = SecPKCS12Import(p12 as CFData, [kSecImportExportPassphrase as String: password] as CFDictionary, &items)
+        if rc == errSecAuthFailed { throw SignError("wrong_password", "The password doesn't open that .p12.") }
+        guard rc == errSecSuccess, let first = (items as? [[String: Any]])?.first,
+              let idRef = first[kSecImportItemIdentity as String] else {
+            throw SignError("bad_p12", "That file isn't a .p12 with a certificate and its key (\(rc)).")
+        }
+        let identity = idRef as! SecIdentity // swiftlint:disable:this force_cast
+        guard let der = certificateDER(identity) else { throw SignError("bad_p12", "The .p12 has no certificate.") }
+        return (identity, der)
     }
 
     static func identity() -> SecIdentity? {
@@ -263,6 +265,77 @@ enum SignStore {
         SecItemDelete([kSecClass as String: kSecClassCertificate, kSecAttrLabel as String: "\(Brand.name) local install TLS"] as CFDictionary)
         try? FileManager.default.removeItem(at: ca)
         try? FileManager.default.removeItem(at: leaf)
+    }
+}
+
+// F625: the Apple TV certificates (a seller's tvOS certificate and profile), beside the iPhone's and apart from it:
+// one generic-password item each, a binary plist {p12, password, profile, cert} under TVSign.certificateID, this
+// device only. Never added as certificate and key items, so removing the iPhone's certificate leaves them, also when
+// both are the same certificate; the identity is opened from the .p12 in memory for each signing.
+extension SignStore {
+    static let tvService = "com.ryha.ifizbox.signing.tv"
+
+    struct TVCertificate {
+        let id: String
+        let p12: Data
+        let password: String
+        let certificate: Data
+        let profile: Profile
+    }
+
+    static func tvQuery(_ account: String?) -> [String: Any] {
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: tvService]
+        if let a = account { q[kSecAttrAccount as String] = a }
+        return q
+    }
+
+    // Data can't be asked for with more than one password item, so: the accounts first, then each item.
+    static func tvAccounts() -> [String] {
+        var q = tvQuery(nil)
+        q[kSecReturnAttributes as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitAll
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let items = out as? [[String: Any]] else { return [] }
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }
+    }
+
+    static func tvCertificates() -> [TVCertificate] {
+        tvAccounts().sorted().compactMap { account -> TVCertificate? in
+            var q = tvQuery(account)
+            q[kSecReturnData as String] = true
+            q[kSecMatchLimit as String] = kSecMatchLimitOne
+            var out: CFTypeRef?
+            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let blob = out as? Data,
+                  let d = try? PropertyListSerialization.propertyList(from: blob, format: nil) as? [String: Any],
+                  let p12 = d["p12"] as? Data, let password = d["password"] as? String, let cert = d["cert"] as? Data,
+                  let profile = (d["profile"] as? Data).flatMap({ try? Profile($0) }) else { return nil }
+            return TVCertificate(id: account, p12: p12, password: password, certificate: cert, profile: profile)
+        }
+    }
+
+    static func importTVCertificate(p12: Data, password: String, profile profileData: Data) throws {
+        let profile = try Profile(profileData)
+        let der = try openP12(p12, password: password).der
+        if let problem = TVSign.importProblem(profile, certificate: der) { throw problem }
+        let account = TVSign.certificateID(der, profile: profile)
+        let blob = try PropertyListSerialization.data(
+            fromPropertyList: ["p12": p12, "password": password, "profile": profileData, "cert": der], format: .binary, options: 0)
+        var st = SecItemUpdate(tvQuery(account) as CFDictionary, [kSecValueData as String: blob] as CFDictionary)
+        if st == errSecItemNotFound {
+            var add = OwnKeychain.scoped(tvQuery(account))
+            add[kSecValueData as String] = blob
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            add[kSecAttrLabel as String] = "\(Brand.name) Apple TV certificate"
+            st = SecItemAdd(add as CFDictionary, nil)
+        }
+        guard st == errSecSuccess else { throw SignError("keychain", "The Keychain refused the Apple TV certificate (\(st)).") }
+    }
+
+    static func removeTVCertificate(_ id: String) throws {
+        let st = SecItemDelete(tvQuery(id) as CFDictionary)
+        guard st == errSecSuccess || st == errSecItemNotFound else {
+            throw SignError("keychain", "The Keychain didn't remove the Apple TV certificate (\(st)).")
+        }
     }
 }
 
