@@ -1201,6 +1201,54 @@ test("B211: group fix") {
     check(app.stamp.isStale(against: other) && !own.stamp.isStale(against: other), "a new dylib: only apps with the fix")
 }
 
+// B784: Multitask runs a LiveContainer guest inside LiveProcess.appex, which reads the certificate from the host's
+// shared keychain groups: an extension keeps its own original groups, and LiveProcess gets the host's shared ones back
+// when an earlier signature left them out (a renewal signs the installed bundle).
+test("B784: LiveProcess keeps LiveContainer's shared keychain groups") {
+    let p = try Profile(try fixture("profile.mobileprovision"))
+    let shared = ["com.kdt.livecontainer.shared", "com.kdt.livecontainer.shared.1", "com.kdt.livecontainer.shared.127"]
+    let host: [String: Any] = ["application-identifier": "OLD.com.kdt.livecontainer",
+                               "keychain-access-groups": shared.map { "OLD." + $0 }]
+    let a = "Payload/Fixture.app/"
+    // rich.ipa with its extension under `name`, the app and the extension signed with these entitlements
+    func ipa(_ name: String, _ ext: [String: Any]) throws -> URL {
+        let src = try ZipReader(url: fixtures.appendingPathComponent("rich.ipa"))
+        let url = work.appendingPathComponent("b784-\(name).ipa")
+        let w = try ZipWriter(url: url)
+        for e in src.entries {
+            var d = try src.data(e)
+            if e.name == a + "Fixture" {
+                d = try MachO.sign(d, CodeSignParams(identifier: "com.kdt.livecontainer", team: "OLD", entitlements: host), identity)
+            } else if e.name == a + "PlugIns/Share.appex/Share" {
+                d = try MachO.sign(d, CodeSignParams(identifier: "com.kdt.livecontainer.x", team: "OLD", entitlements: ext), identity)
+            }
+            try w.add(e.name.replacingOccurrences(of: "Share.appex", with: "\(name).appex"), d, mode: e.unixMode)
+        }
+        w.close()
+        return url
+    }
+    func groups(_ signed: URL, _ path: String) throws -> [String] {
+        Inspect.entitlements(try entries(signed)[a + path]!)?["keychain-access-groups"] as? [String] ?? []
+    }
+    let moved = shared.map { "\(team)." + $0 }
+    let own = "\(team).dev.ifizbox.fixture"
+    let bare: [String: Any] = ["application-identifier": "OLD.com.kdt.livecontainer.x",
+                               "keychain-access-groups": ["OLD.com.kdt.livecontainer.x"]]
+    // the release IPA: LiveProcess asks for the shared groups itself; then as an earlier signature left it
+    for (name, ext, gets) in [("LiveProcess", host, true), ("LiveProcess", bare, true), ("ShareExtension", bare, false)] {
+        let out = work.appendingPathComponent("b784-out.ipa"), again = work.appendingPathComponent("b784-again.ipa")
+        _ = try IPASigner(profile: p, identity: identity).sign(try ipa(name, ext), to: out)
+        _ = try IPASigner(profile: p, identity: identity).sign(out, to: again)
+        for u in [out, again] {
+            let h = try groups(u, "Fixture")
+            check(h.filter(moved.contains) == moved, "the app: \(h)")
+            let g = try groups(u, "PlugIns/\(name).appex/Share")
+            check(g.filter(moved.contains) == (gets ? moved : []), "\(name): \(g)")
+            check(g.first == own, "\(name): the App ID's group stays first, where new items go: \(g)")
+        }
+    }
+}
+
 // B413: the profile's default data protection only for an app (or extension) whose original signature asked for it
 test("B413: data protection") {
     let key = Profile.dataProtectionKey, complete = "NSFileProtectionComplete"
