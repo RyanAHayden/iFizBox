@@ -20,7 +20,6 @@ import { KEYS } from "../core/storagekeys.js";
 import { showAlert } from "../nav/alert.js";
 import { popupOpen, whenNoPopup } from "../nav/popups.js";
 import { sourceKey } from "../core/sources.js";
-import { CURATED, readLists } from "../core/livelists.js"; // F645b
 import { settings } from "../settings-store.js";
 import { nativeIcons, iconImage } from "../appicon.js"; // F323: Home's header shows the app's icon now
 import { pullToRefresh } from "../nav/pullrefresh.js";
@@ -64,10 +63,11 @@ export const title = "Home";
 
 // Recommended Sources: well-known flat repos, added in one tap (core/sources.js addSource takes flat repos only, so
 // the dist ones among the defaults can't be offered here). The list is lists.json's `curated`, the live copy
-// (core/livelists.js; no network wait). Each answered with a Release on 2026-11-17.
+// (core/livelists.js; no network wait; loaded here: it isn't part of startup). Each answered with a Release on 2026-11-17.
 // B389: the sideload build leaves out the repos it doesn't recommend (core/canister.js liteRepos,
 // loaded only there: it isn't part of startup).
 export async function curatedSources(mode) {
+  const { CURATED, readLists } = await import("../core/livelists.js");
   await readLists();
   const rows = CURATED.map((s) => {
     const uri = s.url.endsWith("/") ? s.url : `${s.url}/`;
