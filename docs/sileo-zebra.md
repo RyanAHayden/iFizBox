@@ -218,5 +218,5 @@ chain the reason could come from.
 | Installed sort | Sileo: Name / Install Date / Size | Cydia's User / Expert / Recent (Recent needs the jailbreak app's install dates) |
 | Installed files | Zebra `ZBInstalledFilesTableViewController` | none for dpkg packages |
 | News tab | Zebra: r/jailbreak via api.getzbra.com; Sileo: recently updated packages | Changes tab (recent updates, Cydia's); no Reddit feed |
-| Community sources | Zebra: a list per jailbreak | `core/recommended.js` |
+| Community sources | Zebra: a list per jailbreak | `web/app/lists.json` (`core/recommended.js`) |
 | Telemetry | Sileo: Canister ingest of installed packages | none |

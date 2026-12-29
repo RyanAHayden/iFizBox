@@ -425,3 +425,10 @@ _Said_: Apple TV certificate
 _On screen_: Apple TV Certificate
 _In code_: SignStore.TVCertificate, appletv.cert.*, tvCertSlot, tvCertFor
 _Avoid_: TV identity, second certificate
+
+**Live Lists**:
+The lists of sources the app and the site offer, kept current from the project's main branch without a new release; they never add or remove a source you have
+_Said_: live lists
+_On screen_: Recommended; Find App Sources
+_In code_: web/app/lists.json, core/livelists.js, worker/src/lists.js, GET /api/lists.json, readLists
+_Avoid_: remote config, feed

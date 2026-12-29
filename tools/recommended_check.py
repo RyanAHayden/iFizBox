@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""F142: fetch every source in web/app/core/recommended.js and say what it carries, to check each entry's `why`.
+"""F142: fetch every source in web/app/lists.json and say what it carries, to check each entry's `why`.
 
-    tools/recommended_check.py            every entry in recommended.js
+    tools/recommended_check.py            every entry in lists.json
     tools/recommended_check.py URL...     just these (an APT repo if the URL has a Packages file, else AltStore JSON)
 
 For an AltStore source: its name, app count and the apps' names. For an APT repo: its Release label, package count,
 architectures, the biggest sections, how many are paid (cydia::commercial) and the iOS range its rootless
 (iphoneos-arm64) packages state through firmware dependencies. Exit 1 when any URL doesn't answer with a source.
 Network use: this is a reference tool, never part of tools/check.sh. The date each list was last checked lives in
-recommended.js (CHECKED) and in the F142 journal.
+lists.json (`checked`, `directoryChecked`) and in the F142 journal.
 """
 import bz2
 import gzip
@@ -31,9 +31,9 @@ def get(url, limit=64 << 20):
 
 
 def entries():
-    text = (ROOT / "web/app/core/recommended.js").read_text()
-    for m in re.finditer(r'name: "([^"]+)",(?: tag: "[^"]*",)? url: "([^"]+)"([^}]*)', text):
-        yield m.group(1), m.group(2), "jailbreak: true" in m.group(3)
+    lists = json.loads((ROOT / "web/app/lists.json").read_text(encoding="utf-8"))
+    for e in lists["recommended"] + lists["directory"]:
+        yield e["name"], e["url"], bool(e.get("jailbreak"))
 
 
 def packages(url):

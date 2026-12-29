@@ -1,6 +1,6 @@
 // Known-safe sources (F291, concept K2 option B, step 2): the sources a person has checked, marked Known Safe in
 // Sources, Recommended and on app pages; Add Source asks nothing more for them. Everything else is Unknown until the
-// user trusts it (core/trust.js). The list ships in the app, like core/piracy-list.js: nothing is fetched.
+// user trusts it (core/trust.js). Recommended's part follows the live list (F645, core/livelists.js).
 //
 // Who decides: the maintainer, through a pull request with a public link as evidence. The bar: a known developer or
 // team, a public repo or a long track record, and no reports. Recommended (core/recommended.js) is curated to that
@@ -18,6 +18,7 @@
 //   placeOf(url)              -> "gh:<user>/<repo>" | "<host>" | null
 //   knownSafe(input)          -> the entry for a source URL, key ({ uri }, deb:/alt: key) or record, else null
 import { RECOMMENDED_SOURCES } from "./recommended.js";
+import { onListsChange } from "./livelists.js";
 import { githubRepo } from "./sources.js";
 import { inputHost } from "./warnings.js";
 import { DOMAIN, NAME } from "../brand.js";
@@ -50,14 +51,19 @@ const recLink = (r) => {
   return gh?.repo ? `https://github.com/${gh.user}/${gh.repo}` : r.url;
 };
 
-export const KNOWN_SAFE = [
-  ...KNOWN_SAFE_EXTRA.map((e) => ({ place: placeOf(e.url), name: e.name, reason: e.reason, link: e.link })),
-  ...RECOMMENDED_SOURCES.filter((r) => r.kind === "source")
-    .map((r) => ({ place: placeOf(r.url), name: r.name, reason: `In ${NAME}'s Recommended sources: ${r.why}`, link: recLink(r) })),
-].filter((e) => e.place);
-
+export const KNOWN_SAFE = [];
 const BY_PLACE = new Map();
-for (const e of KNOWN_SAFE) if (!BY_PLACE.has(e.place)) BY_PLACE.set(e.place, e);
+function build() {
+  KNOWN_SAFE.splice(0, KNOWN_SAFE.length, ...[
+    ...KNOWN_SAFE_EXTRA.map((e) => ({ place: placeOf(e.url), name: e.name, reason: e.reason, link: e.link })),
+    ...RECOMMENDED_SOURCES.filter((r) => r.kind === "source")
+      .map((r) => ({ place: placeOf(r.url), name: r.name, reason: `In ${NAME}'s Recommended sources: ${r.why}`, link: recLink(r) })),
+  ].filter((e) => e.place));
+  BY_PLACE.clear();
+  for (const e of KNOWN_SAFE) if (!BY_PLACE.has(e.place)) BY_PLACE.set(e.place, e);
+}
+build();
+onListsChange(build);
 
 export function knownSafe(input) {
   const place = placeOf(input);

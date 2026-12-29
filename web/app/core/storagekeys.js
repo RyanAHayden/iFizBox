@@ -62,6 +62,7 @@ export const KEYS = Object.freeze({
   jailbreakName: "ifizbox.jailbreakName",
   keptEmptySources: "ifizbox.keptEmptySources",
   lastVersion: "ifizbox.lastVersion",
+  lists: "ifizbox.lists", // F645: the last good lists.json fetched, and when (core/livelists.js)
   myIpas: "ifizbox.myIpas",
   notIphoneDismissed: "ifizbox.notIphoneDismissed",
   onCellular: "ifizbox.onCellular",
