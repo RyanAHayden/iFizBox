@@ -11,22 +11,16 @@
 // settings: { key: value } (core/settings.js TRAVELS), holds: [package], identity?: { p12, profile (base64url),
 // password, p12Name, profileName } }. A link's server is left out.
 import { parseImport, reviewImport } from "./sourcelist.js";
+import { SETTINGS, TRAVELS } from "./settings.js";
+import { toB64url, fromB64url } from "./signing.js";
 
-export function toB64url(bytes) {
-  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let s = "";
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
+export { toB64url, fromB64url };
 
-export function fromB64url(text) {
-  const s = String(text ?? "").replace(/-/g, "+").replace(/_/g, "/");
-  if (!/^[A-Za-z0-9+/]*$/.test(s)) throw new Error("not base64url");
-  const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+// B795: anyone can write a link, so only a setting that travels, with a value it takes (as settings.set() judges).
+const takes = (key, value) => {
+  const d = TRAVELS.includes(key) ? SETTINGS.find((s) => s.key === key) : null;
+  return Boolean(d && (d.options.some((o) => o.value === value) || d.accepts?.(value)));
+};
 
 // F93: a certificate in a link: both files as base64url text, or null.
 function identityOf(id) {
@@ -94,7 +88,7 @@ export function reviewLink(payload, { have = [], get = () => undefined, shown = 
   const { entries } = parseImport((payload?.sources ?? []).join("\n"));
   const sources = reviewImport(entries, have).filter((e) => e.status === "new");
   const settings = Object.entries(payload?.settings ?? {})
-    .filter(([k, v]) => shown(k) && get(k) !== undefined && get(k) !== v)
+    .filter(([k, v]) => takes(k, v) && shown(k) && get(k) !== undefined && get(k) !== v)
     .map(([key, value]) => ({ key, from: get(key), to: value }));
   const mine = new Set(holds);
   const newHolds = [...new Set(payload?.holds ?? [])].filter((p) => !mine.has(p));

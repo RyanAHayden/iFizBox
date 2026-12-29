@@ -537,6 +537,24 @@ export function fromBase64(b64) {
   return out;
 }
 
+// base64url both ways, any bytes. Here, not in core/transfer.js (which hands them on): websign.js needs them, and
+// transfer.js reads settings.js, which reaches websign.js through keepid.js.
+export function toB64url(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function fromB64url(text) {
+  const s = String(text ?? "").replace(/-/g, "+").replace(/_/g, "/");
+  if (!/^[A-Za-z0-9+/]*$/.test(s)) throw new Error("not base64url");
+  const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 // A PNG whose first chunk is CgBI (Xcode's "optimised" PNG: byte-swapped, premultiplied, no zlib header).
 export function isCgBI(buf) {
   const b = bytesOf(buf);

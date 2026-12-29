@@ -70,6 +70,18 @@ test("review: only what's new; the user's own sources, settings and holds stay u
   assert.equal(reviewLink(null).empty, true);
 });
 
+test("review: a crafted link's keys that don't travel and values the setting doesn't take are left out", async () => {
+  const mine = { appearance: "auto", worksOnMyPhone: true, compatMarks: true, installRoute: "server", keepBundleId: true, arch: "iphoneos-arm64" };
+  const get = (k) => mine[k] ?? "x";
+  const crafted = { installRoute: "iphone", keepBundleId: false, arch: "iphoneos-arm", nonsense: "Press OK to continue",
+    appearance: "Your iPhone is at risk", worksOnMyPhone: "false", compatMarks: null };
+  const r = reviewLink(await decodeLink(await encodeLink({ settings: crafted })), { get });
+  assert.deepEqual(r.settings, []);
+  assert.equal(r.empty, true);
+  const ok = reviewLink({ v: 1, settings: { ...crafted, appearance: "dark", compatMarks: false } }, { get });
+  assert.deepEqual(ok.settings, [{ key: "appearance", from: "auto", to: "dark" }, { key: "compatMarks", from: true, to: false }]);
+});
+
 test("the settings that travel exist", async () => {
   const { SETTINGS } = await import("./settings.js");
   for (const k of TRAVELS) assert.ok(SETTINGS.some((d) => d.key === k), k);
