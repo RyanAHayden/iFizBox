@@ -18,9 +18,13 @@
 //     works through the sources with the most left to check, PER_RUN .debs in all (TWEAK_INDEX_PER_RUN).
 //
 // Outgoing fetches: env.FETCH when given (node.mjs's SSRF-checked fetch), literal private hosts refused up front
-// (src/ssrf.js), 30 s for headers, Packages up to PACKAGES_MAX unpacked, a .deb up to DEB_MAX (bigger ones are left
-// to the phone's own check). A Packages list is read again after REFRESH_S; a .deb that fails to download is tried
-// TRIES times.
+// (src/ssrf.js), 30 s for headers, Packages up to PACKAGES_MAX unpacked, a .deb up to DEB_MAX. A Packages list is
+// read again after REFRESH_S.
+//
+// B801: a cron run is killed for CPU at about 2 s, and a killed run records nothing it had not written. So a run
+// unpacks RUN_UNPACKED bytes at most (Packages lists count), a .deb over DEB_MAX or unpacking to more than
+// UNPACKED_MAX is left to the phone's own check, Packages that only come as .bz2 or .xz (unpacked in JS) stop at
+// PACKAGES_JS_MAX, and a try is written down before the work: a .deb is tried TRIES times, a list once a REFRESH_S.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { repoLayout, resolveFilename } from "../../web/app/core/apt.js";
 import { inspectTweakDeb } from "../../web/app/core/tweaks.js";
@@ -34,7 +38,11 @@ export const isTweakIndexPath = (p) => p === INDEX_PATH;
 export const isTweakIndexFilePath = (p) => p === FILE_PATH; // F398
 export const FILE_FRESH_S = 30 * 60;
 export const PER_RUN = 20, ON_DEMAND = 4, MAX_SOURCES = 300, TRIES = 3, REFRESH_S = 6 * 3600, HEADERS_MS = 30000;
-export const DEB_MAX = 16 * 1024 * 1024, PACKAGES_MAX = 48 * 1024 * 1024, PACKAGES_DOWNLOAD_MAX = 16 * 1024 * 1024;
+const MB = 1024 * 1024;
+// bzip2, the slowest unpacker here, does about 11 MB a second of CPU; lzma and xz about 35, gzip about 80
+export const RUN_UNPACKED = 6 * MB, UNPACKED_MAX = 5 * MB, DEB_MAX = 4 * MB; // UNPACKED_MAX leaves room for a list
+export const PACKAGES_MAX = 16 * MB, PACKAGES_JS_MAX = 4 * MB, PACKAGES_DOWNLOAD_MAX = 16 * MB;
+const TOO_BIG = /too big/;
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const json = (body, status = 200, cache = "no-store") => new Response(JSON.stringify(body), { status,
@@ -114,10 +122,14 @@ export async function packagesText(src, fetcher) {
     for (const ext of [".gz", "", ".bz2", ".xz"]) {
       try {
         const data = await get(base + ext, fetcher, PACKAGES_DOWNLOAD_MAX);
-        const raw = ext === ".gz" ? await gunzipNative(data) : ext ? decompress(`Packages${ext}`, data, PACKAGES_MAX) : data;
+        const raw = ext === ".gz" ? await gunzipNative(data) : ext ? decompress(`Packages${ext}`, data, PACKAGES_JS_MAX) : data;
+        if (raw.length > PACKAGES_MAX) throw new Error("too big");
         text = new TextDecoder().decode(raw);
         break;
-      } catch (e) { last = e; }
+      } catch (e) {
+        last = e;
+        if (TOO_BIG.test(String(e?.message))) break; // the other forms hold the same list
+      }
     }
     if (text == null) throw new Error(`no Packages file (${last?.message ?? "?"})`);
     texts.push(text);
@@ -166,56 +178,77 @@ async function refresh(db, src, fetcher) {
   }
   // D1 caps a batch's size: in slices
   for (let i = 0; i < writes.length; i += 50) await db.batch(writes.slice(i, i + 50));
-  return list.length;
+  return text.length;
 }
 
-// One pass over a source: Packages when stale, then up to `budget` .debs checked. -> { refreshed, checked, pending }.
-// `budget`: .debs at most; `cap`: outgoing fetches at most, Packages included (the cron's subrequest budget).
-export async function indexPass(env, src, { budget = ON_DEMAND, cap = Infinity, fetcher: plainFetch = env.FETCH ?? globalThis.fetch, force = false } = {}) {
+async function countPending(db, key) {
+  const pending = (await db.prepare("SELECT COUNT(*) AS n FROM tweak_entries WHERE source = ? AND entry IS NULL AND tries < ?")
+    .bind(key, TRIES).first())?.n ?? 0;
+  await db.prepare("UPDATE tweak_sources SET pending = ? WHERE key = ?").bind(pending, key).run();
+  return pending;
+}
+
+// One pass over a source: Packages when stale, then up to `budget` .debs checked.
+// -> { refreshed, checked, tried, fetches, unpacked, pending }.
+// `budget`: .debs at most; `cap`: outgoing fetches at most, Packages included (the cron's subrequest budget);
+// `bytes`: what may still be unpacked (B801, the run's CPU budget).
+export async function indexPass(env, src, { budget = ON_DEMAND, cap = Infinity, bytes = RUN_UNPACKED, fetcher: plainFetch = env.FETCH ?? globalThis.fetch, force = false } = {}) {
   const db = env.TWEAKS;
   await schema(db);
   const row = (await sourceRow(db, src.key)) ?? (await addSource(db, src));
-  if (!row) return { refreshed: false, checked: 0, tried: 0, fetches: 0, pending: 0 };
-  let fetches = 0;
+  if (!row) return { refreshed: false, checked: 0, tried: 0, fetches: 0, unpacked: 0, pending: 0 };
+  let fetches = 0, unpacked = 0;
   const fetcher = (...a) => { fetches++; return plainFetch(...a); };
   let refreshed = false;
   if (force || !row.refreshed || now() - row.refreshed > REFRESH_S) {
+    // written first: a read that gets the run killed waits REFRESH_S like any other, not at the head of every run
+    await db.prepare("UPDATE tweak_sources SET refreshed = ?, pending = MAX(pending, 1) WHERE key = ?").bind(now(), src.key).run();
     try {
-      await refresh(db, src, fetcher);
+      unpacked += await refresh(db, src, fetcher);
       await db.prepare("UPDATE tweak_sources SET refreshed = ?, error = NULL WHERE key = ?").bind(now(), src.key).run();
       refreshed = true;
     } catch (e) {
       await db.prepare("UPDATE tweak_sources SET refreshed = ?, error = ? WHERE key = ?").bind(now(), String(e?.message ?? e).slice(0, 200), src.key).run();
     }
   }
-  const todo = (await db.prepare("SELECT package, version, deb, tries FROM tweak_entries WHERE source = ? AND entry IS NULL AND tries < ? LIMIT ?")
+  await countPending(db, src.key); // now, not only at the end: a killed run leaves the queue marked
+  // the least tried first: one that got a run killed waits behind the rest
+  const todo = (await db.prepare("SELECT package, version, deb, tries FROM tweak_entries WHERE source = ? AND entry IS NULL AND tries < ? ORDER BY tries, rowid LIMIT ?")
     .bind(src.key, TRIES, Math.max(0, Math.min(budget, cap - fetches))).all()).results ?? [];
-  let checked = 0;
+  let checked = 0, tried = 0;
   for (const t of todo) {
+    const limit = Math.min(UNPACKED_MAX, bytes - unpacked);
+    if (limit <= 0) break;
+    const setTries = (n) => db.prepare("UPDATE tweak_entries SET tries = ? WHERE source = ? AND package = ? AND version = ?")
+      .bind(n, src.key, t.package, t.version).run();
+    await setTries(t.tries + 1); // before the work, so a run killed here has counted it
+    tried++;
     let entry = null;
     try {
       const data = await get(t.deb, fetcher, DEB_MAX);
       let info;
-      try { info = inspectTweakDeb(data); } catch (e) {
-        if (!(e instanceof UnpackError)) throw e;
+      try { info = inspectTweakDeb(data, { limit, onUnpacked: (n) => { unpacked += n; } }); } catch (e) {
+        if (!(e instanceof UnpackError) || TOO_BIG.test(e.message)) throw e;
         info = { ok: false, why: String(e.message) };
       }
       entry = indexEntry({ package: t.package, version: t.version }, info);
     } catch (e) {
-      // a failed or too big download: tried again later, then left to the phone's own check
-      const tries = /too big/.test(String(e?.message)) ? TRIES : t.tries + 1;
-      await db.prepare("UPDATE tweak_entries SET tries = ? WHERE source = ? AND package = ? AND version = ?")
-        .bind(tries, src.key, t.package, t.version).run();
+      // a failed download is tried again later; too big is left to the phone's own check
+      if (!TOO_BIG.test(String(e?.message))) continue;
+      if (e instanceof UnpackError) {
+        unpacked += limit;
+        // only what was left of the run's budget was too small: not its fault, the next run has it all
+        if (limit < UNPACKED_MAX) { await setTries(t.tries); break; }
+      }
+      await setTries(TRIES);
       continue;
     }
     await db.prepare("UPDATE tweak_entries SET entry = ?, checked = ? WHERE source = ? AND package = ? AND version = ?")
       .bind(JSON.stringify(entry), now(), src.key, t.package, t.version).run();
     checked++;
   }
-  const pending = (await db.prepare("SELECT COUNT(*) AS n FROM tweak_entries WHERE source = ? AND entry IS NULL AND tries < ?")
-    .bind(src.key, TRIES).first())?.n ?? 0;
-  await db.prepare("UPDATE tweak_sources SET pending = ? WHERE key = ?").bind(pending, src.key).run();
-  return { refreshed, checked, tried: todo.length, fetches, pending };
+  const pending = await countPending(db, src.key);
+  return { refreshed, checked, tried, fetches, unpacked, pending };
 }
 
 const sameId = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -315,16 +348,17 @@ export async function scheduled(event, env, ctx, { fetcher = env.FETCH ?? global
   const stale = now() - REFRESH_S;
   const rows = (await db.prepare("SELECT * FROM tweak_sources ORDER BY (pending > 0 OR refreshed < ?) DESC, refreshed ASC LIMIT 5")
     .bind(stale).all()).results ?? [];
-  let checked = 0, sources = 0;
+  let checked = 0, sources = 0, bytes = RUN_UNPACKED;
   for (const row of rows) {
-    if (budget <= 0) break;
+    if (budget <= 0 || bytes <= 0) break;
     const src = indexSource({ uri: row.uri, dist: row.dist, components: row.components }, row.arch);
     if (!src) continue;
     if (row.pending <= 0 && row.refreshed >= stale) continue;
     // a source's Packages (up to 4 tries a component) count against the run's fetches, as its .debs do
     if (budget < 4) break;
-    const r = await indexPass(env, src, { budget, cap: budget, fetcher });
+    const r = await indexPass(env, src, { budget, cap: budget, bytes, fetcher });
     budget -= Math.max(1, r.fetches ?? 0);
+    bytes -= r.unpacked ?? 0;
     checked += r.checked;
     sources++;
   }

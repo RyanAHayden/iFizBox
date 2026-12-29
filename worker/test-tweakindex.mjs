@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
-import { tweakIndex, tweakIndexFile, indexPass, scheduled, isTweakIndexPath, forBundle, DEB_MAX } from "./src/tweakindex.js";
+import { randomBytes } from "node:crypto";
+import { tweakIndex, tweakIndexFile, indexPass, scheduled, isTweakIndexPath, forBundle, addSource, DEB_MAX, TRIES } from "./src/tweakindex.js";
 import { d1 } from "./src/d1-sqlite.js";
 import { indexSource, indexQuery } from "../web/app/core/tweakindex.js";
 import { parseIndexFile, answerFromFile } from "../web/app/core/tweakindexfile.js";
 import w from "./src/index.js";
-import { DEBS, PACKAGES } from "../web/app/core/fixtures/tweaks/index-debs.test-helper.js";
+import { DEBS, PACKAGES, makeDeb } from"../web/app/core/fixtures/tweaks/index-debs.test-helper.js";
 
 const ROOT = "https://repo.example/";
 const asked = [];
@@ -140,6 +141,83 @@ assert.equal((await r.json()).enabled, true);
   assert.equal((await get({ ASSETS: { fetch: async () => new Response("<!doctype html>") } })).status, 404);
   // through the Worker's own handler
   assert.equal((await w.fetch(new Request("https://ifizbox.example/api/tweaks.json"), { ASSETS: copy }, ctx())).status, 200);
+}
+
+// B801: a cron run is killed for CPU at about 2 s. What a run unpacks is capped, a try is counted before the .deb is
+// touched and a killed run can't hold up the queue.
+{
+  const MB = 1024 * 1024;
+  const dylib = "./var/jb/Library/MobileSubstrate/DynamicLibraries/T.dylib";
+  const unpacksTo = (mb) => makeDeb([[dylib, new Uint8Array(mb * MB)]]);
+  const listing = (names) => names.map((n) => `Package: com.x.${n}\nVersion: 1\nArchitecture: iphoneos-arm64\nSection: Tweaks\nDepends: mobilesubstrate\nFilename: debs/${n}.deb\n`).join("\n");
+  const source = (debs, hang = []) => {
+    const all = { "Packages.gz": gzipSync(listing(Object.keys(debs))), ...Object.fromEntries(Object.entries(debs).map(([n, d]) => [`debs/${n}.deb`, d])) };
+    const asked = [];
+    return { asked, fetch: async (url) => {
+      const path = url.slice(ROOT.length);
+      asked.push(path);
+      // the isolate dies here: the .deb's check never comes back
+      if (hang.includes(path)) return new Response(new ReadableStream({ pull: () => new Promise(() => {}) }));
+      return all[path] ? new Response(all[path], { headers: { "Content-Length": String(all[path].length) } }) : new Response("no", { status: 404 });
+    } };
+  };
+  const rows = async (db) => Object.fromEntries((await db.prepare("SELECT package, entry, tries FROM tweak_entries").all()).results.map((e) => [e.package.slice(6), e]));
+  const checkedOf = async (db) => Object.entries(await rows(db)).filter(([, e]) => e.entry).map(([n]) => n).sort();
+  const cronFor = async () => { const db = d1(); await addSource(db, src); return { db, env: { TWEAKS: db } }; };
+
+  // several middling .debs: one run stops at its byte budget, later runs do the rest
+  {
+    const { db, env } = await cronFor();
+    const s = source(Object.fromEntries(["a", "b", "c", "d", "e"].map((n) => [n, unpacksTo(2.5)])));
+    await scheduled({}, env, null, { fetcher: s.fetch });
+    const first = (await checkedOf(db)).length;
+    assert.ok(first > 0 && first * 2.5 <= 6, `one run unpacks at most 6 MB (${first} .debs of 2.5 MB)`);
+    for (let i = 0; i < 4; i++) await scheduled({}, env, null, { fetcher: s.fetch });
+    assert.deepEqual(await checkedOf(db), ["a", "b", "c", "d", "e"]);
+    assert.ok(Object.values(await rows(db)).every((e) => e.tries <= 1), "waiting for the budget isn't a try");
+  }
+
+  // a big download, or a small one that unpacks big: left to the phone's own check
+  {
+    const { db, env } = await cronFor();
+    const s = source({ packed: makeDeb([[dylib, randomBytes(5 * MB)]]), unpacked: unpacksTo(10), small: unpacksTo(1) });
+    await scheduled({}, env, null, { fetcher: s.fetch });
+    await scheduled({}, env, null, { fetcher: s.fetch });
+    assert.deepEqual(await checkedOf(db), ["small"]);
+    const r = await rows(db);
+    assert.deepEqual([r.packed.tries, r.unpacked.tries], [TRIES, TRIES]);
+    assert.equal((await db.prepare("SELECT pending FROM tweak_sources").first()).pending, 0);
+  }
+
+  // a .deb whose check never finishes: the try is counted, the queue behind it goes first, then it is given up
+  {
+    const { db, env } = await cronFor();
+    const s = source({ stuck: unpacksTo(1), next: unpacksTo(1) }, ["debs/stuck.deb"]);
+    for (let run = 1; run <= TRIES + 1; run++) {
+      const before = s.asked.filter((p) => p === "debs/stuck.deb").length;
+      const done = scheduled({}, env, null, { fetcher: s.fetch });
+      await Promise.race([done, new Promise((ok) => setTimeout(ok, 200))]); // a killed run never ends
+      const tried = s.asked.filter((p) => p === "debs/stuck.deb").length - before;
+      assert.equal(tried, run <= TRIES ? 1 : 0, `run ${run}`);
+      assert.equal((await rows(db)).stuck.tries, Math.min(run, TRIES), `run ${run} counted before unpacking`);
+    }
+    assert.deepEqual(await checkedOf(db), ["next"]);
+  }
+
+  // a Packages read that never finishes: that source waits its turn again, the next one is read
+  {
+    const db = d1();
+    await addSource(db, indexSource({ uri: "https://stuck.example/", dist: "./" }));
+    await db.prepare("UPDATE tweak_sources SET added = 0").run();
+    await addSource(db, src);
+    const s = source({ small: unpacksTo(1) });
+    const fetch = async (u) => (u.startsWith("https://stuck.example/")
+      ? new Response(new ReadableStream({ pull: () => new Promise(() => {}) })) : s.fetch(u));
+    for (let run = 0; run < 2; run++) {
+      await Promise.race([scheduled({}, { TWEAKS: db }, null, { fetcher: fetch }), new Promise((ok) => setTimeout(ok, 200))]);
+    }
+    assert.deepEqual(await checkedOf(db), ["small"]);
+  }
 }
 
 console.log("worker tweak index: ok");
