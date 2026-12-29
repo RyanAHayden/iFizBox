@@ -25,17 +25,17 @@ export async function linksStatus(native) {
 // extension carries the app's name.
 const EXTENSION_GUIDE = [
   { header: "Extensions", rows: [NAME], mark: 0, caption: `tap ${NAME}` },
-  { header: NAME, rows: ["Allow Extension"], mark: 0, caption: "turn it on" },
+  { header: NAME, rows: ["Allow Extension", "Allow in Private Browsing"], mark: 0, caption: "turn it on" },
   { header: NAME, rows: ["All Websites"], mark: 0, caption: "tap All Websites" },
   { header: "All Websites", rows: ["Ask", "Deny", "Allow"], mark: 2, caption: "tap Allow" },
 ];
 export const SAFARI_GUIDE = [
-  { header: "Safari", rows: ["Extensions"], mark: 0, caption: "tap Extensions" },
+  { header: "Safari", rows: ["AutoFill", "Start Page Favorites", "Block Pop-ups", "Extensions", "Downloads"], mark: 3, caption: "scroll to Extensions" },
   ...EXTENSION_GUIDE,
 ];
 export const APP_GUIDE = [
-  { header: NAME, rows: ["Apps"], mark: 0, caption: "tap ‹ Apps" },
-  { header: "Apps", rows: ["Safari"], mark: 0, caption: "tap Safari" },
+  { header: NAME, rows: ["‹"], mark: 0, caption: "tap ‹ at the top" }, // the app's page: only a back arrow, to Apps
+  { header: "Apps", rows: ["Safari"], mark: 0, caption: "scroll to Safari" },
   ...SAFARI_GUIDE,
 ];
 
