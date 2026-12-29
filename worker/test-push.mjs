@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import w from "./src/index.js";
 import { push, runPushCheck, parseRegistration, offers, updatesFor, expiringFor, alertFor, keepNotified, pushConfig, badgeFor,
-  runs, resetPushCache, APNS_PROD, APNS_DEV, EXPIRY_WARN, SELF_ID, MAX_SOURCES_RUN, MAX_OUTBOUND_RUN } from "./src/push.js";
+  runs, resetPushCache, APNS_PROD, APNS_DEV, EXPIRY_WARN, SELF_ID, MAX_SOURCES_RUN, MAX_OUTBOUND_RUN, MAX_DEVICES_RUN,
+  RUN_LIST_BYTES } from "./src/push.js";
 import { rateLimiter } from "./src/account.js";
 import { d1 } from "./src/d1-sqlite.js";
 import { NAME } from "../web/app/brand.js";
@@ -295,19 +296,49 @@ function counted(db) { // db -> the same database, counting queries
     run: () => { n.queries++; return s.run(); } });
   return { n, db: { prepare: (q) => wrap(db.prepare(q)), batch: (list) => { n.queries++; return db.batch(list.map((s) => s.raw)); } } };
 }
-{ // 1,200 iPhones fit one run, some of them with a push to get
-  const DEVICES = 1200, real = d1(":memory:"), { n, db } = counted(real);
+// B804: a run reads a slice of the iPhones (10 ms of CPU a run on Free), and the line moves so all get checked.
+async function crowd(devices, appsOf) { // iPhone i follows appsOf(i) -> the database, its queries, and a runner
+  const real = d1(":memory:"), { n, db } = counted(real);
   await runPushCheck({ ...env, PUSH: db }, { fetcher, now }); // makes the tables
   const insert = real.prepare(`INSERT INTO push_devices (token, environment, topic, apps, created, updated)
     VALUES (?, 'production', ?, ?, 0, 0)`);
-  const apps = (version) => JSON.stringify([{ id: "com.example.ember", name: "Ember", version, source: SRC }]);
-  await real.batch(Array.from({ length: DEVICES }, (_, i) => insert.bind(tokenOf(i), SELF_ID, apps(i < 40 ? "1.0" : "99"))));
-  n.queries = 0;
-  const counts = await runPushCheck({ ...env, PUSH: db }, { fetcher, now });
-  assert.ok(n.queries <= 1000, `${n.queries} queries for ${DEVICES} devices`);
-  assert.deepEqual([counts.devices, counts.pushed], [DEVICES, MAX_OUTBOUND_RUN - 1]);
-  const left = await real.prepare("SELECT COUNT(*) AS n FROM push_devices WHERE checked = ?").bind(now).first();
-  assert.equal(left.n, DEVICES - (40 - (MAX_OUTBOUND_RUN - 1)), "all checked but those whose push waits");
+  await real.batch(Array.from({ length: devices }, (_, i) => insert.bind(tokenOf(i), SELF_ID, JSON.stringify(appsOf(i)))));
+  let at = now;
+  const run = () => { n.queries = 0; return runPushCheck({ ...env, PUSH: db }, { fetcher, now: (at += 1800000) }); };
+  const unchecked = async () => (await real.prepare("SELECT COUNT(*) AS n FROM push_devices WHERE checked = 0").first()).n;
+  return { n, run, unchecked };
+}
+const ember = (version) => ({ id: "com.example.ember", name: "Ember", version, source: SRC });
+{ // 1,200 iPhones, 40 of them with a push to get: at most MAX_DEVICES_RUN a run, and no one twice before all had a turn
+  const { n, run, unchecked } = await crowd(1200, (i) => [ember(i < 40 ? "1.0" : "99")]);
+  let pushed = 0;
+  for (let i = 0; i < 3; i++) {
+    const counts = await run();
+    assert.ok(counts.devices <= MAX_DEVICES_RUN, `${counts.devices} iPhones read in one run`);
+    assert.ok(n.queries <= 1000, `${n.queries} queries`);
+    pushed += counts.pushed;
+  }
+  assert.deepEqual([pushed, await unchecked()], [40, 0], "all checked, each push sent once");
+}
+{ // long lists: the slice is cut by their size too
+  const list = Array.from({ length: 100 }, (_, i) => ({ ...ember("99"), id: `com.example.app${i}` }));
+  const each = JSON.stringify(list).length, fit = Math.ceil(RUN_LIST_BYTES / each), devices = fit * 2 + 1;
+  const { run, unchecked } = await crowd(devices, () => list);
+  for (let i = 0; i < 3; i++) {
+    const counts = await run();
+    assert.ok(counts.devices <= fit, `${counts.devices} long lists read in one run, ${fit} fit`);
+  }
+  assert.equal(await unchecked(), 0, "and all get their turn");
+}
+{ // a list larger than a whole slice is still read
+  const huge = Array.from({ length: 500 }, (_, i) => ({ ...ember("99"), id: `com.example.${"x".repeat(150)}${i}`, name: "n".repeat(100) }));
+  const known = JSON.stringify(Array.from({ length: 1000 }, () => "k".repeat(300)));
+  const real = d1(":memory:");
+  await runPushCheck({ ...env, PUSH: real }, { fetcher, now });
+  await real.prepare(`INSERT INTO push_devices (token, environment, topic, apps, known, counted, created, updated)
+    VALUES (?, 'production', ?, ?, ?, ?, 0, 0)`).bind(tokenOf(1), SELF_ID, JSON.stringify(huge), known, known).run();
+  assert.ok(JSON.stringify(huge).length + 2 * known.length > RUN_LIST_BYTES);
+  assert.equal((await runPushCheck({ ...env, PUSH: real }, { fetcher, now })).devices, 1);
 }
 { // one row written a device a run: no index on `checked`, and a table that had one loses it
   const indexes = async (db) => (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'push_devices_checked'").all()).results.length;
