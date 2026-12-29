@@ -52,6 +52,7 @@ import { rowIcon } from "../icons/rowicons.js";
 import { runQueue, TAP_LEVELS, markNeededBy } from "./queuerun.js";
 import { createQueueHint } from "../nav/queuehint.js";
 import { showSheet } from "../nav/sheet.js";
+import { holdPage } from "../nav/tapguard.js";
 import { nativeBridge } from "../native.js";
 import { issueUrl, reportLog } from "../core/report-issue.js"; // F362
 import { allLogsText, fileName as logFileName, text as appLogText, ready as appLogReady } from "../core/applog.js"; // F601
@@ -150,9 +151,11 @@ export function openConfirm({ footer = null } = {}) {
   ok.addEventListener("click", () => {
     if (!ready) return;
     const run = ready;
+    ready = null; // B807b: runs once
+    const release = holdPage(); // B807b: nothing under the sheet takes a tap until the run's page is up
     // F234: the queue run where one failure doesn't stop the rest, where the backend can fetch each package
     // B71a: queued apps go first, so a package's respring can't cut them off
-    close().then(() => runConfirmed(run));
+    close().then(() => runConfirmed(run)).finally(release);
   });
 
   async function refresh() {
@@ -573,16 +576,20 @@ export function openAppConfirm(queue = appQueue, { footer = null, run = null } =
   const off = queue.subscribe((e) => { if (e.type !== "add") refresh(); });
   const close = () => { off(); if (appConfirm === sheet) appConfirm = null; updateAppChrome(); return m.close(); };
   cancel.addEventListener("click", () => { close(); queue.clearAll(); });
+  let confirmed = false;
   ok.addEventListener("click", () => {
+    if (confirmed) return; // B807b: runs once
+    confirmed = true;
     const jobs = queue.list();
     appChrome.starting = true; // B81: no Q'd flash while the sheet slides down and the run starts
+    const release = holdPage(); // B807b: nothing under the sheet takes a tap until the run's page is up
     close().then(async () => {
       const go = run ?? ((await useAppRun()) ? runAppQueueRun : runAppQueue);
       appChrome.starting = false;
       const p = go(jobs, { queue }); // sets appRunning before its first await
       updateAppChrome();
       return p;
-    });
+    }).finally(release);
   });
   function refresh() {
     const jobs = queue.list();
@@ -959,6 +966,8 @@ export async function runJailbreakApps(jobs, { queue = appQueue, prepare = appSy
   if (!ready || !queued.length) { updateChrome(); if (ready === null && queue.size) confirm?.refresh(); return null; }
   appRunning = true;
   updateChrome();
+  // B807b: AppSync Unified's run let Confirm's hold go as its page came up: again, until the apps' page is up
+  const release = holdPage();
   try {
     const page = await import("./apprun.js");
     let fin = finish;
@@ -998,6 +1007,8 @@ export async function runJailbreakApps(jobs, { queue = appQueue, prepare = appSy
     appRunning = false;
     updateChrome();
     throw e;
+  } finally {
+    release();
   }
 }
 

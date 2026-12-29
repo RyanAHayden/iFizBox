@@ -127,21 +127,28 @@ export function cancelDragTaps(doc, { win = doc?.defaultView ?? globalThis.windo
 //   holdWhile(element.animate(…), ms)   // while that animation runs: finished, cancelled, or `ms` and a bit
 export const HOLD_MAX = 1000;
 const HOLD_SLACK = 300;       // ms past its length an animation gets before it counts as never ending
-const holders = new WeakMap(); // doc -> { holds, mouse, during }
+const holders = new WeakMap(); // doc -> { holds, pages, mouse, during }
+
+// B807b: what a page hold covers: the app's own page. What opens over it (alerts, sheets, menus) is on <body>.
+const PAGE_IDS = new Set(["navbar", "screens", "tabbar"]);
+const onPage = (n) => {
+  for (; n; n = n.parentNode) if (PAGE_IDS.has(n.id) || n.classList?.contains("queue-hint")) return true;
+  return false;
+};
 
 function holder(doc) {
   let s = holders.get(doc);
   if (s) return s;
-  holders.set(doc, (s = { holds: 0, mouse: false, during: false }));
+  holders.set(doc, (s = { holds: 0, pages: new Set(), mouse: false, during: false }));
   const host = doc.defaultView ?? globalThis.window;
   const on = host?.addEventListener ? host : doc;
   on.addEventListener("pointerdown", (e) => {
     if (e.isPrimary === false) return;
     s.mouse = e.pointerType === "mouse";
-    s.during = s.holds > 0;
+    s.during = s.holds > 0 || (s.pages.size > 0 && onPage(e.target));
   }, { capture: true, passive: true });
   on.addEventListener("click", (e) => {
-    if (e.detail === 0 || s.mouse || !(s.holds > 0 || s.during)) return;
+    if (e.detail === 0 || s.mouse || !(s.holds > 0 || s.during || (s.pages.size > 0 && onPage(e.target)))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }, true);
@@ -164,8 +171,24 @@ export function holdTaps({ doc = globalThis.document, max = HOLD_MAX } = {}) {
   return release;
 }
 
-// For a tap that doesn't come as a touch click: the native glass bars relay a finger as a scripted click (glass.js).
-export const tapsHeld = (doc = globalThis.document) => (holders.get(doc)?.holds ?? 0) > 0;
+// B807b: from a Confirm's tap until its run's page is up (screens/queue.js), the page under it takes no taps, while
+// alerts, sheets and menus the start opens do. -> release(), for a start that stopped or failed; nav/progress.js
+// releasePage() lets them all go as the run's page comes up. No time limit: an alert can wait for minutes.
+export function holdPage({ doc = globalThis.document } = {}) {
+  if (!doc?.addEventListener) return () => {};
+  const { pages } = holder(doc);
+  const release = () => { pages.delete(release); };
+  pages.add(release);
+  return release;
+}
+export const releasePage = (doc = globalThis.document) => holders.get(doc)?.pages.clear();
+
+// For a tap that doesn't come as a touch click: the native glass bars relay a finger as a scripted click (glass.js),
+// on `el`.
+export const tapsHeld = (doc = globalThis.document, el = null) => {
+  const s = holders.get(doc);
+  return !!s && (s.holds > 0 || (s.pages.size > 0 && onPage(el)));
+};
 
 export function holdWhile(animation, ms, doc) {
   if (!animation?.finished?.then) return; // no Web Animations: it jumps there, nothing to wait for

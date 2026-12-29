@@ -46,7 +46,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el, barButton, segments } from "./ui.js";
 import { showSheet } from "./sheet.js";
-import { holdWhile } from "./tapguard.js";
+import { holdWhile, releasePage } from "./tapguard.js";
 import { createFollow, hudLine } from "../core/progress.js";
 import { NAME } from "../brand.js";
 import { FINISH_LABEL } from "../core/queue.js";
@@ -159,6 +159,7 @@ export function openProgress({ title = "Running", onCancel = null } = {}) {
   const shell = showSheet({ title, body: [scroll, jump, foot], left: cancel, right: close, cls: "console progress-page",
     bodyCls: "progress-body", escape: false });
   const { sheet, h1, left, right, content: body } = shell;
+  releasePage(); // B807b: the run's page is up (its slide-in holds the taps itself)
 
   // ---- auto-scroll ----
   const follow = createFollow();
