@@ -9,7 +9,7 @@
 // Every tile and row is a .cell-inner link, so it gets the table cells' held look (blue selection) from ios6.css
 // and app.js. No featured banners above the tiles (F154: Browse's Tweak of the Day card instead).
 //
-// Routes below the tab: help, featured, sources (Recommended Sources), guides/<id>, credits, wishlist (F102), and browse (F46): Browse's list
+// Routes below the tab: help, featured, guides/<id>, credits, wishlist (F102), and browse (F46): Browse's list
 // (F124: New, Recently Updated, Popular, Featured, Free Apps / Tweaks / Themes, then the categories), browse/<list id>
 // (core/catalog.js BROWSE_LISTS: new, updated, popular, featured, free-apps...), browse/category:<name>, and below those browse.js's tokens
 // (package:<id>, author:<name>, versions:<id>), as in the Search tab.
@@ -19,7 +19,6 @@ import { getBackend } from "../backend.js";
 import { KEYS } from "../core/storagekeys.js";
 import { showAlert } from "../nav/alert.js";
 import { popupOpen, whenNoPopup } from "../nav/popups.js";
-import { sourceKey } from "../core/sources.js";
 import { settings } from "../settings-store.js";
 import { nativeIcons, iconImage } from "../appicon.js"; // F323: Home's header shows the app's icon now
 import { pullToRefresh } from "../nav/pullrefresh.js";
@@ -60,21 +59,6 @@ import { routeFailure, needsPairing, certificateRevoked, ROUTE_KEY } from "../co
 import { refreshing as refreshingNow } from "../update-alert.js"; // B560
 
 export const title = "Home";
-
-// Recommended Sources: well-known flat repos, added in one tap (core/sources.js addSource takes flat repos only, so
-// the dist ones among the defaults can't be offered here). The list is lists.json's `curated`, the live copy
-// (core/livelists.js; no network wait; loaded here: it isn't part of startup). Each answered with a Release on 2026-11-17.
-// B389: the sideload build leaves out the repos it doesn't recommend (core/canister.js liteRepos,
-// loaded only there: it isn't part of startup).
-export async function curatedSources(mode) {
-  const { CURATED, readLists } = await import("../core/livelists.js");
-  await readLists();
-  const rows = CURATED.map((s) => {
-    const uri = s.url.endsWith("/") ? s.url : `${s.url}/`;
-    return { name: s.name, uri, blurb: s.why, key: sourceKey({ uri, dist: "./" }) };
-  });
-  return mode === "sideload" ? (await import("../core/canister.js")).liteRepos(rows) : rows;
-}
 
 // B172: Home's link to Search (Find Extensions for Applications) pushes it onto Home's stack (it slides in, Back
 // returns to Home), as every other page opens; a plain #/search would switch tabs without a slide.
@@ -285,7 +269,6 @@ const ROUTES = [
   { match: "help", nav: () => ({ title: "Help" }), render: (body) => renderHelp(body) },
   { match: "why", nav: () => why.nav(), render: (body) => { why.render(body, { mode: settings.mode, install: () => installiFizBox() }); } }, // F303
   { match: "featured", nav: () => ({ title: "Featured" }), render: (body) => renderFeatured(body) },
-  { match: "sources", nav: () => ({ title: "More Sources" }), render: (body, route, ctx) => renderSources(body, ctx) },
   { match: "browse", nav: (route) => browseRoute(route).nav(route), render: (body, route, ctx) => browseRoute(route).render(body, route, ctx) },
   // F102; F125 moved its row to Installed, the route stays for old links
   { match: "wishlist",
@@ -1090,53 +1073,6 @@ const LIST_VIEW = {
   "free-tweaks": { rows: () => catalog.partial.free("tweaks"), letters: true, oneKind: true },
   "free-themes": { rows: () => catalog.partial.free("themes"), letters: true, oneKind: true },
 };
-
-// Recommended Sources: one row per curated repo; a tap asks, checks the repo and adds it. Listed ones are ticked.
-function renderSources(body, ctx) {
-  const box = el("div");
-  body.append(box);
-  let busy = false;
-  async function draw() {
-    let have = new Set();
-    try {
-      have = new Set((await getBackend().sources()).map((s) => s.key));
-    } catch {
-      // no store: every source shows as addable
-    }
-    const curated = await curatedSources(settings.mode);
-    box.replaceChildren(grouped([{
-      header: "Package Sources",
-      rows: curated.map((s) => ({
-        label: s.name,
-        subtitle: s.blurb || s.uri,
-        checked: have.has(s.key),
-        icon: { text: s.name[0] },
-        onClick: have.has(s.key) ? undefined : () => add(s),
-      })),
-      footer: "Tap a source to add it. Ticked sources are already in your list.",
-    }]));
-  }
-  async function add(s) {
-    if (busy) return;
-    const { index } = await showAlert({ title: "Add Source", message: `${s.name}\n${s.uri}`, buttons: ["Cancel", "Add Source"], cancel: 0 });
-    if (index !== 1) return;
-    busy = true;
-    const hide = ctx.showHUD("Verifying URL");
-    let error = null;
-    try {
-      await getBackend().addSource(s.uri);
-    } catch (e) {
-      error = e;
-    } finally {
-      hide();
-      busy = false;
-    }
-    if (error) await showAlert({ title: error.title || "Verification Error", message: error.message, buttons: ["OK"] });
-    else if (settings.mode === "jailbreak") (await import("./manage.js")).sourcesChanged(ctx); // B446: apt's lists
-    await draw();
-  }
-  draw();
-}
 
 export function render(el, route, ctx) {
   return homeRoute(route).render(el, route, ctx);

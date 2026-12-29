@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createLists, parseLists, listsUrl, readLists, RECOMMENDED, DIRECTORY, CURATED, CHECKED, FILE_MAX, REFRESH_MS, RETRY_MS, LISTS_PATH } from "./livelists.js";
+import { createLists, parseLists, listsUrl, readLists, RECOMMENDED, DIRECTORY, CHECKED, FILE_MAX, REFRESH_MS, RETRY_MS, LISTS_PATH } from "./livelists.js";
 import { DOMAIN, NAME } from "../brand.js";
 
 const BUNDLED = readFileSync(new URL("../lists.json", import.meta.url), "utf8");
@@ -33,8 +33,6 @@ test("the bundled file is good whole: every entry kept, and there on import unde
   const f = parseLists(BUNDLED, { now: Date.now() });
   assert.equal(f.recommended.length, raw.recommended.length);
   assert.equal(f.directory.length, raw.directory.length);
-  assert.equal(f.curated.length, raw.curated.length);
-  assert.deepEqual(CURATED, f.curated);
   assert.deepEqual(RECOMMENDED, f.recommended);
   assert.deepEqual(DIRECTORY, f.directory);
   assert.match(CHECKED, /^\d{4}-\d{2}-\d{2}$/);
@@ -138,28 +136,4 @@ test("a website asks its own server, the app brand.js DOMAIN; node asks nobody",
   const real = globalThis.fetch;
   globalThis.fetch = () => assert.fail("fetched");
   try { await readLists(); await settle(); } finally { globalThis.fetch = real; }
-});
-
-test("curated: fetched, kept, bundled, and a file without a good one keeps the bundled file's", async () => {
-  const cur = (updated, ...list) => file(updated, ["Own"], { curated: list });
-  const bundled = cur("2027-01-01", src("Shipped", "https://shipped.example/"));
-  const fresh = cur("2027-01-05", src("Live", "https://live.example/", { shiny: true }), src("Bad", "https://repo.hackyouriphone.org/"), { kind: "source" });
-  const curated = async (lists) => (await lists.read()).curated.map((r) => r.name);
-
-  const { lists, state } = setup({ bundled, answer: fresh });
-  assert.deepEqual(await curated(setup({ bundled }).lists), ["Shipped"]);
-  await lists.refresh();
-  assert.deepEqual(await curated(lists), ["Live"]);
-  assert.deepEqual(await curated(setup({ bundled, kept: state.kept }).lists), ["Live"]);
-
-  // no list, not a list, nothing good in it: fetched or kept, from before this field or broken
-  for (const curatedField of [undefined, "x", [], [null, { kind: "source" }]]) {
-    const answer = file("2027-01-05", ["New"], { curated: curatedField });
-    const one = setup({ bundled, answer });
-    await one.lists.refresh();
-    assert.deepEqual(names(await one.lists.read()), ["New"], answer);
-    assert.deepEqual(await curated(one.lists), ["Shipped"], answer);
-    assert.deepEqual(await curated(setup({ bundled, kept: { text: answer, asked: NOW } }).lists), ["Shipped"], answer);
-  }
-  assert.deepEqual(await curated(setup({ bundled, answer: "not json" }).lists), ["Shipped"]);
 });

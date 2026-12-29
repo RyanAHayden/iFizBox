@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GUIDES, guideRows } from "./guides.js";
-import { nav, curatedSources, deviceHint, DEVICE_HINT, showsThemes, versionLimits } from "./home.js";
+import { nav, deviceHint, DEVICE_HINT, showsThemes, versionLimits } from "./home.js";
+import { parse } from "../router.js";
 
 test("B295: Home's green row is always More Sources, opening Sources > More on Home's stack", async () => {
   const { MORE_SOURCES_TILE } = await import("./home.js");
@@ -14,7 +15,7 @@ test("B295: Home's green row is always More Sources, opening Sources > More on H
     "Everything Up to Date"]) assert.ok(!js.includes(gone), gone);
 });
 
-test("Home pages: titles below the root, and curated sources are flat repos with Cydia keys", async () => {
+test("Home pages: titles below the root", () => {
   assert.equal(nav({ tab: "home", path: [] }, {}).left.label, "About");
   assert.equal(nav({ tab: "home", path: ["help"] }).title, "Help");
   assert.equal(nav({ tab: "home", path: ["credits"] }).title, "Credits");
@@ -24,37 +25,10 @@ test("Home pages: titles below the root, and curated sources are flat repos with
     assert.ok(GUIDES[id], id);
     assert.ok(nav({ tab: "home", path: ["guides", id] }).title, id); // F157: guides.test.js checks the titles per set
   }
-  assert.equal(nav({ tab: "home", path: ["sources"] }).title, "More Sources");
-  const curated = await curatedSources("jailbreak");
-  assert.ok(curated.length);
-  for (const s of curated) {
-    assert.match(s.uri, /^https:\/\/.+\/$/);
-    assert.equal(s.key, `deb:${s.uri}:./`);
-  }
 });
 
-test("B389: Recommended Sources leaves Chariz out in the sideload build only", async () => {
-  const names = async (mode) => (await curatedSources(mode)).map((s) => s.name);
-  assert.deepEqual(await names("sideload"), (await names("jailbreak")).filter((n) => n !== "Chariz"));
-  for (const mode of ["jailbreak", "site"]) assert.ok((await names(mode)).includes("Chariz"), mode);
-});
-
-test("F645b: the curated sources are lists.json's, the list in use, without asking the network", async () => {
-  const { CURATED } = await import("../core/livelists.js");
-  const { readFileSync } = await import("node:fs");
-  const bundled = JSON.parse(readFileSync(new URL("../lists.json", import.meta.url), "utf8")).curated;
-  const real = globalThis.fetch;
-  globalThis.fetch = () => assert.fail("fetched");
-  const was = [...CURATED];
-  try {
-    assert.deepEqual((await curatedSources("site")).map((s) => [s.name, s.uri, s.blurb]), bundled.map((s) => [s.name, s.url, s.why]));
-    // a newer list changes CURATED in place; a URL without its slash still gets the flat repo's key
-    CURATED.splice(0, CURATED.length, { kind: "source", name: "New", url: "https://new.example", why: "new" });
-    assert.deepEqual(await curatedSources("site"), [{ name: "New", uri: "https://new.example/", blurb: "new", key: "deb:https://new.example/:./" }]);
-  } finally {
-    CURATED.splice(0, CURATED.length, ...was);
-    globalThis.fetch = real;
-  }
+test("C86: Home's old sources link opens Sources > More Sources", () => {
+  assert.deepEqual(parse("#/home/sources"), { tab: "sources", path: ["more"] });
 });
 
 test("F37: Home's hint shows while Not Jailbroken and taps through to Settings > Device", () => {
