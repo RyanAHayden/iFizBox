@@ -12,7 +12,7 @@
 //   appletv.cert.remove  {id} -> appletv.cert.list
 // appletv.sign and appletv.profile first take one whose profile lists the TV and fits the app's bundle ID, with that
 // profile. Else the iPhone's certificate:
-// The profile, the first there is: the one given;with an App Store Connect key, the one made for this app
+// The profile, the first there is: the one given; with an App Store Connect key, the one made for this app
 // (ASC.tvProfile, which registers the TV); else one kept from earlier or the imported one, if it is a tvOS profile
 // with this TV and certificate (sign/TVSign.swift).
 // SPDX-License-Identifier: GPL-3.0-or-later
