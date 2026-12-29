@@ -167,7 +167,7 @@ test("tapsHeld: what the native glass bars' taps ask, as their click() is a scri
   await p.settle();
   assert.equal(tapsHeld(p.doc), false);
   const glass = readFileSync(new URL("./glass.js", import.meta.url), "utf8");
-  assert.match(glass, /if \(!tapsHeld\(doc\)\) el\?\.click\?\.\(\);/);
+  assert.match(glass, /if \(!tapsHeld\(doc, el\)\) el\?\.click\?\.\(\);/);
 }));
 
 test("a CSS alert popping in and fading out", on(async (p) => {

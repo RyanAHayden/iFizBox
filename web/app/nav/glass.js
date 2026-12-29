@@ -377,7 +377,7 @@ function tapped(id, doc) {
   const [kind, name] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
   const el = kind === "tab" ? [...(barOf(doc)?.querySelectorAll("a.tab") ?? [])].find((a) => a.dataset.tab === name) : st.byId.get(name);
   if (kind === "tab") { st.sent = null; scheduleGlassSync(); }
-  if (!tapsHeld(doc)) el?.click?.(); // B807a: not while a sheet, menu or alert moves
+  if (!tapsHeld(doc, el)) el?.click?.(); // B807a: not while a sheet, menu or alert moves; B807b: nor while a run starts
 }
 
 // The shell's glass is gone without a close from here: forget it, so the next sync opens it again.
