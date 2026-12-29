@@ -316,12 +316,32 @@ export function withAltSources(calls, backend, opts = {}) {
     return db.put(next);
   }
   // F304: a GitHub repo (core/github.js detectGithub): its tweaks as a Tweak Source where the wrapped calls keep them
-  // (`addGithub`: the sideload app's sourceCalls), else its apps as an app source, else Add says why not.
-  async function addGithub(found) {
-    if (found.source && typeof calls.addGithub === "function") return calls.addGithub(found.source);
+  // (`addGithub`: the sideload app's sourceCalls), its apps as an app source (F651: both where it has both), else Add
+  // says why not.
+  const keepsGithubTweaks = () => typeof calls.addGithub === "function";
+  async function addGithub(found, opts) {
+    if (found.source && found.app && keepsGithubTweaks()) return addGithubBoth(found, opts);
+    if (found.source && keepsGithubTweaks()) return calls.addGithub(found.source);
     if (found.app) return saveAlt(found.app);
     const { githubTweaksHereError } = await import("./github.js");
     throw await githubTweaksHereError(found.repo);
+  }
+  // F651: saves whichever of the two records isn't listed. Hands back the Tweak Source, or the app source when that is
+  // the only one new, or the one Edit Source is editing (so the screen doesn't remove it as replaced).
+  async function addGithubBoth({ source, app }, opts) {
+    const tweakListed = await listedAs(source, opts);
+    const appListed = await listedAs(app, opts);
+    if (tweakListed && appListed) return tweakListed;
+    const tweak = tweakListed ? null : await calls.addGithub(source);
+    const apps = appListed ? null : await saveAlt(app);
+    return opts.replaces === app.key ? apps : tweak ?? apps;
+  }
+  // F651: a listed GitHub Tweak Source with no app source beside it (added before F651, or that one was removed):
+  // Add Source reads the repo again instead of saying Already Added.
+  async function mayLackApps(rec, opts) {
+    if (!rec.github || !keepsGithubTweaks()) return false;
+    const { releasesApiUrl } = await import("./github.js");
+    return !(await listedAs({ uri: releasesApiUrl(rec.github) }, opts));
   }
   // Loaded when first needed: add.js imports core/sources.js, which imports this file.
   async function detectOpts() {
@@ -373,14 +393,22 @@ export function withAltSources(calls, backend, opts = {}) {
       }
       const typed = normalizeAltUrl(input);
       const before = typed ? await listedAs({ uri: typed }, opts) : null;
-      if (before) return before;
+      if (before && !(await mayLackApps(before, opts))) return before;
       const { detectSource } = await import("./sources/add.js");
-      const found = await detectSource(backend, input, await detectOpts());
+      let found;
+      try {
+        found = await detectSource(backend, input, await detectOpts());
+      } catch (e) {
+        if (before) return before; // F651: GitHub can't be read: still in the list
+        throw e;
+      }
+      // F651: a repo with both is two records, so one of them listed isn't Already Added.
+      if (found.kind === "github" && found.source && found.app && keepsGithubTweaks()) return addGithub(found, opts);
       for (const read of [found.source, found.app]) {
         const after = read ? await listedAs(read, opts) : null;
         if (after) return after;
       }
-      if (found.kind === "github") return addGithub(found);
+      if (found.kind === "github") return addGithub(found, opts);
       if (found.kind === "ipa") return saveAlt(found.source);
       if (!aptOk()) throw jailbreakSourceError();
       const s = found.source;
