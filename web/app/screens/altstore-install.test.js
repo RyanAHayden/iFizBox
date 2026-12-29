@@ -6,6 +6,7 @@ import { installRows, installSections, siteTooBigApp, LIVECONTAINER_FOOTER } fro
 import { parseSource, appStanza, livecontainerInstallUrl } from "../core/altstore.js";
 import { appJob } from "../core/appqueue.js";
 import { IPA_FOOTER } from "../core/ipainstall.js";
+import { NAME } from "../brand.js";
 
 const IPA = "https://example.com/dl/live exec&32.ipa";
 const source = (marketplaceID) => ({ name: "S", apps: [{ name: "LiveExec32", bundleIdentifier: "com.example.exec",
@@ -57,6 +58,26 @@ test("jailbreak build: a marked app installs as any other", () => {
   const r = rowsOf(appOf("LiveContainer"), { jailbreak: true, custom: false });
   assert.equal(r.rows[0].subtitle, "With the jailbreak");
   assert.equal(installSections(r.rows, { jailbreak: true, livecontainer: true })[0].footer, IPA_FOOTER);
+});
+
+test("B797: inside LiveContainer, the footer says what to do and Install doesn't open the link it drops", async () => {
+  const alerts = [];
+  const r = rowsOf(appOf("LiveContainer"), { guest: true, warn: async (a) => { alerts.push(a); return { index: 0 }; } });
+  assert.deepEqual(labels(r.rows), ["Install", "Download IPA"]);
+  assert.equal(r.rows[0].subtitle, "Not from inside LiveContainer");
+  const [group] = installSections(r.rows, { livecontainer: true, guest: true, local: true });
+  assert.equal(group.footer, `Add it in LiveContainer itself, or with ${NAME} from the Home Screen.`);
+  // the nav bar's Install and Version History run the same row: it says so, and opens nothing
+  await r.rows[0].onClick();
+  assert.deepEqual(r.opened, []);
+  assert.deepEqual(r.signed, []);
+  assert.deepEqual(r.recorded, []);
+  assert.equal(alerts[0].message, group.footer);
+});
+
+test("B797: an unmarked app inside LiveContainer is unchanged", () => {
+  const r = rowsOf(appOf(undefined), { guest: true });
+  assert.equal(r.rows[0].subtitle, "Signed with your certificate");
 });
 
 test("a marked app is never queued to be signed; an unmarked one is", () => {
