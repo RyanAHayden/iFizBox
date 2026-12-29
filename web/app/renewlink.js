@@ -3,7 +3,7 @@
 // livecontainer://livecontainer-launch?bundle-name=<bundle ID>.app&open-url=<base64 of ifizbox://renew, aWZpemJveDovL3JlbmV3> renews it weekly.
 // No alert. installd ends the host during the install, so the install call never returns: the app list is read
 // again until the host's signature is newer. Skipped with a notice (the HUD, not an alert) when pairing or the route is missing.
-//   await renewHost({ native, hud, wait, handProfiles, sign, limits }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "failed"
+//   await renewHost({ native, hud, wait, handProfiles, sign, limits }) -> "renewed" | "no-host" | "no-pairing" | "no-route" | "revoked" | "failed"
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { liveHUD } from "./nav/hud.js";
 import { NAME } from "./brand.js";
@@ -42,6 +42,7 @@ export const NOTICES = {
   "no-session": `Renew needs your Free Apple ID signed in: sign in, then open the ${NAME} link again.`,
   "no-profile": "Renew skipped: no fresh Free Apple ID profile could be made for this team. Check the Free Apple ID in Installation & Signing.",
   failed: `Renew didn't finish: open ${NAME} again to check.`,
+  revoked: "Renew skipped: Apple revoked your certificate. Get a new one in Installation & Signing.",
 };
 
 export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -55,7 +56,7 @@ export async function renewHost({ native = nativeBridge(), hud = liveHUD, wait =
   try { before = hostRecord((await native.call("signing.installed", {}))?.apps); } catch { return say("failed"); }
   if (!before) return say("no-host");
   // B789b: a host signed again with a revoked certificate wouldn't open
-  if (await (await import("./signing/revocation.js")).stopIfRevoked({ native })) return "revoked";
+  if (await (await import("./signing/revocation.js")).stopIfRevoked({ native, alert: async () => {} })) return say("revoked");
   const hand = handProfiles ?? (await import("./screens/signed-apps.js")).handFreeProfiles;
   // B665: no Free Apple ID session = no fresh profile handed in, and the shell would sign under the old one (the expiry stays)
   const handed = await hand(native);

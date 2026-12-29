@@ -104,6 +104,31 @@ test("a responder that doesn't answer holds an install only so long", async () =
   assert.equal(await stopIfRevoked({ native, alert: ui().alert, patience: 10 }), false);
 });
 
+test("Installation & Signing opening asks, and says so only when it found the certificate revoked", async () => {
+  const { askOnOpen } = await revocation();
+  for (const [apple, times] of [["good", 0], ["offline", 0], ["revoked", 1]]) {
+    const native = shell(apple);
+    let redrawn = 0;
+    await askOnOpen(native.id, { native, onRevoked: () => redrawn++ });
+    await askOnOpen(native.id, { native, onRevoked: () => redrawn++ }); // the redraw opens it again
+    assert.deepEqual([redrawn, native.asked()], [times, apple === "offline" ? 2 : 1], apple);
+  }
+});
+
+test("the renew link says revoked in a notice, never an alert, and signs nothing", async () => {
+  const { renewHost, NOTICES } = await import("../renewlink.js");
+  const native = shell("revoked");
+  const call = native.call;
+  native.call = async (m) => {
+    if (m === "idevice.status") return { paired: "rp", vpn: { available: true, tested: true } };
+    if (m === "signing.installed") return { apps: [{ bundleId: "com.kdt.livecontainer.TEAM" }] };
+    return call(m);
+  };
+  const shown = [];
+  const r = await renewHost({ native, hud: (t) => (shown.push(t), { hide() {} }), later: () => {}, sign: () => assert.fail("signed") });
+  assert.deepEqual([r, shown], ["revoked", [NOTICES.revoked]]);
+});
+
 test("no certificate, or no shell: nothing to ask, nothing blocked", async () => {
   const { stopIfRevoked } = await revocation();
   assert.equal(await stopIfRevoked({ native: { call: async () => ({ identity: null }) } }), false);
