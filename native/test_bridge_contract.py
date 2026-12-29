@@ -112,7 +112,7 @@ def js_calls(files=None, namespaces=None):
 
 # Handlers that landed ahead of the page code that calls them: the floating guide's (F630), for F631, F632 and F633.
 # Take a name out once the page calls it.
-NOT_CALLED_YET = {"guide.start", "guide.update", "guide.stop", "guide.status"}
+NOT_CALLED_YET = {"guide.update", "guide.stop"}
 
 
 def missing(calls, handlers):

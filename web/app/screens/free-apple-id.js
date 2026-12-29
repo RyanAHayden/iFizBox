@@ -53,6 +53,7 @@ import { go, back } from "../nav/go.js"; // F479
 import { easeOut, TOP_MS } from "../nav/tabbar.js";
 import { KEYS } from "../core/storagekeys.js";
 import { nativeBridge } from "../native.js";
+import { guideSupported, openGuide, trustGuide, OPEN_SETTINGS } from "../core/devguide.js"; // F633
 import { saveSession, loadSession, dropSession } from "../signing/freekeep.js"; // F614
 
 export const FREE_KEY = KEYS.freeid;
@@ -1027,6 +1028,14 @@ export function devModeShot(spec) {
   return fig;
 }
 
+// F633: in the app, the Trust step gets Open Settings (the floating guide, core/devguide.js) once the shell says it
+// can show the window; on the website and where it can't, the written step stays alone.
+export async function addTrustGuide(body, native, email, { make = button } = {}) {
+  if (!(await guideSupported(native))) return false;
+  body.append(make(OPEN_SETTINGS, () => openGuide(native, trustGuide(email)), "free-primary"));
+  return true;
+}
+
 function devModeView(ctx) {
   const page = el("div", "walkthrough free-devmode");
   page.append(el("p", "group-footer walk-intro", "Apps signed with a free Apple ID need Developer Mode on the iPhone (iOS 16 "
@@ -1039,6 +1048,7 @@ function devModeView(ctx) {
     head.append(el("span", "walk-badge", String(i + 1)), el("span", "walk-title", s.title));
     const body = el("div", "walk-body");
     body.append(el("p", "walk-text", s.text), devModeShot(s.shot));
+    if (s.id === "trust") addTrustGuide(body, ctx.native, flow.email); // F633
     li.append(head, body);
     list.append(li);
   });
