@@ -280,6 +280,12 @@ class Wiring(unittest.TestCase):
         self.assertIn('"userspace-reboot"', read("helper", "policy.c"))
         self.assertIn("userspace-reboot)", read("fake", "ifizbox-helper"))
 
+    def test_widget_share_uses_the_signed_groups(self):
+        # B785: a signer may grant other App Groups than the brand's; neither side may open a fixed one
+        for p in (("intents", "App", "WidgetStore.swift"), ("widget", "Widget.swift")):
+            self.assertIn("WidgetShare.signedGroups", read(*p), p)
+            self.assertNotIn("suiteName: WidgetShare.group", read(*p), p)
+
     def test_entitlements_have_the_group(self):
         for p in ("entitlements.plist", "entitlements-sideload.plist", "widget/entitlements.plist", "widget/entitlements-sideload.plist"):
             with open(os.path.join(NATIVE, p), "rb") as f:

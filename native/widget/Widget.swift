@@ -30,7 +30,8 @@ struct UpdatesProvider: TimelineProvider {
     }
 
     func current() -> WidgetShare.Snapshot? {
-        let shared = WidgetShare.decode(UserDefaults(suiteName: WidgetShare.group)?.object(forKey: WidgetShare.key))
+        let shared = WidgetShare.signedGroups.map { WidgetShare.decode(UserDefaults(suiteName: $0)?.object(forKey: WidgetShare.key)) }
+            .reduce(nil, WidgetShare.pick)
         #if IFIZBOX_JAILBREAK
         let daemon = PhoneHost.shared.read("/var/lib/ifizbox/upgrades.state").flatMap(WidgetShare.daemonState)
         return WidgetShare.pick(shared, daemon)
