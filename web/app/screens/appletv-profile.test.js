@@ -41,15 +41,15 @@ test("no key: nothing downloads; the alert says the certificate is fine and Add 
   assert.match(f.asked[0].message, /certificate is fine/);
   assert.match(f.asked[0].message, /lists Office/);
   assert.match(f.asked[0].message, /App Store Connect API key from the same developer account/);
-  assert.deepEqual(f.asked[0].buttons, ["Add Key", "Cancel"]);
-  assert.equal(f.asked[0].cancel, 1);
+  assert.deepEqual(f.asked[0].buttons, ["Add Key", "Import Certificate", "Cancel"]);
+  assert.equal(f.asked[0].cancel, 2);
   assert.equal(steps.at(-1), null); // the HUD is gone before the question
   assert.equal(f.opened.length, 1);
 });
 
 test("Cancel stays where it was", async () => {
   const f = fake("no_key");
-  f.deps.alert = async () => ({ index: 1 });
+  f.deps.alert = async () => ({ index: 2 });
   assert.equal(await sendApp(TV, app, undefined, f.deps), null);
   assert.equal(f.opened.length, 0);
 });
@@ -59,7 +59,7 @@ test("a key from another team than the certificate is said as such", async () =>
   assert.equal(await sendApp(TV, app, undefined, f.deps), null);
   assert.ok(!f.calls.includes("library.add"));
   assert.match(f.asked[0].message, /different developer account/);
-  assert.deepEqual(f.asked[0].buttons, ["Change Key", "Cancel"]);
+  assert.deepEqual(f.asked[0].buttons, ["Change Key", "Import Certificate", "Cancel"]);
 });
 
 // B783
@@ -70,7 +70,7 @@ test("a revoked or mistyped key is said before the download, in plain words", as
   assert.ok(!f.calls.includes("appletv.sign"));
   assert.match(f.asked[0].message, /Apple didn't accept your App Store Connect API key/);
   assert.match(f.asked[0].message, /lists Office/);
-  assert.deepEqual(f.asked[0].buttons, ["Change Key", "Cancel"]);
+  assert.deepEqual(f.asked[0].buttons, ["Change Key", "Import Certificate", "Cancel"]);
   assert.equal(f.opened.length, 1);
 });
 
