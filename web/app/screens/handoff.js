@@ -140,8 +140,8 @@ export function sourceUrlOf(source) {
 // Pure: what the sheet lists. [{ kind: "copy", label, text } | { kind: "qr", label, link } | { kind: "open", label,
 // app (the manager's name, for its icon), url, letter, color }]. app: true on an app's page. mode: "site" | "jailbreak" |
 // "sideload" (core/settings.js detectMode); the jailbreak build lists no SIDELOAD_TOOLS (F194). downloadURL: the shown
-// version's IPA, which LiveContainer's row installs (F642). guest: inside LiveContainer, which drops that install
-// (B797), so the row only adds the source.
+// version's IPA, which LiveContainer's row installs (F642). guest: inside LiveContainer, which drops both that install
+// (B797) and the add-source link (B805), so there is no LiveContainer row.
 export function shareItems(source, { app = false, appId = null, appName = "", appIcon = "", downloadURL = null, jailbroken = settings.jailbroken(), origin = siteOrigin(globalThis.location),
   mode = detectMode(), guest = inLiveContainer() } = {}) {
   if (!source) return [];
@@ -157,7 +157,12 @@ export function shareItems(source, { app = false, appId = null, appName = "", ap
   // B767a: a source's sheet stops here; only an app's lists the apps that take its source (user 2026-11-17).
   const apt = formatOf(source) === "apt";
   if (!app || (apt && !jailbroken)) return items;
-  for (const l of sourceLinks(source, { downloadURL: guest ? null : downloadURL })) if (!(mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app))) items.push({ kind: "open", label: l.label ?? l.app, app: l.app, url: l.url, ...tileOf(l.app) });
+  for (const l of sourceLinks(source, { downloadURL })) {
+    if (mode === "jailbreak" && SIDELOAD_TOOLS.has(l.app)) continue;
+    // B805: LiveContainer drops the install and source links its own guest asks for, so its button would do nothing.
+    if (guest && l.app === "LiveContainer") continue;
+    items.push({ kind: "open", label: l.label ?? l.app, app: l.app, url: l.url, ...tileOf(l.app) });
+  }
   return items;
 }
 

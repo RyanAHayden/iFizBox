@@ -55,11 +55,14 @@ test("an app's page: other IPA formats get their own app first; nothing to share
   assert.equal(sourceUrlOf({ uri: "javascript:alert(1)" }), null);
 });
 
-test("B797: inside LiveContainer the app page offers no install there (it drops it), only the source", () => {
-  const items = shareItems(ALT, { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false, mode: "sideload",
-    downloadURL: "https://dl.example/a.ipa", guest: true });
-  assert.ok(!items.some((i) => i.label === "Install in LiveContainer"));
-  assert.match(items.find((i) => i.app === "LiveContainer").url, /^livecontainer:\/\/source\?url=/);
+test("B797, B805: inside LiveContainer the app page has no LiveContainer button: it drops both install and add-source", () => {
+  const opts = { app: true, appId: "com.x.y", origin: ORIGIN, jailbroken: false, mode: "sideload" };
+  for (const downloadURL of ["https://dl.example/a.ipa", null]) {
+    const items = shareItems(ALT, { ...opts, downloadURL, guest: true });
+    assert.deepEqual(items.filter((i) => i.url?.startsWith("livecontainer:")), [], String(downloadURL));
+    // Every other button stays.
+    assert.deepEqual(labels(items), labels(shareItems(ALT, { ...opts, guest: false })).filter((l) => l !== "LiveContainer"));
+  }
 });
 
 test("F642: an app page's LiveContainer row installs the shown version; without an http(s) downloadURL it adds the source", () => {
