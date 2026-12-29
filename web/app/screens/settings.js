@@ -66,7 +66,7 @@ import { keepGuideHref } from "./guide-index.js"; // C32: not guides.js, which l
 import { rowIcon, SETTING_ICONS, PAGE_ICONS } from "../icons/rowicons.js";
 import { drawInstallation, PAGE as INSTALLATION, SUB_TITLES as INSTALLATION_TITLES } from "./installroute.js";
 import { installationBlock } from "./installroute.js";
-import { ROUTE_KEY } from "../core/installroute.js";
+import { ROUTE_KEY, freeRouteDefault } from "../core/installroute.js";
 import { mainPage } from "./installroute.js";
 const LINKS_SUB = "links", LINKS_TITLE = "Open Links in Apps"; // F602: screens/safarilinks.js loads when needed (startup module limit)
 const safariLinks = () => import("./safarilinks.js");
@@ -1651,11 +1651,12 @@ function drawMain(el) {
         const { id, status, failure, kept } = await deviceSigningState(el);
         if (!failure && typeof CustomEvent === "function") globalThis.dispatchEvent?.(new CustomEvent("ifizbox:signing-status", { detail: kept })); // F244
         offerInstall(missingStep(status, getServer()) == null); // F177
+        if (kept) freeRouteDefault(settings, { identity: kept }); // B809: signed in since launch
         // B789b: opening the page asks Apple about the certificate (not waited for); revoked: drawn again
         if (kept) import("../signing/revocation.js").then((r) => r.askOnOpen(kept, { onRevoked: () => m.refresh() })).catch(() => {});
         // B250: `ready` (a certificate kept) lets the status cell say Import Your Certificate; unknown when the read failed
         return { certificate: failure ? { text: "Unknown" } : certificateDetail(kept, { staged: Boolean(id?.p12 || id?.profile) }),
-          ...(failure ? {} : { ready: Boolean(kept), revoked: certificateRevoked(kept) }) };
+          ...(failure ? {} : { ready: Boolean(kept), revoked: certificateRevoked(kept), free: freeProfile({ identity: kept }) }) };
       },
       apps: async () => {
         const n = nativeBridge();

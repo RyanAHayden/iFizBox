@@ -17,7 +17,7 @@ import { grouped, el } from "../nav/ui.js";
 import { format, settingsRoute, mounted, parse } from "../router.js";
 import { showAlert } from "../nav/alert.js";
 import { toBase64 } from "../core/signing.js";
-import { ROUTE_KEY, ROUTE_OPTIONS, IPHONE_INTRO, setupState, droppedPairing, plainSocket, PAIR_GUIDE, pairEvent, pairFooter, pairFromNative, codeExpired, CODE_EXPIRED, NEW_CODE, pinText, PAIR_STEPS, verifyFailure } from "../core/installroute.js";
+import { ROUTE_KEY, ROUTE_OPTIONS, routeOptions, IPHONE_INTRO, setupState, droppedPairing, plainSocket, PAIR_GUIDE, pairEvent, pairFooter, pairFromNative, codeExpired, CODE_EXPIRED, NEW_CODE, pinText, PAIR_STEPS, verifyFailure } from "../core/installroute.js";
 import { ringStyle } from "../core/installroute.js";
 import { leaveQuestion, LEAVE } from "../core/installroute.js";
 import { installStatus, CHECKING, CHECKING_SERVER, STATUS_ACTIONS } from "../core/installroute.js";
@@ -87,6 +87,7 @@ async function refusedOnCellular(native, err) {
 let lastStatus = null;
 // B789a: signing.status last said revoked: a page built again shows it from its first paint, never Ready meanwhile.
 let lastRevoked = null; // null: not read yet in this run of the app
+let lastFree = false; // B809: signing.status last said a free Apple ID's profile
 // F412: a status read that began before a tap on Restore My VPN doesn't bring the old setting back (a read ends within TIMEOUTS.status)
 let restoreTap = null; // { on, at, was, sending }: the last tap; was = the setting before it, as last confirmed
 export function rememberStatus(st) {
@@ -139,10 +140,10 @@ function spinRows(frag, sections) {
 // F301: `late: {device}` idevice.status didn't answer in time: the status says Not Responding.
 export function installationGroups(choice, st, { pick = () => {}, test = () => {},
   reading = false, picking = false, hint = null, server = () => [],
-  late = {}, testing = false, failure = null, fix = () => {}, fixing = false, pairChecking = false, checkNow, forget, setUp, cellular, setCellular, shortcut, adding, addAgain, remember, remembering, connect, connecting, revoked, certPending } = {}) {
+  late = {}, testing = false, failure = null, fix = () => {}, fixing = false, pairChecking = false, checkNow, forget, setUp, cellular, setCellular, shortcut, adding, addAgain, remember, remembering, connect, connecting, revoked, certPending, free = false } = {}) {
   const groups = [{
     header: "Install Apps With",
-    rows: ROUTE_OPTIONS.map((o) => ({ label: o.label, subtitle: o.subtitle, cls: "route-row", icon: rowIcon(ROUTE_ICON[o.value]), checked: o.value === choice, onClick: () => pick(o.value),
+    rows: routeOptions(free).map((o) => ({ label: o.label, subtitle: o.subtitle, cls: "route-row", icon: rowIcon(ROUTE_ICON[o.value]), checked: o.value === choice, onClick: () => pick(o.value),
       ...(picking && o.value === choice ? { spin: true } : {}) })),
     footer: choice === "iphone"
       ? `Signed apps go straight to iOS through ${routeVPN(st ?? hint)}.`
@@ -469,6 +470,7 @@ async function paintInstallation(el, { store, native, alert, redraw, server = ()
       hint: lastStatus, server, picking: devWait && picked === choice,
       failure: choice === "iphone" ? routeFailure() : null, // B316
       revoked: Boolean(lastRevoked), certPending: !certRead && lastRevoked === null, // B792
+      free: lastFree, // B809
       fix: () => {
         const f = routeFailure();
         if (f?.fix === "pair" && !checking) return goTo("pair");
@@ -729,6 +731,9 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
   box.append(grouped(sections));
   const cells = [...box.querySelectorAll(".cell-inner")];
   const [statusCell, actionCell] = cells;
+  // B809: no "Default" under Signing Server on a free Apple ID's profile
+  const showFree = () => { const s = cells[3].querySelector(".cell-subtitle"); if (s) s.textContent = routeOptions(lastFree)[1].subtitle; };
+  if (lastFree) showFree();
   const icon = el("span", "status-icon tone-wait");
   icon.setAttribute("aria-hidden", "true");
   statusCell.prepend(icon);
@@ -811,8 +816,8 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
     // B789a: in a run that hasn't read signing.status yet, This iPhone's Ready waits for it too: it may be revoked
     const cold = !lastStatus; // a kept answer still shows at once (F301)
     const held = (s) => (s.state === "ready" && cold && !certRead && lastRevoked === null ? CHECKING_SERVER : s);
-    const cell = (c, st) => (c !== "iphone" ? (certRead ? installStatus(c, undefined, { host: h, certificate, revoked }) : CHECKING_SERVER)
-      : held(installStatus(c, st, { host: h, certificate, revoked, failure: routeFailure() }))); // B316: a failed check or install shows until one passes
+    const cell = (c, st) => (c !== "iphone" ? (certRead ? installStatus(c, undefined, { host: h, certificate, revoked, free: lastFree }) : CHECKING_SERVER)
+      : held(installStatus(c, st, { host: h, certificate, revoked, failure: routeFailure(), free: lastFree }))); // B316: a failed check or install shows until one passes
     cellOf = cell;
     if (choice !== "iphone") { paintStatus(cell(choice)); slots.with.set(withDetail(choice)); }
     else if (lastChoice && lastChoice !== choice) { paintStatus(CHECKING); title.wait(); subtitle.wait(); slots.with.wait(); } // just picked
@@ -835,12 +840,13 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
         if (n < signingShown) return;
         signingShown = n;
         // B250: no certificate kept: the status cell says Import Your Certificate (and back once one is)
-        const had = certificate, first = !certRead, was = revoked;
+        const had = certificate, first = !certRead, was = revoked, wasFree = lastFree;
         certificate = typeof v?.ready === "boolean" ? v.ready : undefined;
-        if (certificate !== undefined) revoked = lastRevoked = Boolean(v.revoked);
+        if (certificate !== undefined) { revoked = lastRevoked = Boolean(v.revoked); lastFree = Boolean(v.free); }
         certRead = true;
+        showFree();
         const c = store.get(ROUTE_KEY);
-        if (certificate !== had || revoked !== was || (first && (c !== "iphone" || now === CHECKING_SERVER))) {
+        if (certificate !== had || revoked !== was || lastFree !== wasFree || (first && (c !== "iphone" || now === CHECKING_SERVER))) {
           // This iPhone with this refresh's idevice.status still out: Checking… until it answers
           const st = c !== "iphone" ? undefined : statusShown === n ? known : undefined;
           paintStatus(cell(c, st));
@@ -862,6 +868,7 @@ export function mainPage({ store, native = nativeBridge(), alert = showAlert, li
     if (a === "check") return check(native, alert, after, store, checkButton).then(after);
     if (a === "checkServer") return checkServer();
     if (a === "setup") return goTo("iphone"); // F414
+    if (a === "use") return use("iphone"); // B809
     if (a === "certificate" || a === "replace") return navGo(links.certificate); // B250, B789a: the Certificate page, as its row opens
   };
   return { el: box, refresh, known: () => known, status: () => now };
