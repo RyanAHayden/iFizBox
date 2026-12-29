@@ -191,14 +191,15 @@ async function installOnDeviceOnce({ url, name = "", onInstalled = () => {}, par
     let why = deviceError(e, name);
     if (route.route) why = await routeWords(e, why, native); // B316: the route's own words; kept until a check passes
     failed(h, why.message);
-    const fix = why.fix && why.button ? why : null;
+    const guide = await import("../core/devguide.js"); // F633: not at startup (module-graph.test.js)
+    const fix = why.fix && why.button ? why : await guide.devModeFix(e, native); // Developer Mode off: Open Settings
     // F366: This iPhone couldn't be reached: the Signing Server for this install, besides the fix (alert and log)
     const fallback = serverFallback(e, route) ? serverRetry({ url, name, onInstalled, params, after, host, ...(listed ? { listed } : {}) }, { native, hud, alert, go, later, follow }) : null;
     if (fallback) h.page?.help?.(USE_SERVER_LINE, { label: USE_SERVER, action: () => { fallback.run(); } });
     const buttons = [...(fix ? ["OK", fix.button] : ["OK"]), ...(fallback ? [USE_SERVER] : [])];
     const { index } = await alert({ title: e?.code === "malware" ? KNOWN_MALWARE : why.title, message: why.message, buttons, ...(buttons.length > 1 ? { cancel: 0 } : {}) }) || {};
     if (why.open === "signing") go(["signing"]);
-    if (fix && index === 1) runFix(fix.fix, { go });
+    if (fix && index === 1) await (fix.fix === guide.DEV_MODE_FIX ? guide.openGuide(native, guide.DEV_MODE_GUIDE) : runFix(fix.fix, { go }));
     if (fallback && index === buttons.length - 1) return fallback.run({ inline: true });
     return false;
   }

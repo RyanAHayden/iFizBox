@@ -676,7 +676,8 @@ export async function resignApp(job, { sc, native = nativeBridge(), hud = null, 
   } catch (e) {
     const why = deviceError(e, job.name || job.id);
     fail(why.message);
-    await alert({ title: `Couldn't Re-sign ${job.name || job.id}`, message: why.message, buttons: ["OK"] });
+    const { devModeAlert } = await import("../core/devguide.js"); // F633
+    await devModeAlert(alert, { title: `Couldn't Re-sign ${job.name || job.id}`, message: why.message }, e, native);
     return false;
   }
   const failed = Array.isArray(r?.failed) ? r.failed : [];

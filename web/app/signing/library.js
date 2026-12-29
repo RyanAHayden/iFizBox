@@ -82,7 +82,7 @@ export async function installFromLibrary({ file, name = "", bundleId = null, sig
     if (h.cancelled) return false;
     const why = deviceError(e, name);
     failed(h, why.message);
-    await alert({ title: why.title, message: why.message, buttons: ["OK"] });
+    await (await import("../core/devguide.js")).devModeAlert(alert, why, e, bridge(native)); // F633
     if (why.open === "signing") go(["signing"]);
     return false;
   };
