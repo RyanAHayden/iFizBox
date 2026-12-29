@@ -112,7 +112,7 @@ import { DETAILS_TITLE, packageRows, moreInfoShown, detailRows, descGroup, foote
 import { rowIcon } from "../icons/rowicons.js";
 import { appInfoNodes } from "./altstore.js"; // F350: an app's More Information
 import { appIndex, iconUrls, startIndex, feedIds } from "./appindex-feed.js"; // F582: the one app index holds the failed icons (B648)
-import { loadStyle } from "../nav/motion.js"; // F352: Add Tweaks' price button (myipas.css)
+import { loadStyle, SHEET_IN } from "../nav/motion.js"; // F352: Add Tweaks' price button (myipas.css)
 
 
 const ROW_HEIGHT = 58;
@@ -213,9 +213,33 @@ export const packageNav = (route) => ({ title: DETAILS_TITLE,
 // F611: the nav button on a package from a source not added: its sheet (canisterpage.js), no install.
 const canisterTap = (page) => runCanisterAction(page.pkg.preview.canister, null).then(() => "options");
 
+// B788: a queued item turns the nav button into Modify while Confirm is still sliding in, so a double tap's second tap
+// opened its menu. A button takes no further tap while one is being handled and, when that one queued, until Confirm
+// is up. Nothing is greyed.
+const busyButtons = new Set();
+export const tapBusy = (button) => busyButtons.has(button);
+// `run` handles the tap; "queued" or an add to either queue (an app's Install queues from packageActions) holds the
+// button for the slide-in. A second tap gets null.
+export async function oneTap(button, run) {
+  if (!button || typeof button !== "object") return run(); // no button to hold
+  if (tapBusy(button)) return null;
+  busyButtons.add(button);
+  let queued = false;
+  const stop = [installQueue, appQueue].map((q) => q.subscribe((e) => { if (e.type === "add") queued = true; }));
+  try {
+    const result = await run();
+    queued ||= result === "queued";
+    return result;
+  } finally {
+    for (const off of stop) off();
+    if (queued) setTimeout(() => busyButtons.delete(button), SHEET_IN);
+    else busyButtons.delete(button);
+  }
+}
+
 // F504, B580: the blue Upgrade's tap queues the upgrade the normal way (Confirm opens); the hold stays quiet.
-export const upgradeOrInstallTap = (route, button, opts = {}) =>
-  upgradeShown((opts.pages ?? packagePages).get(format(route))) ? installHold(route, button, { ...opts, quiet: false }) : installTap(route, button, opts);
+export const upgradeOrInstallTap = (route, button, opts = {}) => oneTap(button, () =>
+  (upgradeShown((opts.pages ?? packagePages).get(format(route))) ? installHold(route, button, { ...opts, quiet: false }) : installTap(route, button, opts)));
 
 export function nav(route, sourceName = () => null) {
   const p = pageOf(route);

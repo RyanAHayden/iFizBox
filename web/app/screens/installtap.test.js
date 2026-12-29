@@ -3,8 +3,10 @@
 // Confirm) with the undo bar, an upgrade too; with nothing to queue it opens the usual menu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nav, installTap, installHold, installNoModify } from "./browse.js";
+import { nav, installTap, installHold, installNoModify, upgradeOrInstallTap } from "./browse.js";
 import { format } from "../router.js";
+import { appQueue } from "../app-queue.js";
+import { SHEET_IN } from "../nav/motion.js";
 
 const ROUTE = { tab: "sources", path: ["src1", "package:com.ex.tweak"] };
 const NOT_INSTALLED = { kind: "deb", versions: [{ version: "3.0", keys: ["src1"] }, { version: "2.0", keys: ["src1"] }] };
@@ -137,6 +139,57 @@ test("the website (no queue), a paid package and an app keep the options on a ta
   assert.deepEqual(failing.jobs, []);
   const app = deps(page(NOT_INSTALLED, { kind: "ipa", ipa: { versions: [] } }));
   assert.equal(await installTap(ROUTE, "btn", app.opts), "options");
+});
+
+// B788: a double tap. The queued item turns the button into Modify while Confirm is still sliding in.
+test("B788: two taps in a row queue once and never open the menu; a later tap on Modify does", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const d = deps(page(NOT_INSTALLED));
+  d.opts.queue = async (j) => { d.jobs.push(j); installQueue.add(j, { quiet: true }); };
+  const button = {};
+  try {
+    const first = upgradeOrInstallTap(ROUTE, button, d.opts);
+    const during = upgradeOrInstallTap(ROUTE, button, d.opts);
+    assert.deepEqual([await first, await during], ["queued", null]);
+    t.mock.timers.tick(SHEET_IN - 1);
+    assert.equal(await upgradeOrInstallTap(ROUTE, button, d.opts), null, "Confirm is still sliding in");
+    assert.deepEqual([d.jobs.length, d.opened.length], [1, 0]);
+    t.mock.timers.tick(1);
+    assert.equal(await upgradeOrInstallTap(ROUTE, button, d.opts), "options");
+    assert.equal(d.opened.length, 1);
+  } finally { installQueue.clearAll(); }
+});
+
+test("B788: an app queued from packageActions, and a blue Upgrade, take one tap too", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const APP = { kind: "ipa", ipa: { bundleIdentifier: "com.ex.app", versions: [{ version: "2.0" }] } };
+  let ran = 0;
+  const app = deps(page(null, APP), { options: async () => { ran++; await null; appQueue.add({ id: "com.ex.app", version: "2.0", url: "https://example.test/a.ipa" }, { quiet: true }); } });
+  const button = {};
+  try {
+    const taps = [upgradeOrInstallTap(ROUTE, button, app.opts), upgradeOrInstallTap(ROUTE, button, app.opts)];
+    assert.deepEqual(await Promise.all(taps), ["options", null]);
+    assert.equal(await upgradeOrInstallTap(ROUTE, button, app.opts), null);
+    assert.equal(ran, 1);
+  } finally { appQueue.clearAll(); }
+  const up = holdDeps(page(INSTALLED));
+  const blue = {};
+  assert.equal(await upgradeOrInstallTap(ROUTE, blue, up.opts), "queued");
+  assert.equal(await upgradeOrInstallTap(ROUTE, blue, up.opts), null);
+  assert.equal(up.q.adds.length, 1);
+});
+
+test("B788: a menu, a cancel or a failure frees the button at once", async () => {
+  const button = {};
+  const LATEST = { kind: "deb", versions: [{ version: "3.0", keys: ["src1"], installed: true }] }; // Modify, no Upgrade
+  const menu = deps(page(LATEST));
+  for (let i = 0; i < 2; i++) assert.equal(await upgradeOrInstallTap(ROUTE, button, menu.opts), "options");
+  const gone = deps(page(NOT_INSTALLED));
+  const elsewhere = { tab: "sources", path: ["src1", "package:none"] };
+  for (let i = 0; i < 2; i++) assert.equal(await upgradeOrInstallTap(elsewhere, button, gone.opts), null);
+  const bad = deps(page(LATEST),{ options: async () => { throw new Error("no"); } });
+  await assert.rejects(upgradeOrInstallTap(ROUTE, button, bad.opts));
+  assert.equal(await upgradeOrInstallTap(ROUTE, button, menu.opts), "options");
 });
 
 test("a page gone does nothing", async () => {

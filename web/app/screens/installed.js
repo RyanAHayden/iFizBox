@@ -1615,13 +1615,16 @@ function installedAppNav(route) {
   };
   return { title: DETAILS_TITLE, right: { label: "Modify",
     onClick: (e) => {
+      if (browse.tapBusy(e.currentTarget)) return; // B788: the second tap of a double tap on Re-sign
       if (e.currentTarget.textContent === "Re-sign") { // F507: the blue Re-sign re-signs in one tap
         const job = appResignJobOf(route);
         if (job) { // quietly, as the source page's Re-sign does; the button goes back to Modify
-          appQueue.add(job, { quiet: true });
-          import("./kept-tweaks-job.js").then((m) => m.keepTweaksOnJob(job, { queue: appQueue })).catch(() => {}); // B654
-          const v =appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === format(route));
-          if (v?.record) decorateRecordNav(v.body, v.record, false);
+          browse.oneTap(e.currentTarget, async () => {
+            appQueue.add(job, { quiet: true });
+            import("./kept-tweaks-job.js").then((m) => m.keepTweaksOnJob(job, { queue: appQueue })).catch(() => {}); // B654
+            const v =appPages.all().find((p) => p.shown === "record" && p.record && p.route && format(p.route) === format(route));
+            if (v?.record) decorateRecordNav(v.body, v.record, false);
+          });
           return;
         }
       }
