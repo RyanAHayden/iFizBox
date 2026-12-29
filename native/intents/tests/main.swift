@@ -275,6 +275,13 @@ test("restore my packages: sideload restores sources only, as an import link") {
     check(throwsFailure { _ = try IntentsCore.restore(try JSONEncoder().encode(empty), h, gzip: storedGzip) } != nil, "no sources")
 }
 
+test("widget share: the signature's App Groups when the brand's is missing") {
+    let brand = WidgetShare.group
+    check(WidgetShare.groups(["group.x.1", brand]) == [brand], "brand's alone")
+    check(WidgetShare.groups(["group.x.1", "group.*", "", "group.x.2"]) == ["group.x.1", "group.x.2"], "the signer's")
+    check(WidgetShare.groups([]) == [brand] && WidgetShare.groups(["group.*"]) == [brand], "none")
+}
+
 test("widget share: app snapshot, daemon state, the newer wins") {
     let s = WidgetShare.Snapshot(count: 3, names: ["a", "b", "c"], checked: Date(timeIntervalSince1970: 100))
     check(WidgetShare.decode(WidgetShare.encode(s)) == s, "round trip")

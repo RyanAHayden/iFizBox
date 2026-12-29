@@ -434,6 +434,26 @@ enum WidgetShare {
     static let key = "ifizbox.widget.updates" // {count: Int, names: [String], checked: Double (seconds since 1970)}
     static let kind = "iFizBoxUpdates"        // the widget's kind, for reloads
 
+    // B785: the App Groups the app writes and the widget reads: the brand's when the signature has it, else all of the
+    // signature's own (a signer whose profile lists other groups), so one the two have in common is enough.
+    static func groups(_ granted: [String]) -> [String] {
+        let own = granted.filter { !$0.isEmpty && !$0.contains("*") }
+        return own.isEmpty || own.contains(group) ? [group] : own
+    }
+
+    #if canImport(Darwin)
+    // The running signature's groups (SecTask, looked up at run time: not in the iOS SDK's headers).
+    static var signedGroups: [String] {
+        typealias Create = @convention(c) (CFAllocator?) -> UnsafeMutableRawPointer?
+        typealias Copy = @convention(c) (UnsafeMutableRawPointer, CFString, UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFTypeRef>?
+        guard let h = dlopen(nil, RTLD_NOW), let c = dlsym(h, "SecTaskCreateFromSelf"), let v = dlsym(h, "SecTaskCopyValueForEntitlement"),
+              let task = unsafeBitCast(c, to: Create.self)(nil) else { return groups([]) }
+        defer { Unmanaged<CFTypeRef>.fromOpaque(task).release() }
+        let value = unsafeBitCast(v, to: Copy.self)(task, "com.apple.security.application-groups" as CFString, nil)?.takeRetainedValue()
+        return groups(value as? [String] ?? [])
+    }
+    #endif
+
     struct Snapshot: Equatable {
         var count: Int
         var names: [String]
