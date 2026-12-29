@@ -24,6 +24,7 @@ import { exposureOf, exposureDue, exposureAlert, loadSeen, markSeen, SOFTWARE_UP
   patchAlert, patchRow, loadSnooze, snoozePatch } from "../core/ios-exposure.js";
 import { trustOf, loadTrusted, setTrusted, untrustedJobs, unknownSourceAlert, TRUST_LABEL } from "../core/trust.js";
 import { knownSafe } from "../core/safe-sources.js";
+import { readLists } from "../core/livelists.js"; // F645
 import { sourceWarning, inputHost } from "../core/warnings.js";
 import { MALICIOUS_REASONS, OTHER_REASON, REPORT_TEXT_MAX, reportBody, reportsApi, malwareIpa, malwareAlert, bannerOf, ipaHash,
   WHY_LISTED, reportedAlert, INSTALL_ANYWAY } from "../core/malicious.js";
@@ -103,6 +104,7 @@ async function currentIos() {
 // ---- Add Source ------------------------------------------------------------------------------------------------
 
 export async function confirmUnknownSource(input, { alert = showAlert } = {}) {
+  await readLists(); // F645: a cold start's Add Source link waits for the lists Known Safe is read from (no network)
   if (knownSafe(input) || sourceWarning(input)) return { trust: false };
   const host = inputHost(input);
   if (!host) return { trust: false }; // the add itself says what's wrong with it

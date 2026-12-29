@@ -98,7 +98,9 @@ export function createLists({ bundled, store, get = (u, o) => globalThis.fetch(u
       const file = parseLists(json, { now: now() });
       if (!file) return false;
       asked = now();
-      const changed = newest(current, file) === file && take(file, json);
+      // the Worker's deployed copy (GitHub down) may lag main under the same date: only a later date is taken from it
+      const lags = r.headers?.get?.("x-deployed-copy") && current && file.updated <= current.updated;
+      const changed = !lags && newest(current, file) === file && take(file, json);
       try { store.put({ text: currentText, asked }); } catch { /* no room: fetched again next launch */ }
       return changed;
     } catch { return false; } finally { clearTimeout(timer); }

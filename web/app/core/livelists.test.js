@@ -68,6 +68,17 @@ test("a change on the same date is taken, so a forgotten `updated` still reaches
   assert.deepEqual(names(await lists.read()), ["Own", "New"]);
 });
 
+test("the Worker's deployed copy is taken only when it is dated later", async () => {
+  for (const [updated, taken] of [["2027-01-01", false], ["2027-01-05", true]]) {
+    const lists = createLists({
+      bundled: async () => file("2027-01-01", ["Own"]), store: { get: () => null, put() {} }, now: () => NOW,
+      get: async () => new Response(file(updated, ["Deployed"]), { headers: { "X-Deployed-Copy": "1" } }),
+    });
+    assert.equal(await lists.refresh(), taken, updated);
+    assert.deepEqual(names(await lists.read()), [taken ? "Deployed" : "Own"], updated);
+  }
+});
+
 test("an app update's newer bundled list beats an older kept one", async () => {
   const { lists } = setup({ bundled: file("2027-01-08", ["Fresh"]), kept: { text: file("2027-01-05", ["Old"]), asked: NOW } });
   assert.deepEqual(names(await lists.read()), ["Fresh"]);

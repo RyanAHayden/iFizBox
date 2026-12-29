@@ -29,11 +29,13 @@ assert.match(seen.pop(), /\/me\/fork\/main\//);
 
 // GitHub down, an error page, not JSON, not an object, too big: the deployed copy
 const bad = [() => { throw new Error("GitHub is down"); }, () => new Response("no", { status: 404 }), () => new Response("no", { status: 503 }),
-  () => new Response("<!doctype html>"), () => new Response("[]"), () => new Response(JSON.stringify({ pad: "x".repeat(LIST_MAX) }))];
+  () => new Response("<!doctype html>"), () => new Response("[]"), () => new Response("{}"),
+  () => new Response('{"v":1,"recommended":[],"directory":[]}'),() => new Response(JSON.stringify({ pad: "x".repeat(LIST_MAX) }))];
 for (const answer of bad) {
   r = await get({ ASSETS, FETCH: gh(answer) });
   assert.equal(r.status, 200);
   assert.equal(await r.text(), deployed);
+  assert.equal(r.headers.get("x-deployed-copy"), "1");
 }
 assert.ok(parseLists(deployed));
 // too slow: given up on
