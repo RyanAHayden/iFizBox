@@ -9,16 +9,18 @@
 //                                   `listed` a Set of the releaseKeys the source lists
 //   readGhBuilds(apps, { backend, get, store, now, maxRepos, maxReads }) -> [{ key, id, url, anchor, size, platform,
 //                                   minOSVersion, deviceFamily }]; `apps` [{ key, id, bundleId, urls }] (core/catalog.js
-//                                   ghApps); `get(url)` -> /api/ipainfo's JSON
+//                                   ghApps, `newest` the highest version the source lists); `get(url)` -> /api/ipainfo's JSON
 //   siteBackend(base, fetchFn)   -> { text } through the site's proxy, for the apps (which ask GitHub directly)
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readGithubRepo, ipaAssets, githubDownload } from "./github.js";
 import { KEY_PREFIXES } from "./storagekeys.js";
+import { compareOS } from "./altparse.js"; // dotted versions by number: "3.8" is "3.8.0"
 
 const PREFIX = KEY_PREFIXES.ghBuild;
 const DAY = 86400000;
 export const KEEP_MS = 30 * DAY;  // an IPA's answer (its bundle ID doesn't change); after it, read once more
-export const MAX_REPOS = 80;      // repos asked about per load
+export const RELEASES = 100;      // releases read per repo (the proxy's most): a source lists old ones too
+export const MAX_REPOS = 80;     // repos asked about per load
 export const MAX_READS = 60;      // IPAs not read before, per load; the rest wait for the next one
 // worker/src/index.js PERMANENT: an IPA that won't read however often it's asked
 const LASTING = new Set(["no_range", "not_zip", "no_plist", "bad_plist", "too_large", "not_found"]);
@@ -57,7 +59,7 @@ async function ask(url, { get, store, now }) {
   try { j = await get(url); } catch { return null; }
   const read = Boolean(j && typeof j === "object" && !j.code && !j.error);
   if (!read && !LASTING.has(j?.code)) return null;
-  const v = read ? { at: now, bundleId: j.bundleId ?? null, platform: j.platform ?? null,
+  const v = read ? { at: now, bundleId: j.bundleId ?? null, platform: j.platform ?? null, version: j.version ?? null,
     minOSVersion: j.minOSVersion ?? null, deviceFamily: j.deviceFamily ?? null } : { at: now, bundleId: null };
   try { store?.setItem(PREFIX + url, JSON.stringify(v)); } catch { /* full or private: asked again next time */ }
   return v;
@@ -90,7 +92,7 @@ export async function readGhBuilds(apps, { backend, get, store = null, now = Dat
   for (const { gh, apps: here } of [...repos.values()].slice(0, maxRepos)) {
     let releases;
     try {
-      ({ releases } = await readGithubRepo(backend, gh, { now }));
+      ({ releases } = await readGithubRepo(backend, gh, { now, perPage: RELEASES }));
     } catch (e) {
       if (e?.code === "rate_limited" || e?.status === 429) break; // asking on only makes it longer
       continue;
@@ -106,6 +108,10 @@ export async function readGhBuilds(apps, { backend, get, store = null, now = Dat
           info = await ask(m.url, { get, store, now });
         }
         if (!info || info.bundleId !== app.bundleId) continue;
+        // Only iOS's and tvOS's own: a Mac's or Vision Pro's IPA says neither (worker/src/ipainfo.js)
+        if (info.platform !== "ios" && info.platform !== "tvos") continue;
+        // a tag used again (nightly, alpha) can hold a file newer than anything the source lists
+        if (app.newest && info.version && compareOS(info.version, app.newest) > 0) continue;
         taken.add(once);
         out.push({ key: app.key, id: app.id, ...m, platform: info.platform, minOSVersion: info.minOSVersion,
           deviceFamily: info.deviceFamily });

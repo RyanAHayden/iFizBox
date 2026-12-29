@@ -154,6 +154,17 @@ test("quarksources: other apps' IPAs in the same release are not added", async (
   assert.equal(catalog.addGhBuilds(builds), 0);
 });
 
+test("a Mac's or Vision Pro's IPA with a plain name, or a newer file under the same tag, is not added", async () => {
+  const catalog = load(PROV_SOURCE);
+  const other = dl(PROV, "3.3.0", "Provenance-Other.ipa"), newer = dl(PROV, "3.3.0", "Provenance-Next.ipa");
+  const { backend, get, asked } = fake([release(PROV, "3.3.0", [["Provenance-Other.ipa", 1], ["Provenance-Next.ipa", 2]])], {
+    [other]: info(PROV_ID, null, "1.0"), // worker/src/ipainfo.js: neither iphoneos nor appletvos
+    [newer]: { ...info(PROV_ID, "ios", "15.0"), version: "3.3.1" },
+  });
+  assert.deepEqual(await readGhBuilds(catalog.ghApps(), { backend, get }), []);
+  assert.ok(asked.some((u) => u.endsWith("/releases?per_page=100")), "old releases the source lists are read too");
+});
+
 test("a 429 changes nothing, and no more repos are asked about", async () => {
   const catalog = load({ name: "Both", apps: [...PROV_SOURCE.apps, ...QUARK_SOURCE.apps] });
   const before = catalog.history(PROV_ID, KEY);

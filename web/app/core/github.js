@@ -63,7 +63,7 @@ export function githubAccountPage(input) {
 }
 
 export const repoApiUrl = ({ user, repo }) => `${GITHUB_API}/repos/${user}/${repo}`;
-export const releasesApiUrl = ({ user, repo }) => `${repoApiUrl({ user, repo })}/releases?per_page=${RELEASES_PER_PAGE}`;
+export const releasesApiUrl = ({ user, repo }, perPage = RELEASES_PER_PAGE) => `${repoApiUrl({ user, repo })}/releases?per_page=${perPage}`;
 export const repoPageUrl = ({ user, repo }) => `https://github.com/${user}/${repo}`;
 export const githubTweakUri = (gh) => `${repoPageUrl(gh)}/`; // the Tweak Source record's uri
 export const avatarUrl = ({ user }) => `https://github.com/${encodeURIComponent(user)}.png?size=120`;
@@ -102,12 +102,12 @@ const parseJson = (text, what) => {
 
 // The repo and its releases -> { info, releases }. Kept CACHE_MS in memory (a failure isn't kept), so Add Source, the
 // refresh after it and the catalog's load cost GitHub one pair of calls. `fresh` asks again whatever is kept.
-export function readGithubRepo(backend, gh, { now = Date.now(), fresh = false } = {}) {
-  const k = `${gh.user}/${gh.repo}`.toLowerCase();
+export function readGithubRepo(backend, gh, { now = Date.now(), fresh = false, perPage = RELEASES_PER_PAGE } = {}) {
+  const k = `${gh.user}/${gh.repo}`.toLowerCase() + (perPage === RELEASES_PER_PAGE ? "" : ` ${perPage}`);
   const hit = memo.get(k);
   if (hit && !fresh && now - hit.at < CACHE_MS) return hit.promise;
   const promise = (async () => {
-    const [infoText, relText] = await Promise.all([backend.text(repoApiUrl(gh)), backend.text(releasesApiUrl(gh))]);
+    const [infoText, relText] = await Promise.all([backend.text(repoApiUrl(gh)), backend.text(releasesApiUrl(gh, perPage))]);
     const info = parseJson(infoText, repoLabel(gh));
     const releases = parseJson(relText, `${repoLabel(gh)}'s releases`);
     if (!Array.isArray(releases)) throw new Error(`GitHub's answer for ${repoLabel(gh)}'s releases wasn't a list.`);

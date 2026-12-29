@@ -87,7 +87,7 @@
 import { parseControl, description, resolveFilename, resolveIcon, matchesArch, compareVersions, DEFAULT_ARCH, parseRelations } from "./apt.js";
 import { parseStatus, installedStanzas, findUpgrades } from "./installed.js";
 import { compat, compatCode, isIncompatible, normalizeDevice, needText } from "./compat.js";
-import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry } from "./altstore.js";
+import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry, compareOS } from "./altstore.js";
 import { depIndex, explain, explainApt } from "./deps.js";
 import { withIpaInfo, withKnownPlatforms, tvHintUrls } from "./ipainfo.js";
 import { githubDownload } from "./github.js"; // F650
@@ -797,7 +797,8 @@ export function createCatalog() {
       for (const [id, e] of byId) {
         if (!e.app || e.row.unsignable) continue;
         const urls = e.app.versions.filter((v) => !v.fromGithub && githubDownload(v.downloadURL)).map((v) => v.downloadURL);
-        if (urls.length) out.push({ key, id, bundleId: e.app.bundleIdentifier, urls });
+        const newest = e.app.versions.filter((v) => !v.fromGithub).reduce((top, v) => (compareOS(v.version, top) > 0 ? v.version : top), "");
+        if (urls.length) out.push({ key, id, bundleId: e.app.bundleIdentifier, urls, newest });
       }
     }
     return out;
