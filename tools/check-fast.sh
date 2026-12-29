@@ -2,7 +2,7 @@
 # T187: the whole-tree guard tests, alone, in seconds: the ones that fail in a merge because a task changed one file and
 # never ran the gate. A task runs this before `done` (its pre-done hook, AGENTS.md); tools/check.sh runs them again.
 #   brand and asset names (no old name, no com.ryha ID but the brand's), the startup module cap, the look-only CSS
-#   (theme/palette/era stylesheets), the storage keys.
+#   (theme/palette/era stylesheets), the storage keys, the bridge contract (T290: page calls and Swift handlers match).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,7 +10,7 @@ PY=python3
 fail=0
 
 # Python guards: one unittest module each.
-for t in native/test_brand.py native/test_assetnames.py; do
+for t in native/test_brand.py native/test_assetnames.py native/test_bridge_contract.py; do
   (cd "$(dirname "$t")" && "$PY" -m unittest -q "$(basename "${t%.py}")") || { echo "check-fast: $t failed"; fail=1; }
 done
 
