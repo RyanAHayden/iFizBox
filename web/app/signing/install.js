@@ -42,6 +42,8 @@ export async function signAndInstall({ url, name = "", onInstalled = () => {}, b
   // iOS closes iFizBox, and its install server, while it installs over it. Straight to iOS's Install prompt.
   const l = listed ? { listed } : listedOf({ url, version, size }); // F400
   if (isSelfIpa(url)) {
+    // B789b: firstInstallCheck isn't asked here, and a revoked certificate would leave iFizBox unable to open
+    if (await (await import("./revocation.js")).stopIfRevoked()) return false;
     // B470: with the picked own icon in it (as essential-ui.js installSelfNow), so the reopened app doesn't ask to re-sign
     const params = await ownIcon(url);
     return install({ url, name: name || NAME, onInstalled, host: true, ...(params?.ownIcon ? { params } : {}), ...l });

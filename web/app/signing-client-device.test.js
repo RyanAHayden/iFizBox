@@ -112,7 +112,8 @@ test("first install: a certificate but no usable server opens the server step", 
 
 test("first install: certificate and server there, Install goes on (no wait for anything else)", async () => {
   const went = [];
-  const n = fakeNative({ "signing.status": { identity: { name: "X" } } });
+  // B789b: Apple was asked today, so this install doesn't ask again
+  const n = fakeNative({ "signing.status": { identity: { name: "X", revocation: { status: "good", checked: new Date().toISOString() } } } });
   assert.equal(await firstInstallCheck({ native: n, server: "https://ifizbox.com", go: (p) => went.push(p), alert: async () => ({ index: 1 }) }), null);
   assert.deepEqual(went, []);
   assert.deepEqual(n.calls.map((c) => c.method), ["signing.status"]);
