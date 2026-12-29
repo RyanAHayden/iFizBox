@@ -13,7 +13,9 @@
 //
 // F228: after these hand-written entries (which win), Canister's whole piracy list, copied at build time by
 // tools/sync-piracy-list.py into core/piracy-list.js (145 hosts; four developers' pages left out, see the script).
-// Those carry a generic reason and a link to their manifest file. Nothing is asked at runtime.
+// Those carry a generic reason and a link to their manifest file. Nothing about the source being added is sent anywhere.
+//
+// F646: the live lists file (core/livelists.js) can add hosts, never remove or reword one of these.
 //
 // Where the entries come from: Canister's piracy list (github.com/cnstr/manifests, configs/piracy-list, MIT), the
 // "List of blacklisted repositories that power Canister's piracy API", read 2026-11-17. Only well-known repos are
@@ -55,17 +57,25 @@ export const PIRACY_WARNINGS = PIRACY_HOSTS.filter((h) => !SOURCE_WARNINGS.some(
 
 const BY_HOST = new Map([...PIRACY_WARNINGS, ...SOURCE_WARNINGS].map((e) => [e.host, e]));
 
+// F646: the live file's warnings (core/livelists.js). Only ever a second list: the one above always wins.
+const LIVE = new Map();
+export function setLiveWarnings(list) {
+  LIVE.clear();
+  for (const e of list) LIVE.set(e.host, e);
+}
+
 // The entry for a host or the nearest listed parent of it (a.b.host -> b.host -> host), or null. Stops before
 // the last label: a bare top-level domain is never a match.
-export function hostWarning(host) {
+function find(map, host) {
   let h = String(host ?? "").toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
   while (h.includes(".")) {
-    const e = BY_HOST.get(h);
+    const e = map.get(h);
     if (e) return e;
     h = h.slice(h.indexOf(".") + 1);
   }
   return null;
 }
+export const hostWarning = (host) => find(BY_HOST, host) ?? find(LIVE, host);
 
 // The host a source input names, or null.
 export function inputHost(input) {
@@ -93,6 +103,12 @@ export function inputHost(input) {
 export function sourceWarning(input) {
   const host = inputHost(input);
   return host ? hostWarning(host) : null;
+}
+
+// The app's own lists alone, whatever the live file says.
+export function bundledWarning(input) {
+  const host = inputHost(input);
+  return host ? find(BY_HOST, host) : null;
 }
 
 // F228: Installed's check. A package (or app) row's source, by its catalog key (or its source URL), when that source is

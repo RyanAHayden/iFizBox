@@ -17,10 +17,12 @@
 //   KNOWN_SAFE                -> [{ place, name, reason, link }]
 //   placeOf(url)              -> "gh:<user>/<repo>" | "<host>" | null
 //   knownSafe(input)          -> the entry for a source URL, key ({ uri }, deb:/alt: key) or record, else null
+//
+// F646: lists.json's `knownSafe` adds entries (core/livelists.js). A source with a Source Warning is never Known Safe.
 import { RECOMMENDED_SOURCES } from "./recommended.js";
-import { onListsChange } from "./livelists.js";
+import { onListsChange, KNOWN_SAFE_LIVE } from "./livelists.js";
 import { githubRepo } from "./sources.js";
-import { inputHost } from "./warnings.js";
+import { inputHost, sourceWarning } from "./warnings.js";
 import { DOMAIN, NAME } from "../brand.js";
 
 // The ones Recommended doesn't list: dist repos it can't add, and the default sources app-sources.json ships.
@@ -58,6 +60,7 @@ function build() {
     ...KNOWN_SAFE_EXTRA.map((e) => ({ place: placeOf(e.url), name: e.name, reason: e.reason, link: e.link })),
     ...RECOMMENDED_SOURCES.filter((r) => r.kind === "source")
       .map((r) => ({ place: placeOf(r.url), name: r.name, reason: `In ${NAME}'s Recommended sources: ${r.why}`, link: recLink(r) })),
+    ...KNOWN_SAFE_LIVE.filter((e) => !sourceWarning(e.url)).map((e) => ({ place: placeOf(e.url), name: e.name, reason: e.reason, link: e.link })),
   ].filter((e) => e.place));
   BY_PLACE.clear();
   for (const e of KNOWN_SAFE) if (!BY_PLACE.has(e.place)) BY_PLACE.set(e.place, e);
@@ -66,6 +69,7 @@ build();
 onListsChange(build);
 
 export function knownSafe(input) {
+  if (sourceWarning(input && typeof input === "object" ? input.uri ?? input.url : input)) return null;
   const place = placeOf(input);
   return place ? BY_PLACE.get(place) ?? null : null;
 }
