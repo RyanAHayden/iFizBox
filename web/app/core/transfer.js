@@ -11,6 +11,13 @@
 // settings: { key: value } (core/settings.js TRAVELS), holds: [package], identity?: { p12, profile (base64url),
 // password, p12Name, profileName } }. A link's server is left out.
 import { parseImport, reviewImport } from "./sourcelist.js";
+import { SETTINGS, TRAVELS } from "./settings.js";
+
+// B795: anyone can write a link, so only a setting that travels, with a value it takes (as settings.set() judges).
+const takes = (key, value) => {
+  const d = TRAVELS.includes(key) ? SETTINGS.find((s) => s.key === key) : null;
+  return Boolean(d && (d.options.some((o) => o.value === value) || d.accepts?.(value)));
+};
 
 export function toB64url(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -94,7 +101,7 @@ export function reviewLink(payload, { have = [], get = () => undefined, shown = 
   const { entries } = parseImport((payload?.sources ?? []).join("\n"));
   const sources = reviewImport(entries, have).filter((e) => e.status === "new");
   const settings = Object.entries(payload?.settings ?? {})
-    .filter(([k, v]) => shown(k) && get(k) !== undefined && get(k) !== v)
+    .filter(([k, v]) => takes(k, v) && shown(k) && get(k) !== undefined && get(k) !== v)
     .map(([key, value]) => ({ key, from: get(key), to: value }));
   const mine = new Set(holds);
   const newHolds = [...new Set(payload?.holds ?? [])].filter((p) => !mine.has(p));
