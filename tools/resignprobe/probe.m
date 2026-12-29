@@ -12,6 +12,9 @@
 //   kc-afu     the same, kSecAttrAccessibleAfterFirstUnlock (what an app's background refresh can read)
 //   kc-orig    kSecAttrAccessGroup = the original team's group (ORIG_TEAM.<bundle ID>), as an app hard-codes it
 //   kc-seed    kSecAttrAccessGroup = <prefix of kc-plain's group>.<bundle ID>, the "bundle seed ID" lookup apps do
+//   key-orig   a permanent key made with SecKeyCreateRandomKey, kc-orig's group at the top of its parameters
+//   key-priv   the same, the group inside kSecPrivateKeyAttrs
+//   key-pub    the same for a public key, the group inside kSecPublicKeyAttrs
 // Each row says kept (found from an earlier launch), NEW (missing, written now: lost if it was there before), OTHER
 // (found, but another app wrote it: a store the two share) or FAIL (can't even write it). The report goes on screen, to the device log (lines starting "PROBE "), and to
 // Documents/probe-report.json (UIFileSharingEnabled, so the desktop can pull it).
@@ -125,6 +128,43 @@ static id entitlement(NSString *key) {
     return have[1];
 }
 
+// A permanent key made with SecKeyCreateRandomKey naming the original team's group, at `where`: the top of the
+// parameters (nil), kSecPrivateKeyAttrs or kSecPublicKeyAttrs. Its label is the marker.
+- (void)key:(NSString *)store group:(NSString *)group where:(CFStringRef)where {
+    NSData *tag = [[@"probe." stringByAppendingString:store] dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *q = @{ (__bridge id)kSecClass: (__bridge id)kSecClassKey, (__bridge id)kSecAttrApplicationTag: tag,
+                         (__bridge id)kSecAttrAccessGroup: group, (__bridge id)kSecReturnAttributes: @YES };
+    CFTypeRef out = NULL;
+    OSStatus st = SecItemCopyMatching((__bridge CFDictionaryRef)q, &out);
+    if (st == errSecSuccess) {
+        NSDictionary *a = CFBridgingRelease(out);
+        NSString *have = a[(__bridge id)kSecAttrLabel] ?: @"";
+        [self row:store status:[self found:have] value:have extra:[@"in " stringByAppendingString:a[(__bridge id)kSecAttrAccessGroup] ?: @"?"]];
+        return;
+    }
+    NSString *v = [self stamp];
+    NSMutableDictionary *half = [@{ (__bridge id)kSecAttrIsPermanent: @YES, (__bridge id)kSecAttrApplicationTag: tag,
+                                    (__bridge id)kSecAttrLabel: v } mutableCopy];
+    NSMutableDictionary *p = [@{ (__bridge id)kSecAttrKeyType: (__bridge id)kSecAttrKeyTypeECSECPrimeRandom,
+                                 (__bridge id)kSecAttrKeySizeInBits: @256 } mutableCopy];
+    if (where) {
+        half[(__bridge id)kSecAttrAccessGroup] = group;
+        p[(__bridge id)where] = half;
+    } else {
+        p[(__bridge id)kSecAttrAccessGroup] = group;
+        p[(__bridge id)kSecPrivateKeyAttrs] = half;
+    }
+    CFErrorRef error = NULL;
+    SecKeyRef key = SecKeyCreateRandomKey((__bridge CFDictionaryRef)p, &error);
+    if (!key) {
+        NSError *e = CFBridgingRelease(error);
+        [self row:store status:@"FAIL" value:nil extra:[NSString stringWithFormat:@"read %d, create %ld group %@", (int)st, (long)e.code, group]];
+        return;
+    }
+    CFRelease(key);
+    [self row:store status:@"NEW" value:v extra:[NSString stringWithFormat:@"read %d before", (int)st]];
+}
+
 // Every generic-password item this signature can see: what another app signed with the same profile can reach.
 - (NSArray *)visible {
     NSDictionary *q = @{ (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword, (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitAll,
@@ -172,6 +212,10 @@ static id entitlement(NSString *key) {
     NSString *plainGroup = [self keychain:@"kc-plain" service:@"probe.plain" group:nil accessible:NULL];
     [self keychain:@"kc-afu" service:@"probe.afu" group:nil accessible:kSecAttrAccessibleAfterFirstUnlock];
     [self keychain:@"kc-orig" service:@"probe.orig" group:[NSString stringWithFormat:@"%@.%@", ORIG_TEAM, bid] accessible:NULL];
+    NSString *origKeys = [NSString stringWithFormat:@"%@.%@", ORIG_TEAM, bid];
+    [self key:@"key-orig" group:origKeys where:NULL];
+    [self key:@"key-priv" group:origKeys where:kSecPrivateKeyAttrs];
+    [self key:@"key-pub" group:origKeys where:kSecPublicKeyAttrs];
     NSString *seed = [plainGroup componentsSeparatedByString:@"."].firstObject;
     if (seed.length) [self keychain:@"kc-seed" service:@"probe.seed" group:[NSString stringWithFormat:@"%@.%@", seed, bid] accessible:NULL];
     else [self row:@"kc-seed" status:@"FAIL" value:nil extra:@"no group for kc-plain"];

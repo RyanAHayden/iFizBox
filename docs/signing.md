@@ -910,7 +910,8 @@ An app keeps its data in three places, and a re-sign must leave each where the a
   the group fix (`native/groupfix/groupfix.m`, committed built in `web/app/vendor/groupfix/`, planned by
   `core/groupfix.js` and `GroupFix.swift`; never into iFizBox's own IPA): those groups' folder becomes
   `Library/AppGroups/<group>/` in the app's own container and their suite `ifizbox.appgroup.<group>` in its own
-  preferences, and keychain calls lose `kSecAttrAccessGroup` (items land in the app's own group). That place is the
+  preferences, and keychain calls lose `kSecAttrAccessGroup` (items land in the app's own group), as do the
+  parameters of `SecKeyCreateRandomKey`, its private and public key attributes included. That place is the
   same under any profile, whatever groups it has or in what order, and no other app shares it. An app an earlier
   sign mapped onto the profile's first group gets that folder and suite copied into its own once (`legacy` in
   `ifizbox-groupfix.plist`; only for an app that had run before it got this fix (as defined below), never a fresh install, which would
