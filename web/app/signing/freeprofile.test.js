@@ -34,7 +34,8 @@ test("deviceError words free_profile: the real reason and what works", () => {
   assert.match(why.message, /Alpha/);
   assert.match(why.message, /Signing Server/);
   assert.match(why.message, /free Apple ID/);
-  assert.match(why.message, /Network Extensions/);
+  assert.match(why.message, /This iPhone with Clash/);
+  assert.doesNotMatch(why.message, /Network Extensions/);
   assert.match(why.message, /Computer Install/);
 });
 

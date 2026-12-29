@@ -592,12 +592,13 @@ From reading code, not from a phone:
 - The computer setup (checked on a phone, not from code): on an iPhone 15 Pro (iOS 27.0.1), from a Linux x86_64
   computer, with a free Apple ID, the sign-in, the checklist, the code, the one-line command, the install, the pairing
   file written (not taken by the app: that run used an earlier command, which wrote the file on
-  iOS 27 too), Trust and the first launch worked. An in-app install on the
-  free profile does not work: iOS refuses the Signing Server's app (error 111 is the expected cause; the device log
-  was not read), and This iPhone needs Network Extensions, which a free profile lacks. The app now says why instead of
-  the log saying Completed. So no in-app route installs on a free profile, and each weekly re-sign needs a computer.
-  The app showed no Free Apple ID group after the setup, so Refresh Profile was out of reach. Not run on a Mac or on
-  real Windows, or for a second week's refresh; the Microsoft Store link to the Apple Devices app is from memory.
+  iOS 27 too), Trust and the first launch worked. An in-app install through the
+  Signing Server does not work on the free profile: iOS refuses the app (error 111 is the expected cause; the device
+  log was not read). The app says why instead of the log saying Completed. This iPhone is the in-app route on a free
+  profile, through Clash (see "Free Apple ID without a computer"); on a phone, Test Connection and the
+  app list work through Clash, but an install of an app's IPA through it has not been shown. That run showed no
+  Free Apple ID group after the setup, so Refresh Profile was out of reach. Not run on a Mac or on real Windows, or for
+  a second week's refresh; the Microsoft Store link to the Apple Devices app is from memory.
 - That a Phone Setup or computer setup run with this build leaves a file the app takes: not run end to end. The app's
   taking of a file at launch was checked on an iPhone 15 Pro (iOS 27.0.1) with a file put in Documents by hand. No
   lockdown record was tried on a phone before iOS 27 (the harness used stand-ins only).

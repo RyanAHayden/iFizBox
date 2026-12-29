@@ -9,7 +9,7 @@
 //
 // Everything here reads bytes (Uint8Array or ArrayBuffer) and never leaves the phone.
 
-import { AIRPLANE_ASK, AIRPLANE_TIMEOUT, APP_WAIT, NETWORK_WAIT } from "./installroute.js"; // F368
+import { AIRPLANE_ASK, AIRPLANE_TIMEOUT, APP_WAIT, NETWORK_WAIT, ROUTE_APP } from "./installroute.js"; // F368
 import { DOMAIN, SIGN_HOST, NAME, BUNDLE_ID } from "../brand.js";
 import { isAts, ATS_TITLE, atsText, INSECURE_IPA_ALERT, insecureText } from "./insecureipa.js"; // B104
 import { signingPage } from "./signingpage.js"; // C15: the sideload build's page is Installation & Signing
@@ -467,12 +467,13 @@ export const busyStuckText = (app) => `iOS is already installing ${app} for anot
 // { title, message } and where it sends the user next ("signing": Settings > Signing's walkthrough; null: nowhere).
 // B475: the identity in signing.status uses a free Apple ID's profile (the shell's profile.free: a 7-day team
 // profile). iOS refuses its apps from a website (itms-services, MIInstallerErrorDomain 111) and shows nothing, so an
-// install through the Signing Server never lands; This iPhone needs Network Extensions, which a free profile lacks.
+// install through the Signing Server never lands. This iPhone does work: its built-in VPN needs Network Extensions,
+// which a free profile lacks, so it connects through Clash (ROUTE_APP).
 export const freeProfile = (status) => status?.identity?.profile?.free === true;
 export const FREE_PROFILE_TITLE = "Free Apple ID Can't Install";
 export const freeProfileText = (name = "") =>
-  `iOS doesn't install ${name || "an app"} from the Signing Server when it's signed with a free Apple ID, and This iPhone needs Network Extensions, which a free Apple ID's profile doesn't have. `
-  + `Use a certificate in ${signingPage()}, or install ${NAME} again from a computer (Computer Install on ${DOMAIN}).`;
+  `iOS doesn't install ${name || "an app"} from the Signing Server when it's signed with a free Apple ID. `
+  + `Set up This iPhone with ${ROUTE_APP} in ${signingPage()}, use a certificate there, or install ${NAME} again from a computer (Computer Install on ${DOMAIN}).`;
 
 export function deviceError(err, name = "") {
   const code = err?.code ?? "";
