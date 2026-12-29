@@ -3,10 +3,10 @@
     tools/lab/serve.sh      the lab chat, on this desktop and over the tailnet
 
 - web/app is served as it is, reloaded on an edit. Only index.html gets something added: bridge.js, first in <head>.
-- /api/* is answered by the site's own server code (worker/node.mjs on a loopback port), so sources, icons and app
+- GET /api/* is answered by the site's own server code (worker/node.mjs on a loopback port), so sources, icons and app
   lookups are the real public ones, behind its private-address checks.
 - Everything else the site's server has (/sign, /apple, /reviews, /push) answers 404, and the page can connect to
-  nothing but the lab (a CSP): nothing done in the lab reaches the live site, a phone or an account.
+  nothing but the lab (a CSP). Links still open: on an iPhone, a source's Install or Add to Sileo is a real one.
 - The phone is fake: tools/concept/sample.py's apt state. /lab-mode/jailbreak, /sideload or /site switches the build.
 """
 from __future__ import annotations
@@ -96,10 +96,10 @@ class App(Adapter):
 
     def answer(self, request: Request) -> Answer | None:
         path = request.path
+        if request.method != "GET":  # read-only: no account, vote or upload, not even in the local server's memory
+            return None
         if path.startswith("/api/"):
             return self.api(request)
-        if request.method != "GET":
-            return None
         if path in ("/", "/index.html"):
             return Answer.of_text(self.index(), type="text/html; charset=utf-8")
         if path.startswith("/lab-mode/"):
@@ -149,7 +149,7 @@ class App(Adapter):
 
     def api(self, request: Request) -> Answer:
         url = self.base() + request.path + "?" + urlencode(request.query, doseq=True)
-        req = urllib.request.Request(url, data=request.body or None, method=request.method)
+        req = urllib.request.Request(url, method="GET")
         try:
             res = urllib.request.urlopen(req, timeout=130)
         except urllib.error.HTTPError as e:

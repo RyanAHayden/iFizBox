@@ -67,7 +67,7 @@ class Lab(unittest.TestCase):
         self.assertEqual(self.get("/lab-mode/nope").status, 404)
 
     def test_nothing_that_acts_is_answered(self):
-        for path in ("/sign/upload", "/reviews/x", "/apple/auth", "/push/subscribe"):
+        for path in ("/api/account", "/sign/upload", "/reviews/x", "/apple/auth", "/push/subscribe"):
             self.assertIsNone(self.app.answer(Request("POST", path)), path)
 
     def test_watches_an_edited_file_but_no_tests(self):
