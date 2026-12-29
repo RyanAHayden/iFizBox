@@ -134,6 +134,21 @@ keychain, put it on the search list (`security list-keychains -d user -s tmp.key
   (in a private scratch file, deleted afterwards). Then over Web Inspector (`pymobiledevice3 webinspector cdp`) call
   `ifizboxNative.call("signing.import", {p12, profile, password})`, with `p12` and `sign/app.mobileprovision` as
   base64 and the .p12's password. Then check `signing.status` again.
+- **A test that revokes a free certificate must leave the inner app on the live certificate before it ends.** Answering
+  Certificate Limit, or a setup that revokes one, is the case. The inner app (the Lite copy running as a guest inside
+  LiveContainer) and LiveContainer are otherwise left on a revoked one.
+- **Repair a revoked free certificate in the inner app**, in this order, since re-signing LiveContainer closes the app
+  and the inner app then won't start until LiveContainer has the new certificate:
+  1. With LocalDevVPN **off**, open the inner app and tap Settings > Installation & Signing > Certificate > Free Apple ID
+     > Details > Refresh Profile. It makes the new certificate, then stops at refreshing apps.
+  2. Over Web Inspector, save the p12 and its password from `signing.export` to a private scratch file.
+  3. Connect LocalDevVPN and tap Refresh Profile again, which re-signs LiveContainer. If it says the iPhone isn't
+     paired, tap Fix, then pair from Settings > Privacy & Security > Developer Mode, and refresh once more.
+  4. Open `livecontainer://certificate?cert=&password=` with the saved values, URL-encoded, and delete the file.
+  5. Check that LiveContainer > Settings > JIT-Less Mode Diagnose shows Certificate Status Valid and that
+     `signing.checkCertificate` in the inner app says good. Never revoke iloader's certificate on the free account.
+- **The inner app and the Home Screen iFizBox pair under the same name**, so pairing one drops the other's. After
+  pairing the inner app, pair the Home Screen app again (This iPhone) before unlocking the phone.
 - **Removing iFizBox keeps the certificate** in the Keychain (a reinstall signed by the same team gets it back) but
   wipes the app's settings and the Free Apple ID record, so the free sign-in is gone.
 - **Notification icons are cached until a restart.** After installing a build or switching the app icon, iOS keeps
