@@ -69,6 +69,15 @@ export const githubTweakUri = (gh) => `${repoPageUrl(gh)}/`; // the Tweak Source
 export const avatarUrl = ({ user }) => `https://github.com/${encodeURIComponent(user)}.png?size=120`;
 export const repoLabel = ({ user, repo }) => `github.com/${user}/${repo}`;
 
+// F650: github.com/<owner>/<repo>/releases/download/<tag>/<file> -> { user, repo, tag, file }, else null.
+export function githubDownload(url) {
+  const g = githubUrl(url);
+  if (!g) return null;
+  const [user, repo, releases, download, tag, file, more] = g.parts;
+  if (releases !== "releases" || download !== "download" || !file || more !== undefined) return null;
+  return { user, repo, tag, file };
+}
+
 // api.github.com/repos/<owner>/<repo>[/…] -> { user, repo }, else null (an app source's uri, for its title and icon).
 export function githubApiRepo(url) {
   let u;

@@ -438,3 +438,10 @@ iFizBox, or any app, running inside LiveContainer instead of from its own Home S
 _Said_: guest
 _On screen_: inside LiveContainer
 _In code_: inGuest, inLiveContainer, data-guest
+
+**GitHub build**:
+An app file that the app's own GitHub release has and its source does not list; shown in Version History and Apps for Apple TV, never what Install takes by itself and never an update
+_Said_: the IPAs a source has and skips
+_On screen_: GitHub
+_In code_: fromGithub, core/ghbuilds.js, withGhBuilds, addGhBuilds
+_Avoid_: extra IPA, added build

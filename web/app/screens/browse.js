@@ -102,6 +102,7 @@ import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows q
 import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
 import { sameBuilds, pickBuild, tvBuilds } from "../core/appbuilds.js"; // B514b
+import { githubDownload } from "../core/github.js"; // F650
 import { phoneBuilds } from "../core/ipainfo.js"; // F612d
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp, openAppConfirm, appQueueRunning, appRunHolds, onAppRunChange } from "./queue.js";
@@ -2571,8 +2572,9 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
       const forTv = detectMode() === "sideload" && Boolean(v.downloadURL) && !forPhone.has(v.downloadURL);
       return versionCell({
         label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`,
-        tags: v.candidate ? ["Latest"] : [],
-        sub: versionSub(v),
+        tags: v.candidate ? ["Latest"] : v.fromGithub ? ["GitHub"] : [],
+        // F650: a build the source left out is tagged, and named by the file that tells it from the source's (first: the line is cut off)
+        sub: v.fromGithub ? [githubDownload(v.downloadURL)?.file, versionSub(v)].filter(Boolean).join(" · ") : versionSub(v),
         notes: v.localizedDescription || null,
         unavailable: !can && !forTv, installed: v === on,
         onClick: forTv ? () => tvInstall(pkg, history, v).catch(() => {}) : can ? async () => {
@@ -2594,7 +2596,8 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
       });
     });
     const off = history.versions.filter((v) => !(v.runs && v.installable)).length;
-    body.append(versionsGroup(cells, `Every version ${history.name}'s source lists.${off ? " Greyed ones don't run on this iPhone or have no download." : ""}`));
+    const extra = history.versions.some((v) => v.fromGithub) ? " Those marked GitHub are from its GitHub releases: the source doesn't list them." : "";
+    body.append(versionsGroup(cells, `Every version ${history.name}'s source lists.${extra}${off ? " Greyed ones don't run on this iPhone or have no download." : ""}`));
     return;
   }
   const st = pkg.stanza;

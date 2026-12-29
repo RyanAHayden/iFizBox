@@ -358,6 +358,7 @@ async function run() {
   if (told) tell();
   if (reloaded) fireLoaded();
   if (reloaded && detectMode() === "sideload") setTimeout(() => findTvBuilds().catch(() => {}), TV_READ_AFTER_MS)?.unref?.(); // F628
+  if (reloaded) setTimeout(() => findGhBuilds().catch(() => {}), TV_READ_AFTER_MS)?.unref?.(); // F650
   if (reloaded) appLog(`catalog loaded ${sources.length} sources in ${Date.now() - now} ms`); // F601
   return sources;
 }
@@ -505,6 +506,32 @@ async function findTvBuilds() {
         for (const f of [...genreListeners, ...tvListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
       }, 500);
     },
+  });
+}
+
+// F650: the IPAs a source leaves out of its GitHub releases, asked about once the lists are up (core/ghbuilds.js).
+// The apps ask GitHub and the IPAs through the site, like the website does, so GitHub's limit per phone isn't used up.
+let ghRun = null, ghAgain = false;
+function findGhBuilds() {
+  if (ghRun) { ghAgain = true; return ghRun; } // lists that landed meanwhile get one more look
+  return ghRun = (async () => {
+    const apps = await getParser().catalog("ghApps", []);
+    if (!apps?.length) return;
+    const { readGhBuilds, siteBackend } = await import("./core/ghbuilds.js");
+    const backend = getBackend(), base = backend.kind === "http" ? "" : PUBLIC_SITE;
+    let store = null;
+    try { store = globalThis.localStorage ?? null; } catch { /* storage blocked */ }
+    const builds = await readGhBuilds(apps, {
+      backend: base ? siteBackend(base) : backend,
+      get: (u) => globalThis.fetch(ipaInfoUrl(u, base)).then((r) => r.json()),
+      store,
+    });
+    if (!builds.length || !(await getParser().catalog("addGhBuilds", [builds]))) return;
+    fireLoaded(); // Search, package pages and Version History
+    for (const f of [...genreListeners, ...tvListeners, ...changeListeners]) { try { f(); } catch { /* one listener's error stops no other */ } }
+  })().finally(() => {
+    ghRun = null;
+    if (ghAgain) { ghAgain = false; findGhBuilds().catch(() => {}); }
   });
 }
 

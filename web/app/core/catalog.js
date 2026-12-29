@@ -90,6 +90,7 @@ import { compat, compatCode, isIncompatible, normalizeDevice, needText } from ".
 import { parseSource, appStanza, isAltKey, runsOn, installOptions, signableApp, sameEntry } from "./altstore.js";
 import { depIndex, explain, explainApt } from "./deps.js";
 import { withIpaInfo, withKnownPlatforms, tvHintUrls } from "./ipainfo.js";
+import { githubDownload } from "./github.js"; // F650
 import { IdMap, IdSet, sameId } from "./apt.js"; // B407: package names compare ignoring case
 import { needsRestart } from "./queue.js";
 import { ratingOf, compareRatings, isStoreName } from "./sections.js"; // F450, F457
@@ -147,7 +148,8 @@ function makeRow(st, key) {
 const purposeOf = (st) => tagsOf(st).find((t) => t.startsWith("purpose::"))?.slice(9) || null;
 
 // `guess` (B391): the apps a Tweak Source's tweak with no verdict mentions, there only when it mentions one.
-const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, tv, bundle, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, tv, tvGithub, bundle, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+  ...(tvGithub ? { tvGithub } : {}), // F650: that build is one the source left out
   ...(bundle ? { bundle } : {}), // F514
   ...(tvos ? { tvos } : {}), // F473
   ...(tv ? { tv } : {}), // F624a
@@ -536,11 +538,44 @@ export function altVersionList(app, ios = null) {
   let candidate = false;
   return list.map((v) => {
     const runs = runsOn(v, ios);
-    const isCandidate = runs && !candidate;
+    const isCandidate = runs && !candidate && !v.fromGithub; // F650: never a build the source left out
     if (isCandidate) candidate = true;
     const o = installOptions(v, null);
     return { ...v, runs, candidate: isCandidate, installable: Boolean(o.itms || o.download) };
   });
+}
+
+const sameRelease = (a, b) => Boolean(a && b) && a.tag === b.tag
+  && `${a.user}/${a.repo}`.toLowerCase() === `${b.user}/${b.repo}`.toLowerCase();
+
+// F650: the builds a source left out (core/ghbuilds.js readGhBuilds) put into a parsed source app (core/altparse.js),
+// each right after the source's build of its release, so what the source lists first stays first. `listed`: the app
+// stanza's versions (the ones this iOS runs), which gets an iPhone build only beside one it already has. An iPhone
+// build is added only where the source has an iPhone build of that release (never to make a tvOS app an iPhone one).
+// -> { versions, listed }, new arrays.
+export function withGhBuilds(versions, listed, builds, ios = null) {
+  const all = [...versions], shownHere = [...listed];
+  const after = (list, anchor, v) => {
+    let i = list.indexOf(anchor) + 1;
+    while (list[i]?.fromGithub) i++;
+    list.splice(i, 0, v);
+  };
+  const tvOnly = listed.every((x) => x.platform === "tvos");
+  for (const b of builds) {
+    if (all.some((v) => v.downloadURL === b.url)) continue;
+    const release = githubDownload(b.anchor);
+    const own = versions.filter((v) => !v.fromGithub && sameRelease(githubDownload(v.downloadURL), release));
+    const tv = b.platform === "tvos";
+    const anchor = own.find((v) => v.platform !== "tvos") ?? (tv ? own[0] : undefined);
+    if (!anchor) continue;
+    const v = { version: anchor.version, buildVersion: anchor.buildVersion ?? null, date: anchor.date ?? null,
+      localizedDescription: anchor.localizedDescription ?? "", downloadURL: b.url, size: b.size,
+      minOSVersion: b.minOSVersion ?? null, maxOSVersion: null, manifestURL: null, platformSaid: true,
+      ...(tv ? { platform: "tvos" } : {}), ...(anchor.livecontainer ? { livecontainer: true } : {}), fromGithub: true };
+    after(all, anchor, v);
+    if (shownHere.includes(anchor) && (tv ? tvOnly : runsOn(v, ios))) after(shownHere, anchor, v);
+  }
+  return { versions: all, listed: shownHere };
 }
 
 export function createCatalog() {
@@ -672,7 +707,9 @@ export function createCatalog() {
     // F624a: `tv`, the version of the newest tvOS build among all the source lists (the stanza keeps only the
     // iPhone's when the app has both). It says nothing about the badge: that stays `tvos`, for tvOS-only apps.
     const builds = withKnownPlatforms(e.app?.versions ?? e.stanza.ipa?.versions, (url) => ipaInfo.get(url));
-    e.row.tv = builds.find((v) => v.platform === "tvos")?.version;
+    const tv = builds.find((v) => v.platform === "tvos" && !v.fromGithub) ?? builds.find((v) => v.platform === "tvos");
+    e.row.tv = tv?.version;
+    e.row.tvGithub = tv?.fromGithub;
   };
 
   // F302: `opts.tweaks`: a Tweak Source of the sideload build: only what core/tweaks.js injectableFromFields keeps,
@@ -729,6 +766,9 @@ export function createCatalog() {
       // is marked; while not jailbroken it stays out of every list, Search, Browse and the source's own list.
       if (st) byId.set(st.package, { stanza: st, row: { ...makeRow(st, key), unsignable: !signableApp(st).ok }, app, ios });
     }
+    // F650: a GitHub app source has every IPA already (B810)
+    if (format === "github") githubSources.add(key); else githubSources.delete(key);
+    for (const [id, e] of byId) putGhBuilds(e, ghBuilds.get(key)?.get(id)); // kept over a reload
     for (const e of byId.values()) judge(e);
     const { apps, ...meta } = parsed;
     altMeta.set(key, meta);
@@ -738,6 +778,49 @@ export function createCatalog() {
     shown.clear();
     fitting.clear();
     return byId.size;
+  }
+
+  // F650: the IPAs a source leaves out of its GitHub releases (core/ghbuilds.js). ghApps() says what to ask about,
+  // addGhBuilds() puts the answers in.
+  const ghBuilds = new Map(); // source key -> Map(id -> Map(url -> build))
+  const githubSources = new Set();
+  function putGhBuilds(e, builds) {
+    if (!builds?.size || !e.app) return;
+    const { versions, listed } = withGhBuilds(e.app.versions, e.stanza.ipa.versions, [...builds.values()], e.ios);
+    e.app = { ...e.app, versions };
+    e.stanza.ipa = { ...e.stanza.ipa, versions: listed };
+  }
+  function ghApps() {
+    const out = [];
+    for (const [key, { byId }] of sources) {
+      if (githubSources.has(key)) continue;
+      for (const [id, e] of byId) {
+        if (!e.app || e.row.unsignable) continue;
+        const urls = e.app.versions.filter((v) => !v.fromGithub && githubDownload(v.downloadURL)).map((v) => v.downloadURL);
+        if (urls.length) out.push({ key, id, bundleId: e.app.bundleIdentifier, urls });
+      }
+    }
+    return out;
+  }
+  // -> how many apps got a build
+  function addGhBuilds(list) {
+    const touched = new Set();
+    for (const b of Array.isArray(list) ? list : []) {
+      let ids = ghBuilds.get(b.key);
+      if (!ids) ghBuilds.set(b.key, ids = new Map());
+      if (!ids.has(b.id)) ids.set(b.id, new Map());
+      ids.get(b.id).set(b.url, b);
+      const e = sources.get(b.key)?.byId.get(b.id);
+      if (e) touched.add(e);
+    }
+    let n = 0;
+    for (const e of touched) {
+      const had = e.app?.versions.length;
+      putGhBuilds(e, ghBuilds.get(e.row.key)?.get(e.row.id));
+      if (e.app?.versions.length !== had) { judge(e); n++; }
+    }
+    if (n) { shown.clear(); fitting.clear(); }
+    return n;
   }
 
   function altSource(key) {
@@ -751,6 +834,8 @@ export function createCatalog() {
   function remove(key) {
     tweakKeys.delete(key); // F302
     altMeta.delete(key);
+    ghBuilds.delete(key); // F650
+    githubSources.delete(key);
     sources.delete(key);
     merged = null;
     sorted.clear();
@@ -1360,7 +1445,7 @@ export function createCatalog() {
         const id = e.row.id;
         const vs = e.stanza.ipa?.versions;
         if (!Array.isArray(vs) || !vs.length) { out.push([k, id, e.stanza.version ?? ""]); continue; }
-        for (const v of vs) out.push([k, id, v.version ?? "", v.date ?? null]);
+        for (const v of vs) if (!v.fromGithub) out.push([k, id, v.version ?? "", v.date ?? null]); // F650: nothing new came out
       }
     }
     return out;
@@ -1424,7 +1509,7 @@ export function createCatalog() {
     return n;
   }
 
-  return { tvHints, liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
+  return { ghApps, addGhBuilds, tvHints, liteUsable, load, loadAlt, altSource, remove, setHidden, setHiddenAuthors, setBlocked, sections, list, search, author, package: pkg, appPackage, history, has, versions, row, keys: () => [...sources.keys()],
     categories, browse, noSectionBundles, popular, free, featured, collection: collectionRows, refine, roulette, depictionUrls, storeCandidates,
     setInstalled, installed, upgrades, setDevice, setIpaInfo, setFilters, setTweakVerdicts, setTweakKnown, shows,
     deps, aptProblems, queueInfo, runInfo };
@@ -1446,7 +1531,7 @@ export function runCatalog(catalog, op, args = []) {
     categories: catalog.categories, browse: catalog.browse, noSectionBundles: catalog.noSectionBundles, popular: catalog.popular, free: catalog.free, featured: catalog.featured,
     collection: catalog.collection, refine: catalog.refine, roulette: catalog.roulette, depictionUrls: catalog.depictionUrls, storeCandidates: catalog.storeCandidates,
     deps: catalog.deps, aptProblems: catalog.aptProblems, queueInfo: catalog.queueInfo, runInfo: catalog.runInfo,
-    liteUsable: catalog.liteUsable, tvHints: catalog.tvHints }[op];
+    liteUsable: catalog.liteUsable, tvHints: catalog.tvHints, ghApps: catalog.ghApps, addGhBuilds: catalog.addGhBuilds }[op];
   if (!f) throw new Error(`unknown catalog op ${op}`);
   return f(...args);
 }

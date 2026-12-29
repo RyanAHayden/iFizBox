@@ -68,7 +68,7 @@ export function installedOn(apps, installs = {}, rows = []) {
     if (!record && !row) continue;
     const version = a.version || record?.version || "";
     out.push({ bundleID: a.bundleID, name: row?.name ?? a.name, version, expires: record?.expires ?? null, row, record,
-      update: Boolean(row?.version && version && compareVersions(row.version, version) > 0) });
+      update: Boolean(row?.version && !row.tvGithub && version && compareVersions(row.version, version) > 0) }); // F650: never by a build the source left out
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }

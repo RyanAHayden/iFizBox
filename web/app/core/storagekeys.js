@@ -111,6 +111,7 @@ export const KEY_PREFIXES = Object.freeze({
   depDescription: "ifizbox.depdesc.",
   featured: "ifizbox.featured:",
   guideSteps: "ifizbox.guideSteps.",
+  ghBuild: "ifizbox.ghbuild.",
   ipaInfo: "ifizbox.ipainfo.",
   payment: "ifizbox.payment:",
   previews: "ifizbox.previews.",
