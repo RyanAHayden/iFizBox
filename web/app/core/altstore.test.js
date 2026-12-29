@@ -423,3 +423,14 @@ test("permissions listed twice (2.0 and 1.x, or a repeated key) show once, keepi
   assert.deepEqual(p.privacy.map((x) => [x.name, x.description]), [["Camera", "Scans codes."], ["Bluetooth", "To connect"], ["Photos", ""]]);
   assert.equal(p.entitlements.length, 1);
 });
+
+test("F643: marketplaceID LiveContainer marks every build and installOptions gives LiveContainer's link", () => {
+  const app = (marketplaceID) => parseAltSource({ apps: [{ bundleIdentifier: "com.example.a", marketplaceID,
+    versions: [{ version: "1", downloadURL: "https://example.com/a.ipa?x=1&y=2" }] }] }).apps[0];
+  assert.equal(installOptions(app("LiveContainer").versions[0], null).livecontainer,
+    "livecontainer://install?url=https%3A%2F%2Fexample.com%2Fa.ipa%3Fx%3D1%26y%3D2");
+  for (const id of [undefined, "other", "LiveContainerX"]) {
+    assert.ok(!("livecontainer" in app(id).versions[0]));
+    assert.ok(!("livecontainer" in installOptions(app(id).versions[0], null)));
+  }
+});

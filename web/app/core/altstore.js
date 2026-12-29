@@ -78,6 +78,11 @@ const SIDELOADERS = [
   { name: "Feather", scheme: "feather", source: (u) => `feather://source/${u}` },
 ];
 
+// F643: LiveContainer's link that downloads an IPA and installs it as one of its guests (its handleURL, host install,
+// query item url). An app entry whose marketplaceID is LiveContainer (core/altparse.js marks its versions) is meant
+// for that only: `livecontainer` is the link, which the sideload build and the website open instead of signing.
+export const livecontainerInstallUrl = (ipaUrl) => `livecontainer://install?url=${encodeURIComponent(ipaUrl)}`;
+
 export function installOptions(version, sourceUrl) {
   let itms = null;
   const dl = str(version?.downloadURL);
@@ -86,7 +91,7 @@ export function installOptions(version, sourceUrl) {
   const download = httpUrl(dl);
   const url = httpUrl(sourceUrl);
   const open = url ? SIDELOADERS.map(({ name, source }) => ({ name, url: source(url) })) : [];
-  return { itms, download, open };
+  return { itms, download, open, ...(version?.livecontainer && download ? { livecontainer: livecontainerInstallUrl(download) } : {}) };
 }
 
 // B269: whether an IPA source's app entry can be signed and installed (the sideload build's lists hide the rest).

@@ -2425,7 +2425,8 @@ export function paidActions(paid, { id, version, installed, queue, queued = fals
 // I5: in the sideload app, sign `v` on the phone and install it when the version has an IPA. True when signing took
 // over (whatever its outcome: errors are shown in an alert). False elsewhere: nothing else signs (F89).
 async function signIfReady(app, v, record) {
-  const url = installOptions(v, app.sourceUrl).download;
+  const { download: url, livecontainer } = installOptions(v, app.sourceUrl);
+  if (livecontainer) return false; // F643: the Install row hands it to LiveContainer
   // F75: Install goes straight to signAndInstall, which opens the Signing walkthrough at the missing step when the
   // certificate or the server isn't there yet (no sheet first, no alert)
   if (!url || !localSigning()) return false;

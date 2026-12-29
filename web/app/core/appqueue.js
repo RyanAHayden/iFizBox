@@ -58,6 +58,7 @@ import { modeOf } from "./queue.js";
 import { compareVersions } from "./apt.js";
 import { installOptions, signableDownload } from "./altstore.js";
 import { phoneBuilds } from "./ipainfo.js";
+import { detectMode } from "./settings.js"; // F643
 
 export const SELF_ID = "com.ryha.ifizbox";
 
@@ -152,7 +153,7 @@ export function createAppQueue() {
 // A catalog package (catalog.package: { key, row, stanza: { kind: "ipa", ipa } }) as a queue job. `version`: one of
 // the app's versions[] (its newest when left out); `installed`: the version on the phone (core/installed.js's record).
 // B514b: `url`: the build picked (core/appbuilds.js), the entry with that download, where one version has several.
-export function appJob(pkg, { installed = null, version = null, source = null, url = null } = {}) {
+export function appJob(pkg, { installed = null, version = null, source = null, url = null, mode = detectMode() } = {}) {
   const app = pkg?.stanza?.ipa;
   if (!app) return null;
   // F612d: a tvOS build never goes on the iPhone, picked or not (an Apple TV gets it: screens/appletv.js). The IPA's
@@ -164,6 +165,7 @@ export function appJob(pkg, { installed = null, version = null, source = null, u
   if (!v) return null;
   const o = installOptions(v, app.sourceUrl);
   if (!o.download || o.itms || !signableDownload(v.downloadURL).ok) return null; // B269: the lists' check too
+  if (o.livecontainer && mode !== "jailbreak") return null; // F643: LiveContainer installs it, nothing to sign or queue
   return {
     id: app.bundleIdentifier || pkg.row?.id, name: app.name || pkg.row?.name || null, version: v.version || null, installed,
     url: o.download, size: v.size ?? null, icon: app.iconURL ?? null, key: pkg.key ?? null, source: app.sourceUrl ?? null,

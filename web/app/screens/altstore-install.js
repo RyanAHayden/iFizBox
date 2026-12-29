@@ -5,7 +5,7 @@ import { format } from "../router.js";
 import { catalog, ALL } from "../catalog.js";
 import { getBackend } from "../backend.js";
 import { mediaUrl } from "./depiction.js";
-import { installOptions } from "../core/altstore.js";
+import { installOptions, livecontainerInstallUrl } from "../core/altstore.js";
 import { pickBuild } from "../core/appbuilds.js"; // B514b
 import { appLinks, appGithub, altShots, loadPreviews, dedupeShots } from "../core/previews.js";
 import { settings } from "../settings-store.js";
@@ -111,7 +111,11 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
     const row = downloadRow(o.download, opener);
     return choosing ? { ...row, subtitle: `${builds.length} builds`, onClick: withBuild((url) => opener(url)) } : row;
   };
-  if (o.download && jailbreak) {
+  if (o.livecontainer && !jailbreak) {
+    // F643: meant for LiveContainer only: its own link installs it, in both builds that would sign it. Not signed, and
+    // not recorded as installed: it is a guest there, not an app on the phone that could be re-signed or updated.
+    rows.push({ label: "Install", subtitle: LIVECONTAINER_SUBTITLE, onClick: withBuild((url) => open(livecontainerInstallUrl(url))) });
+  } else if (o.download && jailbreak) {
     // F88: the helper says whether it installed, so the record waits for its success (openIpaInstall's onInstalled)
     rows.push({ label: o.itms ? "Install IPA" : "Install", subtitle: "With the jailbreak",
       onClick: withBuild((url, size) => ipaInstall({ url, name, ...listed(url, size), onInstalled: () => onInstall() })) });
@@ -135,7 +139,7 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
     rows.push({ label: "Install", subtitle: "Signed with your certificate",
       onClick: queue ? async () => { if (!(await queue())) await direct(); } : direct });
   }
-  if (o.download && custom) {
+  if (o.download && custom && !o.livecontainer) { // F643: a signed copy on its own would not work
     const run = customize ?? (async (opts) => (await import("../signing-sheet.js")).customInstall(opts));
     rows.push({ label: "Custom Install", subtitle: "Bundle ID, name, icon, extensions",
       onClick: withBuild((url, size) => run({ url, name, ...listed(url, size), onInstalled: () => onInstall() })) });
@@ -154,7 +158,7 @@ const tapOnly = (rows) => rows.map((r) => (r.onClick ? { ...r, onClick: guarded(
 // IPA_MAX): its Size shows red with a footer, and Install opens the Too Big alert (signing-client.js tooBigAlert).
 // The apps sign on the phone and have no such cap; a source's own signed link isn't signed here either.
 export const siteTooBigApp = (v, { site = detectMode() === "site" } = {}) =>
-  Boolean(site && v && !installOptions(v, null).itms && overSiteLimit(v.size));
+  Boolean(site && v && !installOptions(v, null).itms && !installOptions(v, null).livecontainer && overSiteLimit(v.size));
 
 export const appBundleId = (app, rowId = null) => app?.bundleIdentifier || String(rowId ?? "").split("~")[0] || null;
 
@@ -180,15 +184,17 @@ export const SITE_INSTALL_FOOTER = "Install signs the app here in the browser wi
 // the Website) Install on the Website gets its own group too, with the slow note that only the site has.
 export const LOCAL_INSTALL_FOOTER = "Signed with your certificate on this iPhone.";
 export const ITMS_FOOTER = "Installs over the air with the source's signed link.";
+export const LIVECONTAINER_SUBTITLE = "In LiveContainer"; // F643
+export const LIVECONTAINER_FOOTER = "Installs in LiveContainer, which must be on your iPhone first.";
 export const GATE_FOOTER = `Opens in the ${NAME} app, which signs and installs it.`;
 export const SITE_SLOW_FOOTER = "Signs here in the browser: slower, and can fail on big apps.";
-export function installSections(rows, { gated = false, itms = false, jailbreak = false, local = false, download = true } = {}) {
+export function installSections(rows, { gated = false, itms = false, jailbreak = false, local = false, download = true, livecontainer = false } = {}) {
   const isDownload = (r) => r.label === "Download IPA";
   if (gated) {
     return rows.map((r, i) => (i === 0 ? { header: "Install", rows: [r], footer: GATE_FOOTER }
       : isDownload(r) ? { rows: [r] } : { rows: [r], footer: SITE_SLOW_FOOTER }));
   }
-  const footer = jailbreak ? IPA_FOOTER : itms ? ITMS_FOOTER : local ? LOCAL_INSTALL_FOOTER : download ? SITE_INSTALL_FOOTER : null;
+  const footer = jailbreak ? IPA_FOOTER : livecontainer ? LIVECONTAINER_FOOTER : itms ? ITMS_FOOTER : local ? LOCAL_INSTALL_FOOTER : download ? SITE_INSTALL_FOOTER : null;
   const keep = rows.filter(isDownload);
   return [{ header: "Install", rows: rows.filter((r) => !isDownload(r)), footer }, ...(keep.length ? [{ rows: keep }] : [])];
 }
