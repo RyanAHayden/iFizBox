@@ -252,7 +252,11 @@ export async function ownSigns(tvs, tvId, apps) {
 /** F626: the TV page's Certificate row: the one its apps are signed with. `status`: signing.status's answer. */
 export function certificateRow(certs, tvId, status) {
   const own = tvCertFor(certs, tvId);
-  if (own) return { label: "Certificate", subtitle: own.name || "Apple TV Certificate" };
+  if (own) {
+    const name = own.name || "Apple TV Certificate";
+    // a profile for some apps only: the others are signed another way
+    return { label: "Certificate", subtitle: own.appId && own.appId !== "*" ? `${name}, for ${own.appId} only` : name };
+  }
   return { label: "Certificate", detail: freeProfile(status) ? "Free Apple ID" : status?.identity ? "iPhone's" : "None" };
 }
 
@@ -584,16 +588,15 @@ function tvPage(page, id) {
   // F627: notifications off in iOS Settings: the footer doesn't promise one
   native.call("app.notifyStatus", {}).then((s) => { blocked = s?.status === "denied"; if (blocked && page.isConnected) draw(); }).catch(() => {});
   // F612e: a free Apple ID without its sign-in can't re-sign by itself
-  needsSignIn(native).then(async (v) => {
-    const state = readState();
-    signedOut = v && !(await ownSigns(tvs, id, resignable(state.apps[id], state.installs[id]))); // F626
-    if (signedOut && page.isConnected) draw();
-  }).catch(() => {});
-  // F626: which certificate the TV's apps are signed with, read again on each return (Settings may have changed it)
+  // F626: which certificate the TV's apps are signed with, and whether re-signing waits for a sign-in; read again on
+  // each return (Settings may have changed both)
   let signing = null;
   const readSigning = async () => {
-    const [certs, st] = await Promise.all([tvs.certs().catch(() => []), native.call("signing.status", {}).catch(() => null)]);
+    const [certs, st, out] = await Promise.all([tvs.certs().catch(() => []),
+      native.call("signing.status", {}).catch(() => null), needsSignIn(native).catch(() => false)]);
     signing = { certs: certs ?? [], status: st };
+    const state = readState();
+    signedOut = out && !(await ownSigns(tvs, id, resignable(state.apps[id], state.installs[id])));
     if (page.isConnected) draw();
   };
   readSigning();

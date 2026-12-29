@@ -38,6 +38,8 @@ test("an expired or uncovering certificate turns its footer into the fix, with I
   assert.equal(expired[0].footer, EXPIRED_FOOTER);
   assert.deepEqual(buttons(expired[0]), ["Import Certificate", "Remove"]);
   assert.equal(tvCertParts({ certs: [{ ...CERT, tvs: [] }], tvs: [DEN] })[0].footer, UNCOVERED_FOOTER);
+  const beside = tvCertParts({ certs: [{ ...CERT, expired: true }, CERT], tvs: [DEN] });
+  assert.equal(beside.at(-1).footer, TV_CERT_FOOTER);
 });
 
 test("the certificate used for a TV is in date and lists it", () => {

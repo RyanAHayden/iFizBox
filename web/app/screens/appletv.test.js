@@ -165,6 +165,9 @@ test("F626: the TV's own certificate signs with no iPhone certificate, Apple ID 
 test("F626: the TV page says which certificate it uses and its Device ID; own certificates need no sign-in", async () => {
   const cert = { name: "Seller", expired: false, expires: "2027-12-01T00:00:00Z", tvs: [{ id: "tv1" }] };
   assert.deepEqual(certificateRow([cert], "tv1", {}), { label: "Certificate", subtitle: "Seller" });
+  const one = { ...cert, appId: "com.a", expires: "2028-01-01T00:00:00Z" };
+  assert.equal(certificateRow([one], "tv1", {}).subtitle, "Seller, for com.a only");
+  assert.equal(certificateRow([one, { ...cert, appId: "*" }], "tv1", {}).subtitle, "Seller");
   assert.equal(certificateRow([], "tv1", { identity: { name: "Mine" } }).detail, "iPhone's");
   assert.equal(certificateRow([], "tv1", { identity: { profile: { free: true } } }).detail, "Free Apple ID");
   assert.equal(certificateRow([], "tv1", null).detail, "None");

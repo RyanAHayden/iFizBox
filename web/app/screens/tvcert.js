@@ -46,8 +46,8 @@ export function tvCertParts({ certs = [], tvs = [], staged = null, pick = () => 
     const missing = !staged.p12 ? "Choose the .p12 too." : !staged.profile ? "Choose the .mobileprovision too." : null;
     parts.push({ rows: [value(".p12", staged.p12?.name.split("/").pop() ?? "None"),
       value(".mobileprovision", staged.profile?.name.split("/").pop() ?? "None"), import_], footer: missing });
-  } else if (!parts.some((p) => p.warn)) {
-    // the fix already has its button in a warning group: no second Import under it
+  } else if (!parts.length || parts.some((p) => !p.warn)) {
+    // only warning groups: the fix already has its button there, so no second Import under them
     parts.push({ rows: [...(certs.length ? [] : [{ label: "Certificate", detail: "None" }]), import_], footer: TV_CERT_FOOTER });
   }
   parts[0].header = TV_CERT_HEADER;

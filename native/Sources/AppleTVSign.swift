@@ -7,7 +7,7 @@
 //              with none (given or kept) is left out, its App ID in missingExtensionAppIds
 // F625: the separate Apple TV certificates (SignStore.TVCertificate), beside the iPhone's:
 //   appletv.cert.import {p12, password, profile}   (both files base64) -> appletv.cert.list
-//   appletv.cert.list    {certs: [{id, name, team, expires, profile, expired, tvs: [{id, name}]}]}: tvs the paired
+//   appletv.cert.list    {certs: [{id, name, team, expires, profile, appId, expired, tvs: [{id, name}]}]}: tvs the paired
 //                        ones its profile lists
 //   appletv.cert.remove  {id} -> appletv.cert.list
 // appletv.sign and appletv.profile first take one whose profile lists the TV and fits the app's bundle ID, with that
@@ -57,6 +57,7 @@ enum AppleTVSign {
             let cert = try? Certificate(der: held.certificate)
             let expires = [cert?.notAfter, held.profile.expires].compactMap { $0 }.min()
             return ["id": held.id, "name": cert?.commonName ?? "", "team": cert?.team ?? "", "profile": held.profile.name,
+                    "appId": held.profile.appID,
                     "expires": expires.map { iso.string(from: $0) as Any } ?? NSNull(),
                     "expired": expires.map { $0 < Date() } ?? false,
                     "tvs": tvs.filter { TVSign.lists(held.profile, udid: $0.udid) }.map { ["id": $0.id, "name": $0.name] }]

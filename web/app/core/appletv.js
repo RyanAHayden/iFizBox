@@ -72,10 +72,14 @@ export function tvProfileAlert(state, tvName) {
   return null;
 }
 
-/** F626: the kept Apple TV certificate (certs()) a TV's apps are signed with: in date and listing it, else null. */
+/**
+ * F626: the kept Apple TV certificate (certs()) a TV's apps are signed with: in date and listing it, else null. One
+ * for any app (a "*" App ID) before one app's own, then the one good longest.
+ */
 export function tvCertFor(certs, tvId) {
+  const any = (c) => (c.appId === "*" ? 1 : 0);
   return (certs ?? []).filter((c) => !c.expired && c.tvs?.some((t) => t.id === tvId))
-    .sort((a, b) => String(b.expires ?? "").localeCompare(String(a.expires ?? "")))[0] ?? null;
+    .sort((a, b) => any(b) - any(a) || String(b.expires ?? "").localeCompare(String(a.expires ?? "")))[0] ?? null;
 }
 
 export function appleTv(native) {
