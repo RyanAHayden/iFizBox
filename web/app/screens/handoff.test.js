@@ -75,6 +75,29 @@ test("F642: an app page's LiveContainer row installs the shown version; without 
   assert.equal(row(ipa, { mode: "jailbreak", jailbroken: true }), undefined, "F194: no sideload tools in the jailbreak build");
 });
 
+test("F644: a row menu's LiveContainer installs the row's shown version, the app page's way", async () => {
+  const { rowShareDownload } = await import("./browse.js");
+  const v = (version, downloadURL, more) => ({ version, downloadURL, ...more });
+  const pkg = (versions, tvos) => ({ row: { id: "com.x.y", tvos }, stanza: { kind: "ipa", ipa: { versions } } });
+  const none = () => null; // nothing read from any IPA
+  const two = pkg([v("2.0", "https://x/2.ipa"), v("1.0", "https://x/1.ipa")]);
+  assert.equal(rowShareDownload({ version: "2.0" }, two, none), "https://x/2.ipa");
+  assert.equal(rowShareDownload({ version: "1.0" }, two, none), "https://x/1.ipa");
+  assert.equal(rowShareDownload({}, two, none), "https://x/2.ipa", "a row without a version shows the newest");
+  assert.equal(rowShareDownload({ version: "9" }, two, none), null, "never another version than the row's");
+  // Never the Apple TV build: the iPhone one of the same version, else none.
+  const tv = v("2.0", "https://x/tv.ipa", { platform: "tvos" });
+  assert.equal(rowShareDownload({ version: "2.0" }, pkg([tv, v("2.0", "https://x/ios.ipa")], true), none), "https://x/ios.ipa");
+  assert.equal(rowShareDownload({ version: "2.0" }, pkg([tv], true), none), null);
+  assert.equal(rowShareDownload({ version: "2.0" }, two, (url) => (url === "https://x/2.ipa" ? { platform: "tvos" } : null)), null, "the IPA's word wins");
+  // B68: a remembered upgrade row brings its own IPA; no package at all leaves the source link.
+  assert.equal(rowShareDownload({ version: "3.0", remembered: true, ipa: "https://x/3.ipa" }, two, none), "https://x/3.ipa");
+  assert.equal(rowShareDownload({ version: "2.0" }, null, none), null);
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./browse.js", import.meta.url), "utf8");
+  assert.match(src, /showShareFor\(source, \{ \.\.\.appOpts, downloadURL: rowShareDownload\(item, \(await appRowPkgOf\(item\)\)\.pkg\) \}\)/);
+});
+
 test("every app the hand-offs name has its own tile", () => {
   for (const app of ["Cydia", "Sileo", "Zebra", "Irisin", "AltStore Classic", "AltStore", "SideStore", "Feather", "LiveContainer", "StikStore", "TrollApps", "Scarlet", "ESign", "GBox"]) {
     assert.ok(APP_TILES[app], app);

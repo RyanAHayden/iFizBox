@@ -937,9 +937,20 @@ export function packageShareApp(item, source) {
   return { app: true, appId: item.id };
 }
 
+// F644: the IPA of the version an app's row shows, which its sheet's LiveContainer row installs (F642): the first
+// build of that version an iPhone may install (phoneBuilds: never the tvOS one). A remembered upgrade row (B68) brings
+// its own IPA when the source no longer lists it. -> null when there is none (LiveContainer adds the source then).
+export function rowShareDownload(item, pkg, infoOf) {
+  const all = pkg?.stanza?.ipa?.versions ?? [];
+  const builds = phoneBuilds(all, pkg?.row?.tvos === true, infoOf);
+  const version = item?.version || all[0]?.version;
+  const shown = builds.find((v) => v.version === version);
+  return shown?.downloadURL ?? (item?.remembered ? item.ipa ?? null : null);
+}
+
 async function showPackageShare(item, source) {
   const appOpts = packageShareApp(item, source);
-  if (appOpts) return showShareFor(source, appOpts);
+  if (appOpts) return showShareFor(source, { ...appOpts, downloadURL: rowShareDownload(item, (await appRowPkgOf(item)).pkg) });
   // F219: the jailbreak build asks which managers the phone has (cached for the session after the first time).
   const managers = detectMode() === "jailbreak" ? await installedManagers() : null;
   const items = packageShareItems(item, source, { managers }).map((s) => s.kind === "copy"
