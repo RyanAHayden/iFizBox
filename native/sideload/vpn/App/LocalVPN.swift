@@ -30,7 +30,10 @@ enum LocalVPN {
     static let networkWait: TimeInterval = 8 // B428b: with no network, how long a start waits for one
     static let saveLimit: TimeInterval = 90 // the first save waits for the user's Allow on iOS's "Add VPN Configurations"
 
-    static func log(_ s: String) { IDevice.ilog("vpn: \(s)") }
+    static let whyLimit: TimeInterval = 2 // B798a: how long a stalled start waits for iOS's reason
+
+    // B798a: the app log too, so Share All Logs has it
+    static func log(_ s: String) { IDevice.ilog("vpn: \(s)"); AppLog.write("vpn: \(s)") }
 
     // ---- What this build has
 
@@ -625,10 +628,12 @@ enum LocalVPN {
             if stall == nil, !routeUp(wait: routeWait) {
                 // B574: connected, yet no route to 10.7.0.1 on the phone: the connect after it would be refused
                 log("No tunnel after \(Int(routeWait)) s")
+                logWhy(conn)
                 return .timeout
             }
             if let s = stall {
                 log("Start \(attempt): \(stateOf(conn.status).rawValue) after \(took) s")
+                logWhy(conn)
             } else {
                 log("VPN on in \(took) s\(attempt > 1 ? " (start \(attempt))" : "")")
             }
@@ -647,6 +652,20 @@ enum LocalVPN {
         case .turnedOff?: throw IDevice.Failure(code: "vpn_failed", text: "\(name) turned off as it started")
         default: throw IDevice.Failure(code: "vpn_failed", text: "\(name) didn't connect in \(Int(startLimit)) s")
         }
+    }
+
+    /// B798a: after a stalled attempt, what iOS says of the connection: its status (NEVPNStatus) and, from iOS 16, why
+    /// it last disconnected. Blocking, at most whyLimit; a later answer is still logged.
+    private static func logWhy(_ c: NEVPNConnection) {
+        log("Status \(c.status.rawValue)")
+        guard #available(iOS 16.0, *) else { return }
+        let sem = DispatchSemaphore(value: 0)
+        c.fetchLastDisconnectError { e in
+            let why = (e as NSError?).map { "\($0.domain) \($0.code): \($0.localizedDescription)" }
+            log("Last disconnect: \(why ?? "no error")")
+            sem.signal()
+        }
+        if sem.wait(timeout: .now() + whyLimit) != .success { log("Last disconnect: no answer in \(Int(whyLimit)) s") }
     }
 
     /// B574: how long a start that iOS calls connected waits for our tunnel interface (10.7.0.0) to appear.
