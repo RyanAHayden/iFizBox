@@ -141,6 +141,21 @@ test("Share List with no share sheet: one Copied alert, and again once it is clo
   await press("OK");
 });
 
+test("Copy to Clipboard: one Copied alert, and again once it is closed", async () => {
+  let writes = 0;
+  setNavigator({ clipboard: { writeText: async () => { writes++; } } });
+  const row = ioRow("Copy to Clipboard");
+  await twice(row);
+  assert.equal(up("alert").length, 1, "two quick taps");
+  assert.equal(writes, 1, "one copy");
+  await press("OK");
+  row.click();
+  await settle();
+  assert.equal(up("alert").length, 1, "a later tap");
+  assert.equal(writes, 2);
+  await press("OK");
+});
+
 test("Save as File as a download: one file for a double tap", async () => {
   const row = ioRow("Save as File");
   row.click();
