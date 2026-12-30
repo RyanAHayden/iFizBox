@@ -1,9 +1,7 @@
-// Find App Sources (B272, screens/moresources.js #/sources/more/apps): the AltStore sources to browse and add. It
-// listed only Recommended's app sources not added yet, so once those were in (Recommended's Add All) the page was
-// empty. Now it is a directory: Recommended's app sources, then more checked ones (below), added ones kept with
-// ADDED, so the page is never empty while the list has entries.
+// The checked AltStore sources (B272): Recommended's app sources, then more checked ones. screens/manage.js
+// appSourceRows reads them for a source's preview page.
 //
-//   APP_SOURCE_DIRECTORY        the checked sources Find App Sources shows beyond Recommended (Recommended's entry shape;
+//   APP_SOURCE_DIRECTORY        the checked sources beyond Recommended (Recommended's entry shape;
 //                               ../lists.json `directory`, F645)
 //   findAppSources(recs, opts)  -> Recommended's AltStore entries, then the directory's, a URL once, piracy-listed ones
 //                                  (`blocked(url)`, core/warnings.js sourceWarning) left out

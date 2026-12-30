@@ -1,6 +1,5 @@
-// Recommended (F45, Sources > Manage > Recommended): the curated sources, one tap to add. F52 dropped the games: this
-// page lists sources; a recommended game is a package and belongs on Home's Browse/Featured. This is the
-// one place the list is described; its entries live in ../lists.json (F645, core/livelists.js): add, drop or reword
+// Recommended (F45): the curated sources (screens/manage.js recRows). F52 dropped the games: these are sources; a
+// recommended game is a package and belongs on Home's Browse/Featured. This is the one place the list is described; its entries live in ../lists.json (F645, core/livelists.js): add, drop or reword
 // one there, change the file's `updated`, and a merge reaches every app and the website.
 //
 //   source: { kind: "source", url, name, why, jailbreak?, for?, identifier? }   jailbreak: an APT repo (hidden on Not

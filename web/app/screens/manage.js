@@ -41,7 +41,7 @@ import { sourceWarning, warningAlert } from "../core/warnings.js";
 import {
   RECOMMENDED_SOURCES, detectJailbreak, jailbreakFromMarkers, recommendedFor, savedJailbreak,
 } from "../core/recommended.js";
-import { findAppSources } from "../core/appsources.js"; // B272: Find App Sources' directory
+import { findAppSources } from "../core/appsources.js"; // B272: the checked app sources
 import { readLists } from "../core/livelists.js"; // F645
 import { copyText, nativePaste } from "../nav/menu.js";
 import { builtinFirst, isBuiltin, exportable } from "../core/essential.js";
@@ -753,10 +753,10 @@ async function addPicked(ctx) {
 }
 
 // ---- Recommended (F52) ----------------------------------------------------------------------------------------
-// The data behind More Sources' Recommended group (F327, screens/moresources.js draws it): recRows (core/sourcelist.js
-// recommendedRows for this device), loadPreview, addRecommended, recHref. A row opens the source: an added one its
-// real page, one not added yet a preview here (#/sources/manage/recommended/<key>) read straight from its URL. No
-// Games: this page lists sources; a game is a package and belongs on Home.
+// The curated sources' rows: recRows (core/sourcelist.js recommendedRows for this device), loadPreview,
+// addRecommended, recHref. A source's row (Find Sources' too) opens it: an added one its real page, one not added yet
+// a preview here (#/sources/manage/recommended/<key>) read straight from its URL. No Games: these are sources; a game
+// is a package and belongs on Home.
 
 const previews = new Map(); // key -> { record fields read before adding (name, iconURL, count), apps }
 
@@ -788,8 +788,8 @@ export const recRows = async () => {
   return recommendedRows(recs, sources, { jailbroken, previews });
 };
 
-// B272: Find App Sources' rows (core/appsources.js findAppSources): Recommended's AltStore sources and the directory's,
-// added ones included, as recRows draws them, so the same ADD, preview and icon code serves both pages.
+// B272: the checked app sources' rows (core/appsources.js findAppSources): Recommended's AltStore sources and
+// lists.json's `directory` ones, added ones included, in recRows' shape: the preview page looks a key up in both.
 const appSourceEntries = () => findAppSources(RECOMMENDED_SOURCES, { blocked: (u) => Boolean(sourceWarning(u)) });
 export const appSourceRows = async () => {
   await readLists();
@@ -801,7 +801,7 @@ export const appSourceRows = async () => {
 export async function loadPreview(row) {
   if (row.rec.jailbreak) return null;
   if (previews.has(row.key)) return previews.get(row.key);
-  // B272: one read per source at a time (Find App Sources' row icon and its "did any answer" check ask together).
+  // B272: one read per source at a time (callers that ask together share it).
   if (!reading.has(row.key)) {
     reading.set(row.key, (async () => {
       const text = await getBackend().text(row.record.uri);

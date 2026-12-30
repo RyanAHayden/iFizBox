@@ -3,8 +3,8 @@
 // Nav bar: Refresh (F150 reload bar, refetch every source) and Manage (F45, screens/manage.js: the edit list with Add, delete
 // and reorder, Import & Export). A left swipe on a row shows Delete. Rows keep the order set there. The list lives on the
 // device and comes through the backend (core/sources.js sourceCalls), so the app runs this file unchanged.
-// Above the sources, Cydia's "All Sources" row, then More Sources (F327, screens/moresources.js: Recommended and the
-// Find pages); the sources in Tweak Sources and App Sources (sourceGroups). A source (or All Sources) opens its
+// Above the sources, Cydia's "All Sources" row, then Find Sources (F327, screens/moresources.js routes it to
+// findsources.js); the sources in Tweak Sources and App Sources (sourceGroups). A source (or All Sources) opens its
 // Sections, and everything below that is screens/browse.js.
 import { plain, collapse, note } from "../nav/ui.js";
 import * as browse from "./browse.js";
@@ -44,7 +44,7 @@ import { refreshRows, tabBadge, coalesce, ROW } from "../core/refreshrows.js";
 import { labelSource, toggleTrust, trustMenuLabel } from "./safety.js"; // F291
 import { labelCanister } from "./findmore.js"; // F305
 import { labelShare, paintShare } from "./sourcevotes.js"; // F619
-import * as more from "./moresources.js"; // F327: #/sources/more, More Sources
+import * as more from "./moresources.js"; // F327: #/sources/more, Find Sources
 import { offerSources } from "./findsources.js";
 import { pageViews } from "../nav/pageviews.js"; // C25
 import { setSourceErrorHooks } from "./sourceerror.js"; // B177
@@ -642,7 +642,7 @@ function sourcesSearchBar(view) {
     className: "sources-search", onQuery: (q) => { if (q !== view.query) { view.query = q; draw(view); } } }));
 }
 
-// F327: More Sources (screens/moresources.js) under All Sources, its badge the recommended sources not added yet.
+// F327: Find Sources' row (screens/moresources.js moreRow) under All Sources.
 const moreSourcesRow = () => more.moreRow();
 
 function draw(view) {
@@ -882,7 +882,7 @@ export function sourceGroups({ shown = [], list = [], tweakShown = [], tweakList
     .map((g) => ({ header: searching ? `${g.header}: ${g.list.length} of ${g.all.length}` : g.header, list: g.list, tweak: g.tweak }));
 }
 
-// The More Sources row's badge: the recommended sources not added yet, once that is known.
+// The Find Sources row's badge: moresources.js notAddedCount(), which is 0, so the row wears none.
 function moreBadge(li) {
   const inner = li?.querySelector(".cell-inner");
   if (!inner) return;

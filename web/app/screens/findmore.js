@@ -3,7 +3,7 @@
 // tab's Tweak Sources group (the sideload app; Individual Sources where the device is jailbroken) and from Manage.
 //
 //   #/sources/manage/find          search bar (Search Repos), Popular on Canister (tiers 1 and 2, most packages first)
-//                                  or the search's results, ADD / ADDED on each (More Sources' price button), Add All
+//                                  or the search's results, ADD / ADDED on each (the App Store price button), Add All
 //                                  in the nav bar (B272: addAllListed); Other Directories: ios-repo-updates.com
 //                                  (opens in the browser, "Not checked by <name>"); footer crediting Canister
 //   #/sources/manage/find/<slug>   one repo, as an added source's page: header card, its packages (in the sideload
@@ -188,8 +188,8 @@ export async function addRepo(r, ctx, { button = null, backend = getBackend(), a
   return true;
 }
 
-// B272: ADD / ADDED is More Sources' button (moresources.js addButton: the App Store price button, flat in the iOS 7
-// and 13 styles); while the repo is added it holds the small spinner in place of its label.
+// B272: ADD / ADDED looks as screens/addbutton.js's button (the App Store price button, flat in the iOS 7 and 13
+// styles); while the repo is added it holds the small spinner in place of its label.
 function setButton(b, st) {
   if (!b) return;
   b.classList.toggle("added", st === "added");
@@ -230,8 +230,8 @@ let listed = { rows: [], redraw: () => {} };
 // Add All in the nav bar: every listed repo not added yet, after one action sheet, then each in turn under a HUD that
 // counts them, as Import adds its picks. No Unknown Source question per repo: the sheet is the one confirm, and an
 // Unknown repo comes in as Unknown, as an imported one does. Failures are named in one alert at the end.
-// `rows`, `backend`, `sheet`, `alert`, `hud` and `changed` are seams for the tests. B344: App Sources (moresources.js)
-// runs the same Add All over its own rows: `noun` names them, `input` and `nameOf` read one, `title` is the page's.
+// `rows`, `backend`, `sheet`, `alert`, `hud` and `changed` are seams for the tests. B344: for another page's rows,
+// `noun` names them, `input` and `nameOf` read one, and `title` is the page's (findsources.js passes it).
 // Resolves how many were added.
 export async function addAllListed(ctx, { rows = listed.rows, backend = getBackend(), sheet = showActionSheet, alert = showAlert,
   hud = liveHUD, changed = null, redraw = listed.redraw, noun = "repo", input = inputOf, nameOf = (r) => r.name,
