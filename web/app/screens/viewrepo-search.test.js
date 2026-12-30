@@ -20,6 +20,8 @@ const went = [];
 beforeEach(() => {
   saved = globalThis.document;
   globalThis.document = fakeDocument();
+  document.head ??= { append() {} };
+  globalThis.Image = function () { return document.createElement("img"); }; // the repo page's header icon
   went.length = 0;
   setNavigator({ go: (hash) => went.push(hash), back: () => {} });
 });

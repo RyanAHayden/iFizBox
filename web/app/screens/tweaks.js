@@ -1035,6 +1035,26 @@ function applyIndex(list, f) {
   return n;
 }
 
+// Tweaks from sources not added (Canister's `rows`), by the rule an added source's have (core/catalog.js systemTweak):
+// the Packages fields allow it, and the index's verdict says it goes into an app; with no verdict, only one whose name or
+// description mentions a known app or one of the user's. So a tweak for Clock or SpringBoard isn't offered. -> (row) -> { ok }
+export async function outsideTweakCheck(rows, { file = indexFile(), apps = signableApps } = {}) {
+  const [f, list, { loadInjectable }, { hintMatcher }] = await Promise.all([file.read().catch(() => null), apps().catch(() => []),
+    import("../core/canister.js"), import("../core/tweakfields.js")]);
+  const fields = await loadInjectable(), mentions = hintMatcher(knownNames(list));
+  const verdicts = new Map(); // source's URL -> Map(debKey -> info)
+  for (const { repo } of rows) {
+    if (verdicts.has(repo.uri)) continue;
+    const src = f && indexSource(repo);
+    verdicts.set(repo.uri, new Map((src && answerFromFile(f, src)?.tweaks || []).filter((e) => e.package).map((e) => [debKey(e), entryInfo(e)])));
+  }
+  return (r) => {
+    if (!fields(r).ok) return { ok: false };
+    const st = { package: r.id, version: r.version }, info = cachedTweakInfo(st) ?? verdicts.get(r.repo.uri)?.get(debKey(st));
+    return { ok: info && !info.unverified ? !dropsFromCatalog(info) : mentions(r).length > 0 };
+  };
+}
+
 async function rowSources(rows) {
   const keys = new Set((rows ?? []).map((r) => r?.key).filter(Boolean));
   if (!keys.size) return [];

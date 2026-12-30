@@ -18,7 +18,7 @@
 //   searchAllRepos({ appName })     Add Tweaks' Search All Repos: Canister's packages, injectable ones only, in a sheet
 //
 // Rules: core/canister.js (repoLabel, canisterSafe, mapRepos). Piracy-listed repos (core/warnings.js) are never shown.
-import { el, plain, grouped, note, placeholder, buttonZone } from "../nav/ui.js";
+import { el, plain, grouped, note, placeholder, buttonZone, segments } from "../nav/ui.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
 import { showAlert } from "../nav/alert.js";
 import { showActionSheet } from "../nav/actionsheet.js";
@@ -37,12 +37,25 @@ import { confirmUnknownSource, markTrusted, trustedNow } from "./safety.js";
 import { labelShare } from "./sourcevotes.js"; // F619
 import {
   askable, mapRepos, popularRepos, liteRepos, repoLabel, canisterSafe, repoMatch, trustQuery, createRepoCache, mapRepoPackages, mapResults,
-  loadInjectable, normalRepo, POPULAR_RANKS, CANISTER_SAFE_LABEL,
+  normalRepo, POPULAR_RANKS, CANISTER_SAFE_LABEL,
 } from "../core/canister.js";
 import { canisterApi, offerTweak } from "./extras.js";
 import { nativeBridge } from "../native.js";
-import { tweakListRow } from "./tweakrow.js"; // B267
 import { oneAtATime } from "../nav/tapguard.js"; // B813
+import { tweakListRow, tweakIcon } from "./tweakrow.js"; // B267
+import { canisterKey, canisterPackage } from "./canisterpage.js";
+import { holdPreview } from "../shared-app-preview.js";
+import { withLetterHeaders } from "../nav/vlist.js";
+import { indexLetter } from "../core/catalog.js";
+import { ARCHES, repoLayout } from "../core/apt.js";
+import { sectionName, sectionGroup, SECTION_GROUPS } from "../core/sections.js";
+import { foreignName } from "../core/language.js";
+import { createSectionIndex } from "../nav/sectionindex.js";
+import { SCOPES, scopeIndex } from "./searchscope.js";
+import { FILTERED_NOTE, SCORED, SCORED_NOTE, SORT_ICONS } from "./listfilter.js";
+import { SCORE_SORTS, rankByScore } from "../core/ratingsort.js";
+import { scores } from "../catalog.js";
+import { loadStyle } from "../nav/motion.js";
 
 export const FIND = "find";
 export const DIRECTORY_URL = "https://ios-repo-updates.com/";
@@ -50,6 +63,7 @@ export const CANISTER_SITE = "https://canister.me/";
 export const NOT_CHECKED = `Not checked by ${NAME}`;
 
 export const findMoreOn = (type = settings.deviceType(), mode = detectMode()) => type !== "none" || tweakSourcesOn(type, mode);
+const outsideCheck = async (rows) => (await import("./tweaks.js")).outsideTweakCheck(rows); // which can go into an app
 const sideloadTweaks = () => tweakSourcesOn(settings.deviceType(), detectMode());
 
 const here = (...p) => format({ tab: "sources", path: ["manage", FIND, ...p] });
@@ -61,7 +75,8 @@ export function findMoreRow() {
 
 // ---- routes ------------------------------------------------------------------------------------------------------
 
-export const isFind = (route) => route.path[0] === "manage" && route.path[1] === FIND && route.path.length <= 3;
+export const isFind = (route) => route.path[0] === "manage" && route.path[1] === FIND
+  && (route.path.length <= 3 || (route.path.length === 4 && ["all", "tweaks"].includes(route.path[3])));
 
 const stash = new Map(); // slug -> repo row, so a repo's page draws at once from the list it was opened from
 export function remember(repo) { if (repo?.slug) stash.set(repo.slug, repo); return repo; }
@@ -70,12 +85,14 @@ export const repoHref = (repo) => here(remember(repo)?.slug ?? "");
 export function nav(route, ctx) {
   const slug = route.path[2];
   if (!slug) return { title: "Find More", right: { label: "Add All", onClick: () => addAllListed(ctx) } }; // B272
+  if (route.path[3]) return { title: route.path[3] === "tweaks" ? "All Tweaks" : "All Packages", style: "plain" };
   const r = stash.get(slug);
   return { title: r?.name || "Repo", right: { label: r?.added ? "Added" : "Add", onClick: (e) => oneAtATime(`find-add:${slug}`, () => addFromPage(slug, ctx, e?.currentTarget)) } };
 }
 
 export function render(body, route, ctx) {
   const slug = route.path[2];
+  if (route.path[3]) return renderPackages(body, route, slug, route.path[3]);
   return slug ? renderRepo(body, slug, ctx) : renderFind(body, ctx);
 }
 
@@ -92,6 +109,12 @@ export function labelNode(kindLabel) {
   const { kind, label } = kindLabel;
   if (kind === "unknown" || kind === "blocked") return [el("span", "trust-word", label), " · "];
   return [el("span", `trust-pill${kind === "trusted" ? " trust-pill-grey" : ""}`, label), " "];
+}
+
+// Find Sources' rows, apps and tweaks alike: a pill for Known Safe or Trusted, nothing for Unknown (most are).
+export function safePill(repo, trusted = trustedNow()) {
+  const label = labelOf(repo, { trusted });
+  return label.kind === "unknown" ? [] : labelNode(label);
 }
 
 // ---- Known Safe · Canister on the Sources list -------------------------------------------------------------------
@@ -249,9 +272,12 @@ const haveSources = () => Promise.resolve().then(() => getBackend().sources()).c
 
 // `api`, `sources` and `sideload` are seams for the tests. B389: the sideload build leaves out the repos it doesn't
 // recommend (core/canister.js liteRepos), so Add All never adds them either; a search that names one shows it.
-export function renderFind(body, ctx, { api = canisterApi(), sources = haveSources, sideload = sideloadTweaks } = {}) {
+// Find Sources' Tweaks: `bare` draws only the list, into `body` (the page has the search bar and calls draw(q));
+// `keep(repo)` false leaves a repo out (its filters).
+export function renderFind(body, ctx, { api = canisterApi(), sources = haveSources, sideload = sideloadTweaks, bare = false, keep = null } = {}) {
   let seq = 0;
   const box = el("div", "find-more");
+  if (bare) { body.replaceChildren(box); return { el: box, draw }; }
   const bar = searchBar({ placeholder: "Search Repos", ariaLabel: "Search Canister's repos", delay: 350, className: "find-search",
     onQuery: (q) => draw(q) });
   body.replaceChildren();
@@ -272,6 +298,8 @@ export function renderFind(body, ctx, { api = canisterApi(), sources = haveSourc
       if (sideload()) rows = liteRepos(rows, searching ? query : "");
     } catch (e) { error = e; rows = []; }
     if (turn !== seq) return;
+    const all = rows.length;
+    if (keep) rows = rows.filter(keep);
     const header = searching ? (rows.length ? `${rows.length} ${rows.length === 1 ? "Repo" : "Repos"}` : "Results") : "Popular on Canister";
     const ul = plain([{ header, rows: rows.map(repoCell) },
       { header: "Other Directories", rows: [{ label: "ios-repo-updates.com", subtitle: NOT_CHECKED, cls: "find-directory",
@@ -279,7 +307,7 @@ export function renderFind(body, ctx, { api = canisterApi(), sources = haveSourc
     ul.classList.add("rec-list", "find-list");
     const cells = [...ul.querySelectorAll(".cell")]; // a plain list's cells hold no cells of their own
     const trusted = trustedNow();
-    rows.forEach((r, i) => decorate(cells[i], r, ctx, trusted));
+    rows.forEach((r, i) => decorate(cells[i], r, ctx, trusted, bare));
     const dir = cells[rows.length];
     // B272: the "opens outside" mark is drawn (sources.css .find-external), not the ↗ character, which iOS draws as
     // a colour emoji.
@@ -287,6 +315,7 @@ export function renderFind(body, ctx, { api = canisterApi(), sources = haveSourc
     listed = { rows, redraw: () => draw(query) };
     const parts = [ul];
     if (error) parts.push(note(`Canister didn't answer: ${error.message}`));
+    else if (all && !rows.length) parts.push(note("No repos match your filters."));
     else if (!rows.length && searching) parts.push(note("No repos found. Canister searches whole words: a name or a host."));
     parts.push(footer());
     box.replaceChildren(...parts);
@@ -298,12 +327,18 @@ function repoCell(r) {
     icon: { text: r.name[0]?.toUpperCase() ?? "?" }, href: repoHref(r), chevron: false };
 }
 
-function decorate(li, r, ctx, trusted) {
+function decorate(li, r, ctx, trusted, rich = false) {
   if (!li) return;
   li.classList.add("source-row", "rec-row", "find-row");
   li.dataset.slug = r.slug;
   const sub = li.querySelector(".cell-subtitle");
-  sub?.prepend(...labelNode(labelOf(r, { trusted })));
+  if (rich) { // Find Sources' app source rows (findsources.js list): what it is, then the facts
+    li.classList.add("dir-row", "dir-source");
+    const line = el("span", "cell-subtitle dir-line", sub.textContent);
+    sub.textContent = r.description && r.description.toLowerCase() !== r.name.toLowerCase() ? r.description : normalRepo(r.uri);
+    sub.after(line);
+    line.prepend(...safePill(r, trusted));
+  } else sub?.prepend(...labelNode(labelOf(r, { trusted })));
   labelShare(li, { uri: r.uri }); // F619
   const icon = li.querySelector(".cell-icon");
   try { icon?.append(sourceIconImage(r.key, sourceIcons({ key: r.key, uri: r.uri, dist: r.dist, components: r.components }), getBackend())); } catch { /* the letter stays */ }
@@ -334,14 +369,12 @@ async function loadRepo(slug, { api = canisterApi(), sources = haveSources } = {
   return r ? remember(r) : null;
 }
 
-const yesNo = (v) => (v == null ? "Unknown" : v ? "Yes" : "No");
-const WHY_SHORT = { safe: `On ${NAME}'s list`, trusted: "You trusted it", unknown: "Not checked", blocked: "Piracy list" };
-
 // `api`, `sources` and `sideload` are seams for the tests.
 export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources = haveSources, sideload = sideloadTweaks } = {}) {
   const box = el("div", "find-repo");
   body.replaceChildren(box);
-  box.append(placeholder("list", 4));
+  loadStyle("tweaks.css"); // tweakIcon's box
+  box.append(placeholder("page"));
   let r = stash.get(slug) ?? null;
   try {
     const have = await sources();
@@ -352,52 +385,162 @@ export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources
   }
   if (!r) { box.replaceChildren(note("Canister doesn't list this repo, or it is on the piracy list.")); return null; }
   remember(r);
+  // the page an app source has (altstore.js drawAltSource): the header card, what's in it, Description, the trust
+  // vote and Information.
+  const [{ aptHeader, infoGroup }, { descriptionGroup }] = await Promise.all([import("./sourcepage.js"), import("./description.js")]);
+  const source = { key: r.key, uri: r.uri, dist: r.dist, components: r.components, name: r.name };
+  const own = r.description && r.description.toLowerCase() !== r.name.toLowerCase() ? r.description : "";
+  const pkgs = el("div", "find-pkgs");
+  const lite = sideload();
+  const drawPackages = (list, tweaks, error = null) => {
+    const shown = (lite ? tweaks : list)?.slice(0, 5) ?? [];
+    const g = grouped([{ header: lite ? "Tweaks for Sideloaded Apps" : "Packages", rows: [
+      ...shown.map((p) => ({ label: p.name, subtitle: p.description || p.author, detail: p.version, icon: { text: "" }, href: packageHref(p) })),
+      ...(lite ? [{ label: "All Tweaks", detail: tweaks ? tweaks.length.toLocaleString() : error ? "—" : "…", cls: "find-tweaks",
+        ...(tweaks?.length ? { href: here(slug, "tweaks") } : {}) }] : []),
+      { label: "All Packages", detail: (list?.length ?? r.count)?.toLocaleString() ?? "—", href: here(slug, "all") }],
+    footer: error ? `Canister didn't answer: ${error.message}` : lite ? "These can go into an app you sign here. Most other packages need a jailbreak." : null }]);
+    const cells = [...g.querySelectorAll(".cell")];
+    shown.forEach((p, i) => cells[i].querySelector(".cell-icon")?.replaceWith(tweakIcon(p)));
+    pkgs.replaceChildren(g);
+  };
+  drawPackages(null, null);
+  const info = infoGroup(source, { canister: r });
   const label = labelOf(r);
-  const why = label.kind === "canister" ? (r.tier === 1 ? "Canister Tier 1" : "Bootstrap repo") : WHY_SHORT[label.kind];
-  const tweaksRow = { label: "Tweaks for Sideloaded Apps", detail: "…", cls: "find-tweaks", chevron: true,
-    onClick: () => showRepoTweaks(r, ctx, { api }) };
-  const pkgRows = [...(sideload() ? [tweaksRow] : []),
-    { label: "All Packages", detail: r.count != null ? r.count.toLocaleString() : "—" }];
-  if (r.added) pkgRows.push({ label: "Open Source", href: format({ tab: "sources", path: [r.key] }) });
-  box.replaceChildren(grouped([
-    { rows: [{ label: r.name, subtitle: r.uri, icon: { text: r.name[0]?.toUpperCase() ?? "?" }, cls: "find-head" }],
-      footer: r.description || null },
-    { header: "Trust", rows: [{ label: "Label", detail: "", cls: "find-label" }, { label: "Why", detail: why },
-      { label: "HTTPS", detail: yesNo(r.https), cls: r.https === false ? "find-warn" : null },
-      { label: "Signed Releases", detail: yesNo(r.gpg) }],
-    footer: `${label.why}${r.https === false ? " Its files come without encryption." : ""}` },
-    { header: "Packages", rows: pkgRows,
-      footer: sideload() ? "Tweaks for Sideloaded Apps: the ones that can go into an app you sign here, from Canister's copy of the repo." : null },
-  ]));
-  const part = (row, cls) => box.querySelector(row)?.querySelector(cls) ?? null;
-  part(".find-label", ".cell-detail")?.replaceChildren(...labelNode(label).slice(0, 1));
-  try { part(".find-head", ".cell-icon")?.append(sourceIconImage(r.key, sourceIcons({ key: r.key, uri: r.uri, dist: r.dist }), getBackend())); } catch { /* letter */ }
-  if (sideload()) {
-    const tweaksDetail = (t) => { const d = part(".find-tweaks", ".cell-detail"); if (d) d.textContent = t; };
-    repoTweaks(r, { api }).then((list) => tweaksDetail(list.length.toLocaleString()), () => tweaksDetail("—"));
-  }
+  if (label.kind === "canister") info.ready.then(() => info.querySelector(".source-info-trust .cell-detail")?.replaceChildren(...labelNode(label).slice(0, 1)));
+  box.replaceChildren(aptHeader(source), pkgs, ...(own ? [descriptionGroup(own)] : []), info);
+  repoPackages(r, { api }).then(({ all, tweaks }) => drawPackages(all, tweaks), (e) => drawPackages(null, null, e));
   return r;
+}
+
+// The repo's own Packages index, read and unpacked in a worker (core/repoindex.js). Packages.bz2 first: nearly every repo
+// has it, it's the smallest, and it's all BigBoss has.
+async function ownPackages(r) {
+  const dirs = [...new Set(ARCHES.flatMap((arch) => repoLayout(r, arch).packages))].map((f) => f.slice(0, -"Packages".length));
+  const read = async (dir) => {
+    try {
+      const bytes = await (await getBackend().fetch(dir + "Packages.bz2")).arrayBuffer();
+      if (new TextDecoder().decode(bytes.slice(0, 3)) === "BZh") return { bytes };
+    } catch { /* not served */ }
+    return { text: (await getBackend().packages(dir)).text };
+  };
+  const files = (await Promise.allSettled(dirs.map(read))).filter((x) => x.status === "fulfilled").map((x) => x.value);
+  if (!files.length) throw new Error("no package list");
+  const worker = new Worker(new URL("../core/repoindex.js", import.meta.url), { type: "module" });
+  try {
+    const { rows, error } = await new Promise((done, fail) => {
+      worker.onmessage = (e) => done(e.data);
+      worker.onerror = (e) => fail(new Error(e.message || "the package list couldn't be read"));
+      worker.postMessage({ files, repo: { ...r } }, files.flatMap((f) => (f.bytes ? [f.bytes] : [])));
+    });
+    if (!rows?.length) throw new Error(error ?? "no packages");
+    return rows;
+  } finally { worker.terminate(); }
+}
+
+// Every package of the repo and the ones that can go into a sideloaded app, by name. From the repo itself: Canister sends
+// its list in one piece and takes 30 s for BigBoss. Canister is asked when the repo fails or hasn't answered in 5 s.
+const packageLists = new Map(); // slug -> promise, so the repo's page and its lists read it once
+function repoPackages(r, { api = canisterApi() } = {}) {
+  if (!packageLists.has(r.slug)) {
+    const got = (async () => {
+      let read = false;
+      const own = ownPackages(r).then((rows) => { read = true; return rows; });
+      const canister = Promise.race([own.catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]).then(async () => (read ? own
+        : mapRepoPackages(await api.packages(r.slug), r).sort((a, b) => a.name.localeCompare(b.name))));
+      const all = await Promise.any([own, canister]).catch(() => canister), check = await outsideCheck(all);
+      return { all, tweaks: all.filter((row) => check(row).ok) };
+    })();
+    packageLists.set(r.slug, got);
+    got.catch(() => packageLists.delete(r.slug));
+  }
+  return packageLists.get(r.slug);
+}
+
+// A package's page: the source's own once it's added, else a preview from Canister's copy (canisterpage.js).
+function packageHref(p) {
+  const added = p.repo.added || stash.get(p.repo.slug)?.added;
+  const key = added ? p.repo.key : canisterKey(p.repo);
+  if (!added) holdPreview(key, p.id, canisterPackage(p));
+  return format({ tab: "sources", path: [key, `package:${p.id}`] });
+}
+
+// #/sources/manage/find/<slug>/<all|tweaks>: the repo's packages in the list an added source's have, with a search field.
+async function renderPackages(body, route, slug, which) {
+  body.replaceChildren(placeholder("list"));
+  try {
+    const r = stash.get(slug) ?? await loadRepo(slug);
+    if (!r) return body.replaceChildren(note("Canister doesn't list this repo, or it is on the piracy list."));
+    const [got, { packageList }, { filterRows }] = await Promise.all([repoPackages(r), import("./browse.js"), import("../core/changes.js")]);
+    const rows = (which === "tweaks" ? got.tweaks : got.all).map((p) => ({ id: p.id, name: p.name, short: p.description, version: p.version,
+      section: sectionName(p.section), icon: p.icon, key: canisterKey(p.repo), author: p.author, paid: p.paid, from: p }));
+    const counts = new Map();
+    for (const x of rows) counts.set(x.section, (counts.get(x.section) ?? 0) + 1);
+    const sections = [...counts.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+    const kinds = SECTION_GROUPS.filter((g) => sections.some((s) => sectionGroup(s) === g));
+    const f = { sort: null, price: null, language: null, section: null }; // this page's own
+    const passes = (x) => (!f.price || (f.price === "paid") === x.paid) && (!f.language || !foreignName(x.name))
+      && (!f.section || (f.section.startsWith("group:") ? sectionGroup(x.section) === f.section.slice(6) : x.section === f.section));
+    // By name under letters, else under each section's or author's name.
+    const items = (list) => {
+      if (!f.sort) return withLetterHeaders(list, (x) => indexLetter(x.name));
+      if (SCORE_SORTS.includes(f.sort)) return rankByScore(list, f.sort, got.scores); // by name until the scores are in
+      const by = new Map();
+      for (const x of list) {
+        const k = x[f.sort] || "Unknown";
+        if (by.has(k)) by.get(k).push(x); else by.set(k, [x]);
+      }
+      return [...by.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })).flatMap((k) => [{ header: k }, ...by.get(k)]);
+    };
+    const none = note("");
+    let drop = null, index = null;
+    const scope = el("div", "search-scope list-scope"), filter = el("button", "scope-filter");
+    filter.type = "button";
+    const segs = which === "all" ? segments(SCOPES, {}, SCOPES[0], (name) => { f.section = name === SCOPES[0] ? null : `group:${name}`; drop?.close(); draw(); }) : null;
+    if (segs) scope.append(segs);
+    scope.append(filter);
+    const bar = searchBar({ placeholder: which === "tweaks" ? "Search Tweaks" : "Search Packages", delay: 150, className: "has-scope", onQuery: () => draw(), onFocus: () => drop?.close() });
+    const draw = (top = true) => {
+      const q = bar.input.value, found = filterRows(rows.filter(passes), { query: q });
+      none.hidden = found.length > 0;
+      none.textContent = q.trim() ? "No packages match your search." : FILTERED_NOTE;
+      list.setItems(items(found));
+      if (top) results.scrollTop = 0;
+      if (!f.sort && !index) index = createSectionIndex(results, list);
+      else if (f.sort && index) { index.destroy(); index = null; }
+      segs?.select(SCOPES[scopeIndex(f.section)] ?? null);
+      filter.textContent = drop ? "Done" : "Filter";
+      filter.classList.toggle("done", Boolean(drop));
+      filter.classList.toggle("selected", !drop && Boolean(f.sort || f.price || f.language || (segs ? scopeIndex(f.section) === -1 : f.section)));
+    };
+    const { openFilterPanel, choiceGroup, option, PRICES, sectionOptions } = await import("./filterpanel.js"); // not a static import: it imports sources.js
+    filter.addEventListener("click", () => {
+      if (drop) return drop.close();
+      const at = location.hash;
+      drop = openFilterPanel({ filters: f, anchor: scope, alive: () => location.hash === at, closed: () => { drop = null; draw(false); },
+        changed: () => { draw(); if (SCORE_SORTS.includes(f.sort) && !got.scores) scores().then((s) => { got.scores = s; draw(); }); },
+        groups: (set) => [
+          choiceGroup("Sort", [["Name", null, "sortName"], ...SCORED.map(([label, value]) => [label, value, SORT_ICONS[label]]),
+            ["Section", "section", "sortSection"], ["Author", "author", "sortAuthor"]].map(option), f.sort, (v) => set("sort", v), SCORED_NOTE),
+          choiceGroup("Price", PRICES, f.price, (v) => set("price", v)),
+          choiceGroup("Language", [["All Languages", null, "filterAny"], ["Only Names I Can Read", "mine", "filterLanguage"]].map(option), f.language,
+            (v) => set("language", v), "Hides names in an alphabet your iPhone's languages don't use."),
+          choiceGroup("Section", sectionOptions(kinds, sections, (s) => counts.get(s)), f.section, (v) => set("section", v)),
+        ] });
+      draw(false);
+    });
+    body.replaceChildren();
+    const results = pinned(body, bar, scope);
+    const list = packageList(results, route, [], { letters: false, wide: true, decorate: (row, item) => { if (item.from) row._.a.href = packageHref(item.from); } });
+    results.append(none, list.el);
+    draw();
+  } catch (e) { body.replaceChildren(note(`Canister didn't answer: ${e.message}`)); }
 }
 
 // The repo's injectable tweaks, from Canister's copy of its package list (one request, kept 10 minutes).
 export async function repoTweaks(r, { api = canisterApi() } = {}) {
-  const [json, check] = await Promise.all([api.packages(r.slug), loadInjectable()]);
-  return mapRepoPackages(json, r).filter((row) => check(row).ok);
-}
-
-async function showRepoTweaks(r, ctx, { api }) {
-  const { showSheet } = await import("../nav/sheet.js");
-  const body = el("div", "sheet-scroll page-body grouped tweak-pick find-tweak-list"); // B267: its own scroller
-  body.append(placeholder("list", 6));
-  const close = showSheet({ title: r.name, body });
-  try {
-    const list = await repoTweaks(r, { api });
-    body.replaceChildren(tweakList(list, ctx, { viewRepo: false, onDone: () => close?.() }),
-      el("p", "group-footer", list.length ? "Tap one to add the repo and pick the app it goes into."
-        : "Nothing here can go into a sideloaded app."));
-  } catch (e) {
-    body.replaceChildren(note(`Canister didn't answer: ${e.message}`));
-  }
+  const rows = mapRepoPackages(await api.packages(r.slug), r), check = await outsideCheck(rows);
+  return rows.filter((row) => check(row).ok);
 }
 
 // B267: Cydia's list rows (tweakrow.js): the package's icon cropped to 29pt over its section's, the name, version ·
@@ -432,8 +575,9 @@ export function searchAllRepos({ appName = "", ctx = null, api = canisterApi(), 
     results.replaceChildren(placeholder("list", 5));
     let rows;
     try {
-      const [json, have, check] = await Promise.all([api.search(String(q).trim()), sources(), loadInjectable()]);
-      rows = mapResults(json, { have }).filter((r) => !r.repo.added && !blocked(r.repo.uri) && check(r).ok).slice(0, 40);
+      const [json, have] = await Promise.all([api.search(String(q).trim()), sources()]);
+      const all = mapResults(json, { have }), check = await outsideCheck(all);
+      rows = all.filter((r) => !r.repo.added && !blocked(r.repo.uri) && check(r).ok).slice(0, 40);
     } catch (e) {
       if (turn === seq) results.replaceChildren(note(`Canister didn't answer: ${e.message}`));
       return [];

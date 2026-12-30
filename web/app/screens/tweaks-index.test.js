@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadTweakIndex, cachedTweakInfo, rowInfo, appTweakRows, madeForRows, sellerKeys,
-  tweakInfo, tweaksKnown, saveTweaks, onTweakVerdicts } from "./tweaks.js";
+  tweakInfo, tweaksKnown, saveTweaks, onTweakVerdicts, outsideTweakCheck } from "./tweaks.js";
 import { packIndexFile } from "../core/tweakindexfile.js";
 import { indexSource } from "../core/tweakindex.js";
 import { memoryIpaStore } from "../core/myipas.js";
@@ -153,4 +153,22 @@ test("B391 tweaksKnown: the user's apps, the tweaks in them, and what this phone
   assert.deepEqual(await tweaksKnown(opts), { apps: { "com.k.app": "Apollo" }, held: ["com.k.dy", "com.k.kept", "com.k.signed"], worked: ["com.k.bought"] });
   await saveTweaks("com.k.app", [], { store });
   assert.deepEqual((await tweaksKnown(opts)).held, ["com.k.dy", "com.k.signed"], "a removed one goes");
+});
+
+test("F648e outsideTweakCheck: a tweak of a source not added is offered only when it goes into an app", async () => {
+  const uri = SRC.uri;
+  const row = (id, name, description, over = {}) => ({ id, name, description, version: "1", arch: "iphoneos-arm64", section: "Tweaks", tag: "", repo: { uri, flat: true, dist: "./", components: [] }, ...over });
+  const file = { read: async () => fileOf(packed([
+    { package: "com.o.system", version: "1", ok: false, why: "It's for iOS itself", bundles: [], systemOnly: true },
+    { iv: 3, package: "com.o.quiet", version: "1", ok: true, bundles: ["com.burbn.instagram"] },
+  ])) };
+  const check = await outsideTweakCheck([row("com.o.system", "x", "")], { file, apps: async () => [{ bundleId: "com.o.mine", name: "Apollo" }] });
+  const ok = (r) => check(r).ok;
+  assert.equal(ok(row("com.o.clock", "Clock Seconds", "Seconds in the Clock app")), false, "a system app");
+  assert.equal(ok(row("com.o.sb", "Glint", "A shine on SpringBoard")), false);
+  assert.equal(ok(row("com.o.yt", "Tube Plus", "More for YouTube")), true, "mentions a known app");
+  assert.equal(ok(row("com.o.ap", "Plus", "Extras for Apollo")), true, "mentions one of the user's apps");
+  assert.equal(ok(row("com.o.system", "YouTube thing", "For YouTube")), false, "the index says it is for iOS itself");
+  assert.equal(ok(row("com.o.quiet", "Quiet", "")), true, "the index says it goes into an app");
+  assert.equal(ok(row("com.o.theme", "YouTube Icons", "", { section: "Themes" })), false, "not a tweak");
 });

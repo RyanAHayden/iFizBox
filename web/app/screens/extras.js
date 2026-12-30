@@ -33,7 +33,6 @@ import { settings } from "../settings-store.js";
 import { runPaidInstall } from "./queue.js";
 import { createFeaturedStore, MAX_BANNERS, bannersInCatalog } from "../core/featured.js";
 import { createCanister, mapResults, priceFor, normalRepo, askable } from "../core/canister.js";
-import { loadInjectable } from "../core/canister.js"; // F305
 import { sourceWarning } from "../core/warnings.js"; // F305
 import { packageIcon } from "../core/sectionicons.js"; // F610
 import { tweakSourcesOn } from "../core/sources.js"; // F305
@@ -43,6 +42,7 @@ import {
   isCommercial, paymentEndpointUrl, parseEndpoint, createPaymentClient, createCredentialStore, isFreePrice,
 } from "../core/payment.js";
 import { NAME } from "../brand.js";
+import { foreignName } from "../core/language.js";
 import { showBanner } from "../nav/banner.js";
 import { go as navGo } from "../nav/go.js";
 import { failedBanner, FAILED_BANNER_MS } from "../core/aptupdate.js";
@@ -157,8 +157,8 @@ const defaultHideIncompatible = () => settings.get("worksOnMyPhone") === true;
 // Add Source & Add to App or View Repo (offerTweak). Piracy-listed repos are never offered, in either build.
 const defaultTweaks = () => tweakSourcesOn(settings.deviceType(), detectMode());
 export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible, search: ask = (q) => canisterApi().search(q),
-  sources = () => getBackend().sources(), arch = getArch, wait = 450, tweaks = defaultTweaks, injectable = loadInjectable,
-  label = null } = {}) {
+  sources = () => getBackend().sources(), arch = getArch, wait = 450, tweaks = defaultTweaks, injectable = async (rows) => (await import("./tweaks.js")).outsideTweakCheck(rows),
+  label = null, onRows = null } = {}) { // `onRows(rows, q, tweaks)`: Search lists them among its own results, no group here
   const box = el("div", "discovery");
   let seq = 0;
   async function search(q) {
@@ -178,15 +178,18 @@ export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible
     }
     if (turn !== seq || !json) return;
     if (tweaks()) {
+      const all = mapResults(json, { have });
       let check;
-      try { check = await injectable(); } catch { return; }
+      try { check = await injectable(all); } catch { return; }
       if (turn !== seq) return;
-      const rows = mapResults(json, { have }).filter((r) => !r.repo.added && !piracyRepo(r.repo.uri) && check(r).ok).slice(0, 25);
+      const rows = all.filter((r) => !r.repo.added && !piracyRepo(r.repo.uri) && check(r).ok && !foreignName(r.name, q)).slice(0, 25);
+      if (onRows) return onRows(rows, q, true);
       if (rows.length) box.replaceChildren(await tweakGroup(rows, ctx, label));
       return;
     }
     const hide = hideIncompatible();
-    const rows = mapResults(json, { have, arch: arch() }).filter((r) => !r.repo.added && !piracyRepo(r.repo.uri) && (r.archOk || !hide)).slice(0, 25);
+    const rows = mapResults(json, { have, arch: arch() }).filter((r) => !r.repo.added && !piracyRepo(r.repo.uri) && (r.archOk || !hide) && !foreignName(r.name, q)).slice(0, 25);
+    if (onRows) return onRows(rows, q, false);
     if (!rows.length) return;
     box.replaceChildren(grouped([{
       header: "Other Sources",

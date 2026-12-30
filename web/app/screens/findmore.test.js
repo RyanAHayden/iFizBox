@@ -15,9 +15,15 @@ import { offerTweak, addSourceAndAddToApp, discoveryGroup, ADD_SOURCE_AND_ADD, V
 const fx = (n) => JSON.parse(readFileSync(new URL(`../core/fixtures/f305/${n}.json`, import.meta.url), "utf8"));
 const rank1 = fx("ranking-1"), rank2 = fx("ranking-2"), procursus = fx("search-procursus"), dislike = fx("package-dislike");
 
-let saved;
-beforeEach(() => { saved = globalThis.document; globalThis.document = fakeDocument(); });
-afterEach(() => { globalThis.document = saved; });
+let saved, savedImage;
+beforeEach(() => {
+  saved = globalThis.document;
+  savedImage = globalThis.Image;
+  globalThis.document = fakeDocument();
+  document.head ??= { append() {} };
+  globalThis.Image = function () { return document.createElement("img"); }; // the repo page's header icon
+});
+afterEach(() => { globalThis.document = saved; globalThis.Image = savedImage; });
 
 const memStore = () => createRepoCache({ storage: null });
 
@@ -183,36 +189,68 @@ test("Find More: a search lists Canister's matching repos; piracy ones never", a
   assert.doesNotMatch(text, /Free Tweaks/);
 });
 
-test("a repo's page: Trust (Label, Why, HTTPS, Signed Releases) and Packages; Tweaks for Sideloaded Apps in the sideload app", async () => {
+const until = async (ok) => { for (let i = 0; i < 500 && !ok(); i++) await new Promise((r) => setTimeout(r, 2)); };
+const pkg = (id, name, description, section = "Tweaks") => ({ package_id: id, name, description, version: "1", architecture: "iphoneos-arm64", section });
+// Made-up repos, one a test: a repo's package list is read once and kept by its slug.
+const repoApi = (slug) => fakeApi({
+  repo: async () => ({ data: { id: slug, slug, name: "Made Up", uri: `https://${slug}.example/`, suite: "./", quality: 3, package_count: 4 } }),
+  packages: async () => ({ data: [pkg("com.x.yt", "Tube Plus", "More for YouTube"), pkg("com.x.clock", "Clock Seconds", "Seconds in the Clock app"),
+    pkg("com.x.sb", "Glint", "A shine on SpringBoard"), pkg("com.x.theme", "Some Theme", "Icons", "Themes")] }),
+});
+const detail = (page, label) => page.querySelectorAll(".cell").find((c) => c.textContent.startsWith(label))?.querySelector(".cell-detail")?.textContent;
+
+test("a repo's page in the sideload app: only tweaks that go into an app, All Tweaks and All Packages", async () => {
   const page = fakePage();
-  const api = fakeApi({ packages: async () => ({ data: [
-    { package_id: "com.a.tweak", name: "A", version: "1", architecture: "iphoneos-arm64", section: "Tweaks", repository_id: "bigboss" },
-    { package_id: "com.b.theme", name: "B", version: "1", architecture: "iphoneos-arm64", section: "Themes", repository_id: "bigboss" },
-  ] }) });
-  const r = await renderRepo(page, "bigboss", null, { api, sources: async () => [], sideload: () => true });
-  assert.equal(r.name, "BigBoss");
-  const text = page.textContent;
-  for (const w of ["Trust", "Label", "Why", "HTTPS", "Signed Releases", "Tweaks for Sideloaded Apps", "All Packages"]) assert.match(text, new RegExp(w));
-  assert.match(text, /Known Safe/, "BigBoss is on our own list");
-  assert.match(text, /HTTPSNo/);
-  assert.match(text, /without encryption/);
-  for (let i = 0; i < 5; i++) await tick();
-  assert.equal(page.querySelector(".find-tweaks").querySelector(".cell-detail").textContent, "1", "only the injectable tweak counts");
-  const jb = fakePage();
-  await renderRepo(jb, "bigboss", null, { api, sources: async () => [], sideload: () => false });
-  assert.doesNotMatch(jb.textContent, /Tweaks for Sideloaded Apps/);
+  const r = await renderRepo(page, "lite-repo", null, { api: repoApi("lite-repo"), sources: async () => [], sideload: () => true });
+  assert.equal(r.name, "Made Up");
+  await until(() => detail(page, "All Tweaks") === "1");
+  assert.match(page.textContent, /Tweaks for Sideloaded Apps/);
+  assert.match(page.textContent, /Tube Plus/);
+  for (const not of [/Clock Seconds/, /Glint/, /Some Theme/]) assert.doesNotMatch(page.textContent, not);
+  assert.equal(detail(page, "All Tweaks"), "1");
+  assert.equal(detail(page, "All Packages"), "4");
+  assert.match(page.textContent, /These can go into an app you sign here\. Most other packages need a jailbreak\./);
 });
 
-test("a repo's page: the head icon sits clipped in the letter's slot and shows only once it loads", async () => {
+test("a repo's page where jailbroken: its first packages and All Packages, no tweak rows", async () => {
   const page = fakePage();
-  await renderRepo(page, "bigboss", null, { api: fakeApi(), sources: async () => [], sideload: () => false });
-  const icon = page.querySelector(".find-head")?.querySelector(".cell-icon");
-  assert.ok(icon, "the head row keeps its letter slot");
-  const css = readFileSync(new URL("../sources.css", import.meta.url), "utf8");
-  const rule = (sel) => css.match(new RegExp(`^${sel.replace(/[.*()]/g,"\\$&")} \\{([^}]*)\\}`, "m"))?.[1] ?? "";
-  assert.match(rule(".find-head .cell-icon"), /overflow: hidden/);
-  assert.match(rule(".find-head .cell-icon img"), /inset: 0; width: 100%; height: 100%/);
-  assert.match(rule(".find-head .cell-icon img:not(.loaded)"), /opacity: 0/, "a failed icon leaves the letter");
+  await renderRepo(page, "jb-repo", null, { api: repoApi("jb-repo"), sources: async () => [], sideload: () => false });
+  await until(() => /Clock Seconds/.test(page.textContent));
+  assert.match(page.textContent, /Clock Seconds/);
+  assert.equal(detail(page, "All Packages"), "4");
+  assert.doesNotMatch(page.textContent, /All Tweaks|Tweaks for Sideloaded Apps/);
+});
+
+test("a repo's lists have their own routes and titles", async () => {
+  const { nav } = await import("./findmore.js");
+  for (const [which, title] of [["all", "All Packages"], ["tweaks", "All Tweaks"]]) {
+    const route = { tab: "sources", path: ["manage", "find", "chariz", which] };
+    assert.ok(isFind(route));
+    assert.equal(nav(route).title, title);
+  }
+  assert.ok(!isFind({ tab: "sources", path: ["manage", "find", "chariz", "other"] }));
+});
+
+test("renderFind bare draws only the list; keep leaves repos out, and says so when none is left", async () => {
+  const page = fakePage();
+  const f = renderFind(page, null, { api: fakeApi(), sources: async () => [], bare: true, keep: (r) => r.slug === "chariz" });
+  await f.draw("");
+  assert.equal(page.querySelector(".find-search"), null);
+  assert.deepEqual(page.querySelectorAll(".find-row").map((li) => li.dataset.slug), ["chariz"]);
+  const none = renderFind(fakePage(), null, { api: fakeApi(), sources: async () => [], bare: true, keep: () => false });
+  await none.draw("");
+  assert.match(none.el.textContent, /No repos match your filters\./);
+});
+
+test("onRows hands Search the other sources' tweaks and draws no group of its own", async () => {
+  let got = null;
+  const g = discoveryGroup(null, { search: async () => dislike, sources: async () => [], wait: 0, tweaks: () => true,
+    onRows: (rows, q, tweaks) => { got = { rows, q, tweaks }; } });
+  await g.search("dislike");
+  assert.ok(got.rows.length >= 2);
+  assert.equal(got.q, "dislike");
+  assert.equal(got.tweaks, true);
+  assert.equal(g.el.textContent, "");
 });
 
 test("B461: the pinned section header draws over the rows' ADD buttons", () => {

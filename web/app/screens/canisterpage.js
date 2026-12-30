@@ -51,7 +51,8 @@ export function canisterPackage(r, { tweaks = tweaksOn() } = {}) {
   const html = r.htmlDepiction || null;
   const stanza = { package: r.id, name: r.name, version: r.version, author: r.author || undefined, section: r.section || undefined,
     description: r.description || undefined,
-    tag: [r.tag, r.paid ? "cydia::commercial" : ""].filter(Boolean).join(", ") || undefined, // paid: the header says Paid architecture: r.arch || undefined, iconUrl: r.icon || undefined,
+    tag: [r.tag, r.paid ? "cydia::commercial" : ""].filter(Boolean).join(", ") || undefined, // paid: the header says Paid
+    architecture: r.arch || undefined, iconUrl: r.icon || undefined,
     ...(sileo ? { sileodepiction: sileo } : {}), ...(html ? { depiction: html } : {}) };
   if (tweaks && injectableWith(injectableFromFields, r).ok) stanza.injectable = true;
   const row = { id: r.id, name: r.name, short: r.description ?? "", version: r.version ?? "", section: sectionName(r.section),
