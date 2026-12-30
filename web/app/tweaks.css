@@ -6,6 +6,7 @@
 .ss-tweak, .ss-tweak-add { width: 100%; cursor: pointer; }
 .ss-tweak .cell-text { flex: 1; min-width: 0; }
 .ss-tweak .cell-label, .ss-tweak .cell-subtitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tweak-works > .group-footer:empty { display: none; } /* B834: no text, no gap */
 
 /* F302a: the app side. The Add Tweaks row on an app page, the Add Tweaks sheet's rows with an ADD button (iOS 6's App
    Store price button, as myipas.css .price-btn: grey ADD, green ADDED the moment it's tapped, a small spinner in it
@@ -48,8 +49,7 @@
   --tweak-pill-shadow: 0 1px 1px rgba(0,0,0,.3);
 }
 .ss-tweak, .ss-tweak-add { text-align: left; }
-.group-footer.ss-tweak-problem { color: #b5322c; text-shadow: none; }
-.tw-add {
+.group-footer.ss-tweak-problem { color: #b5322c; text-shadow: none; }.tw-add {
   border-radius: 4px;
   font: bold 12px/1 "Helvetica Neue", Helvetica, sans-serif; color: #5d6b81; text-shadow: var(--price-btn-emboss);
   border: 1px solid var(--price-btn-edge); background: var(--price-btn); background-origin: border-box;
