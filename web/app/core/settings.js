@@ -368,12 +368,15 @@ export function addRecent(list, query, max = RECENT_MAX) {
 }
 
 // F617: the Filter panel's choices, one set for every list: section (a section name or "group:<kind>"), source (a key),
-// installed, price, platform; null is any. Anything else stored is dropped. Sort is each list's own, never kept here.
+// installed, price, updated, platform; null is any. `mine` is Search's alone, kept here too. Anything else stored is
+// dropped. Sort is each list's own, never kept here.
 export function cleanListFilters(f) {
   const text = (v) => (typeof v === "string" && v ? v : null);
   const oneOf = (v, list) => (list.includes(v) ? v : null);
   return { section: text(f?.section), source: text(f?.source),
+    mine: f?.mine === true ? true : null, // Search only: nothing from sources not added
     installed: oneOf(f?.installed, ["installed", "not"]), price: oneOf(f?.price, ["free", "paid"]),
+    updated: oneOf(f?.updated, ["7", "30", "365"]),
     platform: oneOf(f?.platform, ["tvos"]), // F624b
     hideOutdated: f?.hideOutdated === true ? true : null }; // F618
 }

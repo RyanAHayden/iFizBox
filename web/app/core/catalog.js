@@ -1074,7 +1074,8 @@ export function createCatalog() {
   // search() documents them. Null when they leave nothing (App Tweaks while that section is hidden).
   // B341: in the sideload build, App Tweaks (or All Tweaks) over All Sources is the Tweak Sources' app tweaks.
   const isAppTweaks = (section, key) => appsOnly && key === ALL && (section === APP_TWEAKS || section === "group:Tweaks");
-  function filterTest({ section = null, installed = null, price = null } = {}, key = ALL) {
+  function filterTest({ section = null, installed = null, price = null, updated = null } = {}, key = ALL) {
+    const since = updated ? Date.now() - Number(updated) * 864e5 : null; // days; a package without a date fails it
     const appTweaks = isAppTweaks(section, key);
     if (appTweaks && hidden.has(APP_TWEAKS)) return null;
     const inSection = appTweaks ? (r) => tweakKeys.has(r.key) : sectionTest(section);
@@ -1084,6 +1085,7 @@ export function createCatalog() {
       if (installed === "not" && statusById.has(r.id)) return false;
       if (price === "paid" && !r.paid) return false;
       if (price === "free" && r.paid) return false;
+      if (since != null && !(new Date(dateOf(r.id) ?? NaN).getTime() >= since)) return false;
       return true;
     };
   }
@@ -1097,7 +1099,7 @@ export function createCatalog() {
   // `source` a source key, `installed` "installed" | "not", `price` "free" | "paid", `platform` "tvos" (F624b: apps with
   // a tvOS build). With the Works on My Phone filter on, what can't work drops out, except an exact name or id match:
   // that one stays, marked `exact`, with `why` ("Needs iOS 15 or earlier") for the row's subtitle.
-  function search(query, { limit = 2000, section = null, source = null, installed = null, price = null, platform = null } = {}) {
+  function search(query, { limit = 2000, section = null, source = null, installed = null, price = null, updated = null, platform = null } = {}) {
     const q = String(query ?? "").trim().toLowerCase();
     if (!searchable(q)) return [];
     const words = q.split(/\s+/);
@@ -1105,7 +1107,7 @@ export function createCatalog() {
     if (source && key === ALL) return []; // a source that isn't loaded has nothing
     // B341: in the sideload build, App Tweaks (or All Tweaks) searches the Tweak Sources' app tweaks instead.
     const appTweaks = isAppTweaks(section, key);
-    const passes = filterTest({ section, installed, price }, key);
+    const passes = filterTest({ section, installed, price, updated }, key);
     if (!passes) return [];
     // B364: and an unfiltered one (no section) takes them in beside the apps, or a tweak whose source was added
     // dropped out of Search altogether (Other Sources leaves out what added sources list).
@@ -1329,9 +1331,9 @@ export function createCatalog() {
   // shown is another source's copy (so Newest Copy Only, on by default, doesn't count: it would take out every
   // such package); what else its own list leaves out stays out. The other filters test the row shown. Ties: newest by name, popular by
   // newest then name (rankPopular).
-  function refine(rows, { section = null, source = null, installed = null, price = null, platform = null, sort = null } = {}) {
+  function refine(rows, { section = null, source = null, installed = null, price = null, updated = null, platform = null, sort = null } = {}) {
     if (!Array.isArray(rows) || (source && !sources.has(source))) return [];
-    const passes = filterTest({ section, installed, price }, source || ALL);
+    const passes = filterTest({ section, installed, price, updated }, source || ALL);
     if (!passes) return [];
     let inSource = null;
     if (source) {

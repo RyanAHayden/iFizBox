@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCatalog, runCatalog } from "./catalog.js";
+import { cleanListFilters } from "./settings.js";
+import { sheetActive, emptyFilters, searchFilters } from "../screens/searchscope.js";
 
 const packages = (...list) => list.map((f) => Object.entries(f).map(([k, v]) => `${k}: ${v}`).join("\n")).join("\n\n") + "\n";
 const deb = (id, section, extra = {}) => ({ Package: id, Name: id, Version: "1", Architecture: "iphoneos-arm64", Section: section, ...extra });
@@ -126,6 +128,28 @@ test("sideload build: App Tweaks and All Tweaks keep the Tweak Sources' rows, no
   assert.deepEqual(names(refine(c, rows, { source: "T" })), ["x.tweak"]);
   c.setHidden(["App Tweaks"]);
   assert.deepEqual(refine(c, rows, { section: "App Tweaks" }), []);
+});
+
+test("Updated: apps with a version from the last days, in Search and a list alike; no date fails it", () => {
+  const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
+  const c = createCatalog();
+  c.load("A", packages(deb("x.tweak", "Tweaks")), "https://a.example/");
+  c.loadAlt(ALT1, alt(app("Fresh", ago(2)), app("Month", ago(20)), app("Year", ago(200)), app("Stale", ago(500))), "16.5");
+  for (const [updated, want] of [["7", ["Fresh"]], ["30", ["Fresh", "Month"]], ["365", ["Fresh", "Month", "Year"]]]) {
+    assert.deepEqual(names(refine(c, c.list(), { updated })), want, updated);
+    assert.deepEqual(names(c.search("app", { updated })).sort(), want, updated);
+  }
+  assert.equal(refine(c, c.list(), { updated: null }).length, 5);
+});
+
+test("the stored filters keep Updated and Search's only-my-sources; Updated presses the Filter button", () => {
+  assert.equal(cleanListFilters({ updated: "30", mine: true }).updated, "30");
+  assert.equal(cleanListFilters({ mine: true }).mine, true);
+  for (const bad of [{ updated: "8", mine: "yes" }, { updated: 30, mine: false }, null]) {
+    assert.deepEqual([cleanListFilters(bad).updated, cleanListFilters(bad).mine], [null, null]);
+  }
+  assert.equal(sheetActive({ updated: "7" }), true);
+  assert.deepEqual(searchFilters({ ...emptyFilters(), updated: "7", mine: true }), { updated: "7" }); // mine is not the catalog's
 });
 
 // F624b: the Platform filter: only apps with a tvOS build, in Search and in a list alike.
