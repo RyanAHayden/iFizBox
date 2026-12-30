@@ -8,7 +8,7 @@ import { createRepoCache, CANISTER_SAFE_LABEL } from "../core/canister.js";
 import { PIRACY_HOSTS } from "../core/piracy-list.js";
 import {
   canisterTrust, labelCanister, addRepo, findMoreOn, labelOf, renderFind, renderRepo, remember, repoHref, isFind,
-  searchAllRepos, NOT_CHECKED, DIRECTORY_URL,
+  searchAllRepos, renderPackages, NOT_CHECKED, DIRECTORY_URL,
 } from "./findmore.js";
 import { offerTweak, addSourceAndAddToApp, discoveryGroup, ADD_SOURCE_AND_ADD, VIEW_REPO } from "./extras.js";
 
@@ -196,15 +196,15 @@ const repoApi = (slug) => fakeApi({
 });
 const detail = (page, label) => page.querySelectorAll(".cell").find((c) => c.textContent.startsWith(label))?.querySelector(".cell-detail")?.textContent;
 
-test("a repo's page in the sideload app: only tweaks that go into an app, All Tweaks and All Packages", async () => {
+test("a repo's page in the sideload app: only tweaks that go into an app, one All Packages row", async () => {
   const page = fakePage();
   const r = await renderRepo(page, "lite-repo", null, { api: repoApi("lite-repo"), sources: async () => [], sideload: () => true });
   assert.equal(r.name, "Made Up");
-  await until(() => detail(page, "All Tweaks") === "1");
+  await until(() => /Tube Plus/.test(page.textContent));
   assert.match(page.textContent, /Tweaks for Sideloaded Apps/);
   assert.match(page.textContent, /Tube Plus/);
   for (const not of [/Clock Seconds/, /Glint/, /Some Theme/]) assert.doesNotMatch(page.textContent, not);
-  assert.equal(detail(page, "All Tweaks"), "1");
+  assert.doesNotMatch(page.textContent, /All Tweaks/);
   assert.equal(detail(page, "All Packages"), "4");
   assert.match(page.textContent, /These can go into an app you sign here\. Most other packages need a jailbreak\./);
 });
@@ -218,14 +218,47 @@ test("a repo's page where jailbroken: its first packages and All Packages, no tw
   assert.doesNotMatch(page.textContent, /All Tweaks|Tweaks for Sideloaded Apps/);
 });
 
-test("a repo's lists have their own routes and titles", async () => {
+test("a repo's list has its own route and title; an old All Tweaks link opens All Packages", async () => {
   const { nav } = await import("./findmore.js");
-  for (const [which, title] of [["all", "All Packages"], ["tweaks", "All Tweaks"]]) {
+  for (const which of ["all", "tweaks"]) {
     const route = { tab: "sources", path: ["manage", "find", "chariz", which] };
     assert.ok(isFind(route));
-    assert.equal(nav(route).title, title);
+    assert.equal(nav(route).title, "All Packages");
   }
   assert.ok(!isFind({ tab: "sources", path: ["manage", "find", "chariz", "other"] }));
+});
+
+test("All Packages' Filter: Works in Sideloaded Apps (sideload only, off at first) leaves the tweaks that go into an app", async () => {
+  const make = document.createElement;
+  document.createElement = (t) => Object.assign(make.call(document, t), { getBoundingClientRect: () => ({ bottom: 100 }) });
+  Object.assign(globalThis, { location: { hash: "" }, addEventListener: () => {}, removeEventListener: () => {},
+    requestAnimationFrame: (f) => { queueMicrotask(() => f(0)); return 0; }, cancelAnimationFrame: () => {} });
+  document.createElement = ((own) => (t) => Object.assign(own(t), { clientHeight: 1000, scrollTop: 0, offsetTop: 0 }))(document.createElement);
+  const route = { tab: "sources", path: ["manage", "find", "works-repo", "all"] };
+  await renderRepo(fakePage(), "works-repo", null, { api: repoApi("works-repo"), sources: async () => [], sideload: () => true });
+  const open = async (sideload) => {
+    const page = fakePage();
+    await renderPackages(page, route, "works-repo", { sideload: () => sideload });
+    page.querySelector(".scope-filter").click();
+    return { page, panel: document.body.querySelectorAll(".filter-drop").at(-1),
+      // the list keeps the rows it no longer shows, hidden
+      names: () => { const shown = page.querySelectorAll(".pkg-row").filter((r) => !r.hidden).map((r) => r.textContent);
+        return ["Tube Plus", "Clock Seconds", "Glint", "Some Theme"].filter((n) => shown.some((t) => t.includes(n))); } };
+  };
+  const row = (panel, label) => panel.querySelectorAll(".cell-inner").find((c) => c.textContent === label);
+
+  const jb = await open(false);
+  assert.equal(row(jb.panel, "Works in Sideloaded Apps"), undefined, "not where jailbroken");
+
+  const lite = await open(true);
+  await tick();
+  assert.equal(lite.names().length, 4, "off at first");
+  await row(lite.panel, "Works in Sideloaded Apps").click();
+  await tick();
+  assert.deepEqual(lite.names(), ["Tube Plus"], "what All Tweaks listed");
+  await row(lite.panel, "Clear Filters").click();
+  await tick();
+  assert.equal(lite.names().length, 4);
 });
 
 test("renderFind bare draws only the list; keep leaves repos out, and says so when none is left", async () => {
