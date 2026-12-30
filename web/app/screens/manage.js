@@ -54,6 +54,7 @@ import { confirmUnknownSource, markTrusted } from "./safety.js"; // F291
 import { offerRemoval } from "./emptysources.js"; // F597
 import * as findMore from "./findmore.js"; // F305: #/sources/manage/find(/<slug>), Find More Sources
 import { nativeBridge } from "../native.js";
+import { warningRows, reportRow, REPORT_FOOTER } from "./sourcepage.js"; // F656
 import { ALL_SOURCES, filtersFor } from "../core/sourcefilters.js"; // F382
 import { slideChange } from "../nav/slide.js"; // F382: Same as All Sources slides in and out
 
@@ -900,14 +901,14 @@ async function renderPreview(body, route, ctx) {
   if (d) {
     // The page an added source has, its apps opening their own pages; what the directory knows goes under it.
     const { renderAltSource } = await import("./altstore.js"); // not a static import: its screens import this file
-    await renderAltSource(body, { tab: "sources", path: [row.key] }, row.key, ctx);
+    await renderAltSource(body, { tab: "sources", path: [row.key] }, row.key, ctx, { report: false });
     body.append(grouped([{ header: "Find Sources", rows: [
-      ...(d.flag ? [{ label: "Warning", detail: d.flag === "malware" ? "Reported as Malware" : "Reported Not Working" }] : []),
+      ...warningRows(row),
       ...(d.upd ? [{ label: "Last App Update", detail: directory.ago(d.upd) }] : []),
       { label: "Found", detail: `${directory.ago(d.first)}${d.via ? `, ${d.via}` : ""}` },
       ...(d.stars != null ? [{ label: "GitHub", detail: directory.stars(d.stars) }] : []),
-      { label: "Report This Source", chevron: true, onClick: () => reportSource(row) },
-    ], footer: "Reports add a warning. They never hide or block a source." }]));
+      reportRow(row, reportSource),
+    ], footer: REPORT_FOOTER }]));
     return;
   }
   if (row.rec.jailbreak) return renderRepoPreview(body, route, row, head);

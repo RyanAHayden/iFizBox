@@ -23,6 +23,26 @@ import { getBackend } from "../backend.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { showMenu, longPress, copyText } from "../nav/menu.js";
 import { urlRow, sourceUrlRow, urlHold } from "./handoff.js";
+import { slideChange } from "../nav/slide.js";
+
+// F656: the report warning and Report This Source of a source Find Sources lists (`row` is its directoryRows() row),
+// on its page before adding (manage.js) and after. `report` is manage.js reportSource, passed in: it imports this file.
+export const REPORT_FOOTER = "Reports add a warning. They never hide or block a source.";
+export const warningRows = (row) => (row.rec.dir.flag
+  ? [{ label: "Warning", detail: row.rec.dir.flag === "malware" ? "Reported as Malware" : "Reported Not Working" }] : []);
+export const reportRow = (row, report) => ({ label: "Report This Source", chevron: true, onClick: () => report(row) });
+
+// An added source's page: empty until Find Sources' list (`rows()`) is read, and stays so for a source not in it.
+export function reportSlot(key, { rows, report }) {
+  const slot = el("div", "source-report");
+  slot.ready = Promise.resolve(rows()).then((all) => {
+    const row = all.find((r) => r.key === key);
+    if (!row) return;
+    slideChange(slot, () => slot.append(grouped([{ header: "Find Sources",
+      rows: [...warningRows(row), reportRow(row, report)], footer: REPORT_FOOTER }])));
+  }).catch(() => {});
+  return slot;
+}
 
 // The header card, as AltStore sources draw it (altstore.css .alt-header). `iconEl` an element or null.
 export function sourceHeader({ name, subtitle = "", banner = null, iconEl = null, tint = null }) {
