@@ -39,6 +39,8 @@
 // deps.host): its rows and log lines go there, and the host starts it, cancels it, retries it and ends it.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el, barButton } from "../nav/ui.js";
+import { holdTaps } from "../nav/tapguard.js"; // B807c
+import { SHEET_IN } from "../nav/motion.js";
 import { openProgress, openOn, rowBar, RETURN_LABEL, CLOSING_LABEL, WAITING_LABEL, UPDATING_TITLE, NOT_YET_TITLE, TRY_AGAIN_LABEL, CLOSE_GRACE, CLOSE_BY_HAND,
   RESTART_BY_HAND } from "../nav/progress.js";
 import { runStrip } from "./runstrip.js"; // F430
@@ -300,7 +302,10 @@ export async function runAppRun(jobs, deps) {
     list.append(li);
     const tryRow = () => {
       if (idle() && r.state === "failed" && r.busy) ownId(r.id); // B151: the App Store holds its bundle ID
-      else if (idle() && (r.state === "failed" || r.state === "cancelled")) retry(r.id);
+      else if (idle() && (r.state === "failed" || r.state === "cancelled")) {
+        holdTaps({ max: SHEET_IN }); // B807c: Stop takes Retry's place: not for a double tap's second tap
+        retry(r.id);
+      }
     };
     again.addEventListener("click", tryRow);
     main.addEventListener("click", () => {
@@ -492,7 +497,8 @@ export async function runAppRun(jobs, deps) {
     if (run.cancel()) { cancelled = true; cancel.disabled = true; for (const r of rows) draw(r); tick(); }
   });
   closeB.addEventListener("click", () => page.close());
-  retryAll.addEventListener("click", () => { const p = run.retryAll(); if (p) drive(p); });
+  // B807c: Hide takes Retry All's place
+  retryAll.addEventListener("click", () => { const p = run.retryAll(); if (p) { holdTaps({ max: SHEET_IN }); drive(p); } });
 
   // ---- F430: Hide, and its strip ----
   // Not the jailbreak app's run (helper rows): its end may wait for a tap (AppSync Unified's respring).

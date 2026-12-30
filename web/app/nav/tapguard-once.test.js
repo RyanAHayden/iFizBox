@@ -108,6 +108,16 @@ test("website Install (app page, Home, Settings): one signing run", async () => 
 const browse = await import("../screens/browse.js");
 const { navHooks } = await import("../screens/altstore.js");
 
+test("Custom Install whose install throws still ends, so its row is free again", async () => {
+  const { inspectAndInstall } = await import("../signing-sheet.js");
+  const native = fakeNative({ "signing.inspect": { app: { name: "App", bundleId: "com.example.app" }, token: "t" } });
+  const sheet = (_info, { onSign }) => { setTimeout(() => onSign({ removeExtensions: [] }).catch(() => {}), 0); return () => {}; };
+  const done = inspectAndInstall({ url: "https://example.com/App.ipa" },
+    { native, hud: () => ({ set() {}, hide() {} }), sheet, install: async () => { throw new Error("broke"); } });
+  const end = await Promise.race([done.then(() => "ok", () => "failed"), new Promise((r) => setTimeout(r, 500, "never"))]);
+  assert.equal(end, "failed");
+});
+
 test("Version History row: one run", async () => {
   const s = slow();
   const cell = browse.versionCell({ label: "Version 1.0", onClick: s });

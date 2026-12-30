@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runQueue } from "./queuerun.js";
+import { tapsHeld } from "../nav/tapguard.js";
 import { parseSimulation, createQueue, createRunLog } from "../core/queue.js";
 import { createAppQueue } from "../core/appqueue.js";
 import { helperLanes, runAppRun } from "./apprun.js";
@@ -152,6 +153,16 @@ test("F510: a failed or skipped row's right-hand button is Retry <name> and retr
   for (let i = 0; i < 20 && s.calls.logs.length < 2; i++) await settle();
   assert.deepEqual(s.calls.install.map(([id]) => id), ["other", "lib", "tweak"]);
   assert.equal(btn("Lib").hidden, true);
+}));
+
+test("B807c: after Retry All, the second tap lands on nothing (Hide is where it was)", () => withDom(async () => {
+  const s = setup();
+  await runQueue({ jobs, plan }, { backend: s.backend, catalog: s.catalog, queue: s.queue, runLogs: s.runLogs, open: () => s.page });
+  assert.equal(tapsHeld(globalThis.document), false);
+  s.fixLib();
+  s.page.bars.at(-1).right.click();
+  assert.equal(tapsHeld(globalThis.document), true);
+  for (let i = 0; i < 20 && s.calls.logs.length < 2; i++) await settle();
 }));
 
 // B807c: the button is Stop the moment Retry is tapped, so a double tap's second tap stopped what the first started.

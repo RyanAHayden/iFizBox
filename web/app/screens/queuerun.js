@@ -30,7 +30,7 @@
 import { el, barButton } from "../nav/ui.js";
 import { openProgress, openOn, rowBar } from "../nav/progress.js";
 import { showAlert } from "../nav/alert.js";
-import { oneAtATime } from "../nav/tapguard.js"; // B807c
+import { oneAtATime, holdTaps } from "../nav/tapguard.js"; // B807c
 import { SHEET_IN } from "../nav/motion.js";
 import { runStrip } from "./runstrip.js";
 import { askLinksLater } from "./safarilinks-ask.js"; // F603
@@ -261,7 +261,7 @@ export async function runQueue({ jobs, plan }, deps) {
   retryAll.addEventListener("click", () => {
     const app = apps?.run.retryAll() ?? null; // first: dpkg's lane waits for it
     const pkg = run.retryAll();
-    if (app || pkg) drive({ pkg, app });
+    if (app || pkg) { holdTaps({ max: SHEET_IN }); drive({ pkg, app }); } // B807c: Hide takes Retry All's place
   });
   const retry = (id) => {
     const p = run.retry(id);
