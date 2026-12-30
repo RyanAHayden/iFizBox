@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/lab/adapter.py without agent-lab installed: a stand-in for its lab.adapter module."""
-import importlib.util, itertools, shutil, subprocess, sys, tempfile, types, unittest
+import gzip, importlib.util, itertools, shutil, subprocess, sys, tempfile, types, unittest
 from dataclasses import dataclass, field
 from pathlib import Path
 from unittest import mock
@@ -96,6 +96,15 @@ class Lab(unittest.TestCase):
             self.assertTrue(keep(4, "lab/a")[0])
         after = [c[c.index("--after") + 1] if "--after" in c else "" for c in filed]
         self.assertEqual(after, ["", "F901", "", "F901,F902"])
+
+    def test_a_gzipped_index_is_handed_on_plain(self):
+        res = mock.MagicMock(status=200, headers={"Content-Type": "text/plain", "Content-Encoding": "gzip"})
+        res.read.return_value = gzip.compress(b"Package: a\n")
+        with mock.patch.object(self.app, "base", lambda: "http://127.0.0.1:1"), mock.patch("urllib.request.urlopen", lambda *a, **k: res):
+            self.assertEqual(self.get("/api/fetch", url="https://repo.example/", kind="packages").body, b"Package: a\n")
+            res.read.return_value = gzip.compress(b"Package: a")  # no newline at the end, as Chariz's
+            chariz = self.get("/api/fetch", url="https://repo.chariz.com/", kind="packages").body
+            self.assertTrue(chariz.startswith(b"Package: a\n\nPackage: "), chariz[:40])
 
     @unittest.skipUnless(shutil.which("node"), "node isn't installed")
     def test_api_is_the_sites_server_and_refuses_private_hosts(self):
