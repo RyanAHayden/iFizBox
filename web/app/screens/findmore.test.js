@@ -265,6 +265,43 @@ test("All Packages' Filter: Works in Sideloaded Apps (sideload only, off at firs
   assert.equal(warned(), false, "All Packages makes no claim");
 });
 
+test("B847: All Packages filtered or searched to nothing has no A-Z letters beside its note", async () => {
+  const make = document.createElement;
+  document.createElement = (t) => Object.assign(make.call(document, t), { getBoundingClientRect: () => ({ bottom: 100 }),
+    clientHeight: 1000, scrollTop: 0, offsetTop: 0 });
+  Object.assign(globalThis, { location: { hash: "" }, addEventListener: () => {}, removeEventListener: () => {},
+    requestAnimationFrame: (f) => { queueMicrotask(() => f(0)); return 0; }, cancelAnimationFrame: () => {} });
+  const route = { tab: "sources", path: ["manage", "find", "empty-repo", "all"] };
+  await renderRepo(fakePage(), "empty-repo", null, { api: repoApi("empty-repo"), sources: async () => [], sideload: () => false });
+  const page = fakePage();
+  await renderPackages(page, route, "empty-repo", { sideload: () => false });
+  const letters = () => page.querySelectorAll(".section-index").length;
+  const note = () => page.querySelector(".search-results").children.find((c) => !c.hidden && /^No packages match/.test(c.textContent))?.textContent;
+  assert.equal(letters(), 1);
+
+  page.querySelector(".scope-filter").click();
+  const panel = document.body.querySelectorAll(".filter-drop").at(-1);
+  const row = (label) => panel.querySelectorAll(".cell-inner").find((c) => c.textContent === label);
+  await row("Paid").click();
+  await tick();
+  assert.equal(note(), "No packages match your filters.");
+  assert.equal(letters(), 0, "filtered to nothing");
+  await row("Clear Filters").click();
+  await tick();
+  assert.equal(letters(), 1, "back with the rows");
+
+  const input = page.querySelector("input"), search = async (q) => {
+    input.value = q;
+    page.querySelector(".search-bar").dispatchEvent({ type: "submit", preventDefault() {} });
+    await new Promise((r) => setTimeout(r, 160));
+  };
+  await search("zzzz");
+  assert.equal(note(), "No packages match your search.");
+  assert.equal(letters(), 0, "searched to nothing");
+  await search("");
+  assert.equal(letters(), 1);
+});
+
 test("renderFind bare draws only the list; keep leaves repos out, and says so when none is left", async () => {
   const page = fakePage();
   const f = renderFind(page, null, { api: fakeApi(), sources: async () => [], bare: true, keep: (r) => r.slug === "chariz" });

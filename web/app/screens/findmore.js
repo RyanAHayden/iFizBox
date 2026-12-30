@@ -512,8 +512,10 @@ export async function renderPackages(body, route, slug, { sideload = sideloadTwe
       none.textContent = q.trim() ? "No packages match your search." : FILTERED_NOTE;
       list.setItems(items(found));
       if (top) results.scrollTop = 0;
-      if (!f.sort && !index) index = createSectionIndex(results, list);
-      else if (f.sort && index) { index.destroy(); index = null; }
+      // the letters go with the rows: none beside the empty note (B847)
+      const indexed = !f.sort && found.length > 0;
+      if (indexed && !index) index = createSectionIndex(results, list);
+      else if (!indexed && index) { index.destroy(); index = null; }
       segs.select(SCOPES[scopeIndex(f.section)] ?? null);
       filter.textContent = drop ? "Done" : "Filter";
       filter.classList.toggle("done", Boolean(drop));
