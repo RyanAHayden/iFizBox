@@ -22,7 +22,7 @@ import { overSiteLimit } from "../core/websign.js";
 import { siteGateRows, markiFizBoxInstalled, websiteInstallsOn, sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js";
 import { showAlert } from "../nav/alert.js";
 import { showActionSheet } from "../nav/actionsheet.js";
-import { guarded } from "../nav/tapguard.js";
+import { guarded, oneAtATime } from "../nav/tapguard.js";
 import { setSourceShare, headerShareButton } from "./handoff.js";
 import { sourceErrorGroup } from "./sourceerror.js"; // B177
 import { openIpaInstall, markIpaNeeds } from "./ipa-install.js";
@@ -129,11 +129,11 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   } else if (o.download && site && !isSelfIpa(o.download)) {
     // F96: other apps go to iFizBox first; Install on the Website (F93's browser signing) waits for the warning.
     const install = withBuild((url, size) => sign({ url, name, ...own, size, onInstalled: () => onInstall() }));
-    return { rows: tapOnly(gate({ id: appId, install, download: download(), win })), options: o, gated: true };
+    return { rows: tapOnly(gate({ id: appId, install, download: download(), win }), o.download), options: o, gated: true };
   } else if (site && !o.download && !o.itms && sharedOpenLink(appId, { win, storage })) {
     // B680b: a shared link's source the site couldn't read (B680a's preview has no download): only the way into the app
     const link = sharedOpenLink(appId, { win, storage });
-    return { rows: tapOnly([{ label: OPEN_IN_APP, subtitle: "Signed and installed on the iPhone: faster", onClick: () => open(link) }]), options: o, gated: true };
+    return { rows: tapOnly([{ label: OPEN_IN_APP, subtitle: "Signed and installed on the iPhone: faster", onClick: () => open(link) }], link), options: o, gated: true };
   } else if (o.download && site) {
     // F93: Install signs in the browser with the certificate in Settings > Signing (signing-client.js
     // signInBrowser). F92: no hand-offs follow it. F96: iFizBox itself always installs from the website.
@@ -150,12 +150,13 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
       onClick: withBuild((url, size) => run({ url, name, ...listed(url, size), onInstalled: () => onInstall() })) });
   }
   if (o.download) rows.push(download());
-  return { rows: tapOnly(rows), options: o };
+  return { rows: tapOnly(rows, o.download), options: o };
 }
 
 // B48: the install rows run on a tap only: a click that ends a drag or a scroll (a scroll that started on Install)
-// does nothing (nav/tapguard.js).
-const tapOnly = (rows) => rows.map((r) => (r.onClick ? { ...r, onClick: guarded(r.onClick) } : r));
+// does nothing (nav/tapguard.js). B807c: and one run at a time per row and IPA (`of`), the row drawn again included.
+const tapOnly = (rows, of) => rows.map((r) => (r.onClick
+  ? { ...r, onClick: guarded((e) => oneAtATime(`${r.label}|${of}`, async () => r.onClick(e))) } : r));
 
 // F129: an app's own bundle ID: its AltStore bundleIdentifier, else its package row's id without the `~name` suffix
 // a source adds when two apps share one ID (core/altstore.js). null when neither is there.

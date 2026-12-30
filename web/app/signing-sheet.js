@@ -35,7 +35,7 @@ import { tweaksGroup } from "./screens/tweaks.js"; // F288
 import { tweakParams } from "./core/tweaks.js";
 import { toBase64 } from "./core/signing.js";
 import { loadStyle, EASE, DURATION } from "./nav/motion.js";
-import { holdWhile } from "./nav/tapguard.js";
+import { holdWhile, oneAtATime } from "./nav/tapguard.js";
 import { nativeBridge } from "./native.js";
 
 const ICON_SIZE = 180; // the 60pt @3x icon; the signer writes the same PNG as @2x and @3x
@@ -88,7 +88,8 @@ export async function inspectAndInstall({ url, name = "", onInstalled = () => {}
         started = true;
         close();
         const shown = params.name || info.app?.name || name;
-        resolve(await install({ url, name: shown, onInstalled, params, bundleId: info.app?.bundleId ?? null, ...(listed ? { listed } : {}), // B502a1a
+        // B807c: the promise passed on, not awaited: an install that throws still ends this one, freeing the row
+        resolve(install({ url, name: shown, onInstalled, params, bundleId: info.app?.bundleId ?? null, ...(listed ? { listed } : {}), // B502a1a
           after: (result, hh) => followInstall(native, installedId(result, params, info), hh, { later, name: shown, device: result?.device }) }));
       },
       onClose: () => { if (!started) resolve(false); },
@@ -124,7 +125,7 @@ export async function inspectToQueue({ url, name = "", queue, listed = null },
   }
   info = await withRealId(info, native); // B511
   h.hide();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let queued = false;
     const close = sheet(info, {
       fallbackName: name,
@@ -139,8 +140,10 @@ export async function inspectToQueue({ url, name = "", queue, listed = null },
         queued = true;
         close();
         const { token, ...rest } = params;
-        queue({ token, at: now(), edits: rest, name: params.name || info.app?.name || name || null,
-          signsAs: installedId(null, params, info) });
+        try {
+          queue({ token, at: now(), edits: rest, name: params.name || info.app?.name || name || null,
+            signsAs: installedId(null, params, info) });
+        } catch (e) { reject(e); return; } // B807c
         resolve(true);
       },
       onClose: () => { if (!queued) resolve(false); },
@@ -156,7 +159,7 @@ export function signSheetButtons({ right, left = null, box, onInstall, onCancel,
   install.type = "button";
   install.className = "bar-button done ss-install";
   install.textContent = "Install";
-  install.addEventListener("click", () => onInstall());
+  install.addEventListener("click", () => oneAtATime(install, async () => onInstall())); // B807c
   right?.replaceChildren(install);
   const cancel = doc.createElement("button");
   cancel.type = "button";

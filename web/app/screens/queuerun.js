@@ -30,6 +30,8 @@
 import { el, barButton } from "../nav/ui.js";
 import { openProgress, openOn, rowBar } from "../nav/progress.js";
 import { showAlert } from "../nav/alert.js";
+import { oneAtATime, holdTaps } from "../nav/tapguard.js"; // B807c
+import { SHEET_IN } from "../nav/motion.js";
 import { runStrip } from "./runstrip.js";
 import { askLinksLater } from "./safarilinks-ask.js"; // F603
 import { classify, chooseFinish, selfLevels } from "../core/progress.js";
@@ -150,7 +152,12 @@ export async function runQueue({ jobs, plan }, deps) {
       else showLog(r.id);
     });
     // the same button is Stop while the row waits, and Retry once it failed, was skipped or cancelled
-    act.addEventListener("click", () => { if (retryable(r)) retry(r.id); else run.stop(r.id); });
+    // B807c: Retry turns into Stop under the finger, so a retry holds the button a moment against a double tap
+    act.addEventListener("click", () => oneAtATime(act, (linger) => {
+      if (!retryable(r)) return run.stop(r.id);
+      retry(r.id);
+      linger(SHEET_IN);
+    }));
     views.set(r.id, { li, status, bar, setBar, act });
   }
   list.append(summary);
@@ -254,7 +261,7 @@ export async function runQueue({ jobs, plan }, deps) {
   retryAll.addEventListener("click", () => {
     const app = apps?.run.retryAll() ?? null; // first: dpkg's lane waits for it
     const pkg = run.retryAll();
-    if (app || pkg) drive({ pkg, app });
+    if (app || pkg) { holdTaps({ max: SHEET_IN }); drive({ pkg, app }); } // B807c: Hide takes Retry All's place
   });
   const retry = (id) => {
     const p = run.retry(id);

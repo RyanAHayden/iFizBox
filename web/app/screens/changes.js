@@ -22,6 +22,7 @@
 // which signs it anew.
 import { placeholder, el, segments, note } from "../nav/ui.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
+import { oneAtATime } from "../nav/tapguard.js"; // B807c
 import { pullToRefresh } from "../nav/pullrefresh.js";
 import * as browse from "./browse.js";
 import * as installedTab from "./installed.js"; // B684
@@ -281,7 +282,9 @@ const withShareId = (row, installed) => {
 };
 
 // Upgrade (N) in the sideload app: the re-signs first, then the upgrades (an app in both is the upgrade's). -> jobs.
-export async function queueAll(available = [], resign = [], { add = null, pkgOf } = {}) {
+// B807c: a second tap while the upgrades are looked up queues nothing.
+export const queueAll = async (available, resign, deps) => (await oneAtATime("upgrade-all", () => queueEvery(available, resign, deps))) ?? [];
+async function queueEvery(available = [], resign = [], { add = null, pkgOf } = {}) {
   add ??= (await import("./queue.js")).queueApp;
   const out = queueResigns(resign, { add });
   return [...out, ...(await queueUpgrades(available, { add, ...(pkgOf ? { pkgOf } : {}) }))];
@@ -329,7 +332,9 @@ export const jailbreakUpgradeCount = (available = [], skip = null) =>
 // The tap. `queue`: the install queue's add (queueFn: its first add opens Confirm); `apps`: the app queue (its first
 // add opens Confirm when apt's didn't, later ones redraw it). The run records each app at its new version
 // (screens/queue.js recordJbApp). -> { apt, apps }: the jobs queued in each.
-export async function upgradeAllJailbreak(available = [], skip = null, { queue = queueFn(), pkgOf = null, apps: appq = appQueue } = {}) {
+export const upgradeAllJailbreak = async (available, skip, deps) =>
+  (await oneAtATime("upgrade-all", () => upgradeBoth(available, skip, deps))) ?? { apt: [], apps: [] };
+async function upgradeBoth(available = [], skip = null, { queue = queueFn(), pkgOf = null, apps: appq = appQueue } = {}) {
   const rows = appUpgradeRows(available, skip);
   const apt = upgradeAll(queue, available, skip);
   const appJobs = runOrder(await queueUpgrades(rows, { add: () => {}, ...(pkgOf ? { pkgOf } : {}) }));

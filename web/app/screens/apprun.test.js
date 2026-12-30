@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runAppRun, phoneLanes } from "./apprun.js";
+import { tapsHeld } from "../nav/tapguard.js";
 import { createAppQueue, SELF_ID } from "../core/appqueue.js";
 import { prepareParams, prepareOnDevice, openPrepared, repromptPrepared } from "../signing-client.js";
 import { fakeDocument as fakeDom, fakeNative } from "../fakes.test-helper.js";
@@ -66,6 +67,19 @@ function setup(jobs, opts) {
 }
 
 const rowsOf = (page) => page.panes[0].children[0].children.filter((li) => li.className === "qr-row");
+
+// B807c: Retry and Retry All put Stop and Hide where they were, so a double tap's second tap stopped or hid the run.
+test("B807c: after a row's Retry or Retry All, the double tap's second tap lands on nothing", () => withDom(async () => {
+  for (const which of ["row", "all"]) {
+    globalThis.document = fakeDom();
+    const s = setup([app("a", "Alpha"), app("b", "Beta")], { bad: ["a", "b"] });
+    await runAppRun(s.queue.list(), { queue: s.queue, lanes: s.l, open: () => s.page });
+    assert.equal(tapsHeld(globalThis.document), false);
+    if (which === "row") rowsOf(s.page)[0].children[2].click(); else s.page.bars.at(-1).right.click();
+    assert.equal(tapsHeld(globalThis.document), true, which);
+    await settle();
+  }
+}));
 const statusOf = (li) => li.children[0].children[1].textContent;
 
 test("a queue of 3 with one stopped at iOS's prompt installs the other two, in order, and clears them", () => withDom(async () => {

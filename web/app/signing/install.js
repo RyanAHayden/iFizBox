@@ -2,6 +2,7 @@
 import { IFIZBOX_ID } from "../core/websign.js";
 import { storedKeep, originalState, originalNote } from "../core/keepid.js";
 import { showAlert } from "../nav/alert.js";
+import { oneAtATime, tapBusy } from "../nav/tapguard.js"; // B807c
 import { KEYS } from "../core/storagekeys.js";
 import { NAME } from "../brand.js";
 import { listedOf } from "../core/appqueue.js"; // F400
@@ -29,7 +30,13 @@ const ownIconParams = (url) => import("../screens/appicon.js").then((m) => m.wit
 // error, which it shows in an alert; false in the jailbreak app (its pages use the helper, so this is only a guard).
 // F93: on the website, signs it in the browser (signInBrowser); `bring` (Install iFizBox App) carries the certificate.
 // F257: `size` (the source's listed size) and `iconUrl` are the website's: an app over its cap opens the Too Big alert.
-export async function signAndInstall({ url, name = "", onInstalled = () => {}, bring = false, bundleId = null, version = "", bytes = null, size = null, iconUrl = null, listed = null },
+// B807c: the website has no installOnDevice to refuse a second run of its own, so one at a time per IPA here.
+export function signAndInstall(job, deps) {
+  if (!browserSigning()) return signNow(job, deps);
+  const key = `site:${job.url}`;
+  return tapBusy(key) ? Promise.resolve(false) : oneAtATime(key, () => signNow(job, deps));
+}
+async function signNow({ url, name = "", onInstalled = () => {}, bring = false, bundleId = null, version = "", bytes = null, size = null, iconUrl = null, listed = null },
   { install = installOnDevice, ownIcon = ownIconParams } = {}) {
   // F291: Known Malware refuses, a reported version asks, the exploitable-iOS alert once (screens/safety.js)
   if (!isSelfIpa(url) && !(await safetyFirst({ url, name, bundleId, version }))) return false;
