@@ -55,7 +55,7 @@ import { healthFields } from "./core/health.js";
 import { healthyFirst, withTimeout, REFRESH_CONCURRENCY } from "./core/health.js"; // B459, F662
 import { DEFAULT_ARCH, compareVersions } from "./core/apt.js";
 import { withAltSources } from "./core/altstore.js";
-import { sharedOpen } from "./core/cache.js"; // B827
+import { sharedOpen, openIndexCache } from "./core/cache.js"; // B827, F660
 import { detectMode } from "./core/settings.js";
 import { queueWords, parseSimulation, mergePlans, jobIssues, lowerId, planForJobs } from "./core/queue.js";
 import { installQueue } from "./queue.js";
@@ -122,9 +122,32 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
     return null;
   }
 
-  async function fetchUrl(url) {
+  // F660: text() keeps a source's answer (a Release, or one asked with `keep`) with its validators on disk (one
+  // record, so there are no validators without the text): the next ask is conditional and a 304 costs no transfer.
+  // Nothing else is kept (some URLs are new each time). A store that can't be used only costs that.
+  let answers = null; // Promise of the cache, or of null
+  const answerStore = () => (answers ??= openIndexCache({ indexedDB: sourceOptions.indexedDB, name: "ifizbox-http" })
+    .catch(() => null));
+  const MAX_KEPT = 32 << 20;
+
+  async function textOf(url) {
+    const db = await answerStore();
+    const hit = await db?.get(url).catch(() => undefined);
+    const headers = {};
+    if (hit?.etag) headers["If-None-Match"] = hit.etag;
+    if (hit?.lastModified) headers["If-Modified-Since"] = hit.lastModified;
+    const res = await fetchUrl(url, hit ? headers : null);
+    if (res.status === 304 && hit) return hit.value;
+    const text = await res.text();
+    const etag = res.headers.get("etag"), lastModified = res.headers.get("last-modified");
+    if ((etag || lastModified) && text.length <= MAX_KEPT) await db?.put(url, text, { etag, lastModified }).catch(() => {});
+    else if (hit) await db.delete(url).catch(() => {});
+    return text;
+  }
+
+  async function fetchUrl(url, headers = null) {
     if (!/^https?:\/\//i.test(String(url))) throw new BackendError("bad_url", `not an http(s) URL: ${url}`);
-    const r = await call("net.fetch", { url: freshUrl(url) });
+    const r = await call("net.fetch", { url: freshUrl(url), ...(headers ? { headers } : {}) });
     if (r.status >= 400) throw new BackendError("upstream", `the repo answered HTTP ${r.status}`, r.status);
     const empty = [101, 204, 205, 304].includes(r.status);
     return new Response(empty ? null : fromBase64(r.body), { status: r.status, headers: r.headers ?? {} });
@@ -222,7 +245,10 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
       const r = await native.call("icon.file", { url });
       return { type: r?.type, bytes: fromBase64(r?.body) };
     },
-    async text(url) {
+    async forgetText(url) {
+      await (await answerStore())?.delete(url).catch(() => {});
+    },
+    async text(url, { keep = /\/(In)?Release$/.test(url) } = {}) {
       if (/\/(In)?Release$/.test(url)) {
         const hit = await localList(url);
         if (hit) return hit.text;
@@ -230,7 +256,7 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
         const other = url.endsWith("/InRelease") ? url.replace(/InRelease$/, "Release") : url.replace(/Release$/, "InRelease");
         if (await localList(other)) throw new BackendError("not_found", `apt has no ${url.split("/").pop()} for this source`);
       }
-      return (await fetchUrl(url)).text();
+      return keep ? textOf(url) : (await fetchUrl(url)).text();
     },
     // `source` says where the text came from: "apt:<list file>" or the URL the shell fetched.
     async packages(repoDir) {

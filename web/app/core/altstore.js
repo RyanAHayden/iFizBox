@@ -24,7 +24,7 @@
 // record with `format`; parseSource(format, json) reads any of them into parseAltSource's shape (plus `extra`) through
 // core/sources/ipa.js parseIpaSource. A record with `unsupported` (an encrypted GBox source) has a reason and no
 // apps: its page shows the reason and the Open in row (F8).
-import { healthyFirst, withTimeout, healthFields, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
+import { healthyFirst, withTimeout, healthFields, fingerprint, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
 import { parseIpaSource } from "./sources/ipa.js";
 import { NAME } from "../brand.js";
 // The parse half lives in core/altparse.js (core/sources/ipa.js imports it from there, not from here: no cycle).
@@ -153,7 +153,7 @@ export function altRecord(url, parsed) {
   return { key: altKey(url), kind: "altstore", uri: url, name: parsed.name || null, iconURL: parsed.iconURL,
     appIconURL: firstAppIcon(parsed),
     tintColor: parsed.tintColor, count: parsed.apps.length, updated: Date.now(), error: null,
-    identifier: parsed.identifier || null };
+    identifier: parsed.identifier || null, contentAt: Date.now(), contentHash: null }; // F660: read anew
 }
 
 // F16a: an IPA source's JSON (text or parsed) by its record's `format` (none: AltStore, the records from before
@@ -192,12 +192,23 @@ export function takeRefreshedText(uri, now = Date.now()) {
 
 export async function refreshAltSource(backend, source) {
   try {
-    const text = await backend.text(source.uri);
+    const text = await backend.text(source.uri, { keep: true }); // F660: asked conditionally next time
     const reason = unreadable(source.format, text);
     // Still encrypted: nothing to read, and no error either (the page says why and offers Open in).
-    if (reason) return { updated: Date.now(), error: null, count: null, unsupported: reason };
+    if (reason) {
+      // F660: newly unreadable is a change too (the catalog drops its apps).
+      return { updated: Date.now(), error: null, count: null, unsupported: reason,
+        ...(source.unsupported ? {} : { contentAt: Date.now(), contentHash: null }) };
+    }
+    // F660: the very text the last good refresh read is not parsed again, and `contentAt` stays where it was, so
+    // the catalog keeps what it has (and needs no copy handed to it).
+    const contentHash = typeof text === "string" ? fingerprint(text) : null;
+    if (contentHash && contentHash === source.contentHash && typeof source.count === "number") {
+      return { updated: Date.now(), error: null, unchanged: true };
+    }
     const parsed = parseSource(source.format, text);
     const { key, kind, uri, ...fields } = altRecord(source.uri, parsed);
+    fields.contentHash = contentHash;
     if (typeof text === "string") refreshed.set(source.uri, { text, at: Date.now() });
     if (source.format) fields.format = source.format;
     // A source that was unsupported and now reads (GBox dropped the encryption) loses the mark.
@@ -421,7 +432,12 @@ export function withAltSources(calls, backend, opts = {}) {
       return calls.addSource(!s.dist || s.dist.endsWith("/") ? s.uri : { uri: s.uri, dist: s.dist, components: s.components });
     },
     async removeSource(key) {
-      if (isAltKey(key)) return (await store()).remove(key);
+      if (isAltKey(key)) {
+        const db = await store();
+        const rec = backend.forgetText ? await db.get(key) : null;
+        if (rec) await backend.forgetText(rec.uri); // F660: its kept answer goes with it
+        return db.remove(key);
+      }
       return calls.removeSource(key);
     },
     // `filter` (F41, core/sources.js sourceFilter): only the sources it keeps are fetched. When it keeps no APT

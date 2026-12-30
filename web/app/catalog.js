@@ -17,7 +17,8 @@
 //
 // Cydia's model: the package lists change when the sources are refreshed, not on every visit. A source's
 // Packages text is kept in IndexedDB (core/cache.js) and reused while it is newer than the source's last
-// refresh (`updated`, set by the Sources tab's Refresh or Add); after a refresh it is fetched again. Package
+// change (`contentAt`, set by the Sources tab's Refresh or Add when what the source serves changed, F660; `updated`
+// on an older record); after a change it is fetched again. Package
 // lists go through filterArch (core/apt.js matchesArch, in the worker) with backend.js getArch().
 import { getBackend, getParser, getArch } from "./backend.js";
 import { repoLayout } from "./core/apt.js";
@@ -47,7 +48,9 @@ function indexCache() {
   return (cache ??= openIndexCache().catch(() => null));
 }
 
-const signature = (source, arch) => `${arch}|${source.uri}|${source.dist}|${(source.components ?? []).join(" ")}|${source.updated ?? 0}`;
+// F660: when what the source serves last changed (core/sources.js refreshSource).
+const changedAt = (source) => source.contentAt ?? source.updated ?? 0;
+const signature = (source, arch) => `${arch}|${source.uri}|${source.dist}|${(source.components ?? []).join(" ")}|${changedAt(source)}`;
 
 // One source's Packages text: every component's index joined (a dist repo has one per component).
 async function packagesText(source, arch) {
@@ -55,12 +58,13 @@ async function packagesText(source, arch) {
   const db = await indexCache();
   const parts = [];
   let firstError = null;
+  let partial = false; // F660: an index that is there didn't come: asked again after the next refresh
   for (const file of layout.packages) {
     const dir = file.slice(0, -"Packages".length);
     const cacheKey = `packages:${dir}`;
     try {
       const hit = db && (await db.get(cacheKey));
-      if (hit && hit.savedAt >= (source.updated ?? 0)) {
+      if (hit && hit.savedAt >= changedAt(source)) {
         parts.push(hit.value);
         continue;
       }
@@ -73,10 +77,11 @@ async function packagesText(source, arch) {
       db?.put(cacheKey, text).catch(() => {});
     } catch (e) {
       firstError ??= e;
+      partial ||= e?.code !== "not_found";
     }
   }
   if (!parts.length && firstError) throw firstError;
-  return { text: parts.join("\n\n"), root: layout.root };
+  return { text: parts.join("\n\n"), root: layout.root, partial };
 }
 
 // F302: a Tweak Source (the sideload build): rootless and rootful tweaks both go into an app, so a dist repo's index
@@ -84,18 +89,20 @@ async function packagesText(source, arch) {
 const tweakArches = (source) => (String(source.dist || "./").endsWith("/") ? ["iphoneos-arm64"] : ["iphoneos-arm64", "iphoneos-arm"]);
 async function tweakPackagesText(source) {
   const parts = [];
-  let root = null, firstError = null;
+  let root = null, firstError = null, partial = false;
   for (const a of tweakArches(source)) {
     try {
       const r = await packagesText(source, a);
       root = r.root;
+      partial ||= r.partial;
       if (r.text) parts.push(r.text);
     } catch (e) {
       firstError ??= e;
+      partial ||= e?.code !== "not_found";
     }
   }
   if (!parts.length && firstError) throw firstError;
-  return { text: parts.join("\n\n"), root };
+  return { text: parts.join("\n\n"), root, partial };
 }
 
 // ---- Changes (core/changes.js): every reload that loaded something files what it saw, under one `now`. ----
@@ -130,7 +137,7 @@ function recordSeen(now) {
   }));
 }
 
-// F9: an AltStore source's JSON, cached like a Packages text (reused while newer than the source's refresh).
+// F9: an AltStore source's JSON, cached like a Packages text (reused while newer than the source's last change).
 async function altText(source) {
   const fresh = takeRefreshedText(source.uri); // B694: the refresh just read it
   if (fresh != null) return fresh;
@@ -138,20 +145,20 @@ async function altText(source) {
   const cacheKey = `altstore:${source.uri}`;
   try {
     const hit = db && (await db.get(cacheKey));
-    if (hit && hit.savedAt >= (source.updated ?? 0)) return hit.value;
+    if (hit && hit.savedAt >= changedAt(source)) return hit.value;
   } catch {
     // a broken cache only costs a fetch
   }
-  const text = await getBackend().text(source.uri);
+  const text = await getBackend().text(source.uri, { keep: true });
   return text; // kept by loadSource once it parsed, so a broken answer never replaces the last good copy
 }
 
 // B567: the copy stored from a source's last load, however old: { text, root, fresh } (`fresh`: still newer than
-// its last refresh) or null.
+// its last change) or null.
 async function storedCopy(source, arch, { tweaks }) {
   const db = await indexCache();
   if (!db) return null;
-  const since = source.updated ?? 0;
+  const since = changedAt(source);
   try {
     if (isAltKey(source.key)) {
       const hit = await db.get(`altstore:${source.uri}`);
@@ -235,7 +242,7 @@ async function loadSource(source, arch, sig, { tweaks = false, current = () => t
     const count = await parseSource(source, arch, got, { tweaks });
     at(t1, { bytes: got.text?.length, parseMs: Date.now() - t1, count });
     if (!current()) return;
-    loaded.set(source.key, { sig, count, error: null });
+    loaded.set(source.key, { sig, count, error: null, partial: got.partial });
     const db = await indexCache();
     if (isAltKey(source.key)) keepAlt(db, source, got.text);
     else if (!empty && isGithubSource(source)) db?.put(`github:${source.uri}`, { text: got.text, root: got.root }).catch(() => {});
@@ -253,7 +260,7 @@ async function keepAlt(db, source, text) {
   try {
     const key = `altstore:${source.uri}`;
     const hit = await db?.get(key);
-    if (hit?.value !== text || hit.savedAt < (source.updated ?? 0)) await db?.put(key, text);
+    if (hit?.value !== text || hit.savedAt < changedAt(source)) await db?.put(key, text);
   } catch {
     // a broken cache only costs a fetch
   }
@@ -275,6 +282,13 @@ export function loadFailures(sources, results) {
 const PARTIAL_MS = 100;
 const partialListeners = new Set();
 const wanted = new Map(); // source key -> the signature last asked for
+// F660: source key -> the `updated` it was last asked at. An unchanged source isn't loaded again, but one whose load
+// failed (or came short of an index) is tried again after each refresh.
+const triedAt = new Map();
+const asLoaded = (s, sig) => {
+  const had = loaded.get(s.key);
+  return had?.sig === sig && (!(had.error || had.partial) || triedAt.get(s.key) === s.updated);
+};
 let rescan = null; // the pass in flight, told to look at the source list again
 // A load waits this long for a source, then ends without it; an answer that comes later still counts.
 let loadTimeout = 60_000;
@@ -325,6 +339,7 @@ async function run() {
         loaded.delete(key);
         held.delete(key);
         wanted.delete(key);
+        triedAt.delete(key);
         pending.delete(key);
         await getParser().catalog("remove", [key]);
       }
@@ -337,9 +352,10 @@ async function run() {
       const tweaks = tweakSources && !isAltKey(s.key);
       if (appsOnly && !isAltKey(s.key) && !tweaks) continue;
       const sig = signature(s, arch) + (isAltKey(s.key) ? `|${device?.device.ios ?? ""}` : "") + (tweaks ? "|tweaks" : "");
-      if (loaded.get(s.key)?.sig === sig || (pending.has(s.key) && wanted.get(s.key) === sig)) continue;
+      if (asLoaded(s, sig) || (pending.has(s.key) && wanted.get(s.key) === sig)) continue;
       reloaded = true;
       wanted.set(s.key, sig);
+      triedAt.set(s.key, s.updated);
       const current = () => wanted.get(s.key) === sig;
       const job = giveUpOn(loadSource(s, arch, sig, { tweaks, current, landed }), s.key, sig, current).then(() => {
         if (!current()) return;

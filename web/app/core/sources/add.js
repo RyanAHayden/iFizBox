@@ -39,6 +39,7 @@ function ipaRecord(url, format, parsed, reason = null) {
     appIconURL: firstAppIcon(parsed), // F501
     tintColor: parsed?.tintColor ?? null, count: parsed ? parsed.apps.length : null, updated: Date.now(), error: null,
     identifier: parsed?.identifier || null, // B273: tells a source added twice under two URLs
+    contentAt: Date.now(), contentHash: null, // F660: read anew, also over an older record of the same source
   };
   if (reason) rec.unsupported = reason;
   return rec;

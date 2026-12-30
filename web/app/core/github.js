@@ -14,6 +14,7 @@
 //
 // Pure apart from `backend.text` calls; SourceError and altKey come in lazily (core/sources.js imports this file).
 
+import { fingerprint } from "./health.js"; // F660
 export const GITHUB_API = "https://api.github.com";
 export const RELEASES_PER_PAGE = 30;
 export const CACHE_MS = 10 * 60 * 1000; // a repo read again within ten minutes comes from memory
@@ -295,6 +296,7 @@ export async function githubTweakRecord(gh, data, { count = countInline, now = D
     key: `deb:${uri}:./`, uri, dist: "./", components: [], github: { user: gh.user, repo: gh.repo },
     name: oneLine(data?.info?.name) || gh.repo, description: oneLine(data?.info?.description) || null,
     count: await count(text, "iphoneos-arm64"), countArch: "iphoneos-arm64", updated: now, reachedAt: now, failures: 0, error: null,
+    contentAt: now, packagesHash: fingerprint(text), // F660
   };
 }
 
@@ -304,7 +306,8 @@ export async function githubAppRecord(gh, data, { now = Date.now() } = {}) {
   const uri = releasesApiUrl(gh);
   const alt = githubToAlt(data.releases);
   return { key: altKey(uri), kind: "altstore", format: "github", uri, name: oneLine(data?.info?.name) || gh.repo,
-    iconURL: avatarUrl(gh), tintColor: null, count: alt.apps.length, updated: now, error: null };
+    iconURL: avatarUrl(gh), tintColor: null, count: alt.apps.length, updated: now, error: null,
+    contentAt: now, contentHash: null }; // F660
 }
 
 // Add Source of a GitHub repo page -> { format: "github", kind: "github", repo, tweaks, apps, source, app }: `source` the
@@ -332,6 +335,9 @@ export async function refreshGithubSource(backend, source, { count = countInline
     out.count = rec.count;
     out.name = rec.name;
     out.description = rec.description;
+    // F660: releases that read as the same packages are no change.
+    out.packagesHash = rec.packagesHash;
+    out.contentAt = rec.packagesHash === source.packagesHash ? source.contentAt ?? source.updated : out.updated;
   } catch (e) {
     out.error = e?.message || String(e);
   }
