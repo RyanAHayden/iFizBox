@@ -569,7 +569,7 @@ function ownIndex(repo, own) {
   }
   return ownIndexes.get(repo.key);
 }
-async function checkOwn(rows, check, { own, wait }) {
+export async function checkOwn(rows, check, { own = ownPackages, wait = OWN_WAIT } = {}) { // B831: Search's Other Sources too
   let timer;
   const late = new Promise((ok) => { timer = setTimeout(ok, wait, null); });
   const repos = new Map(rows.map((r) => [r.repo.key, r.repo]));

@@ -278,7 +278,8 @@ test("renderFind bare draws only the list; keep leaves repos out, and says so wh
 
 test("onRows hands Search the other sources' tweaks and draws no group of its own", async () => {
   let got = null;
-  const g = discoveryGroup(null, { search: async () => dislike, sources: async () => [], wait: 0, tweaks: () => true,
+  const own = async () => dislike.data.map((p) => ({ id: p.package_id, depends: "mobilesubstrate" }));
+  const g = discoveryGroup(null, { search: async () => dislike, sources: async () => [], wait: 0, tweaks: () => true, own,
     onRows: (rows, q, tweaks) => { got = { rows, q, tweaks }; } });
   await g.search("dislike");
   assert.ok(got.rows.length >= 2);
@@ -428,6 +429,38 @@ test("B825: a repo page read from the repo's own index leaves that tweak out, wi
   assert.match(page.textContent, /Hooker/);
   assert.doesNotMatch(page.textContent, /Needs Fid/);
   assert.match(page.textContent, /These can go into an app you sign here\. Most other packages need a jailbreak\./);
+});
+
+// B831: Search's Other Sources · Canister, read against each repo's own index as Search All Repos is (B825).
+const otherSources = async (repo, over) => {
+  const g = discoveryGroup(null, { search: async () => ({ data: [found("com.x.hook", "Hooker", repo), found("com.x.fid", "Needs Fid", repo)] }),
+    sources: async () => [], wait: 0, tweaks: () => true, label: () => ({ kind: "unknown", label: "Unknown" }), ...over });
+  await g.search("youtube");
+  return g.el.textContent;
+};
+const ownRows = async () => [{ id: "com.x.hook", depends: "mobilesubstrate" }, { id: "com.x.fid", depends: NEEDS }];
+
+test("B831: Search leaves out a tweak its repo's own index says needs another package", async () => {
+  const text = await otherSources("other-own", { own: ownRows });
+  assert.match(text, /Hooker/);
+  assert.doesNotMatch(text, /Needs Fid/);
+  assert.doesNotMatch(text, /may need a jailbreak/);
+  let rows = null;
+  const box = await otherSources("other-rows", { own: ownRows, onRows: (r) => { rows = r; } }); // how Search itself asks
+  assert.deepEqual(rows.map((r) => r.name), ["Hooker"]);
+  assert.equal(box, "");
+});
+
+test("B831: Search says so when a repo's own index can't be read, or is slow", async () => {
+  for (const [repo, own] of [["other-down", async () => { throw new Error("offline"); }], ["other-slow", () => new Promise(() => {})]]) {
+    const text = await otherSources(repo, { own, ownWait: 5 });
+    assert.match(text, /Needs Fid/);
+    assert.match(text, /Some couldn't be checked and may need a jailbreak\./);
+    let rows = null;
+    const box = await otherSources(repo, { own, ownWait: 5, onRows: (r) => { rows = r; } });
+    assert.equal(rows.length, 2);
+    assert.match(box, /Some tweaks from other sources couldn't be checked and may need a jailbreak\./);
+  }
 });
 
 test("wiring: Manage routes find/…, Search asks in the sideload app", () => {
