@@ -1523,6 +1523,13 @@ test("B693: LinkMap fills known apps' links and picks the signature's App Group"
     check(LinkMap.group([], preferred: "group.com.ryha.ifizbox") == "group.com.ryha.ifizbox", "none")
 }
 
+// F670: Facebook with nothing kept (its IPA lost the applinks: domains) still maps.
+test("F670: LinkMap maps Facebook with nothing kept") {
+    let id = "com.facebook.Facebook"
+    let m = LinkMap.map(installed: [(id, id)], kept: [:], own: [])
+    check(m[id] == AppLinks(domains: ["facebook.com", "www.facebook.com", "m.facebook.com"], schemes: ["fb"]), "facebook: \(String(describing: m[id]))")
+}
+
 // B777: a tvOS app's icon is only in its asset catalog. A catalog as actool lays one out, as far as the icon needs:
 // a BOM store with the KEYFORMAT block and the FACETKEYS and RENDITIONS trees, and for each image a CSI rendition
 // holding premultiplied BGRA rows in LZFSE chunks ("bvx-" is LZFSE's own stored block, so no compressor is needed).

@@ -41,6 +41,7 @@ enum LinkMap {
         "com.reddit.Reddit": AppLinks(domains: ["reddit.com", "www.reddit.com"], schemes: ["reddit"]),
         "com.spotify.client": AppLinks(domains: ["open.spotify.com"], schemes: ["spotify"]),
         "com.zhiliaoapp.musically": AppLinks(domains: ["tiktok.com", "www.tiktok.com"], schemes: ["snssdk1233"]),
+        "com.facebook.Facebook": AppLinks(domains: ["facebook.com", "www.facebook.com", "m.facebook.com"], schemes: ["fb"]),
     ]
 
     // An app's links: what was kept, plus the `known` ones (under its installed or original bundle ID) it lacks.
