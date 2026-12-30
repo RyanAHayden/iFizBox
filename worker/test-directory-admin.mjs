@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from "node:assert/strict";
 import { directoryAdmin, sameSecret, TRIES_MAX, TRIES_WINDOW_MS, SIGNED_IN_S } from "./src/directory-admin.js";
-import { schema, LISTED_MAX } from "./src/directory.js";
+import { schema, directory, LISTED_MAX } from "./src/directory.js";
+import { FLAG_REPORTS } from "./src/directory-submit.js";
 import { d1 } from "./src/d1-sqlite.js";
 import w from "./src/index.js";
 
@@ -17,7 +18,7 @@ console.log = (...a) => logged.push(a.join(" "));
 const env = { DIRECTORY: d1(":memory:"), DIRECTORY_ADMIN: SECRET };
 const get = (url, cookie, e = env, now = NOW) => directoryAdmin(new Request(url, { headers: cookie ? { Cookie: cookie } : {} }), e, { now });
 const post = (password, { ip = "203.0.113.5", e = env, now = NOW, url = PAGE } = {}) => directoryAdmin(new Request(url, { method: "POST",
-  headers: { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": ip }, body: new URLSearchParams({ password }) }), e, { now });
+  headers: { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": ip, Origin: new URL(url).origin }, body: new URLSearchParams({ password }) }), e, { now });
 const cookieOf = (r) => r.headers.get("Set-Cookie")?.split(";")[0] ?? null;
 
 // ---- no secret, or no database: nothing is there
@@ -159,6 +160,68 @@ const over = /Find Sources shows only the/;
 assert.doesNotMatch(await (await get(PAGE, cookie)).text(), over);
 for (let i = 0; i < LISTED_MAX; i++) await add(`many${i}`, { approved: 1 });
 assert.match(section(await (await get(PAGE, cookie)).text(), "listed"), over);
+
+// ---- F669b: approve, refuse and clear change what Find Sources lists
+env.DIRECTORY = d1(":memory:");
+await schema(env.DIRECTORY);
+const act = (action, key, { cookie: c = cookie, origin = BASE, site: fetchSite = "same-origin", from = "waiting", e = env } = {}) =>
+  directoryAdmin(new Request(PAGE, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded",
+    ...(c ? { Cookie: c } : {}), ...(origin ? { Origin: origin } : {}), ...(fetchSite ? { "Sec-Fetch-Site": fetchSite } : {}) },
+    body: new URLSearchParams({ action, key, from }) }), e, { now: NOW });
+const find = async () => (await directory(new Request(`${BASE}/api/directory.json`), env, null, { cache: null })).json();
+const names = async () => (await find()).map((s) => s.name).sort();
+const approvedOf = async (key) => (await env.DIRECTORY.prepare("SELECT approved FROM directory_sources WHERE key = ?").bind(key).first()).approved;
+await add("one", { place: "gh:made-up/one", apps: [{ n: "A", b: "test.a", d: "", i: "", t: "" }] });
+await add("twin", { place: "gh:made-up/one", approved: -1, data: null });
+await add("two", { via: "iOS-Hub", reviewed: 1 });
+for (let i = 0; i < FLAG_REPORTS; i++) await report("two", "malware", `n${i}`);
+assert.deepEqual(await names(), ["Name two"]);
+
+const buttons = (html, id, key) => [...(new RegExp(`name="key" value="${key}">.*?</form>`, "s").exec(section(html, id))?.[0] ?? "").matchAll(/value="(approve|refuse|clear)"/g)].map((m) => m[1]);
+html = await (await get(PAGE, cookie)).text();
+assert.deepEqual(buttons(html, "listed", "two"), ["refuse", "clear"], "nothing to approve in a listed source");
+assert.deepEqual(buttons(html, "reported", "two"), ["refuse", "clear"]);
+for (const bad of [{ origin: "https://evil.example.com" }, { origin: "null" }, { origin: null }, { site: "cross-site" }, { site: "same-site" }]) {
+  for (const action of ["approve", "refuse", "clear"]) assert.equal((await act(action, "two", bad)).status, 403, JSON.stringify(bad));
+}
+r = await directoryAdmin(new Request(PAGE, { method: "POST", headers: { Origin: "https://evil.example.com" }, body: new URLSearchParams({ password: SECRET }) }), env, { now: NOW });
+assert.equal(r.status, 403, "no cross-site sign-in either");
+assert.equal(r.headers.get("Set-Cookie"), null);
+for (const c of [null, `${name}=${end}.${"0".repeat(64)}`]) {
+  for (const action of ["approve", "refuse", "clear"]) {
+    r = await act(action, "two", { cookie: c });
+    assert.equal(r.status, 401);
+    headers(r);
+  }
+}
+assert.equal((await act("delete", "two")).status, 400);
+assert.equal((await act("approve", "nothing")).status, 404);
+assert.equal(await approvedOf("two"), 0);
+assert.equal(await approvedOf("twin"), -1);
+assert.equal((await find())[0].flag, "malware");
+
+// a browser without Sec-Fetch-Site is taken by its Origin
+r = await act("clear", "two", { site: null, from: "reported" });
+assert.equal(r.status, 303);
+assert.equal(r.headers.get("Location"), "/admin/sources#reported");
+assert.equal((await find())[0].flag, undefined);
+r = await act("refuse", "two", { from: "\"><evil>" });
+assert.equal(r.headers.get("Location"), "/admin/sources");
+assert.equal(await approvedOf("two"), -1);
+assert.deepEqual(await names(), []);
+
+html = await (await get(PAGE, cookie)).text();
+assert.deepEqual(buttons(html, "refused", "two"), ["approve"]);
+assert.deepEqual(buttons(html, "refused", "one"), ["approve"], "refused through its twin");
+
+assert.equal((await act("approve", "one")).status, 303);
+assert.equal(await approvedOf("one"), 1);
+assert.equal(await approvedOf("twin"), 0, "the place's refusal is lifted");
+assert.deepEqual(await names(), ["Name one"]);
+await act("approve", "two");
+assert.deepEqual(await names(), ["Name one", "Name two"]);
+html = await (await get(PAGE, cookie)).text();
+assert.deepEqual(buttons(html, "listed", "one"), ["refuse"]);
 
 // ---- a database that fails says so, and no password reaches the log
 const broken = { ...env, DIRECTORY: { prepare: () => { throw new Error("database down"); }, batch: async () => { throw new Error("database down"); } } };

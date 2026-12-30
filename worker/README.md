@@ -142,9 +142,22 @@ counts only for listed sources, one report per network per source, and each addr
 At 10 reporting networks the list entry gets `flag` and the source page shows a warning. Reports never hide or block a
 source.
 
-To approve or refuse a source, or to read or clear its reports (kept in the `directory_reports` table: `source`, `net`,
-`reason`, `at`), run these from `worker/` with the default config (`-c wrangler.ifizbox.toml` only for ifizbox.com's own
-database):
+The **Owner Page** (`/admin/sources`) is a plain page for the server's owner, not part of the website's app, with no
+accounts. It lists the Waiting, Reported, Listed and Refused sources, each read source with Browse Apps. **Approve**
+sets `approved = 1` (and lifts a refusal of other addresses of the same repo or place) on a source not listed now (not
+on piracy-list ones). **Refuse** sets `approved = -1`, holding for the whole place, on one not refused. **Clear Reports**
+deletes that source's reports, so its warning goes. A change shows in Find Sources within 30 minutes.
+
+Its password is the secret `DIRECTORY_ADMIN`: `npx wrangler secret put DIRECTORY_ADMIN` from `worker/` (add
+`-c wrangler.ifizbox.toml` only for ifizbox.com's own Worker). Use a long random one. Without the secret, or without the
+`DIRECTORY` D1 database (so also on `node.mjs`), every `/admin/sources` route is a 404 (`src/directory-admin.js`).
+Signing in lasts 7 days (a cookie, SameSite=Strict); a new password signs everyone out; each address (IPv4, or IPv6
+/64) gets 5 wrong tries per 15 minutes. A POST is refused (403) unless it comes from the page's own site (Origin
+header, and Sec-Fetch-Site where the browser sends it).
+
+The same actions from the command line, for a self-hoster without the secret: run these from `worker/` with the default
+config (`-c wrangler.ifizbox.toml` only for ifizbox.com's own database). The reports are kept in the `directory_reports`
+table: `source`, `net`, `reason`, `at`.
 
 ```sh
 npx wrangler d1 execute ifizbox-directory --remote --command "SELECT key, url, via FROM directory_sources WHERE approved = 0 AND reviewed = 0 AND data IS NOT NULL"
@@ -175,6 +188,9 @@ The list is cached for 30 minutes, so a change shows within that time.
 | `GET /api/directory/icon/<id>` | a listed source's icon, fetched here, so a phone never contacts the source's host |
 | `POST /api/directory/submit` (body `{url}`) | offers a source for the operator to approve (see [Source directory](#source-directory)); 503 on `node.mjs` |
 | `POST /api/directory/report` (body `{url, reason}`) | reports a listed source as `malware` or `broken`; never hides it; 503 on `node.mjs` |
+| `GET /admin/sources` | the Owner Page (see [Source directory](#source-directory)); 404 without the `DIRECTORY_ADMIN` secret or the `DIRECTORY` database |
+| `POST /admin/sources` | form fields `password`, or `action` = `approve`, `refuse` or `clear` plus `key`; 403 from another site |
+| `GET /admin/sources/apps?key=` | the apps of one read source, for Browse Apps on the Owner Page |
 
 `node test.mjs` checks them against an in-memory KV. ifizbox.com's own deploy: `npx wrangler deploy -c wrangler.ifizbox.toml`, run on release tags only by `tools/deploy.sh vX.Y.Z` (which `tools/publish.sh` runs after tagging; a push to main deploys nothing).
 
