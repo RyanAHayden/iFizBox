@@ -107,21 +107,6 @@ export function markRecommendedSeen(storage = globalThis.localStorage) {
   try { storage?.setItem(FIRST_RUN_KEY, "1"); } catch { /* private mode */ }
 }
 
-// Search's "Recommended Sources" group: apps in recommended sources not added yet whose name, subtitle or developer
-// holds every word of the query. sources: [{ row, apps }] (manage.js recommendedApps). -> [{ row, app }]
-export function matchRecommendedApps(sources, q, limit = 25) {
-  const words = String(q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const out = [];
-  for (const { row, apps } of sources ?? []) {
-    for (const app of apps ?? []) {
-      const hay = [app?.name, app?.subtitle, app?.developerName].filter(Boolean).join(" ").toLowerCase();
-      if (words.every((w) => hay.includes(w))) out.push({ row, app });
-    }
-  }
-  return out.slice(0, limit);
-}
-
 // ---- F327: More Sources (screens/moresources.js) --------------------------------------------------------------
 // The Recommended group's sub-groups, in order: Tweak Sources (APT repos, jailbroken only), From the Developer and
 // Modded Apps (AltStore sources by `tag`).
