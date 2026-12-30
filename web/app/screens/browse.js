@@ -214,7 +214,8 @@ export const packageNav = (route) => ({ title: DETAILS_TITLE,
     onHold: (b) => installHold(route, b).catch(() => {}) } });
 
 // F611: the nav button on a package from a source not added: its sheet (canisterpage.js), no install.
-const canisterTap = (page) => runCanisterAction(page.pkg.preview.canister, null).then(() => "options");
+const canisterTap = (page) => runCanisterAction(page.pkg.preview.canister, null, { redraw: (pkg) => redrawPage(page, pkg) })
+  .then(() => "options");
 
 // B788: a queued item turns the nav button into Modify while Confirm is still sliding in, so a double tap's second tap
 // opened its menu. A button takes no further tap while one is being handled and, when that one queued, until Confirm

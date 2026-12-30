@@ -37,7 +37,8 @@ export const REFRESH_AND_INSTALL = "Refresh Source & Install";
 export const GO_TO_SOURCES = "Go to Sources";
 // What backend.addSource takes: a flat repo's URL, or a suite with its components. Null: no components known.
 const inputOf = (repo) => (repo.flat ? repo.uri : repo.components?.length ? { uri: repo.uri, dist: repo.dist, components: repo.components } : null);
-const where = (r) => (r.repo.added ? `${r.name} is in ${r.repo.name}, one of your sources, but its packages aren't loaded.`
+const where = (r) => (r.repo.added ? `${r.name} is in ${r.repo.name}, one of your sources, but ${r.missing
+  ? "it isn't listed there for this device." : "its packages aren't loaded."}`
   : `${r.name} is in ${r.repo.name}, which you haven't added.`);
 
 // A short stable key from the repo's URL, with no characters a route needs to escape.
@@ -90,6 +91,13 @@ export const canisterHref =(r, tab = "search") => format({ tab, path: [`package:
 export function openCanisterPage(r, { go = navGo, tab = "search" } = {}) {
   holdPreview(canisterKey(r.repo), r.id, canisterPackage(r));
   go(canisterHref(r, tab));
+}
+
+// B842: the preview once its source has been added from the page (`missing`: loaded, and it isn't listed there):
+// kept in place of the old one, for the page to be drawn again from. -> the package.
+export function addedPreview(r, { missing = false } = {}) {
+  const now = { ...r, missing, repo: { ...r.repo, added: true } };
+  return holdPreview(canisterKey(r.repo), r.id, canisterPackage(now));
 }
 
 // The page opened again after a reload, its kept preview gone: the row asked of Canister again; once its source is added
@@ -145,9 +153,11 @@ export function canisterNotice(r, { kind = null } = {}) {
 
 const canQueue = (b) => typeof b?.queue === "function";
 
-// The nav button's tap on a preview page. `deps` are seams for the tests. Resolves like offerTweak: "cancel" | "view" | ...
+// The nav button's tap on a preview page. `redraw(pkg)` draws that page again (B842), the other `deps` are seams for the
+// tests. Resolves like offerTweak: "cancel" | "view" | ...
 export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = navGo, backend = getBackend(), tweaks = null,
-  add = null, kind = null, catalog: seam = null, open = goOver } = {}) {
+  add = null, kind = null, catalog: seam = null, open = goOver, redraw = () => {}, alert = showAlert, addToApp: toApp = null,
+  changed = null } = {}) {
   const isTweaks = tweaks ?? tweaksOn();
   const buttons = canisterActions(r, { tweaks: isTweaks, canQueue: canQueue(backend) });
   const findmore = await import("./findmore.js");
@@ -164,18 +174,31 @@ export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = 
   if (!pick) return "cancel";
   if (add) return add(r, pick);
   const hud = ctx?.showHUD ?? showHUD;
-  if (pick === ADD_SOURCE_AND_ADD) {
-    const [{ catalog }, { addToApp }, { sourcesChanged }] = await Promise.all([import("../catalog.js"), import("./tweaks.js"), import("./manage.js")]);
-    return addSourceAndAddToApp(r, { backend, catalog, showHUD: hud, showAlert, addToApp, changed: () => sourcesChanged(ctx) });
-  }
-  if (pick === ADD_SOURCE_AND_INSTALL || pick === REFRESH_AND_INSTALL) {
-    const catalog = seam ?? (await import("../catalog.js")).catalog;
-    return addSourceAndInstall(r, { backend, catalog, showHUD: hud, showAlert, go, open });
+  if (pick === ADD_SOURCE_AND_ADD || pick === ADD_SOURCE_AND_INSTALL || pick === REFRESH_AND_INSTALL) {
+    // B842: the package's own page takes the preview's place; with none to open, a source that was added all the same
+    // has the preview drawn again.
+    let opened = false;
+    const deps = { backend, showHUD: hud, showAlert: alert, go, open: (href) => { opened = true; open(href); } };
+    deps.catalog = seam ?? (await import("../catalog.js")).catalog;
+    let got;
+    if (pick === ADD_SOURCE_AND_ADD) {
+      deps.addToApp = toApp ?? (await import("./tweaks.js")).addToApp;
+      const sourcesChanged = changed ?? (await import("./manage.js")).sourcesChanged;
+      got = await addSourceAndAddToApp(r, { ...deps, changed: () => sourcesChanged(ctx) });
+    } else got = await addSourceAndInstall(r, deps);
+    const want = normalRepo(r.repo.uri);
+    if (!opened && !r.repo.added && (await backend.sources()).some((s) => normalRepo(s.uri) === want)) {
+      redraw(addedPreview(r, { missing: got === "missing" }));
+    }
+    return got;
   }
   const done = hud("Verifying URL");
   let error = null;
   try { await backend.addSource(inputOf(r.repo)); } catch (e) { error = e; } finally { done(); }
-  if (error) await showAlert({ title: error.title || "Verification Error", message: error.message, buttons: ["OK"] });
-  else await showAlert({ title: "Source Added", message: `${r.repo.name} is in your sources. Refresh Sources to list ${r.name}.`, buttons: ["OK"] });
+  if (error) await alert({ title: error.title || "Verification Error", message: error.message, buttons: ["OK"] });
+  else {
+    redraw(addedPreview(r)); // B842
+    await alert({ title: "Source Added", message: `${r.repo.name} is in your sources. Refresh Sources to list ${r.name}.`, buttons: ["OK"] });
+  }
   return error ? "error" : "added";
 }
