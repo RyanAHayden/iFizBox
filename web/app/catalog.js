@@ -290,6 +290,7 @@ const asLoaded = (s, sig) => {
   return had?.sig === sig && (!(had.error || had.partial) || triedAt.get(s.key) === s.updated);
 };
 let rescan = null; // the pass in flight, told to look at the source list again
+let sourceLoad = null; // B839: the pass in flight's wait for one source's load: (key) -> promise
 // A load waits this long for a source, then ends without it; an answer that comes later still counts.
 let loadTimeout = 60_000;
 
@@ -370,7 +371,18 @@ async function run() {
   let wake = null;
   const first = scan();
   let scanning = first;
-  rescan = () => { scanning = scanning.then(scan).catch(() => {}); wake?.(); };
+  const rescanned = new Set(); // B839: waits on one source, to look again (its load may have been replaced)
+  rescan = () => { scanning = scanning.then(scan).catch(() => {}); wake?.(); for (const f of rescanned) f(); rescanned.clear(); };
+  sourceLoad = async (key) => {
+    for (;;) {
+      const again = new Promise((resolve) => rescanned.add(resolve));
+      const seenScan = scanning;
+      await seenScan;
+      if (seenScan !== scanning) continue;
+      if (!pending.has(key)) return;
+      await Promise.race([again, pending.get(key)]);
+    }
+  };
   await first;
   for (;;) {
     const woke = new Promise((resolve) => { wake = resolve; });
@@ -411,6 +423,13 @@ function ensure() {
 
 let first = null; // the first ensure, so search keystrokes don't each re-read the source list
 const ready = () => (first ??= ensure());
+// B839: ensure() for one source: settles once `key`'s load is in the worker, however long the others take.
+async function ensureSource(key) {
+  while (running && !rescan) await running.catch(() => {}); // the pass is closing: the next one looks
+  first = ensure();
+  first.catch(() => {}); // ensure()'s own callers report it; this one hears of a failed source list through sourceLoad
+  await sourceLoad(key);
+}
 // Section Visibility (F24): the hidden section names, sent to the worker ahead of the next question, so the
 // worker's catalog filters every list, Search and Changes with them (core/catalog.js setHidden).
 let hidden = [];
@@ -959,6 +978,7 @@ async function soon(read, has = Boolean) {
 
 export const catalog = {
   ensure: () => (first = ensure()),
+  ensureSource, // B839
   status: (key) => loaded.get(key) ?? null,
   setHidden,
   setHiddenAuthors,
