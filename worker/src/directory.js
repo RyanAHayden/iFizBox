@@ -144,7 +144,7 @@ const all = async (db, sql, ...v) => (await db.prepare(sql).bind(...v).all()).re
 // ---- fetching ----------------------------------------------------------------------------------------------------
 
 // The answer's bytes (at most `max`, TIMEOUT_MS for all of it) and where the redirects ended; throws otherwise.
-async function read(url, max, { fetcher, headers = {}, warned }) {
+async function read(url, max, { fetcher, headers = {}, warned, count = () => {} }) {
   if (!publicUrl(url, warned)) throw new Error("refused");
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
   try {
@@ -160,6 +160,7 @@ async function read(url, max, { fetcher, headers = {}, warned }) {
       const { done, value } = await reader.read();
       if (done) break;
       n += value.byteLength;
+      count(value.byteLength); // a read that fails counts too
       if (n > max) { reader.cancel().catch(() => {}); throw new Error("too big"); }
       parts.push(value);
     }
@@ -179,7 +180,9 @@ async function curated(env) {
     if (r?.ok) v = await r.json();
   } catch { /* none */ }
   const hosts = new Set((v?.warnings ?? []).map((w) => str(w?.host).toLowerCase()));
-  const warned = (url) => Boolean(sourceWarning(url)) || hosts.has(inputHost(url) ?? "");
+  // a warned host's subdomains too, as core/warnings.js hostWarning does
+  const warnedHost = (h) => h.includes(".") && (hosts.has(h) || warnedHost(h.slice(h.indexOf(".") + 1)));
+  const warned = (url) => Boolean(sourceWarning(url)) || warnedHost(inputHost(url) ?? "");
   const picked = new Set([...(v?.knownSafe ?? []), ...(v?.recommended ?? []).filter((r) => r?.kind === "source")]
     .map((e) => place(str(e?.url))).filter(Boolean));
   return { warned, picked };
@@ -197,7 +200,9 @@ async function trustedPlaces(env) {
 async function gate(env) {
   const { warned, picked } = await curated(env);
   const trusted = await trustedPlaces(env);
-  const listed = (row, final) => row.approved !== -1 && !warned(row.url) && !(final && warned(final))
+  // a refusal holds for its whole place, so a source that changes its address stays refused
+  const refused = new Set((await all(env.DIRECTORY, "SELECT place FROM directory_sources WHERE approved = -1")).map((r) => r.place));
+  const listed = (row, final) => !refused.has(row.place) && !warned(row.url) && !(final && warned(final))
     && (row.approved === 1 || row.reviewed === 1 || picked.has(row.place) || trusted.has(row.place));
   return { warned, listed };
 }
@@ -290,11 +295,11 @@ async function fromRegistry(db, run, today) {
   const writes = [db.prepare("UPDATE directory_sources SET reviewed = 0 WHERE via = 'iOS-Hub'")];
   for (const { url, reviewed } of found) {
     const at = place(url), twin = had.filter((r) => r.place === at);
-    // the registry's own entry takes over a repo the topics found; a refusal stays
+    // the registry's own entry takes over a repo the topics found; a person's approval or refusal stays
     for (const r of twin) writes.push(db.prepare("DELETE FROM directory_sources WHERE key = ?").bind(r.key),
       db.prepare("DELETE FROM directory_icons WHERE source = ?").bind(r.key));
     writes.push(db.prepare(`${UPSERT} reviewed = excluded.reviewed, via = 'iOS-Hub'`)
-      .bind(keyOf(url), url, at, "iOS-Hub", reviewed, twin.some((r) => r.approved === -1) ? -1 : 0, today, null, 0));
+      .bind(keyOf(url), url, at, "iOS-Hub", reviewed, twin.some((r) => r.approved === -1) ? -1 : twin.some((r) => r.approved === 1) ? 1 : 0, today, null, 0));
   }
   await db.batch(writes);
 }
@@ -379,9 +384,8 @@ export async function scheduled(event, env, ctx, { fetcher = env.FETCH ?? global
     async get(url, max, api = false) {
       requests++;
       const headers = api ? { Accept: "application/vnd.github+json", ...(env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}) } : {};
-      const r = await read(url, max, { fetcher, headers, warned });
+      const r = await read(url, max, { fetcher, headers, warned, count: (n) => (bytes += n) });
       if (r.final !== url) requests++;
-      bytes += r.bytes.length;
       return r;
     },
   };

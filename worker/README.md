@@ -124,7 +124,8 @@ Then put that `https://` address in **Settings > Installation & Signing > Signin
 Find Sources lists app sources from `/api/directory.json`, collected by an hourly Cron Trigger (`15 * * * *`, see
 `src/directory.js`): about 10 sources are read each run, and new ones are looked for once a day. They come from
 [iOS-Hub](https://github.com/CaseyCZ/iOS-Hub)'s source registry (MIT licence, credited here) and from GitHub repos
-with the topic `altstore-source` or `sidestore-source`.
+with the topic `altstore-source` or `sidestore-source`. A source file over 3 MB is not read, so such a source is never
+listed.
 
 A source is listed only if it is not on the piracy list, no one refused it, and one of these holds: it is reviewed in
 iOS-Hub's registry (not its `community` collections), it is Recommended or Known Safe in `lists.json`, the operator

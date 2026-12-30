@@ -158,7 +158,24 @@ assert.ok(!(await names()).includes("One"));
 assert.equal((await get(new URL(one.icon).pathname)).status, 404);
 lists = { ...lists, warnings: [...lists.warnings, { host: "raw.githubusercontent.com" }] };
 assert.ok(!(await names()).includes("Two <i>"));
+lists = { ...lists, warnings: [{ host: "example.org" }] };
+assert.ok(!(await names()).includes("Unchecked"), "a warned host's subdomains too");
 lists = { warnings: [], recommended: [], knownSafe: [] };
+// a refusal follows the source to a new address at the same place
+await env.DIRECTORY.prepare("INSERT INTO directory_sources (key, url, place, via, approved, first) VALUES ('old', 'https://unchecked.example.org/old.json', 'unchecked.example.org', 'iOS-Hub', -1, '2030-01-01')").run();
+await env.DIRECTORY.prepare("UPDATE directory_sources SET approved = 1 WHERE url = 'https://unchecked.example.org/apps.json'").run();
+assert.ok(!(await names()).includes("Unchecked"));
+await env.DIRECTORY.prepare("DELETE FROM directory_sources WHERE key = 'old'").run();
+assert.ok((await names()).includes("Unchecked"));
+// the registry taking over an approved find keeps the approval
+{
+  const e = { DIRECTORY: d1() }, at = NOW + 50 * DAY;
+  await scheduled({}, { DIRECTORY: e.DIRECTORY }, null, { fetcher: async () => new Response("no", { status: 404 }), now: at - 2 * DAY });
+  await e.DIRECTORY.prepare("INSERT INTO directory_sources (key, url, place, via, approved, first) VALUES ('gh:a/b', 'https://raw.githubusercontent.com/a/b/HEAD/apps.json', 'gh:a/b', 'GitHub', 1, '2030-01-01')").run();
+  const registry = JSON.stringify({ sources: [reviewed("https://a.github.io/b/apps.json", { community: true })] });
+  await scheduled({}, e, null, { fetcher: async (u) => (u === REGISTRY_URL ? new Response(registry) : new Response("no", { status: 404 })), now: at });
+  assert.deepEqual((await e.DIRECTORY.prepare("SELECT via, approved FROM directory_sources").all()).results, [{ via: "iOS-Hub", approved: 1 }]);
+}
 
 // a source that stops answering keeps its last list, until it has failed FAILS_MAX times
 web.delete("https://raw.githubusercontent.com/maker/two/main/apps.json");
