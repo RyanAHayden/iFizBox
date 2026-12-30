@@ -742,7 +742,8 @@ function attachRowMenu(listEl, route, moreItems = null) {
   longPress(listEl, ".pkg-row", async (row, e) => {
     const item = row._item;
     // Not while editing or showing a Delete (Wish List), nor on rows with no page (an unadded repo's preview).
-    if (!item?.id || !row._.a.getAttribute("href") || row.classList.contains("armed") || row.closest(".editing")) return;
+    // Nor on Search's row of a source not added (findsources.js): it has ADD, and no id a link or queue can use.
+    if (!item?.id || item.outside || !row._.a.getAttribute("href") || row.classList.contains("armed") || row.closest(".editing")) return;
     const x = e.clientX;
     const more = moreItems ? await Promise.resolve().then(() => moreItems(item)).catch(() => []) ?? [] : []; // B358
     const showMenu = (anchor, items, opts) => showRowMenu(anchor, [...items, ...more], opts);
@@ -1047,7 +1048,7 @@ function attachQueueSwipe(listEl, route, removeList = null) {
   return swipe;
 }
 
-const canSwipeRow = (row) => !!row._item?.id && !!row._.a.getAttribute("href") && !row.classList.contains("armed")
+const canSwipeRow = (row) => !!row._item?.id && !row._item.outside && !!row._.a.getAttribute("href") && !row.classList.contains("armed")
   && !row.classList.contains("wish-row") && !row.classList.contains("is-held") && !row.closest(".editing");
 
 const REMOVE_FROM_LIST = "Remove from List"; // installed.js REMOVE (it imports this file, so not imported back)

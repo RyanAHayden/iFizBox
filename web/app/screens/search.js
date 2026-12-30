@@ -9,26 +9,29 @@
 // round (F17), so Search, Sections and Settings agree; an exact name or id match shows even when it can't work, in
 // red with the reason under it (browse.js bindRow).
 //
+// Sources not added: their apps (Find Sources' directory) and packages (Canister) are rows of the same list, with ADD
+// (findsources.js merge and decorate). The panel's Search In: Only My Sources leaves them out.
+//
 // Recent (F100, from Zebra): with the field empty, a grouped Recent table of the last five queries (saved on
 // Search or when a result is opened; core/settings.js recentSearches) with Clear in its header; a tap runs one again.
 import * as browse from "./browse.js";
 import { appIndex } from "./appindex-feed.js";
-import { catalog, ALL } from "../catalog.js";
+import { catalog, ALL, scores } from "../catalog.js";
 import { compatFilterOn } from "../device.js";
 import { settings } from "../settings-store.js";
 import { searchable } from "../core/catalog.js";
 import { tweakSourcesOn } from "../core/sources.js"; // F305
 import { openFilterPanel, sourceChoices } from "./filterpanel.js";
 import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters, sharedFilters } from "./searchscope.js"; // F426c
-import { clearFiltersButton, FILTERED_NOTE } from "./listfilter.js"; // F617
+import { clearFiltersButton, FILTERED_NOTE, SCORED, SORT_ICONS } from "./listfilter.js"; // F617
+import { rowIcon } from "../icons/rowicons.js";
 import { outdated } from "./storeage.js"; // F618
 import { getBackend } from "../backend.js";
 import { loadNew, onLanded, onSettled, isLoading } from "./sources.js";
 import { grouped, el, segments } from "../nav/ui.js";
 import { discoveryGroup } from "./extras.js";
-import { recommendedApps, addRecommended, onSourcesChanged } from "./manage.js";
-import { matchRecommendedApps } from "../core/recommended.js";
-import { showAlert } from "../nav/alert.js";
+import { onSourcesChanged } from "./manage.js";
+import * as finder from "./findsources.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
 import { detectMode } from "../core/settings.js";
 import { onPageShow } from "../nav/pagestate.js"; // B172
@@ -38,7 +41,11 @@ export { SCOPES, scopesFor, scopeIndex, sheetActive };
 
 // The query is kept for the session; the filters (section, source, installed, price; searchscope.js) are the stored
 // ones every list shares (F617).
-const state = { query: "", seq: 0, filters: emptyFilters() };
+const state = { query: "", seq: 0, filters: { ...emptyFilters(), mine: null, sort: null } }; // Search's own: mine (kept too), sort
+const SORTS = [["Best Match", null], ...SCORED].map(([label, value]) => ({ label, value, icon: rowIcon(SORT_ICONS[label] ?? "sortDefault") }));
+// How long the list waits for the apps of sources not added (their directory is fetched once a visit) before it is
+// drawn without them; they join it when they come.
+const OUTSIDE_WAIT = 300;
 const shared = sharedFilters(state.filters, settings.listFilters);
 // Whether Search can have a Source or Section: not a source that is gone or that this device type hides, a kind whose
 // segment it hides, nor a section no package is in.
@@ -58,8 +65,8 @@ let rootInput = null; // the root page's field, for reselect()
 // runs again each time one's packages reach the catalog, so they show without leaving Search. Called on opening;
 // `follow.load()` again as a query is typed (a source tried once is not asked again). `alive()` false (the page was
 // left) unsubscribes. `load`, `landed`, `changed` and `loaded` are for the tests.
-// B98: an add (Search's Recommended Add Source, Manage's Add / Add All; manage.js onSourcesChanged, whose listener in
-// screens/sources.js starts the load) runs it at once too, so Recommended Sources drops the added source; and so does
+// B98: an add (a result's ADD, Manage's Add / Add All; manage.js onSourcesChanged, whose listener in
+// screens/sources.js starts the load) runs it at once too, so the added source's ADD rows go; and so does
 // any catalog load (catalog.onLoaded): Add Source opens the source's page, whose catalog.ensure() often reads the new
 // source before the reload bar's run gets to it, and that path never fires onLanded.
 // B141: each visit keeps its own `retry` set, so a source whose last fetch failed or that has no apps (first launch,
@@ -137,7 +144,7 @@ export function render(body, route, ctx) {
   filterButton.addEventListener("click", () => {
     if (drop) drop.close();
     else {
-      drop = openFilterPanel({ filters: state.filters, anchor: scope, alive: () => /^#\/search\/?$/.test(location.hash),
+      drop = openFilterPanel({ filters: state.filters, anchor: scope, everywhere: true, sorts: SORTS, alive: () => /^#\/search\/?$/.test(location.hash),
         changed: () => { shared.save(); drawScope(); run(); }, closed: () => { drop = null; drawScope(); } });
       drawScope();
     }
@@ -152,7 +159,7 @@ export function render(body, route, ctx) {
     // While the panel is open the button is a blue Done that puts it away.
     filterButton.textContent = drop ? "Done" : "Filter";
     filterButton.classList.toggle("done", Boolean(drop));
-    filterButton.classList.toggle("selected", !drop && sheetActive(shared.used));
+    filterButton.classList.toggle("selected", !drop && Boolean(state.filters.mine || state.filters.sort || sheetActive(shared.used)));
   }
   drawScope();
 
@@ -166,13 +173,17 @@ export function render(body, route, ctx) {
   const clear = clearFiltersButton(); // F617
   results.append(note, clear, recent);
 
-  const list = browse.packageList(results, route, [], { letters: false, noTv: true, olderCopy: true, hides: true }); // B529: no tvOS pill in Search
+  const list = browse.packageList(results, route, [], { letters: false, noTv: true, olderCopy: true, hides: true,
+    decorate: (row, item) => finder.decorate(row, item, ctx, () => run({ again: true })) }); // B529: no tvOS pill in Search
   results.append(list.el);
-  // F20: packages from sources the user hasn't added (Canister), under the local results.
+  // F20: packages from sources the user hasn't added (Canister), as rows of the same list; its box only says an error.
   // B33: its rows not built for this device follow Show Incompatible too (settings.onChange below runs it again).
-  const others = discoveryGroup(ctx, { hideIncompatible: compatFilterOn });
-  const recs = recommendedGroup(ctx);
-  results.append(recs.el, others.el);
+  let packages = [];
+  const others = discoveryGroup(ctx, { hideIncompatible: compatFilterOn, onRows: (rows, q, tweaks) => {
+    packages = rows.map((r) => finder.packageItem(r, tweaks));
+    if (found?.q === q) paint(true);
+  } });
+  results.append(others.el);
 
   // Show Incompatible, the iOS version or the Architecture changed (here, in the sheet or in Settings): search
   // again. A page left behind unsubscribes.
@@ -208,12 +219,12 @@ export function render(body, route, ctx) {
     run();
     input.blur();
   }
-  // Opening a result (a package row here or under Other Sources) saves the query that found it.
+  // Opening a result saves the query that found it.
   results.addEventListener("click", (e) => {
     if (e.target.closest?.("a[href]") && !recent.contains(e.target)) settings.recentSearches.add(input.value);
   });
   // B75: `again`: the same query run once more because a source's packages landed: the list keeps its scroll and
-  // Other Sources and Recommended Sources aren't asked again.
+  // Canister isn't asked again.
   async function run({ again = false } = {}) {
     const q = input.value.trim();
     // B172: only a run the user started here sets the session's query: a source landing re-runs every copy still
@@ -223,10 +234,10 @@ export function render(body, route, ctx) {
     if (copy && !again) copy.asked = askedKey();
     const seq = ++state.seq;
     if (!again) {
+      packages = [];
       // One character searches here; Canister needs two (core/canister.js askable()).
       // jailbreak packages only; F305: and the sideload app's tweaks for its apps (extras.js keeps injectable ones)
-      others.search(searchable(q) && (settings.deviceType() !== "none" || tweakSourcesOn(settings.deviceType(), detectMode())) ? q : "");
-      recs.search(searchable(q) ? q : "");
+      others.search(searchable(q) && !state.filters.mine && (settings.deviceType() !== "none" || tweakSourcesOn(settings.deviceType(), detectMode())) ? q : "");
       drawRecent();
       if (searchable(q)) follow.load(); // B75: anything added since opening loads too
     }
@@ -252,8 +263,23 @@ export function render(body, route, ctx) {
     if (seq !== state.seq) return; // a newer keystroke won
     if (!again) results.scrollTop = 0;
     browse.rememberNames(rows);
-    found = { rows, filtered };
+    const coming = finder.forSearch(q).catch(() => []);
+    const extra = await Promise.race([coming, new Promise((done) => setTimeout(done, OUTSIDE_WAIT, null))]);
+    const sort = state.filters.sort;
+    let rank = (items) => items; // Best Match: as merged
+    if (sort) {
+      const [got, { rankByScore }] = await Promise.all([scores(), import("../core/ratingsort.js")]);
+      rank = (items) => rankByScore(items, sort, got, (r) => r.bundle ?? r.id);
+    }
+    if (seq !== state.seq) return;
+    const mine = found = { rows, filtered, extra: extra ?? [], waiting: !extra, q, rank };
     paint();
+    if (!extra) coming.then((late) => {
+      if (found !== mine || !body.isConnected) return;
+      found.extra = late;
+      found.waiting = false;
+      paint(true);
+    });
     const loading = catalog.loading();
     // B568: a load that ends with nothing new tells no one, so ask for its end.
     // Asked once a load: each ensure() during one reads the source list again.
@@ -264,11 +290,12 @@ export function render(body, route, ctx) {
   // App Store answers came in, so the rows go from where they stand (and a note left by the query stays put).
   let found = null;
   function paint(keep = false) {
-    const shown = outdated.rows(found.rows);
+    const more = [...found.extra, ...packages];
+    const shown = found.rank(finder.merge(outdated.rows(found.rows), more.filter((x) => finder.passes(x, shared.used)), found.q));
     if (keep) list.keepItems(shown);
     else list.setItems(shown);
-    const filtered = !shown.length && (found.filtered || found.rows.length > 0);
-    note.textContent = filtered ? FILTERED_NOTE : emptyNote(shown.length, isLoading() || catalog.loading());
+    const filtered = !shown.length && !found.waiting && (found.filtered || found.rows.length > 0 || more.length > 0);
+    note.textContent = filtered ? FILTERED_NOTE : found.waiting && !shown.length ? "" : emptyNote(shown.length, isLoading() || catalog.loading());
     clear.hidden = !filtered;
   }
   const offOutdated = outdated.subscribe(() => {
@@ -276,12 +303,10 @@ export function render(body, route, ctx) {
     else if (found && outdated.active()) paint(true);
   });
   // B75: opening Search loads sources never loaded; each one landing runs a typed query again.
-  // B98: Recommended Sources is asked again too, so a source just added leaves it once it is in the list.
   const follow = followNewSources(ctx, () => {
     const q = input.value.trim();
     if (!searchable(q)) return;
     run({ again: true });
-    recs.search(q, { again: true });
   }, () => body.isConnected);
   run();
   copies.set(body, { input, bar, drawScope, run, asked: askedKey() });
@@ -307,40 +332,3 @@ export function showCopy(body) {
   return true;
 }
 onPageShow((route) => route.tab === "search" && !route.path.length, (_route, el) => showCopy(el));
-
-// ---- apps in recommended sources not added yet ---------------------------------------------------------------
-// Under the local results: apps whose source Recommended lists (core/recommended.js) but the user hasn't added.
-// A tap offers Add Source, then opens the source's page, where the app installs as usual.
-function recommendedGroup(ctx) {
-  const box = el("div", "discovery");
-  let seq = 0;
-  // `again` (B98: a source added or landed): no wait and no blank first; the group is swapped once read.
-  async function search(q, { again = false } = {}) {
-    const turn = ++seq;
-    if (!again) box.replaceChildren();
-    if (!q) { box.replaceChildren(); return; }
-    if (!again) await new Promise((r) => setTimeout(r, 450)); // once typing stops, as Other Sources does
-    if (turn !== seq) return;
-    const found = matchRecommendedApps(await recommendedApps().catch(() => []), q);
-    if (turn !== seq) return;
-    if (!found.length) { box.replaceChildren(); return; }
-    box.replaceChildren(grouped([{
-      header: "Recommended Sources",
-      rows: found.map(({ row, app }) => ({
-        label: app.name,
-        subtitle: [row.label, app.subtitle || app.developerName].filter(Boolean).join(" · "),
-        icon: { text: app.name?.[0]?.toUpperCase() ?? "?" },
-        onClick: () => offer(row, app, ctx),
-      })),
-      footer: "From recommended sources you haven't added. Add the source to install.",
-    }]));
-  }
-  return { el: box, search };
-}
-
-async function offer(row, app, ctx) {
-  const { index } = await showAlert({ title: app.name, message: `In ${row.label} (${row.record.uri}). Add this source?`,
-    buttons: ["Cancel", "Add Source"], cancel: 0 });
-  if (index !== 1 || !(await addRecommended(row, ctx))) return;
-  ctx.go({ tab: "sources", path: [row.key] });
-}

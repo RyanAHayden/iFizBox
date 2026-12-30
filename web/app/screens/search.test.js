@@ -197,6 +197,6 @@ test("B23: Add Source & Install goes on when apt-get update failed on another so
 test("B33: Other Sources follows Show Incompatible, and the switch's setting runs the search again", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("./search.js", import.meta.url), "utf8");
-  assert.match(src, /discoveryGroup\(ctx, \{ hideIncompatible: compatFilterOn \}\)/);
+  assert.match(src, /discoveryGroup\(ctx, \{ hideIncompatible: compatFilterOn,/);
   assert.match(src, /\["worksOnMyPhone",[^\]]*\]\.includes\(key\)/, "worksOnMyPhone changes rerun run(), which redraws Other Sources");
 });

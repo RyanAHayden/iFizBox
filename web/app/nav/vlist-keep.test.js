@@ -62,6 +62,15 @@ test("F628: keepItems with the same rows read again binds them again, without mo
   assert.deepEqual(r2.moved, []);
 });
 
+test("keepItems over two items with one id leaves no row behind on screen", (t) => {
+  const s = setup(t, 4);
+  const twice = [s.items[0], s.items[1], { ...s.items[1] }, s.items[2]];
+  s.list.setItems(twice);
+  s.list.keepItems([s.items[0], s.items[1], s.items[3]]);
+  const shown = s.list.el.children.filter((x) => !x.hidden && /^r/.test(x.id ?? ""));
+  assert.deepEqual(shown.map((x) => x.id).sort(), ["r0", "r1", "r3"]);
+});
+
 test("keepItems on a list not shown waits until it is", (t) => {
   const s = setup(t, 8);
   s.scroller.clientHeight = 0;

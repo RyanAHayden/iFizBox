@@ -82,6 +82,35 @@ test("C10: a delayed bar waits for the typing to stop; Search and Cancel run at 
   assert.equal(input.value, "recent");
 });
 
+test("coming back to the field selects its text; a tap in a field being edited only moves the caret", () => {
+  globalThis.document = fakeDocument();
+  const bar = searchBar({ value: "paint" });
+  const [field] = bar.children, input = bar.input;
+  const did = [];
+  input.select = () => did.push("all");
+  input.setSelectionRange = (a, b) => did.push(`${a}-${b}`);
+  const tap = () => {
+    field.fire("pointerdown");
+    if (document.activeElement !== input) { document.activeElement = input; input.fire("focus"); }
+    input.fire("click");
+  };
+  tap();
+  assert.deepEqual(did, ["0-5"], "once, after the tap put the caret down");
+  tap();
+  assert.deepEqual(did, ["0-5"], "already editing: the caret's");
+  document.activeElement = null;
+  input.fire("focus"); // from the keyboard or the Search tab's second tap
+  assert.deepEqual(did, ["0-5", "all"]);
+  field.fire("pointerdown");
+  field.fire("pointercancel");
+  input.fire("focus");
+  assert.deepEqual(did, ["0-5", "all", "all"], "a drag is no tap");
+  document.activeElement = null;
+  input.value = "";
+  tap();
+  assert.equal(did.length, 3, "nothing to select");
+});
+
 test("C10: pinned puts the bar and scope over a scroller of their own", () => {
   globalThis.document = fakeDocument();
   const body = document.createElement("div");
