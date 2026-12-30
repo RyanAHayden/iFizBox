@@ -173,12 +173,13 @@ test("F634: every profile alert offers Import Certificate, which opens Installat
       deps.openSigning = async () => went.push("signing");
       const first = state === "no_key" ? "Add Key" : "Change Key";
       if (/Key$/.test(tap) && tap !== first) continue;
+      const second = state === "no_key" ? "Import tvOS Profile" : "Import Certificate"; // B829d
       deps.alert = async (o) => {
         asked.push(o);
-        return { index: o.buttons.indexOf(tap) };
+        return { index: o.buttons.indexOf(tap === "Import Certificate" ? second : tap) };
       };
       assert.equal(await sendApp(TV, app, undefined, deps), null);
-      assert.deepEqual(asked[0].buttons, [first, "Import Certificate", "Cancel"]);
+      assert.deepEqual(asked[0].buttons, [first, second, "Cancel"]);
       assert.equal(asked[0].buttons[asked[0].cancel], "Cancel");
       assert.deepEqual(went, opened);
       assert.deepEqual(deps.calls, []);
@@ -189,7 +190,7 @@ test("F634: every profile alert offers Import Certificate, which opens Installat
 test("F626: the TV page says which certificate it uses and its Device ID; own certificates need no sign-in", async () => {
   const cert = { name: "Seller", expired: false, expires: "2027-12-01T00:00:00Z", tvs: [{ id: "tv1" }] };
   assert.deepEqual(certificateRow([cert], "tv1", {}), { label: "Certificate", cls: "tv-cert", subtitle: "Seller" });
-  const one = { ...cert, appId: "com.a", expires: "2028-01-01T00:00:00Z" };
+  const one = { ...cert, appId: "com.a", pinned: true, expires: "2028-01-01T00:00:00Z" };
   assert.equal(certificateRow([one], "tv1", {}).subtitle, "Seller, for com.a only");
   assert.equal(certificateRow([one, { ...cert, appId: "*" }], "tv1", {}).subtitle, "Seller");
   assert.equal(certificateRow([], "tv1", { identity: { name: "Mine" } }).detail, "iPhone's");

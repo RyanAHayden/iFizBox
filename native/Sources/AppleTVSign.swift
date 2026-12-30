@@ -9,9 +9,10 @@
 //   appletv.cert.import {p12?, password?, profile}   (both files base64) -> appletv.cert.list
 //                        B829b: without p12 the profile goes with the iPhone's certificate; refused with no_identity
 //                        (none set up) or cert_not_in_profile
-//   appletv.cert.list    {certs: [{id, name, team, expires, profile, appId, expired, iPhone, unusable,
+//   appletv.cert.list    {certs: [{id, name, team, expires, profile, appId, pinned, expired, iPhone, unusable,
 //                        tvs: [{id, name}]}]}: tvs the paired ones its profile lists. iPhone: kept without a .p12;
-//                        unusable: one of those whose certificate is no longer the iPhone's (tvs is then empty)
+//                        unusable: one of those whose certificate is no longer the iPhone's (tvs is then empty).
+//                        pinned: signs only its own App ID (a free Apple ID's)
 //   appletv.cert.remove  {id} -> appletv.cert.list
 // appletv.sign and appletv.profile first take one whose profile lists the TV and fits the app's bundle ID, with that
 // profile. Else the iPhone's certificate:
@@ -63,7 +64,7 @@ enum AppleTVSign {
             let expires = [cert?.notAfter, held.profile.expires].compactMap { $0 }.min()
             let usable = TVSign.canSign(hasKey: held.p12 != nil, certificate: held.certificate, iPhone: phone)
             return ["id": held.id, "iPhone": held.p12 == nil, "unusable": !usable,"name": cert?.commonName ?? "", "team": cert?.team ?? "", "profile": held.profile.name,
-                    "appId": held.profile.appID,
+                    "appId": held.profile.appID, "pinned": held.profile.pinsBundleID,
                     "expires": expires.map { iso.string(from: $0) as Any } ?? NSNull(),
                     "expired": expires.map { $0 < Date() } ?? false,
                     "tvs": tvs.filter { usable && TVSign.lists(held.profile, udid: $0.udid) }.map { ["id": $0.id, "name": $0.name] }]

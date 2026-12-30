@@ -53,13 +53,14 @@ export function tvCode(typed) {
 
 /**
  * B775: what to ask when a certificate's app can't get a tvOS profile, `state` as profile() answers it; null when it
- * can. The buttons: add (or change) the key; Import Certificate (F634: an Apple TV certificate someone bought); Cancel.
+ * can. The buttons: add (or change) the key; import what was bought (F634: an Apple TV certificate, B829d: with no key,
+ * named for the tvOS profile that is all most need); Cancel.
  */
 export function tvProfileAlert(state, tvName) {
-  const wrap = (title, message, first) => ({ title, message, buttons: [first, "Import Certificate", "Cancel"], cancel: 2 });
+  const wrap = (title, message, first, second = "Import Certificate") => ({ title, message, buttons: [first, second, "Cancel"], cancel: 2 });
   if (state === "no_key") {
-    return wrap("Apple TV Needs a Profile", `Your certificate is fine, but Apple also needs a profile that lists ${tvName}. `
-      + "It can be made here with an App Store Connect API key from the same developer account as your certificate.", "Add Key");
+    return wrap("Apple TV Needs a Profile", `Your iPhone's profile can't list an Apple TV. You can import a separate tvOS profile that lists ${tvName}, `
+      + "or add an App Store Connect API key from your certificate's account to make one.", "Add Key", "Import tvOS Profile");
   }
   if (state === "wrong_team") {
     return wrap("Key Is From Another Account", "Your certificate is fine, but your App Store Connect API key is from a different developer account. "
