@@ -548,9 +548,12 @@ for (const mode of MODES) {
   if (check(await until(`return d.querySelector(".page") && !d.getElementById("boot")`, 30000), `${name}: the app came up`)) {
     await tap('a.tab[data-tab="changes"]');
     // 5 s from the page opening: the shell's own work takes no timers (about 1 s here), a shell that waits on them took 10 s and more
-    const listed = await until(`return d.querySelectorAll(".page.is-top a.cell-inner").length > 5`, Math.max(500, 5000 - (Date.now() - t0)));
+    // every tab keeps a .page.is-top of its own (Home's comes first): the page read is the one showing
+    const SHOWING = `const p = d.elementFromPoint(w.innerWidth / 2, w.innerHeight / 2)?.closest(".page");`;
+    const listed = await until(`${SHOWING} return w.location.hash === "#/changes" && p.querySelectorAll("a.cell-inner").length > 5
+      && /Available Upgrades/.test(p.innerText)`, Math.max(500, 5000 - (Date.now() - t0)));
     console.log(`     Changes listed after ${Date.now() - t0} ms; timers held in the phone: ${await inApp("return /Math.max/.test(String(w.setTimeout))")}`);
-    const shown = await inApp(`return d.querySelector(".page.is-top")?.innerText.replace(/\\s+/g, " ").slice(0, 120) ?? null`);
+    const shown = await inApp(`${SHOWING} return p?.innerText.replace(/\\s+/g, " ").slice(0, 120) ?? null`);
     check(listed && /Available Upgrades\s+Available Upgrades/.test(shown ?? ""), `${name}: Changes lists its upgrades under Available Upgrades (${shown})`);
     await pullChecks(name, "tab:changes", "Changes");
   }

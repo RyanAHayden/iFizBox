@@ -518,6 +518,9 @@
     },
     "library.list": function () { return { identity: false, ipas: [] }; },
     "helper.run": function (p) {
+      // a refresh's apt-get update "works": the sample's lists are already what apt would fetch
+      var verb = (p.words || [])[0];
+      if (verb === "update" || verb === "update-source") return { code: 0, stdout: "", stderr: "" };
       return { code: 64, stdout: "", stderr: "ifizbox-helper: " + ((p.words || [])[0] || "") + ": not run in the concept\n" };
     },
   };
