@@ -431,8 +431,9 @@ export async function verifySource(backend, input, { arch = DEFAULT_ARCH, count 
   if (release) source.depiction = release.fields.depiction || null;
   if (release?.fields[MIN_FIELD]) source.minimumVersion = release.fields[MIN_FIELD]; // F72: iFizBox's own repo
   source.count = text == null ? null : await count(text, arch);
-  source.updated = source.reachedAt = Date.now(); // F19: health
+  source.updated = source.reachedAt = source.contentAt = Date.now(); // F19: health; F660: read anew
   source.failures = 0;
+  source.releaseHash = source.packagesHash = null; // F660: a re-add keeps nothing an older read left on the record
   if (release) {
     source.releaseDate = releaseTime(release);
     source.releaseHash = fingerprint(release.raw);
@@ -501,7 +502,9 @@ export function releaseDepiction(source, id) {
   return /^https?:\/\//i.test(url) ? url : null;
 }
 
-// Refetches a source and returns the fields to store: { count, origin?, depiction?, updated, error }. `depiction`
+// F660: `updated` moves with every refresh; `contentAt` only when what the source serves changed (the Release, or
+// without one the Packages text), so the catalog keeps its stored copy and its parse of an unchanged one.
+// Refetches a source and returns the fields to store: { count, origin?, depiction?, updated, contentAt?, error }. `depiction`
 // is only set when a Release was read, so a refresh that can't reach it keeps the stored template. A dist repo whose
 // Release lists Architectures without ours has nothing for us (Telesphoreo is rootful only): count 0, no index
 // fetched. Errors don't throw: they come back as `error` so one bad source doesn't stop the others.
@@ -536,11 +539,12 @@ async function refreshOne(backend, source, { arch = DEFAULT_ARCH, count = countI
     out.countArch = arch;
     if (release && out.releaseHash === source?.releaseHash && source?.countArch === arch
         && source?.countBy === COUNT_BY && typeof source?.count === "number" && !source?.error) {
-      Object.assign(out, { count: source.count, countBy: COUNT_BY, unchanged: true });
+      Object.assign(out, { count: source.count, countBy: COUNT_BY, unchanged: true,
+        contentAt: source.contentAt ?? source.updated ?? out.updated });
       return out;
     }
     if (!layout.flat && release?.architectures.length && !release.architectures.includes(arch)) {
-      Object.assign(out, { count: 0, countBy: COUNT_BY });
+      Object.assign(out, { count: 0, countBy: COUNT_BY, contentAt: out.updated });
       return out;
     }
     // Every component's Packages counted as one list, so a package two components carry counts once (B366).
@@ -549,7 +553,14 @@ async function refreshOne(backend, source, { arch = DEFAULT_ARCH, count = countI
       const dir = file.slice(0, -"Packages".length);
       texts.push((await backend.packages(dir)).text);
     }
-    Object.assign(out, { count: await count(texts.join("\n\n"), arch), countBy: COUNT_BY });
+    const text = texts.join("\n\n");
+    Object.assign(out, { count: await count(text, arch), countBy: COUNT_BY });
+    // F660: no Release to compare, so the Packages themselves say whether anything changed.
+    const hash = release ? null : fingerprint(text);
+    const same = hash != null && hash === source?.packagesHash && source.countArch === arch && !source.error;
+    out.contentAt = same ? source.contentAt ?? source.updated : out.updated;
+    out.packagesHash = hash;
+    if (!release) out.releaseHash = null;
   } catch (e) {
     out.error = e?.message || String(e);
   }

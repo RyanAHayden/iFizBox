@@ -17,6 +17,7 @@ final class PlainFetch {
     static let maxRedirects = 5
 
     private let url: URL, redirects: Int, head: Bool // head: F400, a HEAD: the status and headers, no body
+    private let extra: [String: String] // F660: net.fetch's conditional request headers
     private var done: Done?
     private let queue = DispatchQueue(label: "ifizbox.fetch.http")
     private var conn: NWConnection?
@@ -27,13 +28,14 @@ final class PlainFetch {
     private var timer: DispatchSourceTimer?
     private var keep: PlainFetch? // itself until done: the connection's handlers hold it weakly
 
-    private init(_ url: URL, _ redirects: Int, _ head: Bool, _ done: @escaping Done) {
-        self.url = url; self.redirects = redirects; self.head = head; self.done = done
+    private init(_ url: URL, _ redirects: Int, _ head: Bool, _ extra: [String: String], _ done: @escaping Done) {
+        self.url = url; self.redirects = redirects; self.head = head; self.extra = extra; self.done = done
     }
 
     // With `head`, a redirect to https is answered as it is (its 3xx and Location) for the caller to follow.
-    static func get(_ url: URL, redirects: Int = maxRedirects, head: Bool = false, done: @escaping Done) {
-        let f = PlainFetch(url, redirects, head, done)
+    static func get(_ url: URL, redirects: Int = maxRedirects, head: Bool = false, headers: [String: String] = [:],
+                    done: @escaping Done) {
+        let f = PlainFetch(url, redirects, head, headers, done)
         f.keep = f
         f.queue.async { f.begin() }
     }
@@ -88,6 +90,7 @@ final class PlainFetch {
         let hostHeader = url.port.map { "\(host):\($0)" } ?? host
         let ua = Apt.session.configuration.httpAdditionalHeaders?["User-Agent"] as? String ?? SourceIcon.userAgent
         let req = "\(head ? "HEAD" : "GET") \(path) HTTP/1.1\r\nHost: \(hostHeader)\r\nUser-Agent: \(ua)\r\n"
+            + extra.map { "\($0.key): \($0.value)\r\n" }.joined()
             + "Accept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n"
         conn?.send(content: Data(req.utf8), completion: .contentProcessed { [weak self] e in
             guard let self = self else { return }
@@ -107,7 +110,8 @@ final class PlainFetch {
                         return self.finish(.failure(BridgeError("too_large", "more than \(Apt.maxBody >> 20) MB")))
                     }
                 }
-                if self.stream.finished || (self.head && self.stream.headed) { return self.answered() }
+                // F660: a 304 has no body, whatever Content-Length it repeats.
+                if self.stream.finished || (self.stream.headed && (self.head || self.stream.status == 304)) { return self.answered() }
                 if let e = error { return self.finish(.failure(BridgeError("network", e.localizedDescription))) }
                 if isComplete {
                     try self.stream.end()
@@ -135,7 +139,8 @@ final class PlainFetch {
             guard let d = done else { return }
             done = nil
             finish(.success((0, [:], Data()))) // stops the connection and timer; nobody hears it (done taken)
-            if to.scheme?.lowercased() == "https" { Apt.get(to, done: d) } else { PlainFetch.get(to, redirects: redirects - 1, head: head, done: d) }
+            if to.scheme?.lowercased() == "https" { Apt.get(to, headers: extra, done: d) }
+            else { PlainFetch.get(to, redirects: redirects - 1, head: head, headers: extra, done: d) }
             return
         }
         finish(.success((st, stream.headers, body)))

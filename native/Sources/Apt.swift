@@ -74,7 +74,7 @@ enum Apt {
         }
         b.on("net.fetch") { c in
             guard let url = httpURL(c.params["url"]) else { return reply(c, nil, "bad_url: not an http(s) URL") }
-            get(url) { res in
+            get(url, headers: conditionalHeaders(c.params["headers"])) { res in
                 switch res {
                 case .failure(let e): reply(c, nil, e.text)
                 case .success(let (status, headers, data)):
@@ -294,12 +294,24 @@ enum Apt {
         return URLSession(configuration: cfg)
     }()
 
-    static func get(_ url: URL, done: @escaping (Result<(Int, [String: String], Data), BridgeError>) -> Void) {
+    // F660: the request headers net.fetch takes from the page: a conditional GET's, and nothing else.
+    static func conditionalHeaders(_ v: Any?) -> [String: String] {
+        (v as? [String: String] ?? [:]).filter {
+            ["If-None-Match", "If-Modified-Since"].contains($0.key) && !$0.value.unicodeScalars.contains { $0 == "\r" || $0 == "\n" }
+        }
+    }
+
+    static func get(_ url: URL, headers: [String: String] = [:],
+                    done: @escaping (Result<(Int, [String: String], Data), BridgeError>) -> Void) {
         // B261: plain http (BigBoss) outside ATS, which refuses it in URLSession (Sources/PlainFetch.swift).
-        if url.scheme?.lowercased() == "http" { return PlainFetch.get(url, done: done) }
+        if url.scheme?.lowercased() == "http" { return PlainFetch.get(url, headers: headers, done: done) }
         let toHTTP = PlainRedirect() // an https URL redirecting to http carries on in PlainFetch, which ATS would refuse
-        let task = session.dataTask(with: url) { data, resp, err in
-            if let to = toHTTP.to { return PlainFetch.get(to, redirects: PlainFetch.maxRedirects - 1, done: done) }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        let task = session.dataTask(with: req) { data, resp, err in
+            if let to = toHTTP.to {
+                return PlainFetch.get(to, redirects: PlainFetch.maxRedirects - 1, headers: headers, done: done)
+            }
             if let e = err as? URLError {
                 return done(.failure(BridgeError(e.code == .timedOut ? "timeout" : "network", e.localizedDescription)))
             }
