@@ -1,10 +1,11 @@
 // F142: the recommended list per build. The jailbreak build lists APT repos, then every AltStore source (it installs
 // IPAs too); the sideload IPA and the website AltStore sources only; every entry says what it carries; deps.js's library homes are all on it.
-// When each entry was last fetched: CHECKED, re-checked with tools/recommended_check.py (network, so not here).
+// When each entry was last fetched: lists.json's `checked`, re-checked with tools/recommended_check.py (network, so
+// not here).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RECOMMENDED_SOURCES, CHECKED, JAILBREAKS, recommendedFor } from "./recommended.js";
+import { RECOMMENDED_SOURCES, JAILBREAKS, recommendedFor } from "./recommended.js";
 import { recommendedRows } from "./sourcelist.js";
 
 const apt = RECOMMENDED_SOURCES.filter((r) => r.jailbreak);
@@ -22,7 +23,6 @@ test("F142: every entry is a source with a name, an https URL and a one-line des
     assert.ok(r.why.length >= 30 && r.why.length <= 120 && !r.why.includes("\n"), `one line: ${r.name}`);
     assert.match(r.why, /\.$/, r.name);
   }
-  assert.match(CHECKED, /^\d{4}-\d{2}-\d{2}$/);
 });
 
 test("F142: the APT repos are flat repos with the jailbreaks they suit; the old picks are gone except FIZL0", () => {
