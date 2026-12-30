@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import atexit
+import gzip
 import json
 import os
 import re
@@ -166,8 +167,11 @@ class App(Adapter):
             return Answer.of_json({"error": f"the lab's server: {e}", "code": "network"}, 502)
         with res:
             body = res.read()
+            if res.headers.get("Content-Encoding") == "gzip":  # the Answer carries no such header: hand on plain bytes
+                body = gzip.decompress(body)
             if res.status == 200 and self.mode == "jailbreak" and request.query == {"url": "https://repo.chariz.com/", "kind": "packages"}:
-                body += sample._extra_packages().encode()  # the fake phone's sample tweaks get their updates (Changes)
+                # the fake phone's sample tweaks get their updates (Changes), after a blank line
+                body = body.rstrip(b"\n") + b"\n" + sample._extra_packages().encode()
             return Answer(res.status, res.headers.get("Content-Type") or "application/octet-stream", body)
 
 
