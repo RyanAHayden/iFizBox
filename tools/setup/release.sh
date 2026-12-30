@@ -165,6 +165,12 @@ echo "setup release: in $out:" >&2
 [ ${#lacking[@]} -eq 0 ] || [ "$allow_missing" = 1 ] || die "not publishing without ${lacking[*]} (or pass --allow-missing)"
 command -v gh >/dev/null || die "publishing needs the gh CLI"
 repo=${IFIZBOX_RELEASE_REPO:-$BRAND_GITHUB_REPO}
+# As the repo's owner, as tools/release.sh does: the active gh account may only be able to read (uploads then answer
+# HTTP 404). A GH_TOKEN already in the environment wins.
+if [ -z "${GH_TOKEN:-}" ]; then
+  GH_TOKEN=$(gh auth token --user "${repo%%/*}" 2>/dev/null) || die "gh has no login for ${repo%%/*}: gh auth login, or set GH_TOKEN"
+  export GH_TOKEN
+fi
 files=("$out/install.sh" "$out/install.ps1" "$out/SHA256SUMS")
 for f in "$out/$bin-"*; do files+=("$f"); done
 notes="The $BRAND_NAME computer setup command (free Apple ID route). Run it with: curl -fsSL https://$BRAND_DOMAIN/sign/setup.sh | sh (macOS, Linux) or iwr -useb https://$BRAND_DOMAIN/sign/setup.ps1 | iex (Windows)."
