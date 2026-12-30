@@ -226,10 +226,13 @@ export function filterGroups(groups, opts) {
 }
 
 // Files a refresh: one `now` for every triple it saw. Returns how many records it added (or dated).
-export async function recordRefresh(store, current, now = Date.now()) {
-  const known = new Map((await store.all()).map((r) => [r.k, r]));
+// F661: a refresh filed in several goes hands the same `pass` object to each: the store is read by the first only,
+// and what each one saves is added to `pass.known`.
+export async function recordRefresh(store, current, now = Date.now(), pass = {}) {
+  const known = (pass.known ??= new Map((await store.all()).map((r) => [r.k, r])));
   const add = newRecords(known, current, now);
   if (add.length) await store.putMany(add);
+  for (const r of add) known.set(r.k, r);
   return add.length;
 }
 

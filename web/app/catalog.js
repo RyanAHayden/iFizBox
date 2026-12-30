@@ -106,16 +106,28 @@ function seen() {
   return (seenStore ??= openSeenStore().catch(() => null));
 }
 
+// F661: only the sources the worker got packages for since the last filing are asked about, and the first-seen store
+// is read once for the whole pass (`passSeen`, core/changes.js recordRefresh).
+const unfiled = new Set(); // source keys
+let passSeen = null; // the running pass's records read from the store
+let filings = Promise.resolve(); // one at a time: each sees what the last one saved
+
 // `now`: the pass's own time, so a load filed in several goes still counts as one refresh. -> how many were new.
-async function recordSeen(now) {
-  try {
-    const store = await seen();
-    if (!store) return 0;
-    const triples = await getParser().catalog("versions", []);
-    return await recordRefresh(store, triples, now);
-  } catch {
-    return 0; // Changes is a nicety: a failed write only means the next refresh files these instead
-  }
+function recordSeen(now) {
+  return (filings = filings.then(async () => {
+    const keys = [...unfiled];
+    unfiled.clear();
+    if (!keys.length) return 0;
+    try {
+      const store = await seen();
+      if (!store) return 0;
+      const triples = await getParser().catalog("versions", [keys]);
+      return await recordRefresh(store, triples, now, passSeen ?? {});
+    } catch {
+      for (const k of keys) unfiled.add(k);
+      return 0; // Changes is a nicety: a failed write only means the next refresh files these instead
+    }
+  }));
 }
 
 // F9: an AltStore source's JSON, cached like a Packages text (reused while newer than the source's refresh).
@@ -176,6 +188,7 @@ async function parseSource(source, arch, { text, root }, { tweaks }) {
     ? await getParser().catalog("loadAlt", [source.key, undefined, device?.device.ios ?? null, source.format ?? null, hiddenAltApps(detectMode())], text)
     : await getParser().catalog("load", [source.key, undefined, root, arch, ...(tweaks ? [{ tweaks: true }] : [])], text);
   held.add(source.key);
+  unfiled.add(source.key);
   return count;
 }
 
@@ -292,10 +305,10 @@ async function run() {
   let reloaded = false;
   let tweakSources = false;
   let added = 0;
-  let filing = Promise.resolve();
   let timer = null;
   let told = false;
-  const file = () => (filing = filing.then(async () => { added += await recordSeen(now); }));
+  passSeen = {};
+  const file = () => recordSeen(now).then((n) => { added += n; });
   const tell = () => { for (const f of [...partialListeners]) { try { f(); } catch { /* one listener's error stops no other */ } } };
   const landed = () => {
     timer ??= setTimeout(() => {
@@ -374,7 +387,7 @@ function fireLoaded() {
 // Loads whatever changed since the last call (new, removed or refreshed sources, or a new arch). Calls made
 // while one runs share it.
 function ensure() {
-  if (!running) running = run().finally(() => { running = null; rescan = null; });
+  if (!running) running = run().finally(() => { running = null; rescan = null; passSeen = null; });
   else if (rescan) rescan();
   else return running.then(ensure); // the pass is closing: what changed since gets the next one
   return running;
