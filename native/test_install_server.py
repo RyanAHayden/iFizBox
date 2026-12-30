@@ -51,8 +51,10 @@ class InstallServerSource(unittest.TestCase):
         end = serve[serve.index("let end = {"):serve.index("server.serve(")]
         # Served: removed only inside the grace's asyncAfter, not at once.
         self.assertNotRegex(end, r"job\?\.end\(\)\n\s*server\.remove\(ipaPath\)")
-        self.assertIn("if !ok {", end)
-        grace = end[end.index("asyncAfter(deadline: .now() + servedGrace)"):]
+        at_once, grace = end.split("asyncAfter(deadline: .now() + servedGrace)")
+        served, failed = at_once[at_once.index("if ok {"):].split("} else {")  # B822: served also saves the record
+        self.assertNotIn("server.remove(ipaPath)", served)
+        self.assertIn("server.remove(ipaPath)", failed)
         self.assertIn("if ok { server.remove(ipaPath) }", grace)
         self.assertIn("hold.over()", grace)
         m = re.search(r"static let servedGrace: TimeInterval = (\d+)", self.sideload)

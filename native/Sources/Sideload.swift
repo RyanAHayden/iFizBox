@@ -632,15 +632,9 @@ enum Sideload {
                             log: ((String) -> Void)? = nil, opened: @escaping (Result<(SignedApp, SignedRecord), Error>) -> Void, served: ((Bool) -> Void)?,
                             serving: (() -> Void)? = nil, // B439: gives the caller's hold back while the link waits for the app in front
                             phase: ((String) -> Void)? = nil) { // B424: "uploading", then "handoff" (the link going to iOS)
-        let hand = { (h: CloseForUpdate.Hosted, saved: Bool) in
+        let hand = { (h: CloseForUpdate.Hosted) in
             phase?("handoff")
-            if saved {
-                SignBridge.queue.async {
-                    saveRecords(SignedRecords.adding(record, to: records()))
-                    reschedule()
-                    BackgroundCheck.appHandedOff(ids: [record.bundleID, record.originalBundleID], version: record.version) // B264
-                }
-            }
+            awaitOwnUpdate(h.record) // B822: recorded by the new copy, not while iOS still asks "Install?"
             // B178: iFizBox closes itself once iOS has begun the download, with no notification (the progress page says so)
             CloseForUpdate.inFront(idle: serving) {
                 guard h.age < h.life - CloseForUpdate.reuseSpare else { // came back too late
@@ -660,7 +654,7 @@ enum Sideload {
                 job?.end()
                 if job?.cancelled == true { opened(.failure(SignJob.cancelledError)); served?(false); return }
                 log?("\(app.name) is already on \(server) from the last try: asking iOS again, nothing uploaded")
-                hand(h, false)
+                hand(h)
                 return
             }
             // The Worker (worker/src/index.js) doesn't open the IPA: the app says what it is. B215: sent in parts (HostUpload).
@@ -687,7 +681,7 @@ enum Sideload {
                                               life: (json["expiresIn"] as? Double) ?? 600)
                 DispatchQueue.main.async {
                     CloseForUpdate.hosted = h
-                    hand(h, true)
+                    hand(h)
                 }
             }
             job?.onCancel { upload.cancel() } // F196
@@ -787,7 +781,9 @@ enum Sideload {
         let way = "\(LocalVPN.viaApp ? "Clash" : LocalVPN.routeName) (\(IDevice.address))"
         log?("Using this iPhone's own install route through \(way); nothing goes to a Signing Server")
         emit?("here", 0)
+        let hostBefore = SignedRecords.only(records(), bundleID: app.bundleID) // B822: read before either save below
         if isSelf {
+            UserDefaults.standard.removeObject(forKey: "ifizbox.ownUpdate") // B822: an older, cancelled update's record
             saveRecords(SignedRecords.adding(record, to: records()))
             log?("\(app.name) replaces this app: it closes once iOS has the new one, so iOS can finish; open it again once it's done")
             // B124: installd ends this process mid-install, so the icon badge stops counting this update now
@@ -795,7 +791,6 @@ enum Sideload {
         }
         // F576: the host of this guest (LiveContainer) goes down with its install too, so its record is kept first and the
         // next launch's checkRenewResult finds the new profile's expiry; a failed install puts the old record back.
-        let hostBefore = SignedRecords.only(records(), bundleID: app.bundleID)
         let hosted = !isSelf && HostBundle.isHostID(app.bundleID) && HostBundle.bundle(for: app.bundleID) != nil
         if hosted { saveRecords(SignedRecords.adding(record, to: records())) }
         // B159/B173: iOS 17.4+ installd waits for this copy to go instead of ending it (installation_proxy's Complete
@@ -854,7 +849,8 @@ enum Sideload {
                     }
                     IDevice.ilog("This iPhone: \(app.bundleID) failed: \(text)")
                     log?("This iPhone's install failed: \(text)")
-                    if hosted, let was = hostBefore.first { saveRecords(SignedRecords.adding(was, to: records())) } // F576
+                    // F576, B822: what was recorded before this install comes back (nothing, for a first one)
+                    if hosted || isSelf { saveRecords(records().filter { $0.bundleID != app.bundleID } + hostBefore) }
                     opened(.failure(job?.cancelled == true ? SignJob.cancelledError : Failed(text: text))); served?(false)
                 case .success:
                     IDevice.ilog("This iPhone: \(app.bundleID) installed")
@@ -946,7 +942,9 @@ enum Sideload {
         task.resume()
     }
 
-    // The rest of serveAndOpen once the manifest checked out (B30): serve the IPA, record it, hand iOS the link.
+    // The rest of serveAndOpen once the manifest checked out (B30): serve the IPA, hand iOS the link, and record it
+    // once iOS has fetched it in full (B822: iOS 27 never says whether it has the app, and a Cancel on its prompt fetches
+    // nothing, so until then whatever was recorded before stays).
     private static func serveChecked(_ output: URL, server: InstallServer, remote: String, ipaPath: String, link: String, app: SignedApp,
                                      record: SignedRecord, log: ((String) -> Void)?, job: SignJob?,
                                      opened: @escaping (Result<(SignedApp, SignedRecord), Error>) -> Void,
@@ -972,9 +970,16 @@ enum Sideload {
             hold.end() // B435
             InstallPrompt.end(bid, link: iosLink)
             job?.end()
-            if !ok {
+            if ok {
+                SignBridge.queue.async { // B822
+                    if bid == Bundle.main.bundleIdentifier { UserDefaults.standard.removeObject(forKey: "ifizbox.ownUpdate") }
+                    saveRecords(SignedRecords.adding(record, to: records()))
+                    reschedule()
+                    BackgroundCheck.appHandedOff(ids: [record.bundleID, record.originalBundleID], version: record.version) // B264
+                }
+            } else {
                 InstallLog.say(bid, "iOS didn't fetch the whole IPA within 15 minutes; it is no longer served"); server.remove(ipaPath)
-                SignBridge.queue.async { forgetUnlessInstalled(bid) { InstallLog.say(bid, $0) } } // B136
+                SignBridge.queue.async { dropOriginal(bid, sha256: record.sha256) }
             }
             // B29: served: the route stays for the grace too. iOS's installer may ask again for parts, and
             // a route removed the moment one request reached the last byte answered those with 404.
@@ -1013,18 +1018,13 @@ enum Sideload {
             SignBridge.queue.async {
                 try? FileManager.default.removeItem(at: output)
                 hold.over()
-                forgetUnlessInstalled(bid, log: log) // B136
+                dropOriginal(bid, sha256: record.sha256)
             }
             served?(false)
         }
         // B89: an IPA handed to the Signing Server after a freeze ends by that copy's status instead
         // B435: wall clock: the app may sleep meanwhile
         SignBridge.queue.asyncAfter(wallDeadline: .now() + 15 * 60) { if !fallback.hosting { end(false) } }
-        SignBridge.queue.async {
-            saveRecords(SignedRecords.adding(record, to: records()))
-            reschedule()
-            BackgroundCheck.appHandedOff(ids: [record.bundleID, record.originalBundleID], version: record.version) // B264
-        }
         DispatchQueue.main.async {
             log?("Handing iOS the install link; it asks \"Install \(app.name)?\"")
             // B85: once iFizBox is in front (an earlier app's prompt answered), and again when iOS drops it
@@ -1587,18 +1587,24 @@ enum Sideload {
         return box.v
     }
 
-    // B136: the record is written when iOS is handed the link (serveChecked), before iOS installs anything. An install
-    // iOS never took (it never fetched the IPA: B128's ECONNREFUSED; or the user cancelled) takes it back out, so
-    // iFizBox doesn't go on thinking the app is installed; unless iOS has the app anyway (an earlier install: its
-    // record stands) or can't be asked (nil). Runs on SignBridge.queue.
-    static func forgetUnlessInstalled(_ bid: String, log: ((String) -> Void)? = nil) {
-        guard Workspace.isInstalled(bid) == false else { return }
-        let list = records()
-        let kept = list.filter { $0.bundleID != bid }
-        guard kept.count != list.count else { return }
-        saveRecords(kept)
+    // B822: iFizBox's own update through the Signing Server closes while iOS is still downloading, so it can't see the
+    // IPA arrive. Its record waits here, and the next copy of iFizBox to run (B445: each install has a path of its
+    // own) takes it. A Cancel on iOS's prompt leaves this copy running, so the record from before stays.
+    static func awaitOwnUpdate(_ record: SignedRecord) {
+        guard let data = try? JSONEncoder().encode(record) else { return }
+        UserDefaults.standard.set(["by": Bundle.main.bundlePath, "record": data] as [String: Any], forKey: "ifizbox.ownUpdate")
+    }
+
+    static func adoptOwnUpdate(path: String = Bundle.main.bundlePath,
+                               version: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) {
+        guard let kept = UserDefaults.standard.dictionary(forKey: "ifizbox.ownUpdate"), kept["by"] as? String != path else { return }
+        UserDefaults.standard.removeObject(forKey: "ifizbox.ownUpdate")
+        // another version got installed some other way: not what was signed
+        guard let data = kept["record"] as? Data, let record = try? JSONDecoder().decode(SignedRecord.self, from: data),
+              record.version == version else { return }
+        saveRecords(SignedRecords.adding(record, to: records()))
         reschedule()
-        log?("iOS doesn't have \(bid): it is no longer listed as signed")
+        BackgroundCheck.appHandedOff(ids: [record.bundleID, record.originalBundleID], version: record.version) // B264
     }
 
     // F575: in a guest, the host with no record is listed (and kept) as soon as the list is read, so the page's Renew host
@@ -1613,6 +1619,7 @@ enum Sideload {
 
     static func installedJSON() -> [String: Any] {
         adoptHostIfGuest()
+        adoptOwnUpdate()
         let list = records()
         let free = SignStore.profile().flatMap { $0.pinsBundleID ? $0.team : nil }
         var out: [String: Any] = ["apps": list.map { r -> [String: Any] in
