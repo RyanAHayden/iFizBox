@@ -129,6 +129,66 @@ for (const [from, start] of [["the OpenSSH guide", "#/home/guides/openssh"], ["S
   });
 }
 
+// B842: a source added from the preview page: the page is drawn again, or gives its place to the package's own page.
+const unadded = { ...row, repo: { ...row.repo, flat: true, added: false } };
+const uri = unadded.repo.uri;
+const sheetPick = (label) => async ({ buttons }) => buttons.indexOf(label);
+const quiet = { showHUD: () => () => {} };
+
+test("after Add Source the preview is drawn again for the added source", async () => {
+  const drawn = [], said = [];
+  const backend = { addSource: async () => {}, sources: async () => [] };
+  const deps = { backend, tweaks: false, kind: "trusted", sheet: sheetPick(ADD_SOURCE), redraw: (p) => drawn.push(p),
+    alert: async (a) => said.push(a.title) };
+  assert.equal(await runCanisterAction(unadded, quiet, deps), "added");
+  assert.equal(drawn.length, 1);
+  assert.equal(drawn[0].preview.canister.repo.added, true);
+  assert.equal(previewOf(row.id, canisterKey(row.repo)), drawn[0], "kept, so Back and forward show it too");
+  assert.deepEqual(said, ["Source Added"]);
+  const saved = globalThis.document;
+  globalThis.document = fakeDocument();
+  try {
+    const text = canisterNotice(drawn[0].preview.canister, { kind: "trusted" }).textContent;
+    assert.doesNotMatch(text, /haven't added/);
+    assert.match(text, /one of your sources/);
+  } finally { globalThis.document = saved; }
+  assert.equal(canisterLabel(drawn[0].preview.canister, { mode: "site", queue: false }), "Sources");
+
+  const failed = { ...deps, backend: { ...backend, addSource: async () => { throw new Error("no"); } } };
+  assert.equal(await runCanisterAction(unadded, quiet, failed), "error");
+  assert.equal(drawn.length, 1, "nothing was added");
+});
+
+function addAndAdd({ listed = true, added = true } = {}) {
+  const log = [], drawn = [];
+  const sources = [];
+  const backend = { sources: async () => sources,
+    addSource: async () => { if (!added) throw new Error("no"); sources.push({ uri }); return { key: "deb:new" }; },
+    refreshSources: async () => [{ key: "deb:new" }] };
+  const catalog = { ensure: async () => {}, package: async () => (listed ? { key: "deb:new", stanza: { package: row.id } } : null) };
+  const run = runCanisterAction(unadded, quiet, { backend, catalog, tweaks: true, kind: "trusted", sheet: sheetPick(ADD_SOURCE_AND_ADD),
+    alert: async () => {}, open: (href) => log.push(href), addToApp: async () => log.push("addToApp"), changed: () => {},
+    redraw: (p) => drawn.push(p) });
+  return { run, log, drawn };
+}
+
+test("Add Source & Add to App opens the added source's page in the preview's place, then adds", async () => {
+  const { run, log, drawn } = addAndAdd();
+  assert.equal(await run, "added");
+  assert.deepEqual(log, [format({ tab: "sources", path: ["deb:new", `package:${row.id}`] }), "addToApp"]);
+  assert.equal(drawn.length, 0);
+});
+
+test("Add Source & Add to App with no page to open draws the preview again only if the source was added", async () => {
+  const missing = addAndAdd({ listed: false });
+  assert.equal(await missing.run, "missing");
+  assert.equal(missing.drawn[0].preview.canister.repo.added, true);
+  assert.equal(missing.drawn[0].preview.canister.missing, true);
+  const refused = addAndAdd({ added: false });
+  assert.equal(await refused.run, "error");
+  assert.equal(refused.drawn.length, 0);
+});
+
 test("the page says where the package is, that it isn't added, and warns about an Unknown repo", () => {
   const saved = globalThis.document;
   globalThis.document = fakeDocument();
