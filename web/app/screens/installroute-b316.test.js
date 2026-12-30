@@ -71,13 +71,14 @@ test("a check that gets no answer in time is kept too", async () => {
   clearRouteFailure();
   rememberRouteFailure(routeFailureOf(refused, FINE));
   AUTO_CHECK.last = 0;
-  TIMEOUTS.verify = 5;
+  const was = { ...TIMEOUTS };
+  TIMEOUTS.verify = TIMEOUTS.verifyVPN = 5;
   try {
     const native = { call: (m) => (m === "idevice.status" ? Promise.resolve(FINE) : new Promise(() => {})) };
     await autoCheck(native, async () => ({}), () => {}, iphone, null, 300000);
     assert.equal(routeFailure().title, "Not Responding");
     assert.equal(routeFailure().fix, "check");
-  } finally { TIMEOUTS.verify = 20000; clearRouteFailure(); }
+  } finally { Object.assign(TIMEOUTS, was); clearRouteFailure(); }
 });
 
 test("This iPhone's page: the failure is its status, red, and its action is Fix", () => {

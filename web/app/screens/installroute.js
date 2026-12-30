@@ -51,9 +51,12 @@ const goTo = (sub) => navGo(route(sub));
 const call = (native, m, p = {}, ev) => native?.call ? native.call(m, p, ev) : Promise.reject(new Error(`This needs the ${NAME} app.`));
 // F301: every call the page waits on has a deadline. Past it the row (or the alert) says Not Responding instead of
 // spinning on; a later answer is dropped. idevice.status answers in under a second; idevice.verify talks to iOS, and
-// (B812) may first start the built-in VPN twice before saying why it didn't: up to 8 s for a network, then two tries
-// of 10 s + 3 s route + 2 s reason (LocalVPN.swift).
-export const TIMEOUTS = { status: 5000, verify: 40000 };
+// with the built-in VPN (B812, B816) may first start it twice before saying why it didn't (LocalVPN.swift's limits):
+// 8 s for a network, then two tries, each 10 s reading the configuration, 10 s to connect, 3 s for a route and 2 s for
+// iOS's reason, 3 s to take the first down; a save waits up to 90 s for iOS's Allow and is read back in 10 s: 161 s.
+export const TIMEOUTS = { status: 5000, verify: 40000, verifyVPN: 180000 };
+// idevice.verify's deadline. LocalDevVPN starts nothing of ours; a status that wasn't read may be the built-in VPN's.
+const verifyLimit = (st) => (st && !ownVPN(st) ? TIMEOUTS.verify : TIMEOUTS.verifyVPN);
 export const NOT_RESPONDING = "Not Responding";
 export function within(p, ms) {
   let t = null;
@@ -646,7 +649,7 @@ export async function recheckPairing(native, alert, redraw, { spin = null, tell 
   if (onCellular(st)) return sayCellular(st);
   const verify = async () => {
     await quietRun; // F410b
-    try { await within(call(native, "idevice.verify"), TIMEOUTS.verify); return null; } catch (e) { lastErr = e; return isLate(e) ? { late: true } : verifyFailure(e, st); }
+    try { await within(call(native, "idevice.verify"), verifyLimit(st)); return null; } catch (e) { lastErr = e; return isLate(e) ? { late: true } : verifyFailure(e, st); }
   };
   let lastErr = null; // B316: what the failed check is kept as
   const work = async () => {
@@ -1208,7 +1211,7 @@ async function drawPair(box, { store, native, alert, redraw }) {
 // B135: Check Connection answers on its own button (`mark`, checkMark below): a success is a check and a green
 // "Successful" in place of the label, no alert; a failure keeps the alert and puts an x on the button,
 // or (F409) Fix, with no x, when the failure is kept.
-// F301: the check runs with the spinner on its own button (no HUD) and at most TIMEOUTS.verify. It reads
+// F301: the check runs with the spinner on its own button (no HUD) and at most verifyLimit. It reads
 // idevice.status first (under a second): without the built-in VPN (no Network Extensions) idevice.verify can't
 // connect, so the answer (core NO_VPN) comes at once instead.
 // B316: a check that passes clears the remembered route failure (Installation & Signing and Home go green); one that
@@ -1244,7 +1247,7 @@ export const AUTO_CHECK = { gapMs: 15000, last: 0 };
 export function autoCheck(native, alert, redraw, store, mark = null, now = Date.now()) {
   if (!routeFailure() || store.get(ROUTE_KEY) !== "iphone" || checking || now - AUTO_CHECK.last < AUTO_CHECK.gapMs) return null;
   AUTO_CHECK.last = now;
-  // the gap counts from the end too: a slow check (up to TIMEOUTS.verify) isn't followed by another at once
+  // the gap counts from the end too: a slow check (up to its deadline) isn't followed by another at once
   return check(native, alert, redraw, store, mark, { quiet: true }).finally(() => { AUTO_CHECK.last = Math.max(AUTO_CHECK.last, Date.now()); });
 }
 
@@ -1269,7 +1272,7 @@ async function runQuietCheck(native, store, { launch = false, installing = () =>
   // Status, then the conditions, then the verify: nothing waits in between
   const st = await status(native);
   if (!quietCheckAllowed(choice(), st) || !clear() || !markQuietCheck({ storage, now: now() })) return "off";
-  const verify = async () => { try { await within(call(native, "idevice.verify", { quiet: true }), TIMEOUTS.verify); return null; } catch (e) { return e; } };
+  const verify = async () => { try { await within(call(native, "idevice.verify", { quiet: true }), verifyLimit(st)); return null; } catch (e) { return e; } };
   const broken = (e) => !isLate(e) && (e?.code === "route_refused" || /^route_refused:/.test(e?.message ?? "") || turnedDown(verifyFailure(e, st), e));
   let err = await verify();
   if (err && broken(err)) {
@@ -1319,7 +1322,7 @@ async function checkOnce(native, alert, redraw, store, mark, how) {
     if (onCellular(st)) return await cellular(st);
     if (st && !canConnect(st)) { stop(); throw Object.assign(new Error("connect_failed: no Network Extensions"), { code: "connect_failed" }); }
     await quietRun; // F410b: one at a time with the phone; this one's deadline starts after it
-    await within(call(native, "idevice.verify", ...(how.quiet ? [{ quiet: true }] : [])), TIMEOUTS.verify);
+    await within(call(native, "idevice.verify", ...(how.quiet ? [{ quiet: true }] : [])), verifyLimit(st));
     const noShortcut = await cellularInstalls();
     stop();
     clearRouteFailure(); // B316
@@ -1336,7 +1339,7 @@ async function checkOnce(native, alert, redraw, store, mark, how) {
     if (cell) return await cellular(cell);
     stop();
     const why = isLate(e)
-      ? { title: NOT_RESPONDING, message: `This iPhone didn't answer in ${TIMEOUTS.verify / 1000} seconds. Check that the VPN is on, then check again.`, again: false }
+      ? { title: NOT_RESPONDING, message: `This iPhone didn't answer in ${verifyLimit(st) / 1000} seconds. Check that the VPN is on, then check again.`, again: false }
       : verifyFailure(e, st);
     rememberRouteFailure(isLate(e) ? NO_ANSWER_FAILURE : routeFailureOf(e, st)); // B316
     if (routeFailure()) mark?.fix(); else mark?.show(false); // F409: Fix, with no x
