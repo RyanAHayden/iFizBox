@@ -25,7 +25,9 @@ export function createStacks({ tabs, create }) {
     // from/to: the top entry before and after (from is null on the first route). removed: entries taken off,
     // top first; the caller removes their pages once any animation is done.
     // linked: the route came from a link, not from walking the history back (router.js linked).
-    sync(route, { linked = false } = {}) {
+    // over: the top page gave its place (and its history entry) to this one (router.js goOver), so Back from the new
+    // one goes where Back from the old one did.
+    sync(route, { linked = false, over = false } = {}) {
       const stack = stacks[route.tab];
       const want = prefixes(route.path);
       const before = activeTab;
@@ -58,6 +60,7 @@ export function createStacks({ tabs, create }) {
       // Switching tabs adds history entries in between, so after one no entry can trust history any more: the back
       // button then goes straight to the parent (Sources > BigBoss, Search, Sources, Back went to Search).
       if (kind === "push") to.pushed = added.length === 1;
+      if (over && kind === "replace") to.pushed = removed[0].pushed;
       // A link up to a page below (B380) adds an entry too: the one right behind it is the page it left, not the parent.
       if (kind === "tab" || (kind === "pop" && linked)) for (const t of tabs) for (const e of stacks[t]) e.pushed = false;
       return { kind, tab: route.tab, from, to, added, removed };

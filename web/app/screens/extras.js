@@ -376,11 +376,11 @@ const canQueue = (b) => typeof b?.queue === "function";
 // B23: apt-get update failing on other sources doesn't stop it: those are named in a banner (`banner`, nav/banner.js,
 // which opens Sources when tapped) and the install goes on. Only the added source's own failure is an alert.
 export async function addSourceAndInstall(r, { backend, catalog, showHUD: hud, showAlert: alert, go, sold = soldByVendor,
-  banner = showBanner }) {
+  banner = showBanner, open = go }) {
   const got = await addAndLoad(r, { backend, catalog, showHUD: hud, showAlert: alert, go, banner });
   if (got.status !== "ok") return got.status;
   const { key, pkg, added } = got;
-  go(pkgHref(key, r.id));
+  open(pkgHref(key, r.id)); // B841: from its preview page (canisterpage.js) that page gives its place to this one
   if (await Promise.resolve().then(() => sold(pkg.stanza, { key, uri: added?.uri || r.repo.uri })).catch(() => false)) return "paid";
   backend.queue({ op: "install", id: r.id, version: pkg.stanza?.version ?? r.version, name: pkg.row?.name || pkg.stanza?.name || r.name });
   return "queued";

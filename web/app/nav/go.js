@@ -20,6 +20,13 @@ export function go(to) {
   if (globalThis.location) globalThis.location.hash = hash.slice(1);
 }
 
+// B841: go(to), with the page on screen leaving the stack: it slides in as a push, and Back returns to the page the one
+// it replaces was opened from. For a page that is out of date once the new one opens.
+export function goOver(to) {
+  if (current?.goOver) return current.goOver(hashOf(to));
+  return go(to);
+}
+
 export function back() {
   if (current) return current.back();
   globalThis.history?.back?.();

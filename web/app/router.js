@@ -185,7 +185,10 @@ export function createRouter({ win, onRoute }) {
     return Number.isInteger(s) ? s : null;
   };
   let linked = false; // the route on screen came from a link (a new entry), not a back, a tab or replace()
+  let over = false, goingOver = false; // the route on screen came from goOver()
   function sync() {
+    over = goingOver;
+    goingOver = false;
     let route = parse(win.location.hash);
     const known = tracks && !replacing ? stepOf() : null; // a step: an entry walked to again; null: a new one
     const back = known != null ? Boolean(current) && known < step
@@ -225,6 +228,15 @@ export function createRouter({ win, onRoute }) {
     stop() { win.removeEventListener("hashchange", sync); },
     current: () => current,
     linked: () => linked,
+    wentOver: () => over,
+    // B841: go, taking the page on screen off the stack (stacks.sync's `over`): its history entry gets the new route,
+    // mounted as a link from `under`, the page below it, would be.
+    goOver(route, under) {
+      const next = (under && mountLink(under, route)) || route;
+      if (win.location.hash === format(next)) return;
+      goingOver = switching = true; // switching: already mounted, not a link from the page it replaces
+      this.replace(next);
+    },
     go(route) {
       const hash = format(route);
       if (win.location.hash === hash) return;

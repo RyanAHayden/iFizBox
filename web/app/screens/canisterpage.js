@@ -14,7 +14,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { holdPreview } from "../shared-app-preview.js";
 import { format } from "../router.js";
-import { go as navGo } from "../nav/go.js";
+import { go as navGo, goOver } from "../nav/go.js";
 import { el, grouped } from "../nav/ui.js";
 import { showActionSheet } from "../nav/actionsheet.js";
 import { showAlert } from "../nav/alert.js";
@@ -147,7 +147,7 @@ const canQueue = (b) => typeof b?.queue === "function";
 
 // The nav button's tap on a preview page. `deps` are seams for the tests. Resolves like offerTweak: "cancel" | "view" | ...
 export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = navGo, backend = getBackend(), tweaks = null,
-  add = null, kind = null } = {}) {
+  add = null, kind = null, catalog: seam = null, open = goOver } = {}) {
   const isTweaks = tweaks ?? tweaksOn();
   const buttons = canisterActions(r, { tweaks: isTweaks, canQueue: canQueue(backend) });
   const findmore = await import("./findmore.js");
@@ -169,8 +169,8 @@ export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = 
     return addSourceAndAddToApp(r, { backend, catalog, showHUD: hud, showAlert, addToApp, changed: () => sourcesChanged(ctx) });
   }
   if (pick === ADD_SOURCE_AND_INSTALL || pick === REFRESH_AND_INSTALL) {
-    const { catalog } = await import("../catalog.js");
-    return addSourceAndInstall(r, { backend, catalog, showHUD: hud, showAlert, go });
+    const catalog = seam ?? (await import("../catalog.js")).catalog;
+    return addSourceAndInstall(r, { backend, catalog, showHUD: hud, showAlert, go, open });
   }
   const done = hud("Verifying URL");
   let error = null;
