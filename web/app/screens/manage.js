@@ -29,9 +29,8 @@ import { packageList } from "./browse.js";
 import { displayName, sourceIcons, sourceSubtitle, sourcesFor } from "../core/sources.js";
 import { tweakSourcesFor } from "../core/sources.js"; // F302
 import { sourceIconImage } from "../source-icon.js";
-import { altRecord, parseSource } from "../core/altstore.js";
+import { altKey, altRecord, parseSource } from "../core/altstore.js";
 import * as directory from "../core/directory.js"; // Find Sources' list
-import { showHUD } from "../nav/hud.js";
 import {
   exportText, clipboardText, parseImport, reviewImport, orderSources, loadOrder, recommendedRows, recommendedSeed,
   recommendedInput, packagePreview, EXPORT_FILENAME,
@@ -574,10 +573,10 @@ export async function addSecure(input, { backend, showHUD = () => () => {}, aler
 
 // F19: Cydia's Source Warning, from our own list (core/warnings.js), before anything is fetched. Resolves true to
 // go on: the source isn't listed, or the user tapped Add Anyway.
-async function confirmWarning(input) {
+async function confirmWarning(input, alert = showAlert) {
   const w = sourceWarning(input);
   if (!w) return true;
-  return (await showAlert(warningAlert(w))).index === 1;
+  return (await alert(warningAlert(w))).index === 1;
 }
 
 // ---- Import & Export -------------------------------------------------------------------------------------------
@@ -851,8 +850,32 @@ export async function addDirectorySource(row, ctx) {
   return true;
 }
 
-// Install on the page of an app whose source isn't added (catalog.js): adds the source first.
-export const addUnadded = (url) => addDirectorySource({ input: recommendedInput({ url }), rec: { url } }, { showHUD, fromLink: true });
+// B823: Install on an app whose source isn't added (shared-app-preview.js): what adding it asks, with nothing saved.
+// -> { url, trust }, { url, added: true } for a source in the list already, or null on Cancel.
+// `insecure`: ask This Source Is Not Secure for an http one (a shared link's; Find Sources' Add never asked it).
+export async function askSource(url, { backend = getBackend(), alert = showAlert, insecure = true } = {}) {
+  const sources = await backend.sources().catch(() => []);
+  if (sources.some((s) => s.key === altKey(url))) return { url, added: true };
+  if (!(await confirmWarning(url, alert))) return null;
+  const unknown = await confirmUnknownSource(url, { alert });
+  if (!unknown) return null;
+  if (insecure && httpsInput(url) && (await alert(INSECURE_ALERT)).index !== 1) return null; // F220
+  return { url, trust: unknown.trust };
+}
+
+// The app from that source is installed: the source goes into the list, trusted if chosen.
+export async function saveKeptSource({ url, trust }, { backend = getBackend(), alert = showAlert } = {}) {
+  try {
+    await backend.addSource(recommendedInput({ url }));
+  } catch (e) {
+    alert({ title: e.title || "Verification Error", message: e.message, buttons: ["OK"] }); // not awaited: the run goes on
+    return false;
+  }
+  if (trust) markTrusted({ uri: url });
+  changed();
+  if (globalThis.document) redrawList();
+  return true;
+}
 
 export const recHref = (row) => (row.added ? format({ tab: "sources", path: [row.key] }) : here("recommended", row.key));
 

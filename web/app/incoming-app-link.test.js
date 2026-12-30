@@ -51,14 +51,12 @@ test("an app of an unlisted source opens its page with no add", async () => {
   assert.ok(previewOf("com.x.tube", `alt:${SRC}`).preview);
 });
 
-test("Install adds the source first; Cancel adds nothing and goes no further", async () => {
+test("Install asks first and adds nothing; Cancel goes no further", async () => {
   const pkg = await readPreviewApp({ id: "com.x.tube", source: SRC }, { text: async () => JSON_ });
-  assert.equal(await settlePreview(pkg, async () => null), false);
-  assert.ok(pkg.preview);
-  const added = [];
-  assert.equal(await settlePreview(pkg, async (u) => { added.push(u); return { key: pkg.key }; }), true);
-  assert.deepEqual(added, [SRC]);
-  assert.equal(await settlePreview(pkg, async () => assert.fail("added twice")), true);
+  const add = async () => assert.fail("nothing is added at Install");
+  assert.equal(await settlePreview(pkg, add, { ask: async () => null }), false);
+  assert.equal(await settlePreview(pkg, add, { ask: async (url) => ({ url, trust: false }) }), true);
+  assert.deepEqual(pkg.preview.answer, { url: SRC, trust: false });
 });
 
 test("an app the source does not list falls back to offering the source", async () => {
