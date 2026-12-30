@@ -29,7 +29,7 @@ import { catalog, ALL } from "../catalog.js";
 import { olderWatcher, olderLine, outdated, storeAsk } from "./storeage.js"; // F514, F618, B760
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
 import { canisterNotice, listedNotice, runCanisterAction } from "./canisterpage.js"; // F611
-import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
+import { previewOf, settlePreview, withSource, keepSource } from "../shared-app-preview.js"; // F495, B823
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
 import { showIcon, showBigIcon, rememberTappedIcon } from "../icon-fade.js"; // F566, B628
@@ -785,11 +785,12 @@ export async function appRowQueueJob(job, installed, { check = queueOriginalChec
 // F612d: Install on an Apple TV for an app's catalog package: the one tapped `v` of Version History, else the newest
 // tvOS build the source has (`history`: every build, an app with iPhone ones too).
 export async function tvInstall(pkg, history, v = null, { install = async (app) => (await import("./appletv.js")).installOnTv(app) } = {}) {
-  if (!(await settlePreview(pkg))) return; // F495: Add Source first
+  if (!(await settlePreview(pkg))) return; // F495
   const ipa = pkg.stanza.ipa;
   const build = v ?? tvBuilds(history?.versions ?? ipa.versions).newest ?? ipa.versions[0];
-  await install({ name: ipa.name, bundleId: ipa.bundleIdentifier, version: build.version, row: { id: pkg.row.id, key: pkg.key },
+  const sent = await install({ name: ipa.name, bundleId: ipa.bundleIdentifier, version: build.version, row: { id: pkg.row.id, key: pkg.key },
     ...(v ? { url: v.downloadURL } : {}) });
+  if (sent) await keepSource(pkg.preview?.answer); // B823
 }
 
 // F612d: the page's app is for Apple TV only, in the sideload build: its Install never installs on the iPhone.
@@ -806,7 +807,8 @@ async function runAppRowMenuItem(it, item, st) {
   }
   if (it.kind === "cancel") return appQueue.clear(st.id);
   if (it.kind === "queue") { // F249
-    const job = await appRowQueueJob(it.job, st.installed);
+    const asked = await askRowSource(item, it.job);
+    const job = asked && await appRowQueueJob(asked, st.installed);
     return job ? queueApp(job) : undefined;
   }
   return runRowMenuItem(it, item, { installed: null, name: item.name });
@@ -832,6 +834,11 @@ function appRowPkgOf(item) {
     if (appRowPkg.size > 200) appRowPkg.delete(appRowPkg.keys().next().value);
   }
   return hit.p;
+}
+// B823: a row of an app whose source isn't added asks before it queues. -> the job (its answer on it), or null: Cancel.
+async function askRowSource(item, job) {
+  const { pkg } = await appRowPkgOf(item);
+  return (await settlePreview(pkg)) ? withSource(job, pkg) : null;
 }
 async function appRowState(item) {
   const { pkg, source } = await appRowPkgOf(item);
@@ -877,17 +884,19 @@ async function jbAppRowState(item) {
 // The hold menu's item: Install / Upgrade / Remove queue it and open Confirm (as a package's do), Cancel takes it out.
 function runJbAppRowMenuItem(it, item, st) {
   if (it.kind === "cancel") return appQueue.clear(st.id);
-  if (it.kind === "queue") return appQueue.add(it.job);
+  if (it.kind === "queue") return askRowSource(item, it.job).then((job) => job && appQueue.add(job));
   return runRowMenuItem(it, item, { installed: null, name: item.name });
 }
 
 // The swipe's commit: quietly into the app queue (no Confirm), with the undo bar putting back what was there.
-function commitJbAppSwipe(a) {
+async function commitJbAppSwipe(a) {
   const { item, id } = a;
+  const job = a.kind === "cancel" ? null : await askRowSource(item, a.job); // B823
+  if (a.kind !== "cancel" && !job) return;
   const prev = appQueue.get(id);
   const name = prev?.name || a.job?.name || item.name || item.id;
   if (a.kind === "cancel") appQueue.clear(id);
-  else appQueue.add(a.job, { quiet: true });
+  else appQueue.add(job, { quiet: true });
   markHintSeen();
   showUndoBar({ message: swipeMessage(a, name, prev), onUndo: () => restoreApp(id, prev, { quiet: true }) });
 }
@@ -1089,7 +1098,8 @@ function attachAppSwipe(listEl, route, removeList = null) {
       const { item, id } = a;
       const name = a.job?.name || item.name || item.id;
       // F249: a fresh install asks the original-app question first; Cancel queues nothing and shows no undo bar.
-      const job = a.kind === "cancel" ? null : await appRowQueueJob(a.job, a.installed);
+      const asked = a.kind === "cancel" ? null : await askRowSource(item, a.job); // B823
+      const job = asked && await appRowQueueJob(asked, a.installed);
       if (a.kind !== "cancel" && !job) return;
       const prev = appQueue.get(id);
       if (a.kind === "cancel") appQueue.clear(id);
@@ -2173,6 +2183,7 @@ function recordApp(pkg, source, v) {
   return () => {
     apps().then((store) => recordInstall(store, { id: app.bundleIdentifier, name: app.name, version: v.version, key: pkg.key,
       source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL })).catch(() => {});
+    keepSource(pkg.preview?.answer); // B823
   };
 }
 
@@ -2321,7 +2332,8 @@ async function packageActions(route, button) {
     // older versions are on the page, not in a menu in between. On the website the first row is Install (F92: the
     // certificate alert until F93's browser signing).
     const rowsOf = (ver) => installRows(ver, st.ipa.sourceUrl, undefined, recordApp(pkg, source, ver), undefined, st.ipa.name,
-      { bundleId: appBundleId(st.ipa, pkg.row?.id ?? id), iconUrl: st.ipa.iconURL, builds: sameBuilds(st.ipa.versions, ver) });
+      { bundleId: appBundleId(st.ipa, pkg.row?.id ?? id), iconUrl: st.ipa.iconURL, builds: sameBuilds(st.ipa.versions, ver),
+        handedOff: () => keepSource(pkg.preview?.answer) });
     // B69: in the jailbreak app Modify (an installed app) opens Cydia's sheet; Install keeps its one tap below.
     // B71a: where the app queue runs through the helper, Modify's Upgrade / Reinstall / Downgrade / Remove queue it (Confirm
     // opens, as a package's Modify), Clear first while it's queued; a queued app not installed gets Clear alone.
@@ -2586,6 +2598,7 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
         notes: v.localizedDescription || null,
         unavailable: !can && !forTv, installed: v === on,
         onClick: forTv ? () => tvInstall(pkg, history, v).catch(() => {}) : can ? async () => {
+          if (!(await settlePreview(pkg))) return; // B823
           const record = recordApp(pkg, source, v);
           // F85: Install and Custom Install go through the queue (Confirm) like the app page's (F84): that version's job.
           // Where Custom Install is on offer (the sideload app) the sheet comes first so it can be picked; elsewhere a
@@ -2597,7 +2610,7 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
           if (queue && !customOffered && await queue()) return;
           if (!customOffered && await signIfReady(pkg.stanza.ipa ?? { name: history.name, sourceUrl: history.sourceUrl }, v, record)) return;
           const { rows, options } = installRows(v, history.sourceUrl, undefined, record, queue, history.name,
-            { ...(customize ? { customize } : {}), bundleId: appBundleId(pkg.stanza.ipa, history.id) });
+            { ...(customize ? { customize } : {}), bundleId: appBundleId(pkg.stanza.ipa, history.id), handedOff: () => keepSource(pkg.preview?.answer) });
           sheet(versionSheetTitle(history.name, v.version, rows, options),
             rows.map((r) => ({ label: r.label, run: r.onClick })));
         } : null,

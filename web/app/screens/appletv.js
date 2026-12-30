@@ -376,6 +376,7 @@ export async function run(tv, apps, done = "Installed", send = sendApp, open = l
     }
     if (sent === apps.length) hud?.done(done);
     else hud?.hide();
+    return sent === apps.length;
   } catch (e) {
     hud?.hide();
     await showAlert({ title: `${name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
@@ -438,7 +439,7 @@ async function chooseTv(app, step, deps) {
  * the tap (B828). The profile is asked about before the TV is reached. `app` as sendApp's.
  */
 export async function installOnTv(app, deps = defaultDeps(), hud = run) {
-  await hud(null, [app], "Installed", async (_, a, step) => {
+  return await hud(null, [app], "Installed", async (_, a, step) => { // B823: true once it landed
     const tv = await chooseTv(a, step, deps);
     const signer = tv && await signerFor(tv, a, step, deps);
     if (!signer) return null;

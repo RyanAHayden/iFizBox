@@ -78,7 +78,7 @@ export function createAppQueue() {
     // An app is queued once: queuing it again replaces it (Cydia's marks work the same).
     // B71a: `quiet` (a row's swipe in the jailbreak app) tells listeners not to open Confirm for it.
     add({ id, op = null, app = null, name = null, version = null, installed = null, url, library = null, size = null, icon = null, key = null, source = null, sourceName = null, deps = [], options = null, mode = null,
-      tweaks = null, tweaksOf = null, forTweaks = false },
+      tweaks = null, tweaksOf = null, forTweaks = false, addSource = null },
       { quiet = false } = {}) {
       if (!id) throw new Error("no app id");
       const emit1 = (job) => emit(quiet ? { type: "add", job, quiet } : { type: "add", job });
@@ -123,6 +123,7 @@ export function createAppQueue() {
         mode: modeOf({ op: "install", version, installed }), url: file ? null : url, size: Number(size) || null, icon, key, source, sourceName,
         deps: Array.isArray(deps) ? deps : [], options: options && typeof options === "object" ? options : null };
       if (file) job.library = file;
+      if (addSource) job.addSource = addSource; // B823: its source, saved once it is installed
       jobs.set(id, withTweaks(job));
       emit1(job);
       return job;
@@ -170,6 +171,7 @@ export function appJob(pkg, { installed = null, version = null, source = null, u
     id: app.bundleIdentifier || pkg.row?.id, name: app.name || pkg.row?.name || null, version: v.version || null, installed,
     url: o.download, size: v.size ?? null, icon: app.iconURL ?? null, key: pkg.key ?? null, source: app.sourceUrl ?? null,
     sourceName: app.sourceName || source || null,
+    ...(pkg.preview?.answer ? { addSource: pkg.preview.answer } : {}), // B823: shared-app-preview.js settlePreview
   };
 }
 

@@ -43,6 +43,7 @@ import { MODES, MODE_LABEL, changeCount, runTitle, createRepeatFilter, CONFFILE_
   CONFFILE_BUTTONS, conffileMessage, conffileAnswer, conffileLine, debUrlOf, debLinkOf, mergePlans, runStatusText } from "../core/queue.js";
 import { withLowerIds } from "../core/apt.js";
 import { appQueue } from "../app-queue.js";
+import { keepSource } from "../shared-app-preview.js"; // B823
 import { appPlan, runOrder, sizeText, SELF_ID, customParams, listedOf, APP_MODES, APP_MODE_LABEL } from "../core/appqueue.js";
 import { helperRefusal, refusalIds } from "../core/queuerefusal.js";
 import { withInstalledId } from "../core/appqueue.js"; // B484
@@ -713,6 +714,7 @@ async function recordApp(job) {
   const { apps, recordInstall } = await import("../core/installed.js");
   await recordInstall(await apps(), { id: job.id, name: job.name, version: job.version, key: job.key, source: job.source,
     sourceName: job.sourceName || "", icon: job.icon });
+  if (job.addSource) await keepSource(job.addSource); // B823
 }
 
 // F379: a Custom Install that landed saves its IPA in My IPAs with its edits (core/appqueue.js customInstallSave,

@@ -44,6 +44,7 @@ import { compareVersions } from "../core/apt.js";
 import { altVersionList } from "../core/catalog.js"; // B232: Install Which Version? offers what Version History does
 import { ignoreVersionLabel, withVersionButton, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
 import { queueApp } from "./queue.js";
+import { keepSource, settlePreview } from "../shared-app-preview.js"; // B823
 import { descriptionGroup } from "./description.js";
 import { countText, hiddenCopiesNote } from "./source-count.js"; // B676
 import { infoGroup, sourceHeader, reportSlot } from "./sourcepage.js"; // F384: one source page
@@ -364,6 +365,9 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
 // Wish List and Installed App) and the centred footer. -> { details, tabs, tail }
 // F612d: `tv` (the sideload build, an app with a tvOS build): { only, version, install() }. `only`: nothing here is for
 // the iPhone, so no iPhone install rows, record or tweaks; else Install on Apple TV is a row of its own.
+// B823: on a previewed app the page's own Install rows ask what the nav bar's Install asks first.
+const previewRows = (pkg, rows) => (!pkg.preview || pkg.preview.linkOnly ? rows : rows.map((r) => (r.onClick && /Install(?! in )/.test(r.label)
+  ? { ...r, onClick: async (e) => { if (await settlePreview(pkg)) return r.onClick(e); } } : r)));
 export function renderApp(body, route, pkg, source, { related = null, tv = null } = {}) {
   const st = pkg.stanza;
   const app = st.ipa;
@@ -522,6 +526,7 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
   const record = () => {
     apps().then((store) => recordInstall(store, { id: app.bundleIdentifier, name: app.name, version: v.version, key: pkg.key,
       source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL })).catch(() => {});
+    keepSource(pkg.preview?.answer); // B823
   };
   // F291: Where It Comes From (the source's trust label, public source code, reports), right above Install; a version
   // enough devices reported as malicious gets the red card at the top of Details.
@@ -540,8 +545,9 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
   const queued = detectMode() !== "jailbreak"; // the app queue (F80) and Custom Install (F84) aren't in the jailbreak build
   const { rows, options, gated } = installRows(v, app.sourceUrl, undefined, record, queued ? () => appPageAction(pkg, source) : null, app.name,
     { ...(queued ? { customize: (o) => appPageCustom(pkg, source, o) } : {}), appId: pkg.row?.id ?? st.package ?? app.bundleIdentifier,
-      bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v) });
-  const installGroup = grouped(installSections(rows, { gated, itms: Boolean(options.itms),
+      bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v),
+      handedOff: () => keepSource(pkg.preview?.answer) });
+  const installGroup = grouped(installSections(previewRows(pkg, rows), { gated, itms: Boolean(options.itms),
     jailbreak: Boolean(options.download && ipaInstallAvailable()), local: localSigning(), download: Boolean(options.download), livecontainer: Boolean(options.livecontainer) }));
   const installBox = installGroup.firstElementChild; // grouped() gives a fragment, empty once appended
   const phone = !tv?.only; // F612d: an app for Apple TV only gets none of the iPhone's rows below

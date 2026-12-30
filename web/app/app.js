@@ -584,8 +584,8 @@ const openAppLink = (link) => import("./app-link.js").then((m) => m.openSharedAp
   sourcesScreen: () => loadTabs(["sources"]).then(() => loaded("sources")),
   has: (id) => catalog.ensure().then(() => catalog.package(id, "*")).then(Boolean),
   go: ctx.go,
-  // F495: Install on that page adds the source first, with Add Source's alert and warnings (the adder is set before
-  // any preview exists, so Install never finds it missing).
+  // F495: the adder is for a link-only page's Install, with Add Source's alert and warnings (set before any preview
+  // exists, so Install never finds it missing). Other previews ask and add once installed (shared-app-preview.js).
   read: (link) => import("./shared-app-preview.js").then((p) => {
     p.setPreviewAdder((url) => load("manage").then((s) => s.addSource({ showHUD: ctx.showHUD, fromLink: true }, { url })));
     return p.readPreviewApp(link, { text: (u) => getBackend().text(u) });
