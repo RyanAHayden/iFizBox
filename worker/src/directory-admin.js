@@ -3,7 +3,11 @@
 //
 //   GET  /admin/sources                 the sign-in form, or once signed in: Waiting, Reported, Listed and Refused
 //   POST /admin/sources  password=…     signs in (303 back, with the cookie)
+//   POST /admin/sources  action=approve|refuse|clear & key=<key>   F669b: decides on one source (signed in; 303 back)
 //   GET  /admin/sources/apps?key=<key>  one source's apps (the newest APPS_MAX, what the database keeps)
+//
+// A POST is taken only from this site's own page (its Origin, and Sec-Fetch-Site where sent), besides the cookie being
+// SameSite=Strict.
 //
 // The password is the secret DIRECTORY_ADMIN: without it (or without DIRECTORY) every one of these is a 404. It is
 // read only from a POSTed form, never from a URL, and never logged. The sign-in is a cookie holding its own end time,
@@ -22,7 +26,7 @@ const APPS_PATH = `${DIRECTORY_ADMIN_PATH}/apps`;
 export const isDirectoryAdminPath = (p) => p === DIRECTORY_ADMIN_PATH || p.startsWith(DIRECTORY_ADMIN_PATH + "/");
 
 export const TRIES_MAX = 5, TRIES_WINDOW_MS = 15 * 60000, SIGNED_IN_S = 7 * 86400;
-const COOKIE = "__Secure-owner", BODY_MAX = 2048, SHOWN_MAX = 2000;
+const COOKIE = "__Secure-owner", BODY_MAX = 4096, SHOWN_MAX = 2000; // a key is an address: up to 1000, then form-encoded
 
 const TRIES_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS directory_admin_tries (ip TEXT NOT NULL, at INTEGER NOT NULL)",
@@ -72,7 +76,8 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);paddin
 li b,li span,li>a{display:block}li span,p.none{color:var(--dim);font-size:14px}li>a.url{font-size:14px}
 li>a.apps{padding:8px 0 0;font-weight:600}
 input,button{font:inherit;box-sizing:border-box;width:100%;min-height:44px;margin:6px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
-button{background:#06c;color:#fff;border:0}p.bad{color:#c22}`;
+button{background:#06c;color:#fff;border:0}p.bad{color:#c22}
+.acts{display:flex;gap:8px;margin-top:4px}.acts button{flex:1;min-width:0}button.refuse{background:#c22}button.clear{background:transparent;color:inherit;border:1px solid var(--line)}`;
 
 function page(title, body, status = 200, headers = {}) {
   const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -94,13 +99,23 @@ const moved = (to, headers = {}) => new Response(null, { status: 303, headers: {
 const apps = (n) => `${n} ${n === 1 ? "app" : "apps"}`;
 const REASONS = { malware: "Malware", broken: "Does not work" };
 
-function entry(s) {
+const BUTTONS = [["approve", "Approve"], ["refuse", "Refuse"], ["clear", "Clear Reports"]];
+
+// F669b: the decisions that would change something for this source; `section` is where to come back to.
+function actions(s, section) {
+  const shown = BUTTONS.filter(([action]) => s.can[action]);
+  return shown.length ? `<form class="acts" method="post" action="${DIRECTORY_ADMIN_PATH}"><input type="hidden" name="key" value="${esc(s.key)}"><input type="hidden" name="from" value="${section}">
+${shown.map(([action, label]) => `<button type="submit" class="${action}" name="action" value="${action}">${label}</button>`).join("")}</form>` : "";
+}
+
+function entry(s, section) {
   const facts = [s.read ? apps(s.count) : "Not read yet", s.via === "user" ? "Submitted" : s.via, `Added ${s.first}`, s.note].filter(Boolean);
   const url = /^https?:\/\//i.test(s.url)
     ? `<a class="url" href="${esc(s.url)}" rel="noreferrer noopener">${esc(s.url)}</a>` : `<span>${esc(s.url)}</span>`;
   return `<li><b>${esc(s.name)}</b>${url}<span>${facts.map(esc).join(" · ")}</span>
 ${s.reports ? `<span>Reports: ${s.reports.map(([reason, n]) => `${esc(REASONS[reason] ?? reason)} ${n}`).join(", ")}</span>` : ""}
-${s.read ? `<a class="apps" href="${APPS_PATH}?key=${esc(encodeURIComponent(s.key))}">Browse Apps</a>` : ""}</li>`;
+${s.read ? `<a class="apps" href="${APPS_PATH}?key=${esc(encodeURIComponent(s.key))}">Browse Apps</a>` : ""}
+${actions(s, section)}</li>`;
 }
 
 // The rows worth showing: every read source, and every refused one. The apps stay in the database: the list takes
@@ -118,9 +133,12 @@ async function sources(env) {
   for (const row of rows) {
     const s = { ...row, name: row.name || inputHost(row.url) || row.url, count: Number(row.count) || 0, reports: by.get(row.key) };
     const piracy = warned(row.url) || Boolean(row.final && warned(row.final));
+    const no = row.approved < 0 || refused.has(row.place);
     // a warned source can't be approved, so it isn't waiting for anyone
-    if (row.approved < 0 || refused.has(row.place) || piracy) out.refused.push({ ...s, note: piracy ? "On the piracy list" : "" });
-    else if (listed(row, row.final)) out.listed.push(s);
+    const shown = !no && !piracy && listed(row, row.final);
+    s.can = { approve: !piracy && !shown, refuse: !piracy && !no, clear: Boolean(s.reports) };
+    if (no || piracy) out.refused.push({ ...s, note: piracy ? "On the piracy list" : "" });
+    else if (shown) out.listed.push(s);
     else out.waiting.push(s);
     if (s.reports) out.reported.push(s);
   }
@@ -134,9 +152,10 @@ const SECTIONS = [["waiting", "Waiting"], ["reported", "Reported"], ["listed", "
 async function overview(env) {
   const all = await sources(env);
   return page(`${NAME} sources`, `<h1>${esc(NAME)} sources</h1>
+<p class="none">Find Sources shows a change within 30 minutes.</p>
 <nav>${SECTIONS.map(([k, title]) => `<a href="#${k}">${title} ${all[k].length}</a>`).join("")}</nav>
 ${SECTIONS.map(([k, title]) => `<h2 id="${k}">${title} (${all[k].length})</h2>
-${k === "listed" && all[k].length > LISTED_MAX ? `<p class="none">Find Sources shows only the ${LISTED_MAX} most recently updated of these.</p>\n` : ""}${all[k].length ? `<ul>${all[k].map(entry).join("\n")}</ul>` : `<p class="none">None</p>`}`).join("\n")}`);
+${k === "listed" && all[k].length > LISTED_MAX ? `<p class="none">Find Sources shows only the ${LISTED_MAX} most recently updated of these.</p>\n` : ""}${all[k].length ? `<ul>${all[k].map((s) => entry(s, k)).join("\n")}</ul>` : `<p class="none">None</p>`}`).join("\n")}`);
 }
 
 async function browse(env, key) {
@@ -152,11 +171,15 @@ async function browse(env, key) {
 
 // ---- signing in --------------------------------------------------------------------------------------------------
 
-async function signIn(req, env, password, now) {
-  const db = env.DIRECTORY;
-  if (Number(req.headers.get("content-length") || 0) > BODY_MAX) return form("Wrong password.", 401);
+// The POSTed fields; none when the body is too big.
+async function fieldsOf(req) {
+  if (Number(req.headers.get("content-length") || 0) > BODY_MAX) return new URLSearchParams();
   const body = await req.text();
-  const given = body.length <= BODY_MAX ? new URLSearchParams(body).get("password") ?? "" : "";
+  return new URLSearchParams(body.length <= BODY_MAX ? body : "");
+}
+
+async function signIn(req, env, password, given, now) {
+  const db = env.DIRECTORY;
   const ip = await hashOf("ip", network(addressOf(req)), env.REVIEWS_SALT ?? "");
   const since = now - TRIES_WINDOW_MS;
   // every try is written down before it is looked at, in one statement, so tries sent at once can't pass an old count
@@ -170,6 +193,30 @@ async function signIn(req, env, password, now) {
   await db.prepare("DELETE FROM directory_admin_tries WHERE ip = ?").bind(ip).run(); // only wrong tries count
   const end = Math.floor(now / 1000) + SIGNED_IN_S;
   return moved(DIRECTORY_ADMIN_PATH, { "Set-Cookie": `${COOKIE}=${end}.${await sign(password, end)}; Path=${DIRECTORY_ADMIN_PATH}; Max-Age=${SIGNED_IN_S}; Secure; HttpOnly; SameSite=Strict` });
+}
+
+// ---- deciding ----------------------------------------------------------------------------------------------------
+
+async function decide(env, fields) {
+  const db = env.DIRECTORY, action = fields.get("action"), key = fields.get("key") ?? "";
+  if (!BUTTONS.some(([a]) => a === action)) return message("Not allowed.", 400);
+  const row = await db.prepare("SELECT place FROM directory_sources WHERE key = ?").bind(key).first();
+  if (!row) return message("No such source.", 404);
+  if (action === "clear") await db.prepare("DELETE FROM directory_reports WHERE source = ?").bind(key).run();
+  else if (action === "refuse") await db.prepare("UPDATE directory_sources SET approved = -1 WHERE key = ?").bind(key).run();
+  else {
+    // a refusal holds for its whole place (gate), so approving lifts the other addresses' refusals too
+    await db.batch([db.prepare("UPDATE directory_sources SET approved = 1 WHERE key = ?").bind(key),
+      db.prepare("UPDATE directory_sources SET approved = 0 WHERE place = ? AND approved < 0").bind(row.place)]);
+  }
+  const from = SECTIONS.find(([k]) => k === fields.get("from"));
+  return moved(`${DIRECTORY_ADMIN_PATH}${from ? `#${from[0]}` : ""}`);
+}
+
+// Whether a POST comes from this site's own page. Browsers send Origin with every POST ("null" when they hide it).
+function ownPage(req, u) {
+  const site = req.headers.get("Sec-Fetch-Site");
+  return req.headers.get("Origin") === u.origin && (site === null || site === "same-origin");
 }
 
 const ready = new WeakMap();
@@ -191,10 +238,16 @@ export async function directoryAdmin(req, env = {}, { now = Date.now() } = {}) {
   if (path !== DIRECTORY_ADMIN_PATH && path !== APPS_PATH) return missing();
   const get = req.method === "GET" || req.method === "HEAD";
   if (!get && !(req.method === "POST" && path === DIRECTORY_ADMIN_PATH)) return message("Not allowed.", 405, { Allow: "GET, POST" });
+  if (!get && !ownPage(req, u)) return message("Only this site's own page can send that.", 403);
   try {
     await schema(env.DIRECTORY);
     await tries(env.DIRECTORY);
-    if (!get) return await signIn(req, env, password, now);
+    if (!get) {
+      const fields = await fieldsOf(req);
+      if (!fields.has("action")) return await signIn(req, env, password, fields.get("password") ?? "", now);
+      if (!(await signedIn(req, password, now))) return form("Sign in again.", 401);
+      return await decide(env, fields);
+    }
     if (!(await signedIn(req, password, now))) return path === APPS_PATH ? moved(DIRECTORY_ADMIN_PATH) : form("");
     return await (path === APPS_PATH ? browse(env, u.searchParams.get("key") ?? "") : overview(env));
   } catch (e) {
