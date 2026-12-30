@@ -367,8 +367,8 @@ async function loadRepo(slug, { api = canisterApi(), sources = haveSources } = {
   return r ? remember(r) : null;
 }
 
-// `api`, `sources` and `sideload` are seams for the tests.
-export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources = haveSources, sideload = sideloadTweaks } = {}) {
+// `api`, `sources`, `sideload` and `own` (the repo's own index) are seams for the tests.
+export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources = haveSources, sideload = sideloadTweaks, own = ownPackages } = {}) {
   const box = el("div", "find-repo");
   body.replaceChildren(box);
   loadStyle("tweaks.css"); // tweakIcon's box
@@ -387,15 +387,16 @@ export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources
   // vote and Information.
   const [{ aptHeader, infoGroup }, { descriptionGroup }] = await Promise.all([import("./sourcepage.js"), import("./description.js")]);
   const source = { key: r.key, uri: r.uri, dist: r.dist, components: r.components, name: r.name };
-  const own = r.description && r.description.toLowerCase() !== r.name.toLowerCase() ? r.description : "";
+  const about = r.description && r.description.toLowerCase() !== r.name.toLowerCase() ? r.description : "";
   const pkgs = el("div", "find-pkgs");
   const lite = sideload();
-  const drawPackages = (list, tweaks, error = null) => {
+  const drawPackages = (list, tweaks, error = null, unchecked = false) => {
     const shown = (lite ? tweaks : list)?.slice(0, 5) ?? [];
     const g = grouped([{ header: lite ? "Tweaks for Sideloaded Apps" : "Packages", rows: [
       ...shown.map((p) => ({ label: p.name, subtitle: p.description || p.author, detail: p.version, icon: { text: "" }, href: packageHref(p) })),
       { label: "All Packages", detail: (list?.length ?? r.count)?.toLocaleString() ?? "—", href: here(slug, "all") }],
-    footer: error ? `Canister didn't answer: ${error.message}` : lite ? "These can go into an app you sign here. Most other packages need a jailbreak." : null }]);
+    footer: error ? `Canister didn't answer: ${error.message}` : !lite ? null : unchecked && shown.length ? UNCHECKED_NOTE
+      : "These can go into an app you sign here. Most other packages need a jailbreak." }]);
     const cells = [...g.querySelectorAll(".cell")];
     shown.forEach((p, i) => cells[i].querySelector(".cell-icon")?.replaceWith(tweakIcon(p)));
     pkgs.replaceChildren(g);
@@ -404,8 +405,8 @@ export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources
   const info = infoGroup(source, { canister: r });
   const label = labelOf(r);
   if (label.kind === "canister") info.ready.then(() => info.querySelector(".source-info-trust .cell-detail")?.replaceChildren(...labelNode(label).slice(0, 1)));
-  box.replaceChildren(aptHeader(source), pkgs, ...(own ? [descriptionGroup(own)] : []), info);
-  repoPackages(r, { api }).then(({ all, tweaks }) => drawPackages(all, tweaks), (e) => drawPackages(null, null, e));
+  box.replaceChildren(aptHeader(source), pkgs, ...(about ? [descriptionGroup(about)] : []), info);
+  repoPackages(r, { api, own }).then(({ all, tweaks, unchecked }) => drawPackages(all, tweaks, null, unchecked), (e) => drawPackages(null, null, e));
   return r;
 }
 
@@ -436,16 +437,19 @@ async function ownPackages(r) {
 
 // Every package of the repo and the ones that can go into a sideloaded app, by name. From the repo itself: Canister sends
 // its list in one piece and takes 30 s for BigBoss. Canister is asked when the repo fails or hasn't answered in 5 s.
+// `unchecked`: the list is Canister's copy, which has no Depends (B825).
+const OWN_WAIT = 5000;
+const UNCHECKED_NOTE = "Couldn't check these with the repo itself, so some may need a jailbreak.";
 const packageLists = new Map(); // slug -> promise, so the repo's page and its lists read it once
-function repoPackages(r, { api = canisterApi() } = {}) {
+function repoPackages(r, { api = canisterApi(), own = ownPackages } = {}) {
   if (!packageLists.has(r.slug)) {
     const got = (async () => {
-      let read = false;
-      const own = ownPackages(r).then((rows) => { read = true; return rows; });
-      const canister = Promise.race([own.catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]).then(async () => (read ? own
+      let mine = null;
+      const index = own(r).then((rows) => (mine = rows));
+      const canister = Promise.race([index.catch(() => {}), new Promise((ok) => setTimeout(ok, OWN_WAIT))]).then(async () => (mine ? index
         : mapRepoPackages(await api.packages(r.slug), r).sort((a, b) => a.name.localeCompare(b.name))));
-      const all = await Promise.any([own, canister]).catch(() => canister), check = await outsideCheck(all);
-      return { all, tweaks: all.filter((row) => check(row).ok) };
+      const all = await Promise.any([index, canister]).catch(() => canister), check = await outsideCheck(all);
+      return { all, tweaks: all.filter((row) => check(row).ok), unchecked: all !== mine };
     })();
     packageLists.set(r.slug, got);
     got.catch(() => packageLists.delete(r.slug));
@@ -493,7 +497,7 @@ export async function renderPackages(body, route, slug, { sideload = sideloadTwe
       }
       return [...by.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })).flatMap((k) => [{ header: k }, ...by.get(k)]);
     };
-    const none = note("");
+    const none = note(""), unchecked = note(UNCHECKED_NOTE); // B825
     let drop = null, index = null;
     const scope = el("div", "search-scope list-scope"), filter = el("button", "scope-filter");
     filter.type = "button";
@@ -503,6 +507,7 @@ export async function renderPackages(body, route, slug, { sideload = sideloadTwe
     const draw = (top = true) => {
       const q = bar.input.value, found = filterRows(rows.filter(passes), { query: q });
       none.hidden = found.length > 0;
+      unchecked.hidden = !(got.unchecked && f.works && found.length);
       none.textContent = q.trim() ? "No packages match your search." : FILTERED_NOTE;
       list.setItems(items(found));
       if (top) results.scrollTop = 0;
@@ -534,7 +539,7 @@ export async function renderPackages(body, route, slug, { sideload = sideloadTwe
     body.replaceChildren();
     const results = pinned(body, bar, scope);
     const list = packageList(results, route, [], { letters: false, wide: true, decorate: (row, item) => { if (item.from) row._.a.href = packageHref(item.from); } });
-    results.append(none, list.el);
+    results.append(none, unchecked, list.el);
     draw();
   } catch (e) { body.replaceChildren(note(`Canister didn't answer: ${e.message}`)); }
 }
@@ -551,9 +556,37 @@ function tweakList(rows, ctx, opts) {
 
 // ---- Add Tweaks: Search All Repos --------------------------------------------------------------------------------
 
+// B825: Canister's results carry no Depends, so a tweak that needs a package Lite can't bundle passes its check; the repo's
+// own index says. Each repo's is read once and kept (a failed read is tried again). A row of a repo that hasn't answered in
+// `wait` ms, or that its index doesn't list, stays and makes the answer `unchecked`.
+const ownIndexes = new Map(); // repo key -> promise of its rows
+function ownIndex(repo, own) {
+  if (!ownIndexes.has(repo.key)) {
+    const got = own(repo);
+    ownIndexes.set(repo.key, got);
+    got.catch(() => ownIndexes.delete(repo.key));
+  }
+  return ownIndexes.get(repo.key);
+}
+async function checkOwn(rows, check, { own, wait }) {
+  let timer;
+  const late = new Promise((ok) => { timer = setTimeout(ok, wait, null); });
+  const repos = new Map(rows.map((r) => [r.repo.key, r.repo]));
+  const read = new Map(await Promise.all([...repos].map(async ([key, repo]) => [key, await Promise.race([ownIndex(repo, own).catch(() => null), late])])));
+  clearTimeout(timer);
+  let unchecked = false;
+  const kept = rows.filter((r) => {
+    const mine = read.get(r.repo.key)?.find((x) => x.id === r.id);
+    if (!mine) return (unchecked = true);
+    return check({ ...r, depends: mine.depends, preDepends: mine.preDepends }).ok;
+  });
+  return { kept, unchecked };
+}
+
 // A sheet with Canister's package search, already holding `appName`: tweaks for sideloaded apps only, each opening
-// the Add Source & Add to App sheet. `api` is a seam for the tests. Returns { close, ready } (ready: the first search).
-export function searchAllRepos({ appName = "", ctx = null, api = canisterApi(), sources = haveSources, sheet = null } = {}) {
+// the Add Source & Add to App sheet. `api`, `own` and `wait` are seams for the tests. Returns { close, ready } (ready: the
+// first search).
+export function searchAllRepos({ appName = "", ctx = null, api = canisterApi(), sources = haveSources, sheet = null, own = ownPackages, wait = OWN_WAIT } = {}) {
   // B267: the search bar stays under the fixed nav bar and the results scroll on their own (pinned: Search's layout)
   const body = el("div", "sheet-scroll page-body grouped tweak-pick find-all-repos");
   let seq = 0, close = () => {};
@@ -569,18 +602,20 @@ export function searchAllRepos({ appName = "", ctx = null, api = canisterApi(), 
     const turn = ++seq;
     if (!askable(q)) { results.replaceChildren(el("p", "group-footer", "Type a tweak or an app's name: two letters or more.")); return []; }
     results.replaceChildren(placeholder("list", 5));
-    let rows;
+    let rows, unchecked;
     try {
       const [json, have] = await Promise.all([api.search(String(q).trim()), sources()]);
       const all = mapResults(json, { have }), check = await outsideCheck(all);
-      rows = all.filter((r) => !r.repo.added && !blocked(r.repo.uri) && check(r).ok).slice(0, 40);
+      const likely = all.filter((r) => !r.repo.added && !blocked(r.repo.uri) && check(r).ok).slice(0, 40);
+      if (turn !== seq) return likely; // a newer search: don't read these repos
+      ({ kept: rows, unchecked } = await checkOwn(likely, check, { own, wait }));
     } catch (e) {
       if (turn === seq) results.replaceChildren(note(`Canister didn't answer: ${e.message}`));
       return [];
     }
     if (turn !== seq) return rows;
     results.replaceChildren(rows.length ? tweakList(rows, ctx, { onDone: () => close() }) : note("No tweaks for sideloaded apps found."),
-      el("p", "group-footer", "From repos you haven't added, found by Canister (canister.me)."));
+      el("p", "group-footer", `From repos you haven't added, found by Canister (canister.me).${unchecked && rows.length ? " Some couldn't be checked and may need a jailbreak." : ""}`));
     return rows;
   }
 }

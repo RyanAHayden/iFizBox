@@ -206,7 +206,7 @@ test("a repo's page in the sideload app: only tweaks that go into an app, one Al
   for (const not of [/Clock Seconds/, /Glint/, /Some Theme/]) assert.doesNotMatch(page.textContent, not);
   assert.doesNotMatch(page.textContent, /All Tweaks/);
   assert.equal(detail(page, "All Packages"), "4");
-  assert.match(page.textContent, /These can go into an app you sign here\. Most other packages need a jailbreak\./);
+  assert.match(page.textContent, /Couldn't check these with the repo itself, so some may need a jailbreak\./); // B825: Canister's copy
 });
 
 test("a repo's page where jailbroken: its first packages and All Packages, no tweak rows", async () => {
@@ -256,9 +256,13 @@ test("All Packages' Filter: Works in Sideloaded Apps (sideload only, off at firs
   await row(lite.panel, "Works in Sideloaded Apps").click();
   await tick();
   assert.deepEqual(lite.names(), ["Tube Plus"], "what All Tweaks listed");
+  // B825: the list is Canister's copy (no own index here), so what "works" may still need a jailbreak
+  const warned = () => lite.page.querySelectorAll(".search-results")[0].children.some((c) => !c.hidden && /some may need a jailbreak/.test(c.textContent));
+  assert.equal(warned(), true);
   await row(lite.panel, "Clear Filters").click();
   await tick();
   assert.equal(lite.names().length, 4);
+  assert.equal(warned(), false, "All Packages makes no claim");
 });
 
 test("renderFind bare draws only the list; keep leaves repos out, and says so when none is left", async () => {
@@ -375,6 +379,55 @@ test("Search All Repos: Canister's packages, tweaks for sideloaded apps only, al
   assert.ok(rows.length >= 2);
   assert.ok(rows.every((r) => r.section === "Tweaks"));
   assert.match(s.el.textContent, /found by Canister/);
+});
+
+// B825: Canister's results carry no Depends, so only the repo's own index can say a tweak needs a package Lite can't bundle.
+const found = (id, name, repo) => ({ package_id: id, name, version: "1", architecture: "iphoneos-arm64", section: "Tweaks",
+  description: "Tweak for YouTube", repository: { uri: `https://${repo}.example/`, name: repo, suite: "./" } });
+const NEEDS = "mobilesubstrate, com.saurik.iphone.fid";
+const search = async (repo, over) => {
+  const s = searchAllRepos({ appName: "YouTube", sources: async () => [], sheet: () => () => {},
+    api: fakeApi({ search: async () => ({ data: [found("com.x.hook", "Hooker", repo), found("com.x.fid", "Needs Fid", repo)] }) }), ...over });
+  await s.ready;
+  return s.el.textContent;
+};
+
+test("B825: Search All Repos leaves out a tweak its repo's own index says needs another package", async () => {
+  const asked = [];
+  const text = await search("search-own", { own: async (r) => { asked.push(r.uri);
+    return [{ id: "com.x.hook", depends: "mobilesubstrate" }, { id: "com.x.fid", depends: NEEDS }]; } });
+  assert.match(text, /Hooker/);
+  assert.doesNotMatch(text, /Needs Fid/);
+  assert.deepEqual(asked, ["https://search-own.example/"], "one read a repo");
+  assert.doesNotMatch(text, /may need a jailbreak/);
+});
+
+test("B825: Search All Repos says so when a repo's own index can't be read, or is slow", async () => {
+  for (const [repo, own] of [["search-down", async () => { throw new Error("offline"); }], ["search-slow", () => new Promise(() => {})]]) {
+    const text = await search(repo, { own, wait: 5 });
+    assert.match(text, /Needs Fid/);
+    assert.match(text, /Some couldn't be checked and may need a jailbreak\./);
+  }
+});
+
+test("B825: a repo not added whose own index can't be read says its tweaks may need a jailbreak", async () => {
+  const page = fakePage();
+  await renderRepo(page, "copy-repo", null, { api: repoApi("copy-repo"), sources: async () => [], sideload: () => true,
+    own: async () => { throw new Error("offline"); } });
+  await until(() => /Tube Plus/.test(page.textContent));
+  assert.match(page.textContent, /Couldn't check these with the repo itself, so some may need a jailbreak\./);
+});
+
+test("B825: a repo page read from the repo's own index leaves that tweak out, with the usual footer", async () => {
+  const page = fakePage();
+  const row = (id, name, depends) => ({ id, name, description: "More for YouTube", version: "1", arch: "iphoneos-arm64", section: "Tweaks", depends,
+    repo: { uri: "https://own-repo.example/", slug: "own-repo", key: "deb:https://own-repo.example/:./", added: false } });
+  await renderRepo(page, "own-repo", null, { api: repoApi("own-repo"), sources: async () => [], sideload: () => true,
+    own: async () => [row("com.x.hook", "Hooker", "mobilesubstrate"), row("com.x.fid", "Needs Fid", NEEDS)] });
+  await until(() => /Hooker/.test(page.textContent));
+  assert.match(page.textContent, /Hooker/);
+  assert.doesNotMatch(page.textContent, /Needs Fid/);
+  assert.match(page.textContent, /These can go into an app you sign here\. Most other packages need a jailbreak\./);
 });
 
 test("wiring: Manage routes find/…, Search asks in the sideload app", () => {
