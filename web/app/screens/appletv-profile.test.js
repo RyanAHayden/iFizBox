@@ -2,7 +2,7 @@
 // app answers: appletv.profile says whether one can be had, and appletv.sign refuses when it can't.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { run, sendApp } from "./appletv.js";
+import { installOnTv, run, sendApp } from "./appletv.js";
 import { appleTv } from "../core/appletv.js";
 
 const TV = { id: "tv1", name: "Office", udid: "U" };
@@ -86,6 +86,74 @@ test("a re-sign nobody asked for only fails, so the other apps are still tried",
   const f = fake("no_key");
   await assert.rejects(sendApp(TV, app, undefined, { ...f.deps, quiet: true }), /profile/);
   assert.equal(f.asked.length, 0);
+});
+
+// B828: a tap on Install. The bridge's appletv.apps (the only call here that reaches the TV) answers only when told to.
+function tap(state, { tvs = [TV], answers = [] } = {}) {
+  const log = [];
+  let answerApps;
+  const native = { call: async (method) => {
+    log.push(method);
+    const answer = method === "appletv.apps" ? await new Promise((r) => { answerApps = r; })
+      : { "appletv.list": { tvs }, "appletv.profile": { state }, "signing.status": { identity: { name: "Mine" } },
+        "appletv.sign": { path: "/signed.ipa", bundleId: "com.a.fusion" } }[method] ?? {};
+    log.push(`${method} answered`);
+    return answer;
+  } };
+  const deps = {
+    native, tvs: appleTv(native),
+    library: async () => ({ file: "new.ipa" }),
+    storage: { getItem: () => null, setItem: () => {} },
+    alert: async (o) => { log.push(`alert ${o.title}`); return answers.shift() ?? { index: o.cancel ?? 0 }; },
+  };
+  const open = () => { log.push("hud"); return { set() {}, hide: () => log.push("hide"), done: () => log.push("done") }; };
+  const done = installOnTv(app, deps, (tv, apps, word, send) => run(tv, apps, word, send, open));
+  return { log, done, answer: (apps) => answerApps({ apps }) };
+}
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const times = (log, what) => log.filter((l) => l === what).length;
+
+test("Install with no profile to be had: the HUD at once, then the alert, without reaching the TV", async () => {
+  const t = tap("no_key");
+  await settle();
+  assert.equal(t.log[0], "hud", "nothing on screen until the bridge answered");
+  assert.ok(!t.log.includes("appletv.apps"), "the TV was reached first");
+  const alert = t.log.indexOf("alert Apple TV Needs a Profile");
+  assert.ok(alert > 0, "no alert");
+  assert.equal(t.log[alert - 1], "hide"); // nothing over the alert
+  assert.equal(times(t.log, "appletv.profile"), 1);
+  await t.done;
+});
+
+test("Install with several TVs: the HUD is gone under the question, and back once one is chosen", async () => {
+  const t = tap("no_key", { tvs: [TV, { id: "tv2", name: "Den" }], answers: [{ index: 0 }] });
+  await settle();
+  const ask = t.log.indexOf("alert Install Fusion");
+  assert.equal(t.log[ask - 1], "hide");
+  assert.equal(t.log[ask + 1], "hud");
+  await t.done;
+});
+
+test("Install: the HUD stays while the TV is slow, and the profile is asked once", async () => {
+  const t = tap("ok");
+  await settle();
+  assert.equal(t.log[0], "hud");
+  assert.equal(t.log.at(-1), "appletv.apps");
+  assert.ok(!t.log.includes("hide"));
+  t.answer([]);
+  await t.done;
+  assert.equal(times(t.log, "appletv.profile"), 1);
+  assert.ok(t.log.includes("appletv.install"));
+  assert.equal(t.log.at(-1), "done");
+});
+
+test("Install of the version the TV has: the HUD is gone under Up to Date", async () => {
+  const t = tap("ok");
+  await settle();
+  t.answer([{ bundleID: "com.a.fusion", version: "1.0" }]);
+  await t.done;
+  assert.equal(t.log.at(-2), "hide");
+  assert.equal(t.log.at(-1), "alert Fusion Is Up to Date");
 });
 
 test("the HUD run ends without saying Installed", async () => {
