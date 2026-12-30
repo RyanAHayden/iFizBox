@@ -11,7 +11,7 @@
 import { DOMAIN } from "../brand.js";
 import { repoLayout, parseRelease, DEFAULT_ARCH, countPackages } from "./apt.js";
 import { isAltKey, neverLoaded } from "./altstore.js";
-import { releaseTime, fingerprint, healthFields, withTimeout, pool, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
+import { releaseTime, fingerprint, healthFields, withTimeout, healthyFirst, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
 import { githubApiRepo, isGithubSource, refreshGithubSource } from "./github.js"; // F304
 import { githubTweakUri } from "./github.js"; // F344a
 import { idbRunner, openRetrying, sharedOpen } from "./cache.js";
@@ -659,7 +659,7 @@ export function sourceCalls(backend, opts = {}) {
       concurrency = opts.concurrency ?? REFRESH_CONCURRENCY, signal, onRow } = {}) {
       const db = await store();
       const list = (await db.list()).filter(filter ?? (() => true));
-      return pool(list, concurrency, async (s) => {
+      return healthyFirst(list, concurrency, async (s) => {
         if (signal?.aborted) return null;
         onRow?.(s.key, "loading");
         const fields = await refreshTimed(backend, s, { arch: arch(), count, timeout });
