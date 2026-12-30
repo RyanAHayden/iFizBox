@@ -7,12 +7,13 @@
 //                                                                 Jailbroken); for: the jailbreaks it suits (F19)
 //   identifier   B273: an AltStore source's own `identifier`, read from its JSON (2026-11-21), so the row shows Added
 //                when the list has that source under another URL; none where the JSON has none (Manic EMU, Cyanide)
-//   tag: "dev" | "modded"   F327: every AltStore source says which More Sources group it goes in: From the Developer
-//                           (the app's own makers, or a team's pick of open-source apps) or Modded Apps (a store app
-//                           with a tweak built in, from that mod's own maintainer). Never a source of cracked or
-//                           decrypted paid apps.
+//   tag: "dev" | "modded"   F327: every AltStore source says which kind it is: from the developer (the app's own
+//                           makers, or a team's pick of open-source apps) or modded apps (a store app with a tweak
+//                           built in, from that mod's own maintainer). Never a source of cracked or decrypted paid
+//                           apps.
 //
-// F142: the list is what today's package managers and sideloaders ship, read from their source (CHECKED is when):
+// F142: the list is what today's package managers and sideloaders ship, read from their source (lists.json's `checked`
+// is when):
 //   APT (the jailbreak build, above its AltStore sources)  Sileo's first-run repos (Sileo RepoManager.swift: Havoc, Chariz); Zebra's own repo
 //       (ZBBaseSource zebraSource) and its "utility" sources for palera1n and Dopamine (ElleKit, palera1n; its
 //       community list, api.getzbra.com/sources.json, is gone: 404); Dopamine's default.sources (Chariz, Havoc,
@@ -28,7 +29,7 @@
 //   README.
 import { KEYS } from "./storagekeys.js";
 
-export { CHECKED, RECOMMENDED as RECOMMENDED_SOURCES } from "./livelists.js";
+export { RECOMMENDED as RECOMMENDED_SOURCES } from "./livelists.js";
 
 // ---- F19: recommended for the jailbreak ------------------------------------------------------------------------
 // An APT entry's `for` names the jailbreaks it suits. Where each list comes from (read 2026-11-17):
@@ -45,8 +46,6 @@ export const JAILBREAKS = [
   { id: "nathanlr", name: "nathanlr" },
   { id: "other", name: "Other" },
 ];
-
-export const jailbreakName = (id) => JAILBREAKS.find((j) => j.id === id)?.name ?? "Other";
 
 // Which jailbreak set up apt, from its source files ([{ path, text }], backend-native aptSourceFiles): palera1n's
 // loader writes sources.list.d/palera1n.sources, Dopamine writes sources.list.d/default.sources holding its four
@@ -76,7 +75,7 @@ export function jailbreakFromMarkers(markers) {
 
 // The entries for a jailbroken phone: the APT entries whose `for` names the jailbreak (every one for "other"/null),
 // then every AltStore source, FIZL0's own first: the jailbreak app installs IPAs too (user 2026-11-18), so
-// Recommended shows both, as two groups (manage.js). The sideload IPA and the website get the AltStore ones only
+// Recommended holds both. The sideload IPA and the website get the AltStore ones only
 // (recommendedRows' jailbroken: false).
 export function recommendedFor(recs, jailbreak) {
   const all = Array.isArray(recs) ? recs : [];
@@ -86,50 +85,11 @@ export function recommendedFor(recs, jailbreak) {
   return [...apt, ...alt.filter((r) => r.own), ...alt.filter((r) => !r.own)];
 }
 
-// The user's pick on Recommended (localStorage), else what was detected.
+// A pick saved by an earlier version's picker (localStorage) still wins over what is detected.
 const JAILBREAK_KEY = KEYS.jailbreakName;
 export function savedJailbreak(storage = globalThis.localStorage) {
   try {
     const v = storage?.getItem(JAILBREAK_KEY);
     return JAILBREAKS.some((j) => j.id === v) ? v : null;
   } catch { return null; }
-}
-export function saveJailbreak(id, storage = globalThis.localStorage) {
-  try { if (id) storage?.setItem(JAILBREAK_KEY, id); else storage?.removeItem(JAILBREAK_KEY); } catch { /* private mode */ }
-}
-
-// F19 first run: the Sources tab shows a "Recommended for <jailbreak>" row until Recommended has been opened once.
-const FIRST_RUN_KEY = KEYS.recommendedSeen;
-export function recommendedSeen(storage = globalThis.localStorage) {
-  try { return storage?.getItem(FIRST_RUN_KEY) === "1"; } catch { return true; }
-}
-export function markRecommendedSeen(storage = globalThis.localStorage) {
-  try { storage?.setItem(FIRST_RUN_KEY, "1"); } catch { /* private mode */ }
-}
-
-// ---- F327: More Sources (screens/moresources.js) --------------------------------------------------------------
-// The Recommended group's sub-groups, in order: Tweak Sources (APT repos, jailbroken only), From the Developer and
-// Modded Apps (AltStore sources by `tag`).
-export const REC_GROUPS = [
-  { id: "tweaks", header: "Tweak Sources" },
-  { id: "dev", header: "From the Developer" },
-  { id: "modded", header: "Modded Apps" },
-];
-export const recGroupOf = (rec) => (rec?.jailbreak ? "tweaks" : rec?.tag === "modded" ? "modded" : "dev");
-
-// rows: [{ rec, … }] (core/sourcelist.js recommendedRows) -> [{ id, header, rows }], empty groups left out, each
-// group's rows in the order given.
-export function recommendedGroups(rows) {
-  return REC_GROUPS.map((g) => ({ ...g, rows: (rows ?? []).filter((r) => recGroupOf(r.rec) === g.id) }))
-    .filter((g) => g.rows.length);
-}
-
-// A row's two-line reason without the name it starts with ("Havoc: over 500 …" -> "Over 500 …"): the name is the
-// row's label already.
-export function shortWhy(rec) {
-  const why = String(rec?.why ?? "");
-  const name = String(rec?.name ?? "");
-  if (!name || !why.startsWith(`${name}: `)) return why;
-  const rest = why.slice(name.length + 2);
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }

@@ -74,7 +74,6 @@ export const KEYS = Object.freeze({
   pushUserOff: "ifizbox.push.userOff",
   pushWatch: "ifizbox.push.watch",
   quietPairingCheck: "ifizbox.quietPairingCheck",
-  recommendedSeen: "ifizbox.recommendedSeen",
   restoreShortcut: "ifizbox.restoreShortcut",
   reviewToken: "ifizbox.reviewToken",
   renewPending: "ifizbox.renewPending",

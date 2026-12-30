@@ -7,7 +7,7 @@ import { sourceCalls, refreshSource, verifySource, openSourceStore } from "./sou
 import { healthOf, healthFields, releaseTime, fingerprint, withTimeout, pool, validatorCache, TimeoutError, QUIET_AFTER } from "./health.js";
 import { exportText, parseImport, reviewImport, filterSources } from "./sourcelist.js";
 import { sourceWarning, inputHost, SOURCE_WARNINGS, warningAlert } from "./warnings.js";
-import { RECOMMENDED_SOURCES, detectJailbreak, jailbreakFromMarkers, recommendedFor, savedJailbreak, saveJailbreak, recommendedSeen, markRecommendedSeen } from "./recommended.js";
+import { RECOMMENDED_SOURCES, detectJailbreak, jailbreakFromMarkers, recommendedFor, savedJailbreak } from "./recommended.js";
 import { createHttpBackend, BackendError } from "../backend-http.js";
 import { fakeIndexedDB, memStorage } from "../fakes.test-helper.js";
 
@@ -337,14 +337,11 @@ test("F19: each jailbreak gets its own tweak repos first; Other or none: all of 
   assert.ok(recommendedFor(RECOMMENDED_SOURCES, "dopamine")[0].jailbreak); // its own first
 });
 
-test("F19: the jailbreak pick and the first-run row's flag are kept", () => {
+test("F19: a saved jailbreak pick is read; an unknown one is not", () => {
   const st = memStorage();
   assert.equal(savedJailbreak(st), null);
-  saveJailbreak("nathanlr", st);
+  st.setItem("ifizbox.jailbreakName", "nathanlr");
   assert.equal(savedJailbreak(st), "nathanlr");
   st.setItem("ifizbox.jailbreakName", "bogus");
   assert.equal(savedJailbreak(st), null);
-  assert.equal(recommendedSeen(st), false);
-  markRecommendedSeen(st);
-  assert.equal(recommendedSeen(st), true);
 });

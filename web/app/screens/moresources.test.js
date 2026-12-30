@@ -17,7 +17,7 @@ const sources = await import("./sources.js");
 const more = await import("./moresources.js");
 const { format } = await import("../router.js");
 const { rowIcon } = await import("../icons/rowicons.js");
-const { RECOMMENDED_SOURCES, recommendedGroups, shortWhy, recGroupOf } = await import("../core/recommended.js");
+const { RECOMMENDED_SOURCES } = await import("../core/recommended.js");
 const { sourceWarning } = await import("../core/warnings.js");
 
 const ctx = () => ({ go() {}, setBadge() {}, setTitle() {}, showHUD: () => () => {} });
@@ -80,11 +80,6 @@ test("F327: every recommended app source is tagged dev or modded; no source on t
     assert.equal(sourceWarning(r.url), null, `${r.name} is not a piracy source`);
   }
   assert.deepEqual(RECOMMENDED_SOURCES.filter((r) => r.tag === "modded").map((r) => r.name), ["RyukGram"]);
-  const rows = RECOMMENDED_SOURCES.map((rec) => ({ rec }));
-  assert.deepEqual(recommendedGroups(rows).map((g) => g.id), ["tweaks", "dev", "modded"]);
-  assert.equal(recGroupOf({ jailbreak: true, tag: "modded" }), "tweaks");
-  assert.equal(shortWhy({ name: "Havoc", why: "Havoc: over 500 tweaks." }), "Over 500 tweaks.");
-  assert.equal(shortWhy({ name: "X", why: "Over 20 apps." }), "Over 20 apps.");
 });
 
 test("Find Sources has no badge, though recommended sources aren't added", async () => {
