@@ -12,6 +12,11 @@ export const runShortcut = (native) => native.call("cellular.run");
 // What the app put back at launch, after it was closed during a run; told once.
 export const putBackAtLaunch = (native) => native.call("cellular.putBack").then((r) => r?.putBack ?? null);
 
+// What the app says in passing after a run that worked: iOS's own pop-up can go on saying cellular data is off.
+// null: the run failed or something was put back (putBackAlert says that).
+export const BACK_ON_NOTICE = "Cellular data is back on";
+export const backOnNotice = (run) => (run?.ok && !run.putBack ? BACK_ON_NOTICE : null);
+
 // What the app says after a put-back ("on" or "failed"); null: there was nothing to put back.
 export function putBackAlert(putBack, name) {
   if (putBack === "on") return { title: "Cellular Data Is Back On", message: `The Cellular Installs shortcut didn't finish, so ${name} turned cellular data back on.` };
