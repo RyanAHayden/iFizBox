@@ -9,7 +9,8 @@
 //                                     file names say ("Without Extensions", "With Apple Watch App"), else the minimum
 //                                     iOS ("iOS 17 or later", "iOS 16"), else the rest of the name ("Standard" for one
 //                                     with nothing of its own). Nothing readable: the file names. Alike ones get the
-//                                     size, folder, server, else a number
+//                                     size, folder, server, else a number. F649b: names alike but for a tweak's version
+//                                     number: "YTKACE 1.3.2", and offeredBuilds keeps only the newest, so nothing asks
 //   versionBuildLabels(versions)   -> Map download URL -> label, for the versions that have several builds
 //   offeredBuilds(builds, ios)     -> the ones this iOS runs, the best fit first ([] when none does)
 //   pickBuild(versions, v, ask)    -> the build to install: `v` itself, with no sheet, when there is no choice; else
@@ -88,6 +89,24 @@ const ownInfo = (info) => (info && info.from !== "ipa" ? { ...info, minOSVersion
 const judged = (b, infoOf) => withIpaInfo(b, ownInfo(infoOf(b.downloadURL)));
 const short = (os) => String(os).replace(/(\.0)+$/, "");
 
+// F649b: file names alike but for one dotted number (YTKACE_1.3.2_…, YTKACE_1.3.1_…) are newer and older versions of
+// a tweak, not a choice. null when anything else differs; else each build's { number, label: "YTKACE 1.3.2" }.
+function tweakVersions(builds) {
+  const names = builds.map((b) => parts(b.downloadURL).file.replace(/\.ipa$/i, "")
+    .replace(/(\D)\.|\.(?!\d)/g, "$1 ").split(/[-_\s+()[\]]+/).filter(Boolean));
+  const [first] = names;
+  if (builds.length < 2 || names.some((n) => n.length !== first.length)) return null;
+  const differ = first.map((_, i) => i).filter((i) => names.some((n) => n[i].toLowerCase() !== first[i].toLowerCase()));
+  if (differ.length !== 1) return null;
+  const [at] = differ;
+  const numbers = names.map((n) => n[at].replace(/^v/i, ""));
+  // "iOS_16.0" is the iOS a build needs: a real choice
+  if (/^(tv)?ios$/i.test(first[at - 1] ?? "") || !numbers.every((n) => /^\d+(\.\d+)+$/.test(n))) return null;
+  if (new Set(numbers).size !== numbers.length) return null;
+  const name = first.slice(0, at).reverse().find((w) => !VERSION_WORD.test(w) && !NOISE.test(w));
+  return numbers.map((number) => ({ number, label: name ? `${name} ${number}` : number }));
+}
+
 // The builds' names without what they all share: a label each from what is left, "" for one that has nothing of its own.
 function plainLabels(builds, files, infoOf) {
   const names = files.map((file) => {
@@ -131,6 +150,8 @@ function plainLabels(builds, files, infoOf) {
 }
 
 export function buildLabels(builds, infoOf = deviceInfo) {
+  const tweaks = tweakVersions(builds);
+  if (tweaks) return tweaks.map((t) => t.label);
   const all = builds.map((b) => ({ ...parts(b.downloadURL), size: sizeText(b.size) || "" }));
   const plain = plainLabels(builds, all.map((p) => p.file), infoOf);
   // nothing readable differs: the file names stay
@@ -162,9 +183,13 @@ export function offeredBuilds(builds, ios = env.ios(), infoOf = deviceInfo) {
   const seen = builds.map((b) => ({ b, j: judged(b, infoOf) }));
   const running = seen.filter(({ j }) => runsOn(j, ios));
   const pad = ({ j }) => Number(Array.isArray(j.deviceFamily) && j.deviceFamily.length > 0 && !j.deviceFamily.map(Number).includes(1));
-  return running
+  const fit = running
     .sort((x, y) => pad(x) - pad(y) || compareOS(y.j.minOSVersion || "0", x.j.minOSVersion || "0"))
     .map(({ b }) => b);
+  // F649b: of a tweak's versions, only the newest this iOS runs
+  const tweaks = tweakVersions(fit);
+  if (!tweaks) return fit;
+  return [fit[tweaks.reduce((best, t, i) => (compareOS(t.number, tweaks[best].number) > 0 ? i : best), 0)]];
 }
 
 // F649a: the labels of every build of a version that has several, by download URL (the Version page's rows).

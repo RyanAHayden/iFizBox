@@ -2,7 +2,7 @@
 // Installed Version. A new build number or a tvOS IPA is no choice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sameBuilds, buildLabels, pickBuild, uniqueVersions, WHICH_BUILD_TITLE } from "./appbuilds.js";
+import { sameBuilds, buildLabels, versionBuildLabels, pickBuild, uniqueVersions, WHICH_BUILD_TITLE } from "./appbuilds.js";
 import { createAppQueue, appJob } from "./appqueue.js";
 import { installRows, appPageAction, appPageCustom, installWhichButtons, installWhichVersion } from "../screens/altstore.js";
 import { jbModifyQueue } from "../screens/browse.js";
@@ -41,6 +41,34 @@ test("labels: what differs in the names; alike names told apart by size, folder,
   assert.deepEqual(buildLabels([same("https://s/one/a.ipa"), same("https://s/two/a.ipa")]), ["a.ipa · one", "a.ipa · two"]);
   assert.deepEqual(buildLabels([same("https://s/a.ipa"), same("https://t/a.ipa")]), ["a.ipa · s", "a.ipa · t"]);
   assert.deepEqual(buildLabels([same("https://s/get?id=1"), same("https://s/get?id=2")]), ["get (1)", "get (2)"]);
+});
+
+// F649b: the real names, from neroghas/ytkace-altstore-source
+const ytk = (tweak, more = {}) => v("21.51.1", `v${tweak}/YTKACE_${tweak}_YouTube_21.51.1.ipa`, { minOSVersion: "17.0", ...more });
+const YTKACE = [ytk("1.3.2"), ytk("1.3.1"), ytk("1.3.0")];
+// four builds of one Infuse version that differ in more than a number
+const INFUSE = ["Infuse.ipa", "Infuse-Pro.ipa", "Infuse-NoPlugins.ipa", "Infuse-Pro-NoPlugins.ipa"].map((f) => v("8.5.11", f));
+
+test("a tweak's older versions are no choice: the newest is installed, and each row is named", async () => {
+  const never = async () => assert.fail("no sheet");
+  for (const list of [YTKACE, [...YTKACE].reverse()]) assert.equal(await pickBuild(list, list[0], never), YTKACE[0]);
+  assert.deepEqual([...versionBuildLabels(YTKACE).values()], ["YTKACE 1.3.2", "YTKACE 1.3.1", "YTKACE 1.3.0"]);
+  assert.equal(installRows(YTKACE[0], "https://s/", () => {}, () => {}, null, "YouTube",
+    { jailbreak: false, site: false, builds: sameBuilds(YTKACE, YTKACE[0]) }).rows.at(-1).subtitle?.includes("builds"), false);
+  // the newest one this iOS runs
+  const raised = [ytk("1.10.0", { minOSVersion: "18.0" }), ytk("1.9.0"), ytk("1.3.0")];
+  assert.equal(await pickBuild(raised, raised[0], never, undefined, { ios: "17.0" }), raised[1]);
+  assert.equal(await pickBuild(raised, raised[0], never, undefined, { ios: "18.0" }), raised[0]);
+});
+
+test("Infuse's four builds, and numbers that are the iOS, still ask", async () => {
+  let buttons;
+  assert.equal(await pickBuild(INFUSE, INFUSE[0], async (o) => { buttons = o.buttons; return 1; }), INFUSE[1]);
+  assert.equal(buttons.length, 4);
+  const ios = [v("1", "App_iOS_15.0.ipa"), v("1", "App_iOS_16.0.ipa")];
+  const t = sheets();
+  assert.equal(await pickBuild(ios, ios[0], t.ask), null);
+  assert.equal(t.seen.length, 1);
 });
 
 test("pickBuild asks only for a choice; Cancel is null", async () => {
