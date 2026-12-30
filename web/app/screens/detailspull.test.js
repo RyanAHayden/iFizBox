@@ -42,6 +42,45 @@ test("B837: after the pull the page is drawn from the refetched list, not the on
   assert.deepEqual(drawn, ["2.0"]);
 });
 
+test("B838: a source's page is drawn from the refetched list while another source's download is still out", async () => {
+  const [A, B] = ["a", "b"].map((n) => `alt:https://${n}.made-up.test/apps.json`); // made up
+  const then = Date.now();
+  const version = { a: "1.0", b: "1.0" };
+  const sources = [A, B].map((key) => ({ key, uri: key.slice(4), updated: then, contentAt: then }));
+  let release = () => {};
+  let hang = false;
+  let delay = 0;
+  const backend = getBackend();
+  backend.sources = async () => [...sources];
+  backend.text = async (url) => {
+    const n = url.includes("//a.") ? "a" : "b";
+    const text = JSON.stringify({ name: n, apps: [{ name: n, bundleIdentifier: `com.x.${n}`, developerName: "D",
+      versions: [{ version: version[n], date: "2026-01-01", size: 1000, downloadURL: `https://${n}.made-up.test/a.ipa` }] }] });
+    if (n === "b" && hang) await new Promise((resolve) => { release = resolve; });
+    if (n === "a" && delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    return text;
+  };
+  backend.refreshSources = async (onEach, { filter }) => {
+    const i = sources.findIndex(filter);
+    sources[i] = { ...sources[i], updated: then + 60_000, contentAt: then + 60_000 };
+    onEach(sources[i]);
+    return [sources[i]];
+  };
+  await catalog.ensure();
+  assert.equal((await catalog.package("com.x.a", A)).stanza.version, "1.0");
+
+  const ctx = { loadData: () => catalog.ensure() }; // as app.js: the real refetch feeds the catalog
+  hang = true;
+  assert.equal(await retrySource(ctx, B), true); // its catalog load stays out
+  version.a = "2.0";
+  delay = 5;
+  const drawn = [];
+  setTimeout(() => release(), 20);
+  assert.equal(await refreshSourcePage(fakeBody(), A, async () => drawn.push((await catalog.package("com.x.a", A)).stanza.version),
+    { retry: (k) => retrySource(ctx, k) }), true);
+  assert.deepEqual(drawn, ["2.0"]);
+});
+
 test("F499: the source is refetched, then the page drawn from the newest row; the pull area stays", async () => {
   const body = fakeBody();
   const calls = [];
@@ -67,9 +106,9 @@ test("F607: a source's page refetches that source alone, then draws again; the p
   const body = fakeBody();
   const calls = [];
   const ok = await refreshSourcePage(body, "alt:x", async () => calls.push("redraw"),
-    { retry: async (k) => { calls.push(["retry", k]); return true; } });
+    { retry: async (k) => { calls.push(["retry", k]); return true; }, load: async () => calls.push("load") });
   assert.equal(ok, true);
-  assert.deepEqual(calls, [["retry", "alt:x"], "redraw"]);
+  assert.deepEqual(calls, [["retry", "alt:x"], "load", "redraw"]); // B838
   assert.deepEqual(body.cleared, [{ className: "pull-clip" }]);
 });
 

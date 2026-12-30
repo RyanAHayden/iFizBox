@@ -43,8 +43,11 @@ export function pagePull(body, key, id, draw, ctx = null) {
 // refetches that source alone (sources.js retrySource: its row on Sources spins, the error badge counts) and
 // `redraw()` draws the page again from the new list. -> true when the page was redrawn. A refresh already running
 // leaves the page; a source that did not answer redraws it from the old list.
-export async function refreshSourcePage(body, key, redraw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)) } = {}) {
+export async function refreshSourcePage(body, key, redraw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)),
+  load = () => catalog.ensure() } = {}) {
   if (key == null || !(await retry(key))) return false;
+  // B838: the refetch's catalog load can be queued behind one still out: the page reads lists only once it is in
+  await load().catch(() => {});
   if (!body.isConnected) return false;
   const keep = [...body.children].filter((c) => c.className === "pull-clip"); // the pull area stays on its page
   body.replaceChildren(...keep);
