@@ -6,6 +6,7 @@
 .alt-header { position: relative; margin: 10px 10px 0; overflow: hidden; min-height: 96px; }
 .alt-banner { display: block; width: 100%; max-height: 160px; object-fit: cover; }
 .alt-id { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 10px; }
+.alt-banner ~ .alt-id { padding-top: 30px; } /* room for the shade to fade in above the name */
 .alt-header:not(:has(.alt-banner)) { min-height: 0; }
 .alt-header:not(:has(.alt-banner)) .alt-id { position: static; }
 .alt-icon { width: 57px; height: 57px; flex: none; }
@@ -26,7 +27,8 @@
 
 /* ==== look-only { ==== the header, news cards and screenshots */
 :root {
-  --alt-id-shade: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.45)); /* under the name over a banner */
+  --alt-id-shade: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.72) 40%, rgba(0,0,0,.88)); /* under the name over a banner */
+  --alt-tint-dark: #385487; /* a source page with no tint of its own, in dark */
   --alt-icon-shadow: 0 1px 2px rgba(0,0,0,.4);
   --alt-name-emboss: 0 -1px 0 rgba(0,0,0,.4);
   --alt-glyph-emboss: drop-shadow(0 -1px 0 rgba(0,0,0,.45)); /* the nav bar toggles' glyphs */
@@ -39,6 +41,7 @@
   --alert-btn-blue-pressed: linear-gradient(#5f86d6, #2a5bc0 49%, #164bb8 51%, #184db9);
 }
 .alt-source, .alt-app { --alt-tint: var(--detail); }
+html[data-theme="dark"] .alt-source { --alt-tint: var(--alt-tint-dark); } /* dark's --detail is a pale text blue: white on it can't be read */
 .alt-header { border-radius: 10px; background: var(--alt-tint, #385487); }
 .alt-id { background: var(--alt-id-shade); color: #fff; }
 .alt-header:not(:has(.alt-banner)) .alt-id { background: none; }
