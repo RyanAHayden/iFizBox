@@ -69,6 +69,15 @@ function mount() {
   return { body, rows, names, type };
 }
 
+test("merge: a filtered-out own app has no copy, a name comes once, and own go first at an equal match", async () => {
+  const { merge } = await import("./findsources.js");
+  const out = (name, bundle) => ({ id: `out:${bundle}:${name}`, name, bundle });
+  const extra = [out("Best Paint", "b"), out("Paint Gone", "g"), out("Paint Two", "t"), out("Paint Two", "u")];
+  const rows = [{ id: "com.paint.tool", name: "Canvas" }, { id: "x", name: "My Paint" }];
+  const got = merge(rows, extra, "paint", [...rows, { id: "g", name: "Paint Gone" }]).map((r) => r.name);
+  assert.deepEqual(got, ["Paint Two", "Canvas", "My Paint", "Best Paint"]);
+});
+
 test("own results show while the directory is still coming; its apps join them when it does", async () => {
   const s = mount();
   await s.type("paint");

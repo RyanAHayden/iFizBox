@@ -249,12 +249,13 @@ export function render(body, route, ctx) {
       return;
     }
     if (!again) { note.textContent = ""; clear.hidden = true; }
-    let rows, filtered = false; // filtered: nothing found only because of the filters
+    let rows, all, filtered = false; // all: without the filters; filtered: nothing found only because of them
     try {
       const filters = searchFilters(await shared.applied(canHave, { always: true }));
       drawScope();
       rows = await catalog.partial.search(q, filters); // B568: never waits for a slow source
-      if (!rows.length && filters) filtered = (await catalog.partial.search(q)).length > 0;
+      all = filters ? await catalog.partial.search(q) : rows;
+      filtered = !rows.length && all.length > 0;
       if (outdated.active()) await outdated.ready(); // F618: kept answers apply to the first draw
     } catch (e) {
       if (seq === state.seq) note.textContent = e.message;
@@ -272,7 +273,7 @@ export function render(body, route, ctx) {
       rank = (items) => rankByScore(items, sort, got, (r) => r.bundle ?? r.id);
     }
     if (seq !== state.seq) return;
-    const mine = found = { rows, filtered, extra: extra ?? [], waiting: !extra, q, rank };
+    const mine = found = { rows, all, filtered,extra: extra ?? [], waiting: !extra, q, rank };
     paint();
     if (!extra) coming.then((late) => {
       if (found !== mine || !body.isConnected) return;
@@ -291,7 +292,7 @@ export function render(body, route, ctx) {
   let found = null;
   function paint(keep = false) {
     const more = [...found.extra, ...packages];
-    const shown = found.rank(finder.merge(outdated.rows(found.rows), more.filter((x) => finder.passes(x, shared.used)), found.q));
+    const shown = found.rank(finder.merge(outdated.rows(found.rows), more.filter((x) => finder.passes(x, shared.used)), found.q, found.all));
     if (keep) list.keepItems(shown);
     else list.setItems(shown);
     const filtered = !shown.length && !found.waiting && (found.filtered || found.rows.length > 0 || more.length > 0);
