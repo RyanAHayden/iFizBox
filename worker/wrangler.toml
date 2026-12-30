@@ -50,9 +50,16 @@ database_name = "ifizbox-push"
 binding = "TWEAKS"
 database_name = "ifizbox-tweaks"
 
+# F648a: app sources for Find Sources (src/directory.js, GET /api/directory.json), in their own D1 database (made on
+# the first deploy). Without it the list is empty. GitHub finds are listed once you approve them (README.md).
+[[d1_databases]]
+binding = "DIRECTORY"
+database_name = "ifizbox-directory"
+
 # F280: the push check runs every 30 minutes (it does nothing without an APNs key). F344: the tweak index too.
+# F648a: the second trigger, hourly, collects app sources (src/directory.js DIRECTORY_CRON: keep them the same).
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["*/30 * * * *", "15 * * * *"]
 
 # F182: review writes (posts, reports) per address across isolates; keep limit at REVIEW_WRITES.
 [[ratelimits]]

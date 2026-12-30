@@ -43,6 +43,7 @@
 //   GET/POST/DELETE /reviews/<package id>[/<review id>[/report]]   F182: user reviews in D1 (src/reviews.js)
 //   GET /installs, POST /installs/<package id>   F452: install counts for Popular, in the same D1 (src/installs.js)
 //   GET /votes, GET/POST/DELETE /votes?source=<place>   F619: source trust votes, in the same D1 (src/sourcevotes.js)
+//   GET /api/directory.json, /api/directory/icon/<id>   F648a: app sources for Find Sources, collected by the cron (src/directory.js)
 //   GET  /repo/<file>                       B17: iFizBox's own flat APT repo (Release, Packages, Packages.gz, *.deb),
 //                                           the latest release's asset fetched here, redirects followed here
 //   GET  /repo/<tag>/<file>.deb             B73: an older release's .deb (Packages' Filename), from releases/download/<tag>/
@@ -73,6 +74,7 @@ import { addCard } from "./addmeta.js"; // B679
 import { aasa, isAasaPath } from "./aasa.js"; // F492
 import { limited } from "./limits.js"; // F312
 import { liveFile, isSourceList } from "./lists.js"; // F645
+import { directory, isDirectoryPath, scheduled as directoryScheduled, DIRECTORY_CRON } from "./directory.js"; // F648a
 import { tweakIndex, isTweakIndexPath, tweakIndexFile, isTweakIndexFilePath, scheduled as tweakIndexScheduled } from "./tweakindex.js"; // F344
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -896,6 +898,8 @@ export default {
   // F280: the Cron Trigger (wrangler.toml [triggers]): the push check (src/push.js), off without an APNs key.
   // F344: and the tweak index (src/tweakindex.js), off without the TWEAKS binding.
   async scheduled(event, env, ctx) {
+    // F648a: the source directory has a trigger of its own (a run's outside requests are few on Workers Free).
+    if (event?.cron === DIRECTORY_CRON) return void await directoryScheduled(event, env, ctx).catch((e) => console.log(`directory: ${e?.message ?? e}`));
     await pushScheduled(event, env, ctx).catch((e) => console.log(`push: failed: ${e?.message ?? e}`));
     await tweakIndexScheduled(event, env, ctx).catch((e) => console.log(`tweak index: ${e?.message ?? e}`));
   },
@@ -912,6 +916,7 @@ export default {
     if (isPushPath(u.pathname)) return push(req, env); // F280: push notifications (src/push.js)
     if (isTweakIndexPath(u.pathname)) return tweakIndex(req, env, ctx); // F344: the tweak index (src/tweakindex.js)
     if (isTweakIndexFilePath(u.pathname)) return tweakIndexFile(req, env, ctx); // F398: the same as one file
+    if (isDirectoryPath(u.pathname)) return directory(req, env, ctx); // F648a: Find Sources' list and its icons (src/directory.js)
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const over = await limited(req, u.pathname, env, { headers: SAFE }); // F312: /api/fetch, /sign/host, /sign/upload (src/limits.js)
     if (over) return over;

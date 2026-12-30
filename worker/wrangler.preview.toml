@@ -30,4 +30,8 @@ run_worker_first = ["/apple/*", "/healthz"]
 
 [vars]
 APPLE_RELAY = "1"   # the /apple/<host>/<path> relay (src/apple-relay.js); also on for ifizbox.com
-# No KV, D1 or rate limits: the preview is for /apple/* only. The other routes may fail here, and that's fine.
+# No KV or rate limits: the preview is for /apple/* only. The other routes may fail here, and that's fine.
+# F648a: the source directory's D1 binding, as the other configs have. No cron here, so nothing fills it.
+[[d1_databases]]
+binding = "DIRECTORY"
+database_name = "ifizbox-directory-preview"

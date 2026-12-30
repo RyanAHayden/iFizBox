@@ -452,3 +452,10 @@ _Said_: build
 _On screen_: Which Build?
 _In code_: sameBuilds, buildLabels, core/appbuilds.js
 _Avoid_: variant
+
+**Source Directory**:
+ifizbox.com's list of app sources a person has not added, with their apps and icons, collected by the server so a phone never contacts a source just to list or search it
+_Said_: server list for Find Sources
+_On screen_: Find Sources
+_In code_: worker/src/directory.js, GET /api/directory.json, /api/directory/icon, DIRECTORY
+_Avoid_: source catalog, source index
