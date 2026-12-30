@@ -15,6 +15,18 @@ test("a run's put-back is said, and its answer passed on", async () => {
     assert.deepEqual(await said(runCellular, { "cellular.run": run }), { r: run, titles });
   }
 });
+test("only a run that worked, with nothing put back, says in passing that cellular data is back on", async () => {
+  for (const [run, notices] of [
+    [{ ok: true, error: null, putBack: null }, ["Cellular data is back on"]],
+    [{ ok: false, error: "no_end", putBack: "on" }, []],
+    [{ ok: false, error: "no_end", putBack: "failed" }, []],
+    [{ ok: false, error: "ran_out", putBack: null }, []],
+  ]) {
+    const seen = [];
+    await runCellular(shell({ "cellular.run": run }), () => {}, ({ message }) => seen.push(message));
+    assert.deepEqual(seen, notices, run.error ?? "ok");
+  }
+});
 test("a closed app's put-back is said at launch", async () => {
   assert.deepEqual((await said(sayPutBackAtLaunch, { "cellular.putBack": { putBack: "on" } })).titles, ["Cellular Data Is Back On"]);
   assert.deepEqual((await said(sayPutBackAtLaunch, { "cellular.putBack": { putBack: null } })).titles, []);
