@@ -1,5 +1,5 @@
-// F327: More Sources (screens/moresources.js): its routes (#/sources/more, /apps, and the old
-// #/sources/manage/recommended), its rows (Find Tweak Sources only where APT repos are kept, Find App Sources, then
+// F327: More Sources (screens/moresources.js): its routes (#/sources/more and the old #/sources/manage/recommended are
+// Find Sources now, findsources.test.js; /apps), its page's rows (Find Tweak Sources only where APT repos are kept, Find App Sources, then
 // Recommended with Add All and its sub-groups, each row an ADD / ADDED price button), the Sources tab's More Sources
 // row and its groups named by content, Home's row, and core/recommended.js's dev / modded tags.
 import { test } from "node:test";
@@ -43,13 +43,30 @@ const asDevice = async (type, f) => {
   try { return await f(); } finally { globalThis.localStorage.setItem("ifizbox.device", was); }
 };
 
-test("F327: #/sources/more is More Sources: the Find rows, then Recommended with Add All and three sub-groups", async () => {
+// renderMore is More Sources' own page, no longer routed to (#/sources/more is Find Sources).
+async function drawRoot() {
+  const body = fakePage();
+  await more.renderMore(body, ctx());
+  for (let i = 0; i < 10; i++) await tick();
+  return body;
+}
+
+test("#/sources/more, its find and all routes and the old Recommended route are Find Sources", () => {
   const route = { tab: "sources", path: ["more"] };
   assert.equal(format(route), "#/sources/more");
   assert.equal(more.moreHref(), "#/sources/more");
-  const { body, bar } = await draw(route);
-  assert.equal(bar.title, "More Sources");
-  assert.equal(bar.right, undefined, "Add All left the nav bar");
+  for (const path of [["more"], ["more", "find", "x"], ["manage", "recommended"]]) {
+    assert.equal(more.page({ tab: "sources", path }), "root", path.join("/"));
+    assert.equal(sources.nav({ tab: "sources", path }, ctx()).title, "Find Sources");
+  }
+  assert.equal(more.page({ tab: "sources", path: ["more", "all", "apps", "updated"] }), "root");
+  assert.equal(more.page({ tab: "sources", path: ["more", "apps"] }), "apps");
+  assert.equal(more.page({ tab: "sources", path: ["more", "nope"] }), "missing");
+  assert.equal(more.isMore({ tab: "sources", path: ["manage", "recommended", "alt:https://x.test/"] }), false);
+});
+
+test("F327: More Sources' page: the Find rows, then Recommended with Add All and three sub-groups", async () => {
+  const body = await drawRoot();
   const rows = labels(body);
   assert.deepEqual(rows.slice(0, 2), ["Find Tweak Sources", "Find App Sources"]);
   const find = body.querySelectorAll(".more-find-row");
@@ -74,16 +91,9 @@ test("F327: #/sources/more is More Sources: the Find rows, then Recommended with
   assert.match(havoc.querySelector(".cell-subtitle").textContent, /^Over 500/);
 });
 
-test("F327: the old #/sources/manage/recommended route still opens More Sources; its previews stay Manage's", async () => {
-  const { body, bar } = await draw({ tab: "sources", path: ["manage", "recommended"] });
-  assert.equal(bar.title, "More Sources");
-  assert.ok(labels(body).includes("Find App Sources"));
-  assert.equal(more.isMore({ tab: "sources", path: ["manage", "recommended", "alt:https://x.test/"] }), false);
-});
-
 test("F327: Not Jailbroken: no Find Tweak Sources and no Tweak Sources group, only the app ones", async () => {
   await asDevice("none", async () => {
-    const { body } = await draw({ tab: "sources", path: ["more"] });
+    const body = await drawRoot();
     const rows = labels(body);
     assert.equal(rows[0], "Find App Sources");
     assert.ok(!rows.includes("Find Tweak Sources") && !rows.includes("Jailbreak"));
@@ -112,16 +122,17 @@ test("B272: Find App Sources lists Recommended's app sources and the directory's
   assert.deepEqual(body.querySelectorAll(".section-header").map((n) => n.textContent), ["From the Developer", "Modded Apps"]);
 });
 
-test("F327: the Sources tab: More Sources under All Sources (plus tile, no green badge), no Recommended or Find More rows", () => {
+test("F327: the Sources tab: Find Sources under All Sources (plus tile, no badge), no Recommended or Find More rows", () => {
   const row = more.moreRow();
-  assert.equal(row.label, "More Sources");
+  assert.equal(row.label, "Find Sources");
+  assert.equal(row.subtitle, "More places to get apps and tweaks");
   assert.equal(row.href, "#/sources/more");
   assert.deepEqual(row.icon, rowIcon("moreSources"));
   // The root list in the fake DOM needs the pull-to-refresh markup (screens/rootcopies.test.js builds that); the
   // wiring is read here, the drawn tab is in the journal's 3x renders.
   const src = readFileSync(new URL("./sources.js", import.meta.url), "utf8");
   assert.match(src, /href: format\(\{ tab: "sources", path: \["\*"\] \}\),\n  \}, moreSourcesRow\(\)\];/);
-  assert.match(src, /moreBadge\(cells\[1\]\)/, "its badge: the recommended sources not added yet");
+  assert.match(src, /moreBadge\(cells\[1\]\)/, "the badge is asked for (notAddedCount says 0)");
   assert.doesNotMatch(src, /findMoreRow|recommendedRow|Individual Sources/);
 });
 
@@ -163,11 +174,10 @@ test("F327: every recommended app source is tagged dev or modded; no source on t
   assert.equal(shortWhy({ name: "X", why: "Over 20 apps." }), "Over 20 apps.");
 });
 
-test("F327: the More Sources badge counts the recommended sources not added yet", async () => {
+test("Find Sources has no badge, though recommended sources aren't added", async () => {
   const { recRows } = await import("./manage.js");
-  const rows = await recRows();
-  assert.equal(await more.notAddedCount(), rows.filter((r) => !r.added).length);
-  assert.ok(rows.length > 0);
+  assert.ok((await recRows()).some((r) => !r.added));
+  assert.equal(await more.notAddedCount(), 0);
 });
 
 test("B565: a row not added yet whose preview has only appIconURL shows that icon", async () => {
@@ -184,7 +194,7 @@ test("B565: a row not added yet whose preview has only appIconURL shows that ico
     version: "1", downloadURL: "https://apps.test/a.ipa" }] });
   globalThis.Image = function Image() { return document.createElement("img"); };
   try {
-    const { body } = await draw({ tab: "sources", path: ["more"] });
+    const body = await drawRoot();
     const li = body.querySelectorAll(".rec-more-row").find((n) => n.dataset.key === row.key);
     const img = () => li.querySelector(".cell-icon img");
     for (let i = 0; i < 100 && !img()?.src; i++) await tick();

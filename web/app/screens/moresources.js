@@ -1,19 +1,13 @@
-// More Sources (F327, concept https://claude.ai/artifact/AC5Fa8J4xqSqh66wCddGPV, user-approved 2026-11-20): one page
-// for finding sources, opened from the Sources tab's More Sources row, from Home (on Home's own stack: router.js
-// mountLink) and from Manage. It replaces Manage > Recommended, whose route still opens it.
+// The routes of finding sources. #/sources/more (and the old #/sources/manage/recommended), with /all and /find under
+// it, is Find Sources (screens/findsources.js), which took More Sources' place (F327). Opened from the Sources tab's
+// Find Sources row, from Home (on Home's own stack: router.js mountLink) and from Manage.
 //
-//   #/sources/more                 two settings-style rows, each a 40pt section icon with the green plus badge:
-//   #/sources/manage/recommended     Find Tweak Sources (F305's Canister page, screens/findmore.js; only where APT
-//                                    repos are kept: findMoreOn) and Find App Sources; then Recommended, its header
-//                                    holding Add All (a .bar-button, as the nav bar's), in sub-groups Tweak Sources
-//                                    (jailbroken only, with the Jailbreak row), From the Developer and Modded Apps
-//                                    (core/recommended.js recommendedGroups); each row its source icon, name, two
-//                                    lines of why and ADD / ADDED (the App Store price button)
 //   #/sources/more/apps            Find App Sources: B272's directory (core/appsources.js), Recommended's app sources
-//                                  and more checked ones, added ones with ADDED; same groups and rows
+//                                  and more checked ones, added ones with ADDED
+//   renderMore()                   More Sources' own page (Recommended with Add All), no longer routed to
 //
 //   moreRow()            the Sources tab's and Home's row (icons/rowicons.js moreSources: a white plus, no badge)
-//   notAddedCount()      -> how many recommended sources aren't in the list yet (the Sources row's badge)
+//   notAddedCount()      -> 0: the Sources row has no badge
 //
 // The rows' data and adds are manage.js's (recRows, loadPreview, addRecommended, recHref); a row opens the source
 // (added) or its preview (#/sources/manage/recommended/<key>).
@@ -30,9 +24,12 @@ import { rowIcon } from "../icons/rowicons.js";
 import {
   JAILBREAKS, jailbreakName, saveJailbreak, markRecommendedSeen, recommendedGroups, shortWhy,
 } from "../core/recommended.js";
-import { recRows, appSourceRows, loadPreview, addRecommended, recHref, currentJailbreak, sourcesChanged } from "./manage.js";
+import { recRows, appSourceRows, loadPreview, recHref, currentJailbreak, sourcesChanged } from "./manage.js";
 import { findMoreOn, findHref, addAllListed } from "./findmore.js";
 import { labelShare } from "./sourcevotes.js"; // F619
+import { FIND_SOURCES_LINE } from "../core/sources.js";
+import * as finder from "./findsources.js"; // Find Sources, this page's root
+import { addButton } from "./addbutton.js";
 
 export const MORE = "more";
 export const APPS = "apps";
@@ -48,7 +45,7 @@ export function page(route) {
   const p = route.path;
   if (p[0] === "manage" && p[1] === "recommended" && p.length === 2) return "root";
   if (p[0] !== MORE) return null;
-  if (p.length === 1) return "root";
+  if (p.length === 1 || p[1] === "all" || p[1] === "find") return "root";
   if (p[1] === APPS && p.length === 2) return "apps";
   return "missing";
 }
@@ -56,7 +53,7 @@ export const isMore = (route) => page(route) != null;
 
 export function nav(route, ctx) {
   switch (page(route)) {
-    case "root": return { title: "More Sources" };
+    case "root": return finder.nav(route, ctx);
     case "apps": return { title: "App Sources", right: { label: "Add All", onClick: () => addAllApps(ctx) } }; // B344
     default: return { title: "Not Found" };
   }
@@ -64,7 +61,7 @@ export function nav(route, ctx) {
 
 export function render(body, route, ctx) {
   switch (page(route)) {
-    case "root": return renderMore(body, ctx);
+    case "root": return finder.render(body, route, ctx);
     case "apps": return renderApps(body, ctx);
     default: body.replaceChildren(note("Nothing here."));
   }
@@ -72,12 +69,13 @@ export function render(body, route, ctx) {
 
 // The Sources tab's and Home's row.
 export function moreRow() {
-  return { label: "More Sources", subtitle: findMoreOn() ? "find tweak and app sources" : "find app sources",
+  return { label: "Find Sources", subtitle: FIND_SOURCES_LINE,
     href: moreHref(), icon: rowIcon("moreSources"), cls: "more-sources-row" };
 }
 
+// Find Sources wears no badge.
 export async function notAddedCount() {
-  return (await recRows()).filter((r) => !r.added).length;
+  return 0;
 }
 
 // ---- the page ----------------------------------------------------------------------------------------------------
@@ -165,27 +163,6 @@ function setIcon(li, key, icons) {
   if (!icon) return;
   icon.querySelector("img")?.remove();
   try { icon.append(sourceIconImage(key, icons, getBackend())); } catch { /* the letter stays */ }
-}
-
-// ADD / ADDED: the iOS 6 App Store price button (myipas.css .price-btn, as FREE in Browse and My IPAs). ADDED is
-// greyed and does nothing.
-export function addButton(r, ctx, redraw = () => {}, { add = addRecommended } = {}) {
-  const b = el("button", "price-btn rec-add" + (r.added ? " added" : ""), r.added ? "ADDED" : "ADD");
-  b.type = "button";
-  b.disabled = Boolean(r.added);
-  b.setAttribute("aria-label", (r.added ? "Added: " : "Add ") + r.label);
-  b.addEventListener("click", async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (b.disabled) return;
-    b.disabled = true;
-    if (await add(r, ctx)) {
-      b.classList.add("added");
-      b.textContent = "ADDED";
-      redraw();
-    } else b.disabled = false;
-  });
-  return b;
 }
 
 // Add All: an action sheet with the count, then each source not added yet in turn under the Verifying URL HUD, as one
