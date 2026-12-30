@@ -154,6 +154,19 @@ test("the segments filter too; a list of one kind has none", async () => {
   assert.ok(one.button);
 });
 
+test("B844: a filter that matches no package hides the A-Z index; it comes back with the rows", async () => {
+  const p = await page({ letters: true, headers: null, order: "Name", tall: true, oneSource: true });
+  const segment = (label) => p.body.querySelectorAll(".scope-segment").find((b) => b.textContent === label);
+  segment("Apps").click(); // none of these packages is an app
+  await tick(); await tick();
+  assert.equal(p.note.textContent, "No packages match your filters.");
+  assert.equal(p.index(), false);
+  assert.equal(p.results.parentElement.querySelector(".section-index"), null);
+  segment("Themes").click();
+  await tick(); await tick();
+  assert.equal(p.index(), true);
+});
+
 test("a choice made while the list is asked again (Show Incompatible) keeps the new list", async () => {
   const p = await page();
   const was = settings.get("worksOnMyPhone");

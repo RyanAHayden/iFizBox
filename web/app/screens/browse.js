@@ -1241,8 +1241,8 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
       results.append(list.el);
     } else if (keep) list.keepItems(items);
     else list.setItems(items);
-    // Cydia's index down the right edge only while the rows are under letters
-    const indexed = az && rows.length > 0;
+    // Cydia's index down the right edge only while there are rows under letters (B844: not beside the empty note)
+    const indexed = az && rs.length > 0;
     if (indexed && !index) index = createSectionIndex(results, list);
     else if (!indexed && index) { index.destroy(); index = null; }
   };
