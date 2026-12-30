@@ -295,8 +295,8 @@ Apple ID's (so Refresh Profile stays reachable). The jailbreak build never shows
 - **A free profile can't install through the Signing Server.** A team profile lasting at most 8 days is free
   (`native/sign/Profile.swift` `isFree`; `signing.status` reports it as `free`). On one, an install through the Signing Server
   is refused before it downloads, and a signed-ahead copy before it uploads (`Sideload.refusesFree`): iOS
-  refuses such an app from a website, and This iPhone needs Network Extensions, which a free profile lacks. The
-  failure says so and points to a certificate (Settings > Installation & Signing) or a Computer Install.
+  refuses such an app from a website. The failure says so and points to This iPhone, which connects through Clash on a
+  free profile (docs/sideload.md), a certificate (Settings > Installation & Signing) or a Computer Install.
 - **iFizBox's own update on a free profile** is signed as `<bundle ID>.<TEAMID>` whatever Keep Bundle IDs says: the ID
   the Computer Install gave it (`web/app/signing/freeprofile.js`).
 - **One App ID per app on a free profile.** iOS installs an app signed with a free profile's explicit App ID only when
