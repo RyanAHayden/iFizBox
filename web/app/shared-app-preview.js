@@ -34,7 +34,7 @@ export async function readPreviewApp({ id, source }, { text }) {
 // Cancel or a failed add. After an add the page is an ordinary one.
 export async function settlePreview(pkg, add = adder) {
   if (!pkg?.preview) return true;
-  const saved = await add?.(pkg.preview.url);
+  const saved = await (pkg.preview.add ?? add)?.(pkg.preview.url); // its own adder: catalog.js's unadded sources
   if (!saved) return false;
   if (pkg.preview.linkOnly) return false; // B680a: nothing to download here; the source is added, the app's real page is in it
   delete pkg.preview;

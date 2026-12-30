@@ -692,6 +692,8 @@ export function sourceFilter(type, { tweaks = false } = {}) {
 // F302: the sideload app shows APT sources again, in their own "Tweak Sources" group on the Sources tab, for the
 // tweaks it can inject into an app. True there (mode "sideload", a phone without a jailbreak) and nowhere else.
 export const tweakSourcesOn = (type, mode) => type === "none" && mode === "sideload";
+// What Find Sources is, said the same on Home and on the Sources tab.
+export const FIND_SOURCES_LINE = "More places to get apps and tweaks";
 // The APT sources of `list` as Tweak Sources (in the order given), or [] where there are none.
 export function tweakSourcesFor(list, type, mode) {
   if (!tweakSourcesOn(type, mode)) return [];

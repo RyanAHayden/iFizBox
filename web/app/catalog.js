@@ -22,7 +22,9 @@
 import { getBackend, getParser, getArch } from "./backend.js";
 import { repoLayout } from "./core/apt.js";
 import { openIndexCache } from "./core/cache.js";
-import { ALL, freshLists } from "./core/catalog.js";
+import { ALL, freshLists, createCatalog } from "./core/catalog.js";
+import { loadDirectory, directory } from "./core/directory.js";
+import { recommendedSeed } from "./core/sourcelist.js";
 import { openSeenStore, recordRefresh, dayGroups, ownPicks } from "./core/changes.js";
 import { withEntries } from "./core/altstore.js";
 import { looksLikeStatus, apps } from "./core/installed.js";
@@ -654,9 +656,47 @@ const askWith = (wait) => async (op, args) => {
     tweakKnownSent = true;
     await getParser().catalog("setTweakKnown", [tweakKnown]);
   }
-  return getParser().catalog(op, args);
+  const got = await getParser().catalog(op, args);
+  const empty = got == null || got.length === 0 || got.total === 0;
+  return empty ? (await askUnadded(op, args)) ?? got : got;
 };
 const ask = askWith(true);
+
+// A Find Sources source not added yet, read from its URL into a catalog of its own, so its page and its apps' pages
+// open as an added source's do while Search, Browse and Changes never see its apps. Only a question naming its key
+// reads it, that is, opening it.
+const unadded = new Map(); // key -> Promise<{ url, c }>
+async function unaddedCatalog(key) {
+  if ((await getBackend().sources()).some((s) => s.key === key)) return null;
+  await loadDirectory();
+  const found = directory().find((s) => recommendedSeed({ url: s.url }).key === key);
+  if (!found) return null;
+  if (!unadded.has(key)) {
+    const p = getBackend().text(found.url).then((text) => {
+      const c = createCatalog();
+      c.loadAlt(key, text, device?.device.ios ?? null);
+      return { url: found.url, c };
+    });
+    unadded.set(key, p);
+    p.catch(() => unadded.delete(key)); // a failed read is tried again
+  }
+  const got = await unadded.get(key);
+  got.c.setHiddenAuthors(hiddenAuthors);
+  got.c.setBlocked(blocked);
+  got.c.setDevice(device?.device ?? null, { filter: device?.filter });
+  if (filters) got.c.setFilters(filters.stored, { lite: filters.lite });
+  return got;
+}
+const UNADDED_OPS = new Set(["package", "history", "list", "sections", "altSource"]);
+async function askUnadded(op, args) {
+  const key = UNADDED_OPS.has(op) ? args.find(isAltKey) : null;
+  const src = key ? await unaddedCatalog(key) : null;
+  const got = src?.c[op](...args);
+  if (op !== "package" || !got) return got;
+  // Install on this page adds the source first (screens/manage.js addUnadded; shared-app-preview.js settlePreview).
+  const add = async (url) => (await import("./screens/manage.js")).addUnadded(url);
+  return { ...got, preview: { url: src.url, add } };
+}
 
 // The Changes tab's questions (catalog.changes, installed, upgrades, appPackage), asked through `q`.
 function listReads(q) {

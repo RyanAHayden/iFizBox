@@ -30,9 +30,11 @@ import { displayName, sourceIcons, sourceSubtitle, sourcesFor } from "../core/so
 import { tweakSourcesFor } from "../core/sources.js"; // F302
 import { sourceIconImage } from "../source-icon.js";
 import { altRecord, parseSource } from "../core/altstore.js";
+import * as directory from "../core/directory.js"; // Find Sources' list
+import { showHUD } from "../nav/hud.js";
 import {
   exportText, clipboardText, parseImport, reviewImport, orderSources, loadOrder, recommendedRows, recommendedSeed,
-  packagePreview, EXPORT_FILENAME,
+  recommendedInput, packagePreview, EXPORT_FILENAME,
 } from "../core/sourcelist.js";
 import { qrSvg } from "../core/qr.js";
 import { sourceWarning, warningAlert } from "../core/warnings.js";
@@ -98,7 +100,7 @@ export function nav(route, ctx) {
     case "filters": return { title: "Filters" };
     case "filter": return { title: filterNames.get(route.path[2]) ?? "Filters" };
     case "review": return { title: "Import", right: { label: "Add", onClick: () => addPicked(ctx) } };
-    case "preview": return { title: [...RECOMMENDED_SOURCES, ...appSourceEntries()].find((r) => recommendedSeed(r).key === route.path[2])?.name || "Source",
+    case "preview": return { title: [...directory.recs(), ...RECOMMENDED_SOURCES, ...appSourceEntries()].find((r) => recommendedSeed(r).key === route.path[2])?.name || "Source",
       right: { label: "Add", onClick: () => addFromPreview(route, ctx) } };
     default: return { title: "Not Found" };
   }
@@ -114,7 +116,7 @@ export function render(body, route, ctx) {
     case "filters": return renderFilters(body);
     case "filter": return renderFilter(body, route.path[2]);
     case "review": return renderReview(body);
-    case "preview": return renderPreview(body, route);
+    case "preview": return renderPreview(body, route, ctx);
     default: body.append(note("Nothing here."));
   }
 }
@@ -843,9 +845,27 @@ export async function addRecommended(row, ctx, { backend = getBackend(), alert =
     await alert({ title: error.title || "Verification Error", message: error.message, buttons: ["OK"] });
     return false;
   }
-  changed(ctx);
+  changed(ctx.fromLink ? undefined : ctx); // as addSource's: from another screen's page, the Sources tab loads it
   return true;
 }
+
+// Find Sources' rows (core/directory.js), added ones marked. Apart from appSourceRows: nothing here reads a source.
+export async function directoryRows() {
+  await directory.loadDirectory();
+  return directory.rowsFor(await getBackend().sources().catch(() => []));
+}
+
+// ADD on a source Find Sources lists: Source Warning and Unknown Source first, as Add Source asks them.
+export async function addDirectorySource(row, ctx) {
+  if (!(await confirmWarning(row.rec.url))) return false;
+  const ok = await confirmUnknownSource(row.rec.url);
+  if (!ok || !(await addRecommended(row, ctx))) return false;
+  if (ok.trust) markTrusted({ uri: row.rec.url });
+  return true;
+}
+
+// Install on the page of an app whose source isn't added (catalog.js): adds the source first.
+export const addUnadded = (url) => addDirectorySource({ input: recommendedInput({ url }), rec: { url } }, { showHUD, fromLink: true });
 
 export const recHref = (row) => (row.added ? format({ tab: "sources", path: [row.key] }) : here("recommended", row.key));
 
@@ -854,17 +874,18 @@ export const recHref = (row) => (row.added ? format({ tab: "sources", path: [row
 // its real page.
 async function previewRow(route) {
   const key = route.path[2];
-  return (await recRows()).find((r) => r.key === key) ?? (await appSourceRows()).find((r) => r.key === key) ?? null; // B272
+  return (await directoryRows()).find((r) => r.key === key) // its own full page, where Recommended lists it too
+    ?? (await recRows()).find((r) => r.key === key) ?? (await appSourceRows()).find((r) => r.key === key) ?? null; // B272
 }
 
 async function addFromPreview(route, ctx) {
   const row = await previewRow(route);
   if (!row) return;
-  if (!row.added && !(await addRecommended(row, ctx))) return;
+  if (!row.added && !(await (row.rec.dir ? addDirectorySource : addRecommended)(row, ctx))) return;
   ctx.go({ tab: "sources", path: [row.key] });
 }
 
-async function renderPreview(body, route) {
+async function renderPreview(body, route, ctx) {
   const row = await previewRow(route);
   if (!row) {
     body.replaceChildren(note("Nothing here."));
@@ -872,6 +893,18 @@ async function renderPreview(body, route) {
   }
   const head = { header: row.label, rows: [{ label: row.subtitle, subtitle: row.rec.why }],
     footer: row.added ? "This source is in your list." : "Tap Add to put it in your Sources." };
+  const d = row.rec.dir;
+  if (d) {
+    // The page an added source has, its apps opening their own pages; what the directory knows goes under it.
+    const { renderAltSource } = await import("./altstore.js"); // not a static import: its screens import this file
+    await renderAltSource(body, { tab: "sources", path: [row.key] }, row.key, ctx);
+    body.append(grouped([{ header: "Find Sources", rows: [
+      ...(d.upd ? [{ label: "Last App Update", detail: directory.ago(d.upd) }] : []),
+      { label: "Found", detail: `${directory.ago(d.first)}${d.via ? `, ${d.via}` : ""}` },
+      ...(d.stars != null ? [{ label: "GitHub", detail: directory.stars(d.stars) }] : []),
+    ] }]));
+    return;
+  }
   if (row.rec.jailbreak) return renderRepoPreview(body, route, row, head);
   body.replaceChildren(placeholder("page"));
   let p;
