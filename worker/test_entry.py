@@ -11,7 +11,6 @@ import pathlib
 import random
 import re
 import shutil
-import socket
 import subprocess
 import tomllib
 import unittest
@@ -80,15 +79,15 @@ class NodeServerTest(unittest.TestCase):
     KV's types (a ReadableStream for type "stream"), or app.ipa answers an empty reply."""
 
     def setUp(self):
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            self.port = s.getsockname()[1]
-        env = {**os.environ, "PORT": str(self.port), "HOST": "127.0.0.1", "REVIEWS_DB": "off"}
+        # PORT=0: node takes a free port itself (one picked here could be taken before node had it)
+        env = {**os.environ, "PORT": "0", "HOST": "127.0.0.1", "REVIEWS_DB": "off"}
         self.proc = subprocess.Popen(["node", str(HERE / "node.mjs")], env=env, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True)
         self.addCleanup(self.stop)
         line = self.proc.stdout.readline()  # node.mjs prints one line once it listens
-        self.assertIn(f":{self.port}", line, f"node.mjs did not start: {line}{self.proc.stdout.read() if self.proc.poll() is not None else ''}")
+        said = re.search(r"http://127\.0\.0\.1:(\d+)", line)
+        self.assertTrue(said, f"node.mjs did not start: {line}{self.proc.stdout.read() if self.proc.poll() is not None else ''}")
+        self.port = int(said[1])
 
     def stop(self):
         self.proc.terminate()
