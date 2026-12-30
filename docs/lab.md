@@ -30,8 +30,10 @@ it runs.
 - Real: the app's files, and the public sources, icons and app lookups, fetched by the site's own server code
   (`worker/node.mjs`, on a loopback port).
 - Fake: the phone. Installed packages are the concept page's sample. Installing, updating and removing tweaks and apps
-  runs through every step on a timer and downloads nothing; the browser remembers the result, for each build. Start over
-  with `ifizboxNative.labReset()` in the browser's console. The sideload build has a made-up certificate.
+  runs through every step on a timer and downloads nothing. The browser remembers what is installed, for each build;
+  the app's own data (added sources, its record of what it installed) is shared between the builds. Removing a package
+  leaves the packages that needed it. Start over with `ifizboxNative.labReset()` in the browser's console, which forgets
+  both builds' installs and the app's data. The sideload build has a made-up certificate.
 - Accounts, votes and reviews don't work, and nothing is sent to the live site.
 - Links are real: opened on an iPhone, a source's Install or Add to Sileo leaves the lab and does what it says.
 - The chat's Compare view of variations doesn't work with this app; switch between them one at a time.

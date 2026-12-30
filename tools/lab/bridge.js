@@ -3,7 +3,7 @@
 // The network is real but read-only: every fetch goes through the lab's own /api. SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Installs are fake: nothing is downloaded, the steps and percents are timed, and what the "phone" has then (packages
-// and apps, by build) is kept in localStorage "lab.phone.<mode>". Clear it (ifizboxNative.labReset()) to start over.
+// and apps, by build) is kept in localStorage "lab.phone.<mode>". ifizboxNative.labReset() starts over.
 (function () {
   "use strict";
   var L = window.__lab, site = "https://" + L.domain;
@@ -279,6 +279,12 @@
       save();
       return { installed: true };
     },
+    // an install outside the app queue: the same steps in one call
+    "signing.install": async function (p, ev) {
+      var made = await handlers["signing.prepare"](p, ev);
+      await handlers["signing.progress"]({ bundleId: made.bundleId, tag: p.tag }, ev);
+      return made;
+    },
     "signing.cancel": function (p) { if (p.tag) stopped.add(p.tag); return true; },
     "signing.installed": apps,
     "signing.isInstalled": has,
@@ -293,6 +299,12 @@
     emit: function () {},
     helper: function (words, onEvent) { return this.call("helper.run", { words: [].slice.call(words).map(String) }, onEvent); },
     dpkgStatus: function () { return this.call("apt.dpkgStatus"); },
-    labReset: function () { localStorage.removeItem(STORE); location.reload(); },
+    // both builds' phones, and what the app itself keeps (its records of installs would outlive the phone's)
+    labReset: async function () {
+      Object.keys(localStorage).forEach(function (k) { if (/^(lab\.phone|ifizbox)\./.test(k)) localStorage.removeItem(k); });
+      // a delete waits for the page's open connections: the reload closes them
+      (await indexedDB.databases()).forEach(function (d) { if (/^ifizbox/.test(d.name)) indexedDB.deleteDatabase(d.name); });
+      location.reload();
+    },
   };
 })();
