@@ -23,8 +23,14 @@ globalThis.location ??= { hash: "" };
 globalThis.CSS ??= { escape: (s) => String(s) };
 globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 0);
 globalThis.indexedDB = fakeIndexedDB();
-globalThis.fetch = async (url) => {
+const posted = []; // [url, body] of every POST
+let reply = [200, {}]; // what the server answers a POST with
+globalThis.fetch = async (url, init) => {
   asked.push(String(url));
+  if (online && init?.method === "POST") {
+    posted.push([String(url), JSON.parse(init.body)]);
+    return { ok: reply[0] === 200, status: reply[0], json: async () => reply[1] };
+  }
   if (!online || !String(url).endsWith("/api/directory.json")) throw new Error("offline");
   return { ok: true, json: async () => LIST };
 };
@@ -55,7 +61,7 @@ test("offline: a note says the list couldn't be loaded, and it is asked again ne
 test("the page: New first, each source with ADD and its facts, the credit under them; no source URL is read", async () => {
   const { body, bar } = await draw(route());
   assert.equal(bar.title, "Find Sources");
-  assert.equal(bar.right.label, "Add All");
+  assert.equal(bar.right.label, "Submit");
   assert.deepEqual(texts(body, ".cell-label"), ["Beta Shelf", "Alpha Apps"]);
   assert.deepEqual(texts(body, ".section-header"), ["New"]);
   assert.deepEqual(texts(body, ".find-add"), ["ADD", "ADD"]);
@@ -97,6 +103,59 @@ test("Search's rows: apps of sources not added, filtered and placed by how well 
   assert.ok(finder.passes(rows[0], {}) && !finder.passes(rows[0], { mine: true }) && !finder.passes(rows[0], { price: "paid" }));
   const own = [{ id: "test.paint", name: "Paint Box" }, { id: "x", name: "My Paint" }];
   assert.deepEqual(finder.merge(own, rows, "paint").map((r) => r.name), ["Paint Box", "Paint Pro", "My Paint"]);
+});
+
+// The alerts shown while `act` runs, answered in turn: [button, typed text].
+async function alerts(act, ...answers) {
+  const seen = [];
+  const run = act();
+  for (let i = 0; i < 60; i++) {
+    await tick();
+    const box = document.body.querySelectorAll(".alert").at(-1);
+    if (!box || box.dataset.answered) continue;
+    box.dataset.answered = "1";
+    seen.push(box.textContent);
+    const [button = "OK", typed] = answers.shift() ?? [];
+    if (typed !== undefined) box.querySelector("input").value = typed;
+    box.querySelectorAll("button").find((b) => b.textContent === button).click();
+  }
+  await run;
+  return seen;
+}
+const submitted = (url, answer) => { if (answer) reply = answer; return alerts(() => finder.submit(ctx()), ["Submit", url]); };
+
+test("Submit sends the link to the server; a held one isn't called listed", async () => {
+  document.body.replaceChildren();
+  const [asks, said] = await submitted("made.test/apps.json", [200, { status: "held", name: "Made Up", count: 1 }]);
+  assert.match(asks, /Submit a Source.*Everyone can find it once the link is checked\./);
+  assert.deepEqual(posted.at(-1), ["/api/directory/submit", { url: "https://made.test/apps.json" }]);
+  assert.match(said, /Source Submitted.*Made Up has 1 app\. If it passes the check, it'll be under New, marked Unknown/);
+});
+
+test("Submit: already listed and piracy links aren't sent; the server's refusals are shown", async () => {
+  document.body.replaceChildren();
+  const before = posted.length;
+  assert.match((await submitted("https://ALPHA.test/apps.json/"))[1], /Already Listed.*Alpha Apps is in Find Sources\./);
+  const { PIRACY_HOSTS } = await import("../core/piracy-list.js");
+  assert.match((await submitted(`https://${PIRACY_HOSTS[0]}/apps.json`))[1], /Can't Be Listed.*known piracy source/);
+  assert.equal(posted.length, before);
+  assert.match((await submitted("http://10.0.0.1.test/a", [400, { code: "refused", error: "Use a public http or https link." }]))[1], /Can't Be Listed.*public/);
+  assert.match((await submitted("made.test/a", [429, { code: "rate_limited", error: "Too many links from here. Try again later." }]))[1], /Couldn't Submit.*Too many/);
+  assert.match((await submitted("made.test/a", [200, { status: "waiting", name: "Made Up" }]))[1], /Already Submitted.*Made Up is waiting/);
+  assert.match((await submitted("made.test/a", [502, null]))[1], /Couldn't Submit.*Check the connection/);
+});
+
+test("Report This Source sends the reason; Cancel sends nothing", async () => {
+  document.body.replaceChildren();
+  const { reportSource } = await import("./manage.js");
+  const row = { label: "Alpha Apps", rec: { url: LIST[0].url } }, before = posted.length;
+  reply = [200, { ok: true }];
+  await alerts(() => reportSource(row), ["Cancel"]);
+  assert.equal(posted.length, before);
+  const [asks, said] = await alerts(() => reportSource(row), ["Doesn't Work"]);
+  assert.match(asks, /What's wrong with Alpha Apps\?/);
+  assert.deepEqual(posted.at(-1), ["/api/directory/report", { url: LIST[0].url, reason: "broken" }]);
+  assert.match(said, /Source Reported.*If enough people report it, it gets a warning\./);
 });
 
 test("no import loop: nothing this page imports leads back to it or to moresources.js; manage.js leads to neither", () => {

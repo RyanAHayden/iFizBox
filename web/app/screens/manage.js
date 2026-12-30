@@ -883,6 +883,19 @@ async function addFromPreview(route, ctx) {
   ctx.go({ tab: "sources", path: [row.key] });
 }
 
+// Report This Source on a source Find Sources lists: the server counts it and, at enough of them, marks the source.
+export async function reportSource(row, { alert = showAlert } = {}) {
+  const { index } = await alert({ title: "Report This Source", message: `What's wrong with ${row.label}?`,
+    buttons: ["Malware", "Doesn't Work", "Cancel"], cancel: 2 });
+  if (index !== 0 && index !== 1) return;
+  try {
+    await directory.report(row.rec.url, index === 0 ? "malware" : "broken");
+  } catch (e) {
+    return alert({ title: "Couldn't Report", message: e.message, buttons: ["OK"] });
+  }
+  return alert({ title: "Source Reported", message: "It stays in Find Sources. If enough people report it, it gets a warning.", buttons: ["OK"] });
+}
+
 async function renderPreview(body, route, ctx) {
   const row = await previewRow(route);
   if (!row) {
@@ -897,10 +910,12 @@ async function renderPreview(body, route, ctx) {
     const { renderAltSource } = await import("./altstore.js"); // not a static import: its screens import this file
     await renderAltSource(body, { tab: "sources", path: [row.key] }, row.key, ctx);
     body.append(grouped([{ header: "Find Sources", rows: [
+      ...(d.flag ? [{ label: "Warning", detail: d.flag === "malware" ? "Reported as Malware" : "Reported Not Working" }] : []),
       ...(d.upd ? [{ label: "Last App Update", detail: directory.ago(d.upd) }] : []),
       { label: "Found", detail: `${directory.ago(d.first)}${d.via ? `, ${d.via}` : ""}` },
       ...(d.stars != null ? [{ label: "GitHub", detail: directory.stars(d.stars) }] : []),
-    ] }]));
+      { label: "Report This Source", chevron: true, onClick: () => reportSource(row) },
+    ], footer: "Reports add a warning. They never hide or block a source." }]));
     return;
   }
   if (row.rec.jailbreak) return renderRepoPreview(body, route, row, head);

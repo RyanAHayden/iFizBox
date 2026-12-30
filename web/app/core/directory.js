@@ -2,7 +2,9 @@
 // read once per visit; offline or missing gives an empty list, asked again next time. Listing and searching it reads no
 // source's own URL.
 //
-//   loadDirectory()          -> the list: [{ url, name, icon, first, upd, via, stars, count, apps: [{ n, b, d, i, t }] }]
+//   loadDirectory()          -> the list: [{ url, name, icon, first, upd, via, stars, count, apps: [{ n, b, d, i, t }], flag? }]
+//   submit(url), report(url, reason)   offer a link, or report a listed source ("malware" | "broken"): the server's
+//                            answer, or an Error with its `code` ("refused" | "rate_limited" | ...) and message
 //   directory()              the list as last read
 //   recs()                   its sources as recommended.js entries (`dir`: the directory's own entry)
 //   rowsFor(sources)         recommendedRows of them, marking the ones `sources` has
@@ -20,19 +22,36 @@ let loading = null;
 
 const usable = (s) => /^https?:\/\//i.test(s?.url ?? "") && Array.isArray(s.apps) && s.apps.length > 0;
 
-async function read() {
-  const base = detectMode() === "site" ? "" : ACCOUNT_BASE; // the website's own origin, the app's server in the app
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), WAIT_MS);
+const base = () => (detectMode() === "site" ? "" : ACCOUNT_BASE); // the website's own origin, the app's server in the app
+
+async function answer(path, init, wait, take) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), wait);
   try {
-    const res = await fetch(base + DIRECTORY_PATH, { signal: stop.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const got = await res.json();
-    if (!Array.isArray(got)) throw new Error("not a list");
-    return got.filter(usable);
+    return await take(await fetch(base() + path, { ...init, signal: stop.signal }));
   } finally {
     clearTimeout(timer);
   }
 }
+
+const read = () => answer(DIRECTORY_PATH, {}, WAIT_MS, async (res) => {
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const got = await res.json();
+  if (!Array.isArray(got)) throw new Error("not a list");
+  return got.filter(usable);
+});
+
+// The server reads a submitted source before it answers, so it gets longer.
+async function send(path, body) {
+  const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const offline = () => new Error("Check the connection and try again.");
+  return answer(path, init, 3 * WAIT_MS, async (res) => {
+    const got = await res.json().catch(() => null);
+    if (res.ok && got) return got;
+    throw got?.error ? Object.assign(new Error(got.error), { code: got.code }) : offline();
+  }).catch((e) => { throw e.code ? e : offline(); });
+}
+export const submit = (url) => send("/api/directory/submit", { url });
+export const report = (url, reason) => send("/api/directory/report", { url, reason });
 
 export const loadDirectory = () => (loading ??= read().then((l) => (list = l), () => { loading = null; return list; }));
 export const directory = () => list;

@@ -12,6 +12,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el, plain, grouped, note, placeholder, buttonZone, segments } from "../nav/ui.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
+import { showAlert } from "../nav/alert.js";
+import { cleanSourceUrl } from "../core/sources.js";
+import { sourceWarning } from "../core/warnings.js";
 import { format } from "../router.js";
 import { getBackend } from "../backend.js";
 import { trustedNow } from "./safety.js";
@@ -36,12 +39,12 @@ const APPS = "Apps", TWEAKS = "Tweaks";
 const NO_LIST = "Couldn't load the list of sources. Check the connection and open this page again.";
 let kind = APPS; // this and the filters are kept while the app runs
 const picked = { sort: null, show: null, trust: null }; // null: New, every source, any trust
+const navLabel = () => (kind === APPS ? "Submit" : "Add All");
 
 export function nav(route, ctx) {
   const p = route.path;
   if (p[1] === "all") return { title: `${SORTS[p[3]] ?? ""} ${KINDS[p[2]] ?? ""}`.trim() };
-  // Add All is Tweaks' (render hides it on Apps)
-  return { title: "Find Sources", right: { label: "Add All", onClick: () => addAllListed(ctx, { title: "Find Sources" }) } };
+  return { title: "Find Sources", right: { label: navLabel(), onClick: () => (kind === APPS ? submit(ctx) : addAllListed(ctx, { title: "Find Sources" })) } };
 }
 
 const rows = directoryRows;
@@ -226,7 +229,7 @@ export function render(body, route, ctx) {
     bar.input.placeholder = kind === APPS ? "Search Sources and Their Apps" : "Search Tweak Sources";
     bar.input.setAttribute("aria-label", bar.input.placeholder);
     const b = handleOf(body)?.rightButton();
-    if (b) b.style.display = kind === APPS ? "none" : "";
+    if (b) b.textContent = navLabel();
     tweaks = null;
     mark();
   };
@@ -260,6 +263,28 @@ export function render(body, route, ctx) {
     box.replaceChildren(sections.length ? list(sections, ctx, draw) : note("No sources or apps found."));
   };
   return draw();
+}
+
+// ---- Submit ------------------------------------------------------------------------------------------------------
+// The server reads and checks the link (worker/src/directory.js); it is listed only once a person approved it there.
+export async function submit(ctx) {
+  const { index, value } = await showAlert({ title: "Submit a Source", message: "Everyone can find it once the link is checked.",
+    input: { placeholder: "https://", value: "https://", type: "url", paste: cleanSourceUrl }, buttons: ["Cancel", "Submit"], cancel: 0 });
+  if (index !== 1) return;
+  const url = cleanSourceUrl(value) || value.trim();
+  const say = (title, message) => showAlert({ title, message, buttons: ["OK"] });
+  const listed = (name) => say("Already Listed", `${name} is in Find Sources.`);
+  await dir.loadDirectory();
+  const have = dir.directory().find((s) => dir.slash(s.url) === dir.slash(url));
+  if (have) return listed(have.name);
+  if (sourceWarning(url)) return say("Can't Be Listed", "This is a known piracy source.");
+  const hide = ctx.showHUD("Checking");
+  let got;
+  try { got = await dir.submit(url); } catch (e) { hide(); return say(e.code === "refused" ? "Can't Be Listed" : "Couldn't Submit", e.message); }
+  hide();
+  if (got.status === "listed") return listed(got.name);
+  if (got.status === "waiting") return say("Already Submitted", `${got.name || "It"} is waiting to be checked.`);
+  return say("Source Submitted", `${got.name || "It"} has ${count(got.count)}. If it passes the check, it'll be under New, marked Unknown until people trust it.`);
 }
 
 const foot = () => el("p", "group-footer find-credit", "Found on GitHub, on iOS-Hub and by users.");

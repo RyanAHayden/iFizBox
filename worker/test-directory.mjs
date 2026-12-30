@@ -198,6 +198,118 @@ const read = [];
 for (let i = 0; i < 4; i++) read.push((await scheduled({}, many, null, { fetcher, now: NOW + i * HOUR })).sources);
 assert.ok(read[0] < 25 && (await list(many)).length === 25, String(read));
 
+// ---- F648j: Submit and Report
+{
+  const db = d1(), sub = { DIRECTORY: db, ASSETS: { fetch: async () => new Response(JSON.stringify({ warnings: [{ host: "warned.example.org" }] })) } };
+  let clock = NOW + 100 * DAY, caller = 0;
+  const post = async (path, body, { ip = `203.0.113.${++caller}`, e = sub } = {}) => {
+    const res = await directory(new Request(`https://ifizbox.example/api/directory/${path}`, { method: "POST", headers: { "CF-Connecting-IP": ip, "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) }), e, null, { fetcher, cache: null, now: clock });
+    return [res.status, await res.json()];
+  };
+  const submit = async (url, o) => (await post("submit", { url }, o))[1];
+  web.set("https://offered.example.org/apps.json", source("Offered", [app("Offered App"), app("Second")]));
+  web.set("https://big.example.org/apps.json", "x".repeat(SOURCE_MAX + 1));
+  web.set("https://junk.example.org/apps.json", "<html>");
+  web.set("https://empty.example.org/apps.json", source("Empty", []));
+  web.set("https://sideways.example.org/apps.json", { final: "http://10.0.0.1/apps.json", body: source("Sideways") });
+  web.set("https://away.example.org/apps.json", { final: `https://${listedHost}/apps.json`, body: source("Away") });
+
+  // bad links: refused, and a private or piracy address is never asked
+  const before = asked.length;
+  for (const bad of ["", "https://", "not a link", "ftp://example.org/a", "http://127.0.0.1/a.json", "http://192.168.0.9/a.json", "http://localhost/a", "http://[::1]/a"]) {
+    assert.deepEqual(await submit(bad), { code: "refused", error: "Use a public http or https link." }, bad);
+  }
+  for (const piracy of [`https://${listedHost}/apps.json`, "https://warned.example.org/apps.json", "https://sub.warned.example.org/a.json"]) {
+    assert.deepEqual(await submit(piracy), { code: "refused", error: "This is a known piracy source." }, piracy);
+  }
+  assert.equal(asked.length, before);
+  assert.match((await submit("https://big.example.org/apps.json")).error, /too large/);
+  assert.match((await submit("https://junk.example.org/apps.json")).error, /Couldn't read/);
+  assert.match((await submit("https://gone.example.org/apps.json")).error, /Couldn't read/);
+  assert.match((await submit("https://empty.example.org/apps.json")).error, /no apps/);
+  assert.match((await submit("https://sideways.example.org/apps.json")).error, /can't be listed/);
+  assert.match((await submit("https://away.example.org/apps.json")).error, /can't be listed/);
+  assert.equal((await post("submit", "junk"))[1].code, "refused");
+
+  // a good one is held, not listed; the same link again, in any spelling, isn't kept twice
+  assert.deepEqual(await submit("https://offered.example.org/apps.json"), { status: "held", name: "Offered", count: 2 });
+  assert.deepEqual(await list(sub), []);
+  for (const again of ["https://offered.example.org/apps.json", "http://OFFERED.example.org/apps.json/"]) {
+    assert.deepEqual(await submit(again), { status: "waiting", name: "Offered" }, again);
+  }
+  const rows = async () => (await db.prepare("SELECT key, via, approved FROM directory_sources").all()).results;
+  assert.deepEqual(await rows(), [{ key: "https://offered.example.org/apps.json", via: "user", approved: 0 }]);
+  // held even where a person picked the place or enough voted for it
+  sub.ASSETS = { fetch: async () => new Response(JSON.stringify({ knownSafe: [{ url: "https://offered.example.org/apps.json" }] })) };
+  assert.deepEqual(await list(sub), []);
+  assert.equal((await post("report", { url: "https://offered.example.org/apps.json", reason: "malware" }))[0], 404, "only a listed source");
+  await db.prepare("UPDATE directory_sources SET approved = 1").run();
+  const [shown] = await list(sub);
+  assert.deepEqual([shown.name, shown.via, shown.count, shown.flag], ["Offered", "", 2, undefined]);
+  assert.deepEqual(await submit("https://offered.example.org/apps.json"), { status: "listed", name: "Offered" });
+
+  // reports: one a network, the flag at ten, the top reason, never hidden
+  const tell = (reason, ip) => post("report", { url: shown.url, reason }, { ip });
+  for (let i = 0; i < 9; i++) assert.deepEqual(await tell("broken", `198.51.100.${i}`), [200, { ok: true }]);
+  for (let i = 0; i < 3; i++) await tell("broken", "198.51.100.1");
+  assert.equal((await list(sub))[0].flag, undefined, "nine networks");
+  await tell("malware", "198.51.100.9");
+  assert.equal((await list(sub))[0].flag, "broken");
+  for (let i = 0; i < 9; i++) await tell("malware", `198.51.100.${i}`);
+  assert.equal((await list(sub))[0].flag, "malware");
+  assert.equal((await post("report", { url: shown.url, reason: "rude" }))[0], 400);
+
+  // a topic's find (keyed by its repo) is reported by the address the list gives
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, approved, first, data) VALUES ('gh:top/ic', 'https://raw.githubusercontent.com/top/ic/HEAD/apps.json', 'gh:top/ic', 'GitHub', 1, '2030-01-01', ?)")
+    .bind(JSON.stringify({ name: "Topic", icon: "", upd: null, count: 0, apps: [] })).run();
+  assert.deepEqual(await post("report", { url: "https://raw.githubusercontent.com/top/ic/HEAD/apps.json", reason: "broken" }), [200, { ok: true }]);
+
+  // where a held link's redirects ended is the same source
+  web.set("https://short.example.net/a", { final: "https://long.example.org/apps.json", body: source("Long") });
+  web.set("https://long.example.org/apps.json", source("Long"));
+  assert.equal((await submit("https://short.example.net/a")).status, "held");
+  assert.deepEqual(await submit("https://long.example.org/apps.json"), { status: "waiting", name: "Long" });
+
+  // an unread row a person approved is left as it is
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, approved, first) VALUES ('gh:kept/repo', 'https://raw.githubusercontent.com/kept/repo/HEAD/apps.json', 'gh:kept/repo', 'GitHub', 1, '2030-01-01')").run();
+  web.set("https://raw.githubusercontent.com/kept/repo/main/a.json", source("Kept"));
+  assert.equal((await submit("https://raw.githubusercontent.com/kept/repo/main/a.json")).status, "waiting");
+  assert.equal((await db.prepare("SELECT approved FROM directory_sources WHERE key = 'gh:kept/repo'").first()).approved, 1);
+
+  // a refused place stays refused
+  await db.prepare("UPDATE directory_sources SET approved = -1").run();
+  assert.match((await submit("https://offered.example.org/other.json")).error, /isn't listed/);
+
+  // a GitHub repo found by the topics but never read: the submitted file takes its place; another file of it then waits
+  web.set("https://raw.githubusercontent.com/own/repo/main/mine.json", source("Own Repo"));
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, first) VALUES ('gh:own/repo', 'https://raw.githubusercontent.com/own/repo/HEAD/apps.json', 'gh:own/repo', 'GitHub', '2030-01-01')").run();
+  assert.equal((await submit("https://raw.githubusercontent.com/own/repo/main/mine.json")).status, "held");
+  assert.equal((await submit("https://github.com/own/repo/releases/download/1/apps.json")).status, "waiting");
+  assert.equal((await rows()).filter((r) => r.key === "gh:own/repo").length, 0);
+
+  // per address: a few a minute and a day; an IPv6 /64 is one address
+  const one = { ip: "2001:db8:1:2::1" };
+  for (let i = 0; i < 5; i++) await submit("junk", one);
+  assert.equal((await post("submit", { url: "junk" }, { ip: "2001:db8:1:2:ffff::9" }))[0], 429);
+  for (let i = 0; i < 15; i++) { clock += 61e3; await submit("junk", one); }
+  clock += 61e3;
+  assert.equal((await submit("junk", one)).code, "rate_limited");
+  clock += DAY;
+  assert.equal((await submit("junk", one)).code, "refused", "the next day");
+
+  // a full queue takes no more
+  await db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
+    INSERT INTO directory_sources (key, url, place, via, first) SELECT 'h' || i, 'h' || i, 'h' || i, 'user', '2030-01-01' FROM n`).run();
+  web.set("https://raw.githubusercontent.com/late/repo/main/a.json", source("Late"));
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, first) VALUES ('gh:late/repo', 'https://raw.githubusercontent.com/late/repo/HEAD/apps.json', 'gh:late/repo', 'GitHub', '2030-01-01')").run();
+  assert.equal((await submit("https://raw.githubusercontent.com/late/repo/main/a.json")).code, "unavailable");
+  assert.ok(await db.prepare("SELECT 1 FROM directory_sources WHERE key = 'gh:late/repo'").first(), "a full queue takes nothing away");
+
+  assert.equal((await post("submit", { url: shown.url }, { e: {} }))[0], 503, "no binding");
+  const pre = await w.fetch(new Request("https://ifizbox.example/api/directory/submit", { method: "OPTIONS" }), {});
+  assert.deepEqual([pre.status, pre.headers.get("Access-Control-Allow-Headers")], [204, "Content-Type"]);
+}
+
 // the Worker: its own trigger and route, on every config that fills it
 assert.deepEqual(await (await w.fetch(new Request("https://ifizbox.example/api/directory.json"), {})).json(), []);
 assert.deepEqual(await (await w.fetch(new Request("https://ifizbox.example/api/directory.json"), { DIRECTORY: d1() })).json(), []);
