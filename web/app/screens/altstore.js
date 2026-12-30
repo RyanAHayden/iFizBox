@@ -451,6 +451,8 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
   if (tv && !tv.only) { // F612d: the nav bar's Install is the iPhone's
     details.append(grouped([{ rows: [{ label: "Install on Apple TV", onClick: tv.install }], footer: `Version ${tv.version} for tvOS.` }]));
   }
+  if (tv?.mark) details.append(tv.mark(resizeSlot)); // F659
+
   const previewKey = `app:${pkg.key}:${pkg.row?.id ?? app.bundleIdentifier}`;
   const shots = altShots(app);
   if (shots.length || need !== "full") details.append(previewSlot(previewKey, { shots, gh: appGithub(app) }));

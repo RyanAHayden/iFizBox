@@ -1637,7 +1637,10 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
       early = await catalog.partial.history(id, key).catch(() => null);
       const only = tvOnlyPage({ pkg, history: early });
       const newest = tvBuilds(early?.versions ?? st.ipa.versions).newest;
-      if (only || newest) tv = { only, version: newest?.version ?? st.version, install: () => tvInstall(pkg, early).catch(() => {}) };
+      if (only || newest) tv = { only, version: newest?.version ?? st.version, install: () => tvInstall(pkg, early).catch(() => {}),
+        mark: (await import("./appletv-mark.js")).markSection({ name: st.ipa.name, bundleId: st.ipa.bundleIdentifier, // F659
+          row: { id: pkg.row.id, key: pkg.key }, versions: async () => early?.versions ?? st.ipa.versions,
+          allow: () => settlePreview(pkg), kept: () => keepSource(pkg.preview?.answer) }) };
     }
     const drawn = renderApp(body, route, pkg, altSrc, { related: (pane) => relatedPane(pane, route, pkg, id), tv });
     const { tail } = drawn;
