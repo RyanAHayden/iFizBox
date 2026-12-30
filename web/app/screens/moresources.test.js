@@ -152,9 +152,9 @@ test("F327: the Sources list's groups are named by what they hold", () => {
   assert.ok(!readFileSync(new URL("./sources.js", import.meta.url), "utf8").includes("AltStore Sources"));
 });
 
-test("F327/B295: Home opens More Sources from its green tile, not a list row, at #/sources/more", async () => {
+test("F327/B295: Home opens Find Sources from its tile, not a list row, at #/sources/more", async () => {
   const { homeLinks, MORE_SOURCES_TILE } = await import("./home.js");
-  assert.equal(MORE_SOURCES_TILE.label, "More Sources");
+  assert.equal(MORE_SOURCES_TILE.label, "Find Sources");
   assert.equal(MORE_SOURCES_TILE.href, "#/sources/more");
   const rows = homeLinks().flatMap((g) => g.rows);
   assert.ok(!rows.some((r) => r.label === "More Sources" || r.label === "Recommended Sources"));

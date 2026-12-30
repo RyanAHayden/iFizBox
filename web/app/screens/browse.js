@@ -70,7 +70,7 @@ import { detectMode } from "../core/settings.js";
 import { apps, recordInstall, notifyAppsChange } from "../core/installed.js";
 import { rememberedApps } from "../app-updates.js";
 import { ignoreVersionLabel, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
-import { openInGroup, setSourceShare, shareHeadButton, showShareFor } from "./handoff.js";
+import { openInGroup, setSourceShare, shareHeadButton, showShareFor, sourceUrlRow, urlHold } from "./handoff.js";
 import { sourceErrorGroup } from "./sourceerror.js"; // B177
 import { load as loadLazy } from "../lazy.js"; // C38: Add Source from manage.js, loaded on the tap (manage.js imports browse.js)
 import { featuredStrip, paymentGroup, paidStateOf, soldByVendor } from "./extras.js";
@@ -270,7 +270,9 @@ export function render(body, route, ctx) {
   const p = pageOf(route);
   switch (p.page) {
     case "sections": return isAltKey(p.key) ? renderAltSource(body, route, p.key, ctx) : renderSections(body, route, p.key, ctx);
-    case "section": return renderList(body, route, () => catalog.partial.list(p.key, p.value), true);
+    // with Browse's search field and Filter, as every other list by name
+    case "section": return renderSearchableList(body, route, () => catalog.partial.list(p.key, p.value), { letters: true, tall: true,
+      oneKind: p.value !== ALL, oneSource: p.key !== ALL, label: p.value === ALL ? "Search packages" : `Search ${p.value}` });
     case "author": return renderAuthor(body, route, p.value);
     case "package": { // F499: pull the page down: its source is fetched again and the page drawn anew
       const draw = (found) => renderPackage(body, route, p.key, p.value, ctx, { found });
@@ -1176,41 +1178,20 @@ function maybeHint(listEl, queued = () => installQueue.size, apps = false, actio
   }, 700);
 }
 
-// Exported for Home's Browse (F46).
-async function renderList(body, route, fetchRows, letters) {
-  body.append(placeholder("list"));
-  let list = null;
-  const show = (rows) => {
-    if (list) { // B568: more sources landed
-      rememberNames(rows);
-      list.setItems(letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows);
-      return;
-    }
-    body.replaceChildren();
-    if (!rows.length) { body.append(note("No packages.")); return; }
-    list = packageList(body, route, rows, { letters, wide: true, olderCopy: true }); // F348: a source's section lists, Cydia's tall rows
-    body.append(list.el);
-  };
-  try {
-    await catalog.live(fetchRows, show, { alive: () => body.isConnected });
-  } catch (e) {
-    body.replaceChildren(note(e.message));
-  }
-}
-
 // F124: Browse's lists (New, Recently Updated, Popular, Featured, Free..., a category): the grey search bar, then the
 // package list, filtered as you type (name, id, description, author: core/changes.js filterRows). `letters`: A–Z
 // headers (lists by name); else `headers(rows)` may return the items with { header } rows of its own (New's days).
 // F426c: pinned as Search's, with its scope bar and Filter button under the field (listfilter.js). `order` names the
 // list's own order in the panel's Sort; `oneKind` leaves the segments out.
 export async function renderSearchableList(body, route, fetchRows, { letters = false, headers = null, empty = "No packages.",
-  label = "Search this list", order = letters ? "Name" : "Default", oneKind = false, wide = null } = {}) {
+  label = "Search this list", order = letters ? "Name" : "Default", oneKind = false, wide = null,
+  tall = false, oneSource = false } = {}) { // `tall`: Cydia's tall rows (F348); `oneSource`: no Source filter
   let rows = [];      // the list as it comes
   let refined = null; // its rows by the filters and sort, or null before the first load
   let turn = 0, loads = 0, list = null, index = null;
   const bar = searchBar({ ariaLabel: label, delay: 120, className: "has-scope", onQuery: () => { appIndex().clearFailed(); if (refined) draw(true); }, // T224: a new search retries icons that failed before
     onFocus: () => scope.close() });
-  const scope = listScope({ order, withSegments: !oneKind, rows: () => rows, changed: () => { if (refined) refine(true); } });
+  const scope = listScope({ order, oneSource, withSegments: !oneKind, rows: () => rows, changed: () => { if (refined) refine(true); } });
   const none = note();
   none.hidden = true;
   const clear = clearFiltersButton(); // F617
@@ -1237,7 +1218,7 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     rememberNames(rs);
     if (top) results.scrollTop = 0;
     if (!list) {
-      list = packageList(results, route, items, { letters: false, olderCopy: true, hides: true });
+      list = packageList(results, route, items, { letters: false, wide: tall, olderCopy: true, hides: true });
       results.append(list.el);
     } else if (keep) list.keepItems(items);
     else list.setItems(items);
@@ -1263,7 +1244,8 @@ export async function renderSearchableList(body, route, fetchRows, { letters = f
     const mine = ++turn;
     toTop ||= top;
     try {
-      const opts = refineOptions(await scope.applied(has));
+      // a saved Source filter doesn't empty one source's own list
+      const opts = refineOptions({ ...await scope.applied(has), ...(oneSource ? { source: null } : {}) });
       if (outdated.active()) await outdated.ready(); // F618: kept answers apply to the first draw
       if (mine !== turn) return;
       const rs = opts ? await refineRows(opts) : rows;
@@ -1837,10 +1819,12 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   // Links (Homepage:, GitHub, a Sileo depiction's buttons), each with the globe tile.
   const links = el("div", "package-links");
   const drawLinks = (json) => {
-    const list = packageLinks(st, json);
-    links.replaceChildren(...(list.length ? [grouped([{ header: "Links", rows: list.map((l) => ({ label: l.label, subtitle: l.detail || l.url,
-      icon: rowIcon("pkgLink"), chevron: true, onClick: () => window.open(l.url, "_blank", "noopener") })) }])] : []));
+    const address = sourceUrlRow(canister?.repo ?? source); // the source's whole address, last (handoff.js)
+    const rows = [...packageLinks(st, json).map((l) => ({ label: l.label, subtitle: l.detail || l.url,
+      icon: rowIcon("pkgLink"), chevron: true, onClick: () => window.open(l.url, "_blank", "noopener") })), ...(address ? [address] : [])];
+    links.replaceChildren(...(rows.length ? [grouped([{ header: "Links", rows }])] : []));
   };
+  urlHold(links);
   drawLinks(null);
   details.append(links);
   // F8: Open In, the package in another package manager (and its source from another device). Not in the jailbreak
@@ -1891,7 +1875,9 @@ export function depictionDescriptionOf(st, { load = loadDepictionDescription, te
 // here, an HTML one behind Open Depiction); an app's: the whole text, What's New and Permissions (altstore.js).
 async function renderInfo(body, key, id) {
   body.append(placeholder("page", 2));
-  const pkg = await catalog.soon(() => catalog.partial.package(id, key)).catch(() => null);
+  // a source not added: the page's own preview, as renderPackage
+  const pkg = await catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || (key !== ALL && previewOf(id, key))))
+    .catch(() => null) ?? previewOf(id, key);
   if (!pkg) { body.replaceChildren(note("Package not found.")); return; }
   const st = pkg.stanza;
   if (st.kind === "ipa" && st.ipa) { body.replaceChildren(...appInfoNodes(st.ipa)); return; }
@@ -3159,7 +3145,22 @@ async function drawFeatured(page, turn) {
   let counts = {};
   const drawAll = (cats) => all.replaceChildren(grouped(page.groups(cats, { jailbroken, counts, iconOf: (name) => sectionIconUrl(name) ?? UNKNOWN_ICON })));
   if (page.groups) drawAll([]);
-  body.append(heroSlot, roulette, freshGroup, all);
+  // Apps from sources not added yet, under New This Week.
+  const more = el("div", "browse-more");
+  const drawMore = async () => {
+    const finder = await import("./findsources.js"); // not a static import: manage.js imports this file
+    const found = await finder.outside({ limit: 4 });
+    if (turn !== page.turn || !body.isConnected) return;
+    if (!found.length) return more.replaceChildren(); // ADD took the last one
+    const box = finder.offers(found, page.ctx, { header: "From Sources You Haven't Added", redraw: drawMore });
+    const h = box.querySelector(".group-header"), link = el("a", "browse-see-all", "See All");
+    h.classList.add("browse-head");
+    h.replaceChildren(el("span", null, "More Apps to Add"), link);
+    link.href = finder.newAppsHref();
+    more.replaceChildren(box);
+  };
+  body.append(heroSlot, roulette, freshGroup, more, all);
+  catalog.ensure().catch(() => {}).then(drawMore).catch(() => {});
 
   // B568: from what has loaded, drawn again as sources land. A source whose banners never come holds nothing back.
   const banners = () => Promise.race([Promise.resolve(page.featured?.() ?? []).catch(() => []),
