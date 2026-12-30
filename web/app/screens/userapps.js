@@ -23,6 +23,7 @@ import { go as navGo } from "../nav/go.js";
 import { getBackend } from "../backend.js";
 import { nativeBridge } from "../native.js";
 import { libraryCall } from "../signing/library.js";
+import { oneAtATime } from "../nav/tapguard.js"; // B813
 import { toBase64 } from "../core/signing.js";
 import { MYIPAS, ipaToken } from "../core/myipas.js";
 import { USERAPPS, PAGE_TITLE, userAppToken, userAppSections, copiesOf, LIST_FOOTER, EMPTY_TEXT, DECRYPT_FOOTER,
@@ -135,7 +136,7 @@ export async function renderUserApp(body, route, bundleId) {
   const { tweaksGroup } = await import("./tweaks.js");
   const tg = tweaksGroup({ bundleId, onChange: () => { tg.save(); } });
   body.append(tg.el);
-  const build = [{ label: "Build IPA with Tweaks", chevron: false, onClick: () => buildWithTweaks(app, tg, { body, route }) }];
+  const build = [{ label: "Build IPA with Tweaks", chevron: false, onClick: () => oneAtATime(`build-ipa:${bundleId}`, () => buildWithTweaks(app, tg, { body, route })) }];
   if (g.tweaked) build.push({ label: g.tweaked.file, subtitle: "IPA with tweaks in My IPAs", href: ipaHref(g.tweaked.file) });
   body.append(grouped([{ rows: build, footer: TWEAKS_FOOTER }]));
 }

@@ -42,6 +42,7 @@ import {
 import { canisterApi, offerTweak } from "./extras.js";
 import { nativeBridge } from "../native.js";
 import { tweakListRow } from "./tweakrow.js"; // B267
+import { oneAtATime } from "../nav/tapguard.js"; // B813
 
 export const FIND = "find";
 export const DIRECTORY_URL = "https://ios-repo-updates.com/";
@@ -70,7 +71,7 @@ export function nav(route, ctx) {
   const slug = route.path[2];
   if (!slug) return { title: "Find More", right: { label: "Add All", onClick: () => addAllListed(ctx) } }; // B272
   const r = stash.get(slug);
-  return { title: r?.name || "Repo", right: { label: r?.added ? "Added" : "Add", onClick: (e) => addFromPage(slug, ctx, e?.currentTarget) } };
+  return { title: r?.name || "Repo", right: { label: r?.added ? "Added" : "Add", onClick: (e) => oneAtATime(`find-add:${slug}`, () => addFromPage(slug, ctx, e?.currentTarget)) } };
 }
 
 export function render(body, route, ctx) {
