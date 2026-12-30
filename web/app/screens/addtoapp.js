@@ -73,6 +73,7 @@ function table(req, sections, { cls = "", detail = (r) => r.version || null, onT
     label: r.name, subtitle: appSubtitle(r), detail: detail(r), cls, icon: { text: r.name.charAt(0).toUpperCase() },
     ...(onTap ? { onClick: () => onTap(r.app), chevron: true } : {}),
   })) })));
+  ul.classList.add("addtoapp-apps"); // tweaks.css sizes the icon images into their 29px tiles
   const cells = ul.querySelectorAll(":scope > .cell");
   rows.forEach((r, i) => rowIconImage(cells[i], { ...r, icon: r.icon || req.found?.get(r.id) || appIndex().icon(r.id) }));
   badgeCells(rows.map((r, i) => ({ host: cells[i]?.querySelector(".cell-icon"), bundleId: r.id, source: r.category }))).catch(() => {});
