@@ -35,7 +35,7 @@ import { tweaksGroup } from "./screens/tweaks.js"; // F288
 import { tweakParams } from "./core/tweaks.js";
 import { toBase64 } from "./core/signing.js";
 import { loadStyle, EASE, DURATION } from "./nav/motion.js";
-import { holdWhile } from "./nav/tapguard.js";
+import { holdWhile, oneAtATime } from "./nav/tapguard.js";
 import { nativeBridge } from "./native.js";
 
 const ICON_SIZE = 180; // the 60pt @3x icon; the signer writes the same PNG as @2x and @3x
@@ -156,7 +156,7 @@ export function signSheetButtons({ right, left = null, box, onInstall, onCancel,
   install.type = "button";
   install.className = "bar-button done ss-install";
   install.textContent = "Install";
-  install.addEventListener("click", () => onInstall());
+  install.addEventListener("click", () => oneAtATime(install, async () => onInstall())); // B807c
   right?.replaceChildren(install);
   const cancel = doc.createElement("button");
   cancel.type = "button";

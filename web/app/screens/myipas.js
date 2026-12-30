@@ -70,7 +70,8 @@ import { queueApp } from "./queue.js";
 import { storedKeep, originalState, originalNote, OLD_WAY_ALERT, OLD_WAY_TEXT } from "../core/keepid.js";
 import { appIconBackground, setAppIconBackground } from "../core/sectionicons.js"; // B595
 import { showAppBadge, badgeCategories, paintCornerBadge } from "./appbadge.js"; // F556
-import { loadStyle } from "../nav/motion.js";
+import { loadStyle, SHEET_IN } from "../nav/motion.js";
+import { oneAtATime, tapBusy } from "../nav/tapguard.js"; // B807c
 import { go as navGo, back, handleOf } from "../nav/go.js";
 import { nativeBridge } from "../native.js";
 import { storedRoute, BUILTIN_VPN } from "../core/installroute.js"; // B294
@@ -137,7 +138,7 @@ export function nav(route) {
     case "ipa": return { title: DETAILS_TITLE, // B361: the app page's Details, for a file
       // F392: Open when the app is on the phone (Install is then a row of the page)
       right: { label: barLabel(isInstalled(known.get(p.file)), Boolean(queuedIdOf(p.file)), kindOf(p.file), reinstalling.has(p.file)), onClick: () => barTap(p.file) } };
-    case "options": return { title: "Sign Options", right: { label: "Save", onClick: (e) => saveOptions(p.file, e.currentTarget) } };
+    case "options": return { title: "Sign Options", right: { label: "Save", onClick: () => oneAtATime(`options:${p.file}`, () => saveOptions(p.file)) } };
     case "userapps": return { title: USERAPPS_TITLE, style: "plain" }; // F374
     case "userapp": return { title: userAppTitle(p.id) };
     default: return { title: "Not Found" };
@@ -369,7 +370,7 @@ function badgeRows(ctl) {
 // The Add an IPA group: the app's Files picker and a download; the website's Choose File (kept in this browser) and a link.
 export function addGroups(isSite, { jailbreak: jb = jailbreak() } = {}) {
   const groups = [{ header: "Add an IPA", rows: [
-    { label: isSite ? "Choose File" : "Choose from Files", onClick: () => (isSite ? chooseSiteFile() : pickFiles()), chevron: false },
+    { label: isSite ? "Choose File" : "Choose from Files", onClick: () => (isSite ? chooseSiteFile() : oneAtATime("pick-ipa", pickFiles)), chevron: false },
     { label: "Download from URL", onClick: () => addFromUrl(), chevron: false },
   ] }];
   // F374: the jailbreak app makes IPAs of the apps on the phone too (Installed Apps: Decrypt, Add Tweaks)
@@ -833,6 +834,7 @@ export async function gearSheet(file, { sheet = showActionSheet, options = (f) =
   else if (i === 1) await copy(file);
 }
 function barTap(file) {
+  if (tapBusy(`ipa:${file}`)) return null; // B807c: not the Clear sheet over Confirm either
   if (queuedIdOf(file)) return queuedSheet(file);
   const entry = known.get(file);
   if (entry && isInstalled(entry) && reinstalling.has(file)) { reinstalling.delete(file); return install(file); } // F591
@@ -1243,7 +1245,7 @@ async function renderIpa(body, route, file) {
     ...(installed ? [installRow] : []),
     { label: "Sign Options", detail: changed ? "Changed" : "As Is", href: format({ tab: "installed", path: [...ipaPath(file), "options"] }) },
     { label: "Sign Now", subtitle: entry.signed ? "Signed already: signs again" : "Signs on this iPhone, no connection needed", onClick: () => signNow(entry, body, route) },
-    { label: "Save Signed IPA", subtitle: "Files, AirDrop and other apps", onClick: () => saveSigned(entry, body, route) },
+    { label: "Save Signed IPA", subtitle: "Files, AirDrop and other apps", onClick: () => oneAtATime(`save:${entry.file}`, () => saveSigned(entry, body, route)) },
   ];
   const groups = tvIpa
     ? [{ rows: [{ label: "Runs On", detail: "Apple TV", chevron: false }], footer: "Install sends it over Wi-Fi to a paired Apple TV." }]
@@ -1380,7 +1382,13 @@ async function confirmDelete(entry) {
 }
 
 // Install (nav bar, and the list's green INSTALL): F30's record in Installed once iOS has it.
-async function install(file, row = null, { copy = false } = {}) {
+// B807c: one at a time per IPA; queued, it stays taken until Confirm is up.
+function install(file, row = null, opts = {}) {
+  return oneAtATime(`ipa:${file}`, async (linger) => {
+    if ((await installNow(file, row, opts)) === "queued") linger(SHEET_IN);
+  });
+}
+async function installNow(file, row = null, { copy = false } = {}) {
   let entry = known.get(file) ?? row;
   const record = (id, name, version, icon) => apps().then((store) => recordInstall(store, {
     id, name, version, key: libraryKey(file), source: null, sourceName: "My IPAs", icon: icon ? `data:image/png;base64,${icon}` : null })).catch(() => {});
@@ -1405,7 +1413,8 @@ async function install(file, row = null, { copy = false } = {}) {
     } });
     return;
   }
-  if (await queueLibraryInstall(entry, copy ? { copy } : {})) return; // F241
+  const queued = await queueLibraryInstall(entry, copy ? { copy } : {}); // F241
+  if (queued) return queued === true ? "queued" : undefined;
   if (copy) { // F506: the direct path can't keep both apps; never replace the one on the phone instead
     await showAlert({ title: "Couldn't Install a Copy", message: "A copy is installed through the install queue, which needs a connection to the Signing Server.", buttons: ["OK"] });
     return;

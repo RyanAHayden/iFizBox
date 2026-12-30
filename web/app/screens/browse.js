@@ -97,6 +97,7 @@ import { attachRowSwipe, playHint, fullSwipeEra } from "../nav/rowswipe.js";
 import { showUndoBar } from "../nav/undobar.js";
 import { go as navGo, handleOf } from "../nav/go.js";
 import { addNavIcon } from "../nav/navbar.js";
+import { oneAtATime, tapBusy } from "../nav/tapguard.js"; // B807c
 import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
@@ -217,25 +218,23 @@ const canisterTap = (page) => runCanisterAction(page.pkg.preview.canister, null)
 // B788: a queued item turns the nav button into Modify while Confirm is still sliding in, so a double tap's second tap
 // opened its menu. A button takes no further tap while one is being handled and, when that one queued, until Confirm
 // is up. Nothing is greyed.
-const busyButtons = new Set();
-export const tapBusy = (button) => busyButtons.has(button);
+export { tapBusy };
 // `run` handles the tap; "queued" or an add to either queue (an app's Install queues from packageActions) holds the
-// button for the slide-in. A second tap gets null.
+// button for the slide-in. A second tap gets null (nav/tapguard.js oneAtATime).
 export async function oneTap(button, run) {
   if (!button || typeof button !== "object") return run(); // no button to hold
-  if (tapBusy(button)) return null;
-  busyButtons.add(button);
-  let queued = false;
-  const stop = [installQueue, appQueue].map((q) => q.subscribe((e) => { if (e.type === "add") queued = true; }));
-  try {
-    const result = await run();
-    queued ||= result === "queued";
-    return result;
-  } finally {
-    for (const off of stop) off();
-    if (queued) setTimeout(() => busyButtons.delete(button), SHEET_IN);
-    else busyButtons.delete(button);
-  }
+  return oneAtATime(button, async (linger) => {
+    let queued = false;
+    const stop = [installQueue, appQueue].map((q) => q.subscribe((e) => { if (e.type === "add") queued = true; }));
+    try {
+      const result = await run();
+      queued ||= result === "queued";
+      return result;
+    } finally {
+      for (const off of stop) off();
+      if (queued) linger(SHEET_IN);
+    }
+  });
 }
 
 // F504, B580: the blue Upgrade's tap queues the upgrade the normal way (Confirm opens); the hold stays quiet.
@@ -1383,7 +1382,8 @@ const addTweaksJob = (target, queue) => (target ? queue.get(target.bundleId)
 export const addTweaksJobQueued = (target, queue = appQueue) => Boolean(addTweaksJob(target, queue));
 
 // B743c: the tap. While a run is going the app only queues to wait (Confirm can't open over the run), and the page says so.
-export async function tapAddTweaksInstall(target, { queue = appQueue, open = openAppConfirm, running = appQueueRunning,
+export const tapAddTweaksInstall = (target, deps) => oneAtATime(`addtweaks:${target?.bundleId}`, () => addTweaksInstall(target, deps));
+async function addTweaksInstall(target, { queue = appQueue, open = openAppConfirm, running = appQueueRunning,
   alert = showAlert, warn = null, store, ...opts } = {}) {
   if (!addTweaksJobQueued(target, queue)) {
     const { queueHooks, pageJob } = await import("./addtweaks-queue.js");
@@ -2033,7 +2033,7 @@ async function relatedPane(pane, route, pkg, id) {
 // here: the Version History page, the .deb on the site, and an AltStore app's install rows.
 
 // Package pages on screen, by route, for their nav bar button: { body, route, id, pkg, source, history }.
-const packagePages = new Map();
+export const packagePages = new Map(); // exported for tests
 
 function rememberPackage(body, route, page) {
   for (const [k, p] of packagePages) if (!p.body.isConnected) packagePages.delete(k);
@@ -2453,7 +2453,7 @@ export function versionCell({ label, tags = [], sub = null, notes = null, onClic
   const li = el("li", "cell version-row");
   if (unavailable) li.classList.add("unavailable");
   const inner = el(onClick ? "button" : "div", "cell-inner");
-  if (onClick) { inner.type = "button"; inner.classList.add("version-go", "chevron"); inner.addEventListener("click", onClick); }
+  if (onClick) { inner.type = "button"; inner.classList.add("version-go", "chevron"); inner.addEventListener("click", (e) => oneAtATime(inner, async () => onClick(e))); }
   const top = el("div", "version-top");
   top.append(el("span", "cell-label", label));
   for (const t of installed && onClick ? [...tags, "Installed"] : tags) top.append(el("span", "version-tag", t));
@@ -2658,7 +2658,7 @@ function decorateUpgrade(body, b) {
   const x = el("button", "bar-button modify-icon-button");
   x.type = "button";
   x.setAttribute("aria-label", "Modify");
-  x.addEventListener("click", (e) => { e.stopPropagation(); const p = pageOfBody(body); if (p) packageActions(p.route, x).catch(() => {}); else navHooks.gear?.(body, x); });
+  x.addEventListener("click", (e) => { e.stopPropagation(); const p = pageOfBody(body); if (p) oneTap(x, () => packageActions(p.route, x)).catch(() => {}); else navHooks.gear?.(body, x); });
   addNavIcon(body, x, "modify");
 }
 navHooks.decorate = decorateUpgrade; // F505: an app page's nav bar (altstore.js) draws the same Upgrade and gear

@@ -196,6 +196,23 @@ export function holdWhile(animation, ms, doc) {
   animation.finished.then(release, release);
 }
 
+// B807c: a button that starts something slow takes one tap at a time: while its run goes, a second tap does nothing
+// (null). It frees as soon as the run ends, fails or is cancelled; nothing is greyed.
+//
+//   oneAtATime(key, () => install())          // key: the button, or a string where the button is drawn again
+//   oneAtATime(key, (linger) => { …; linger(ms); })   // stays taken `ms` longer: a screen still coming up
+const taken = new Set();
+export const tapBusy = (key) => taken.has(key);
+export async function oneAtATime(key, run) {
+  if (taken.has(key)) return null;
+  taken.add(key);
+  let ms = 0;
+  try { return await run((n) => { ms = n; }); } finally {
+    if (ms) setTimeout(() => taken.delete(key), ms);
+    else taken.delete(key);
+  }
+}
+
 // B471: the control a touch at (x, y) opens, as iOS's WebKit picks it, so the pressed look covers the same area. A
 // touch on nothing clickable (a grouped table's edge, the gap between Home's tiles, the nav bar beside About) still
 // clicks a control close by: WebKit (WebCore LocalFrame::qualifyingNodeAtViewportLocation) takes the element under

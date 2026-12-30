@@ -9,6 +9,7 @@
 import { grouped, collapse } from "../nav/ui.js";
 import { showAlert, alertOK } from "../nav/alert.js";
 import { liveHUD } from "../nav/hud.js";
+import { oneAtATime } from "../nav/tapguard.js"; // B807c
 import { certificateWarnings, revocationLabel, resignLabel, signedAppRows, deviceError, callWithStall } from "../core/signing.js";
 import { resignJob } from "../core/appqueue.js";
 import { signedAppsNamed } from "../core/installed.js"; // B150
@@ -158,7 +159,8 @@ function attachSwipe(ul) {
 }
 
 // F91: every signed app queued for Re-sign; the first add opens Confirm, the rest redraw it. -> the jobs queued.
-export async function queueResignAll(rows, { add = null } = {}) {
+export const queueResignAll = async (rows, deps) => (await oneAtATime("resign-all", () => queueResigns(rows, deps))) ?? []; // B807c
+async function queueResigns(rows, { add = null } = {}) {
   add ??= (await import("./queue.js")).queueApp;
   const jobs = (rows ?? []).map((r) => resignJob(r)).filter(Boolean);
   for (const j of jobs) add(j);

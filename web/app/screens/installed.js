@@ -90,7 +90,7 @@ import { compareNames, indexLetter } from "../core/catalog.js";
 import { NAME } from "../brand.js";
 import { showActionSheet } from "../nav/actionsheet.js";
 import { longPress, showMenu } from "../nav/menu.js";
-import { guarded } from "../nav/tapguard.js";
+import { guarded, oneAtATime } from "../nav/tapguard.js";
 import { libraryCall } from "../signing/library.js";
 import { resignJob, appJob, listedOf, markedResignJob, markedVersionOnSource, markedResignProblem } from "../core/appqueue.js";
 import { hudLine } from "../core/progress.js";
@@ -1465,7 +1465,8 @@ async function runAppAction(label, r, { ipa = null, li = null, after = null } = 
 }
 
 // The Details page's action sheet for a record -> the button chosen, or null (Cancel, or nothing applies).
-export async function appSheet(r, { mode = detectMode(), sheet = showActionSheet, findIpa = keptIpa, act = runAppAction, li = null, after = null } = {}) {
+export const appSheet = (r, opts) => oneAtATime(`modify:${r.id}`, () => openAppSheet(r, opts)); // B807c
+async function openAppSheet(r, { mode = detectMode(), sheet = showActionSheet, findIpa = keptIpa, act = runAppAction, li = null, after = null } = {}) {
   const ipa = mode === "sideload" ? await findIpa(r) : null;
   const buttons = appActions(r, { mode, ipa });
   if (!buttons.length) return null;
@@ -2266,7 +2267,8 @@ const wishCanInstall = () => typeof safeBackend()?.queue === "function";
 
 // F530: the toolbar's Install: every picked package goes in the install queue, then Confirm opens (the one a package's
 // Install opens; it adds their dependencies) and Manage ends. `add`, `open` are what tests replace.
-export async function installWishPicked(view, { add = null, open = null, version = null } = {}) {
+export const installWishPicked = (view, deps) => oneAtATime("wish-install", () => queueWishPicked(view, deps)); // B807c
+async function queueWishPicked(view, { add = null, open = null, version = null } = {}) {
   const picked = wishPicked(view);
   if (!picked.length) return false;
   const q = add ?? ((job) => installQueue.add(job, { quiet: true }));
