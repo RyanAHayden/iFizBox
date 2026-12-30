@@ -194,6 +194,83 @@ test("B23: Add Source & Install goes on when apt-get update failed on another so
   assert.ok(!log.some((l) => l[0] === "banner" || l[0] === "alert"));
 });
 
+// B846: Search's root drawn on the shared fake DOM, with Canister answering one package of a repo not added.
+const REPO = "https://repo.other.test/";
+let drawn;
+async function drawSearch() {
+  if (drawn) return drawn;
+  const { fakeDocument, memStorage, fakeIndexedDB, tick } = await import("../fakes.test-helper.js");
+  globalThis.localStorage = memStorage({ "ifizbox.device": "rootless" });
+  globalThis.indexedDB = fakeIndexedDB();
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const doc = (globalThis.document = fakeDocument());
+  const make = doc.createElement.bind(doc);
+  doc.createElement = (t) => Object.assign(make(t), { getBoundingClientRect: () => ({ bottom: 100 }), clientHeight: 600, scrollTop: 0, offsetTop: 0 });
+  globalThis.location = { hash: "#/search" };
+  globalThis.CSS ??= { escape: (s) => String(s) };
+  globalThis.requestAnimationFrame = (f) => { f(); return 0; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.getComputedStyle = () => ({ paddingTop: "0px" });
+  globalThis.addEventListener ??= () => {};
+  globalThis.removeEventListener ??= () => {};
+  globalThis.Image ??= function Image() { return doc.createElement("img"); };
+  const { catalog } = await import("../catalog.js");
+  const { getBackend } = await import("../backend.js");
+  const sources = [];
+  catalog.ensure = async () => {};
+  catalog.loading = () => false;
+  Object.assign(catalog.partial, { search: async () => [], sections: async () => ({ sections: [] }), refine: async (rows) => rows });
+  Object.assign(getBackend(), {
+    sources: async () => sources.map((s) => ({ ...s })),
+    refreshSources: async () => [],
+    text: async () => JSON.stringify({ data: [{ package_id: "com.other.pip", name: "OtherPiP", version: "1.0", architecture: "iphoneos-arm64",
+      repository: { uri: REPO, name: "Other Repo" } }] }),
+  });
+  (await import("../settings-store.js")).settings.set("device", "iphoneos-arm64");
+  const search = await import("./search.js");
+  const settle = async () => { for (let i = 0; i < 30; i++) await tick(); };
+  const mount = async () => {
+    sources.length = 0;
+    const body = doc.createElement("div"), host = doc.createElement("div");
+    body.isConnected ??= true;
+    host.append(body);
+    doc.body.append(host);
+    search.render(body, { tab: "search", path: [] }, { showHUD: () => () => {}, go() {}, setBadge() {}, loadData: async () => {} });
+    const input = body.querySelector("input");
+    input.value = "otherpip";
+    input.dispatchEvent({ type: "input" });
+    const names = () => body.querySelectorAll(".pkg-row").filter((r) => !r.hidden).map((r) => r._.name.textContent);
+    for (let i = 0; i < 300 && !names().length; i++) await new Promise((r) => setTimeout(r, 10)); // Canister waits for typing to stop
+    return { body, names };
+  };
+  return (drawn = { sources, search, settle, mount });
+}
+const added = { key: `deb:${REPO}:./`, uri: REPO, name: "Other Repo" };
+
+test("B846: a source added while Search is open takes its Other Sources rows with it", async () => {
+  const w = await drawSearch();
+  const s = await w.mount();
+  assert.deepEqual(s.names(), ["OtherPiP"], "found by Canister");
+  w.sources.push(added);
+  (await import("./manage.js")).sourcesChanged();
+  await w.settle();
+  assert.deepEqual(s.names(), []);
+  assert.equal(s.body.querySelector(".discovery").hidden, true, "and the note about them");
+});
+
+test("B846: a source added with nobody told (the package page's Add Source) is gone on coming back to Search", async () => {
+  const w = await drawSearch();
+  const s = await w.mount();
+  assert.deepEqual(s.names(), ["OtherPiP"]);
+  w.search.showCopy(s.body); // back with nothing added: the row stays
+  await w.settle();
+  assert.deepEqual(s.names(), ["OtherPiP"]);
+  w.sources.push(added);
+  w.search.showCopy(s.body);
+  await w.settle();
+  assert.deepEqual(s.names(), []);
+});
+
 test("B33: Other Sources follows Show Incompatible, and the switch's setting runs the search again", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("./search.js", import.meta.url), "utf8");
