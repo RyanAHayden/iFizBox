@@ -11,9 +11,11 @@ import { load as loadLazy } from "../lazy.js";
 // -> true when the page was redrawn. A refresh already running leaves the page; a source that did not answer redraws
 // it from the old list.
 export async function refreshPage(body, key, id, draw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)),
-  fresh = (i, k) => catalog.package(i, k) } = {}) {
+  fresh = (i, k) => catalog.package(i, k), load = () => catalog.ensure() } = {}) {
   const now = await fresh(id, key);
   if (!now || !(await retry(now.key ?? key))) return false;
+  // B837: package() waits only for a load already under way: ask for the refetched list to be read before reading it
+  await load().catch(() => {});
   const found = await fresh(id, key);
   if (!found || !body.isConnected) return false;
   const keep = [...body.children].filter((c) => c.className === "pull-clip"); // the pull area stays on its page
