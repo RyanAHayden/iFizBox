@@ -48,6 +48,7 @@ export function trimRepo(r) {
   if (!r || typeof r !== "object") return null;
   return { name: str(r.name), full_name: str(r.full_name), description: str(r.description), html_url: str(r.html_url),
     homepage: str(r.homepage), archived: Boolean(r.archived), stargazers_count: num(r.stargazers_count),
+    language: str(r.language), // core/appcode.js: null is a repo with no code
     owner: r.owner && typeof r.owner === "object" ? { login: str(r.owner.login), avatar_url: str(r.owner.avatar_url) } : null };
 }
 
