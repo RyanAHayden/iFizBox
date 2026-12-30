@@ -18,7 +18,7 @@ export function indexRows(files, repo) {
   const data = [...newest.values()].map((st) => ({
     package: st.package, name: st.name, description: description(st).short, author: st.author, maintainer: st.maintainer,
     version: st.version, section: st.section, tag: st.tag, architecture: st.architecture, icon_url: st.iconUrl,
-    sileo_depiction: st.sileodepiction, depiction: st.depiction, price: /cydia::commercial/i.test(st.tag ?? "") ? "Paid" : "",
+    sileo_depiction: st.sileodepiction, depiction: st.depiction, depends: st.depends, pre_depends: st["pre-depends"], price: /cydia::commercial/i.test(st.tag ?? "") ? "Paid" : "",
   }));
   const names = new Intl.Collator("en", { sensitivity: "base", numeric: true });
   return mapRepoPackages({ data }, repo).sort((a, b) => names.compare(a.name, b.name));

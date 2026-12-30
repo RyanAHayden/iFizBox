@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { indexRows } from "./repoindex.js";
+import { outsideTweakCheck } from "../screens/tweaks.js";
 
 const repo = { name: "Made Up", slug: "made-up", uri: "https://made-up.example/", dist: "./", components: [], flat: true, key: "deb:https://made-up.example/:./" };
 const stanza = (fields) => Object.entries(fields).map(([k, v]) => `${k}: ${v}`).join("\n");
@@ -27,4 +28,17 @@ test("a bzip2 index is unpacked, and several files (one an architecture) are mer
   const bytes = Uint8Array.from(atob("QlpoOTFBWSZTWRYq0msAAA7fgAAQQANVECQBTRA+697QIABQwyMCaYEyGJowGpoT0mmnqTR6hk0zRqe1R/K+4lIMfgvGMkdQbMLJguIp9cn6nKv0RzgAlDXayU8U4y6n2iM0qYhZ7WgOsy6cHCqnefeLcLzQsbaL/F3JFOFCQFirSaw="), (c) => c.charCodeAt(0));
   const rows = indexRows([{ bytes: bytes.buffer }, { text: text({ Package: "com.x.a", Name: "Ant", Version: "1", ...base }) }], repo);
   assert.deepEqual(rows.map((r) => r.name), ["Ant", "Zed"]);
+});
+
+test("B824: a row needing a package Lite can't bundle is not in the tweaks list", async () => {
+  const tweak = (id, extra) => ({ Package: id, Name: id, Version: "1", ...base, Description: "Tweak for YouTube", ...extra });
+  const rows = indexRows([{ text: text(
+    tweak("com.x.hook", { Depends: "mobilesubstrate (>= 0.9), preferenceloader, firmware (>= 14.0)" }),
+    tweak("com.x.none", {}),
+    tweak("com.x.fid", { Depends: "mobilesubstrate, com.saurik.iphone.fid" }),
+    tweak("com.x.pre", { "Pre-Depends": "com.saurik.iphone.fid" }),
+    tweak("com.x.long", { Depends: `${"firmware (>= 14.0), ".repeat(40)}com.saurik.iphone.fid` }),
+  ) }], repo);
+  const check = await outsideTweakCheck(rows, { file: { read: async () => null }, apps: async () => [] });
+  assert.deepEqual(rows.filter((r) => check(r).ok).map((r) => r.id), ["com.x.hook", "com.x.none"]);
 });
