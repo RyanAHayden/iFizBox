@@ -60,7 +60,24 @@ export function canisterPackage(r, { tweaks = tweaksOn() } = {}) {
   return { stanza, key, row, others: [], installedOnly: false, preview: { canister: r } };
 }
 
-export const canisterHref = (r, tab = "search") => format({ tab, path: [`package:${r.id}@${canisterKey(r.repo)}`] });
+// B821: a row of an added source's All Packages that its catalog left out (the sideload app loads injectable tweaks
+// only). The same package from the row, under the source's key, with nothing to add or install.
+export function listedPackage(r, key) {
+  const pkg = canisterPackage(r, { tweaks: true });
+  const injectable = pkg.stanza.injectable === true;
+  delete pkg.stanza.injectable; // no .deb to put into an app
+  return { ...pkg, key, row: { ...pkg.row, key }, preview: { listed: r, injectable } };
+}
+
+// The line under that page's header: why there is nothing to install. The row's own verdict can't tell (it has no
+// Depends, which rules out many), so a source that loaded and left it out means a jailbreak; one that didn't load
+// (`loaded` false) may still bring a row that looks injectable.
+export function listedNotice({ listed: r, injectable }, { loaded = true } = {}) {
+  return grouped([{ footer: injectable && !loaded ? `Refresh Sources, then open ${r.name} again to add it to an app.`
+    : `${r.name} needs a jailbreak, so it can't be added to an app.` }]);
+}
+
+export const canisterHref =(r, tab = "search") => format({ tab, path: [`package:${r.id}@${canisterKey(r.repo)}`] });
 
 export function openCanisterPage(r, { go = navGo, tab = "search" } = {}) {
   holdPreview(canisterKey(r.repo), r.id, canisterPackage(r));

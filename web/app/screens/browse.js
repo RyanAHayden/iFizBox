@@ -28,7 +28,7 @@ import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL } from "../catalog.js";
 import { olderWatcher, olderLine, outdated, storeAsk } from "./storeage.js"; // F514, F618, B760
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
-import { canisterNotice, runCanisterAction } from "./canisterpage.js"; // F611
+import { canisterNotice, listedNotice, runCanisterAction } from "./canisterpage.js"; // F611
 import { previewOf, settlePreview } from "../shared-app-preview.js"; // F495
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
@@ -1589,6 +1589,10 @@ function wishRow(id) {
 
 const httpUrl = (u) => (/^https?:\/\//i.test(String(u ?? "").trim()) ? String(u).trim() : null);
 
+// A preview that answers before the sources have loaded. B821: one kept from an added source's All Packages doesn't:
+// the source's own page wins, so it waits for the load.
+const earlyPreview = (id, key) => { const p = previewOf(id, key); return Boolean(p && !p.preview.listed); };
+
 // B417: `found`: the package when the caller has it already (installed.js renderInstalledApp), drawn without waiting for
 // a load to end. -> for an AltStore app, renderApp's handles.
 export async function renderPackage(body, route, key, id, ctx, { found = null } = {}) {
@@ -1599,7 +1603,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     [pkg, sources] = await Promise.all([
       // A shared link's preview doesn't wait for its own source (it isn't added); under All Sources an added one may
       // still bring the package, which wins.
-      found ?? catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || (key !== ALL && previewOf(id, key)))),
+      found ?? catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || (key !== ALL && earlyPreview(id, key)))),
       getBackend().sources()]);
   } catch (e) {
     body.replaceChildren(note(e.message));
@@ -1608,6 +1612,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   if (!pkg) pkg = previewOf(id, key); // F495: a shared link's source, read but not added
   if (!pkg) {
     body.replaceChildren(grouped([{ rows: [{ label: "Package not found" }], footer: id }]));
+    showRightButton(body, false); // B821: nothing to install
     return;
   }
   const st = pkg.stanza;
@@ -1639,6 +1644,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   const sourceOf = (k) => sources.find((s) => s.key === k);
   const source = sourceOf(pkg.key);
   const canister = pkg.preview?.canister ?? null; // F611: a package from a source not added, seen before adding it
+  const listed = pkg.preview?.listed ? pkg.preview : null; // B821: in an added source, but not in its catalog
   const sourceName = source ? displayName(source) : (canister?.repo.name ?? "");
   const desc = description(st);
   const name = st.name || st.package;
@@ -1728,6 +1734,10 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   const piracy = piracyBanner(packageWarning({ key: pkg.key, source: source?.uri }));
   if (piracy) details.append(piracy);
   if (canister) details.append(canisterNotice(canister)); // F611: in <repo>, which you haven't added
+  if (listed) { // B821: needs a jailbreak
+    const status = catalog.status(key);
+    details.append(listedNotice(listed, { loaded: Boolean(status && !status.error) }));
+  }
   // F375: an upgrade is out: What's New in it first, the installed version on the right.
   const upgradeNews = upgradeNewsSlot(st, inst, sileoJson);
   if (upgradeNews) details.append(upgradeNews);
@@ -1748,7 +1758,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   }
   // F20: price; in the app Sign In, Buy, Install. B11: in the app its state also drives the nav bar button.
   // F308: a paid sideload tweak's Price, Sign In and Buy are in its Add to an App group (worksInGroup) instead.
-  const payBox = pkg.installedOnly || canister || isSideloadTweak(st) ? null : paymentGroup(st, source, ctx, { onState: (s) => paidButton(body, s) });
+  const payBox = pkg.installedOnly || canister || listed || isSideloadTweak(st) ? null : paymentGroup(st, source, ctx, { onState: (s) => paidButton(body, s) });
   if (payBox) details.append(payBox);
   const shownDeps = pageDepReport(depReport, st);
   if (shownDeps?.problems.length) details.append(depProblemsGroup(shownDeps, route, ctx));
@@ -1837,7 +1847,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     else details.append(downloadGroup(st));
   }
   // F392: the jailbreak app's Install opens no sheet with Wish List (a tap queues, a hold queues quietly)
-  if (queueOf() && !canister && (!inst || wishlist().has(pid))) details.append(wishRow(pid));
+  if (queueOf() && !canister && !listed && (!inst || wishlist().has(pid))) details.append(wishRow(pid));
   details.append(blockGroup({ id: pid, name, author: headAuthor?.name ?? null, tile: "pkgBlock" })); // F226
   details.append(footerGroup(detailsFooter(st.package, pkg.installedOnly ? "" : sourceName, section)));
   rememberPackage(body, route, { id, key, pkg, source, history, payBox, depsHeld });
@@ -1877,7 +1887,7 @@ export function depictionDescriptionOf(st, { load = loadDepictionDescription, te
 async function renderInfo(body, key, id) {
   body.append(placeholder("page", 2));
   // a source not added: the page's own preview, as renderPackage
-  const pkg = await catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || (key !== ALL && previewOf(id, key))))
+  const pkg = await catalog.soon(() => catalog.partial.package(id, key), (p) => Boolean(p || (key !== ALL && earlyPreview(id, key))))
     .catch(() => null) ?? previewOf(id, key);
   if (!pkg) { body.replaceChildren(note("Package not found.")); return; }
   const st = pkg.stanza;
@@ -2028,6 +2038,12 @@ function rememberPackage(body, route, page) {
   packagePages.set(format(route), { body, route, key: pageOf(route).key, ...page });
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
   setRightLabel(body, page.pkg.preview?.canister ? "Add Source" : openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
+  showRightButton(body, !page.pkg.preview?.listed); // B821
+}
+
+function showRightButton(body, shown) {
+  const b = handleOf(body)?.rightButton();
+  if (b) b.hidden = !shown;
 }
 
 // B680b: an app page opened from a shared /app link in an iPhone browser: the nav button opens the installed app at
@@ -2109,7 +2125,8 @@ export async function refreshPackagePages(pages = packagePages, { history = (id,
   for (const [k, p] of [...pages]) {
     if (!p.body.isConnected) { pages.delete(k); continue; }
     const now = await fresh(p.id, p.key).catch(() => null);
-    let stale = Boolean(now) && (versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza) || Boolean(p.pkg.installedOnly && !now.installedOnly));
+    let stale = Boolean(now) && (versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza) || Boolean(p.pkg.installedOnly && !now.installedOnly)
+      || Boolean(p.pkg.preview?.listed)); // B821: the catalog has it now: its own page
     if (now && !stale && p.depsHeld && !loading()) {
       p.depsHeld = false;
       stale = Boolean((await deps(p.id, p.key).catch(() => null))?.problems.length);

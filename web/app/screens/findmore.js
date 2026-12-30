@@ -44,7 +44,7 @@ import { canisterApi, offerTweak } from "./extras.js";
 import { nativeBridge } from "../native.js";
 import { oneAtATime } from "../nav/tapguard.js"; // B813
 import { tweakListRow, tweakIcon } from "./tweakrow.js"; // B267
-import { canisterKey, canisterPackage } from "./canisterpage.js";
+import { canisterKey, canisterPackage, listedPackage } from "./canisterpage.js";
 import { holdPreview } from "../shared-app-preview.js";
 import { withLetterHeaders } from "../nav/vlist.js";
 import { indexLetter } from "../core/catalog.js";
@@ -455,10 +455,13 @@ function repoPackages(r, { api = canisterApi() } = {}) {
 }
 
 // A package's page: the source's own once it's added, else a preview from Canister's copy (canisterpage.js).
-function packageHref(p) {
+// B821: the sideload app's catalog holds only an added source's injectable tweaks, so there the row is kept too, for a
+// package the catalog doesn't have (browse.js renderPackage takes the catalog's first).
+export function packageHref(p) {
   const added = p.repo.added || stash.get(p.repo.slug)?.added;
   const key = added ? p.repo.key : canisterKey(p.repo);
   if (!added) holdPreview(key, p.id, canisterPackage(p));
+  else if (sideloadTweaks()) holdPreview(key, p.id, listedPackage(p, key));
   return format({ tab: "sources", path: [key, `package:${p.id}`] });
 }
 
