@@ -2332,7 +2332,8 @@ async function packageActions(route, button) {
     // older versions are on the page, not in a menu in between. On the website the first row is Install (F92: the
     // certificate alert until F93's browser signing).
     const rowsOf = (ver) => installRows(ver, st.ipa.sourceUrl, undefined, recordApp(pkg, source, ver), undefined, st.ipa.name,
-      { bundleId: appBundleId(st.ipa, pkg.row?.id ?? id), iconUrl: st.ipa.iconURL, builds: sameBuilds(st.ipa.versions, ver) });
+      { bundleId: appBundleId(st.ipa, pkg.row?.id ?? id), iconUrl: st.ipa.iconURL, builds: sameBuilds(st.ipa.versions, ver),
+        handedOff: () => keepSource(pkg.preview?.answer) });
     // B69: in the jailbreak app Modify (an installed app) opens Cydia's sheet; Install keeps its one tap below.
     // B71a: where the app queue runs through the helper, Modify's Upgrade / Reinstall / Downgrade / Remove queue it (Confirm
     // opens, as a package's Modify), Clear first while it's queued; a queued app not installed gets Clear alone.
@@ -2609,7 +2610,7 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
           if (queue && !customOffered && await queue()) return;
           if (!customOffered && await signIfReady(pkg.stanza.ipa ?? { name: history.name, sourceUrl: history.sourceUrl }, v, record)) return;
           const { rows, options } = installRows(v, history.sourceUrl, undefined, record, queue, history.name,
-            { ...(customize ? { customize } : {}), bundleId: appBundleId(pkg.stanza.ipa, history.id) });
+            { ...(customize ? { customize } : {}), bundleId: appBundleId(pkg.stanza.ipa, history.id), handedOff: () => keepSource(pkg.preview?.answer) });
           sheet(versionSheetTitle(history.name, v.version, rows, options),
             rows.map((r) => ({ label: r.label, run: r.onClick })));
         } : null,

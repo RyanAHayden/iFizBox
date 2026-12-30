@@ -694,7 +694,7 @@ async function askUnadded(op, args) {
   const got = src?.c[op](...args);
   if (op !== "package" || !got) return got;
   // Install on this page asks first; the source is added once the app is installed (shared-app-preview.js).
-  return { ...got, preview: { url: src.url } };
+  return { ...got, preview: { url: src.url, found: true } }; // found: in Find Sources
 }
 
 // The Changes tab's questions (catalog.changes, installed, upgrades, appPackage), asked through `q`.

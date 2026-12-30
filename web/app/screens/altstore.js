@@ -545,7 +545,8 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
   const queued = detectMode() !== "jailbreak"; // the app queue (F80) and Custom Install (F84) aren't in the jailbreak build
   const { rows, options, gated } = installRows(v, app.sourceUrl, undefined, record, queued ? () => appPageAction(pkg, source) : null, app.name,
     { ...(queued ? { customize: (o) => appPageCustom(pkg, source, o) } : {}), appId: pkg.row?.id ?? st.package ?? app.bundleIdentifier,
-      bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v) });
+      bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v),
+      handedOff: () => keepSource(pkg.preview?.answer) });
   const installGroup = grouped(installSections(previewRows(pkg, rows), { gated, itms: Boolean(options.itms),
     jailbreak: Boolean(options.download && ipaInstallAvailable()), local: localSigning(), download: Boolean(options.download), livecontainer: Boolean(options.livecontainer) }));
   const installBox = installGroup.firstElementChild; // grouped() gives a fragment, empty once appended

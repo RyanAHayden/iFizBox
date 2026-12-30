@@ -91,7 +91,8 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   queue = null, name = "", { custom = localSigning() && !ipaInstallAvailable(), customize = null, jailbreak = ipaInstallAvailable(),
     ipaInstall = openIpaInstall, site = detectMode() === "site", needsCertificate = siteCertificateAlert, appId = null,
     gate = siteGateRows, bundleId = null, sign = signAndInstall, iconUrl = null, builds = [], ask = showActionSheet,
-    win = globalThis, storage, open = (u) => { location.href = u; }, guest = inLiveContainer(), warn = showAlert } = {}) {
+    win = globalThis, storage, open = (u) => { location.href = u; }, guest = inLiveContainer(), warn = showAlert,
+    handedOff = () => {} } = {}) { // B823: the app went to LiveContainer, which records nothing here
   // F452: a successful install counts once for Popular (best effort; the App Store hand-off below isn't counted)
   const counted = onInstall;
   onInstall = () => { try { (getBackend().installs ?? null)?.count(appId || bundleId)?.catch?.(() => {}); } catch { /* best effort */ } counted(); };
@@ -123,7 +124,7 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   } else if (o.livecontainer && !jailbreak) {
     // F643: meant for LiveContainer only: its own link installs it, in both builds that would sign it. Not signed, and
     // not recorded as installed: it is a guest there, not an app on the phone that could be re-signed or updated.
-    rows.push({ label: "Install", subtitle: LIVECONTAINER_SUBTITLE, onClick: withBuild((url) => open(livecontainerInstallUrl(url))) });
+    rows.push({ label: "Install", subtitle: LIVECONTAINER_SUBTITLE, onClick: withBuild((url) => { open(livecontainerInstallUrl(url)); handedOff(); }) });
   } else if (o.download && jailbreak) {
     // F88: the helper says whether it installed, so the record waits for its success (openIpaInstall's onInstalled)
     rows.push({ label: o.itms ? "Install IPA" : "Install", subtitle: "With the jailbreak",

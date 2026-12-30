@@ -852,13 +852,14 @@ export async function addDirectorySource(row, ctx) {
 
 // B823: Install on an app whose source isn't added (shared-app-preview.js): what adding it asks, with nothing saved.
 // -> { url, trust }, { url, added: true } for a source in the list already, or null on Cancel.
-export async function askSource(url, { backend = getBackend(), alert = showAlert } = {}) {
+// `insecure`: ask This Source Is Not Secure for an http one (a shared link's; Find Sources' Add never asked it).
+export async function askSource(url, { backend = getBackend(), alert = showAlert, insecure = true } = {}) {
   const sources = await backend.sources().catch(() => []);
   if (sources.some((s) => s.key === altKey(url))) return { url, added: true };
   if (!(await confirmWarning(url, alert))) return null;
   const unknown = await confirmUnknownSource(url, { alert });
   if (!unknown) return null;
-  if (httpsInput(url) && (await alert(INSECURE_ALERT)).index !== 1) return null; // F220
+  if (insecure && httpsInput(url) && (await alert(INSECURE_ALERT)).index !== 1) return null; // F220
   return { url, trust: unknown.trust };
 }
 
@@ -867,7 +868,7 @@ export async function saveKeptSource({ url, trust }, { backend = getBackend(), a
   try {
     await backend.addSource(recommendedInput({ url }));
   } catch (e) {
-    await alert({ title: e.title || "Verification Error", message: e.message, buttons: ["OK"] });
+    alert({ title: e.title || "Verification Error", message: e.message, buttons: ["OK"] }); // not awaited: the run goes on
     return false;
   }
   if (trust) markTrusted({ uri: url });

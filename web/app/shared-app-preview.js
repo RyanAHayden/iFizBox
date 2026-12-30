@@ -9,7 +9,7 @@ import { appQueue } from "./app-queue.js";
 
 const held = new Map(); // "<id>@<key>" -> the package, as catalog.package gives it, plus `preview: { url }`
 let adder = null; // (url) -> Add Source's alert and add, for a link-only preview (app.js hands it in)
-const askSource = async (url) => (await import("./screens/manage.js")).askSource(url);
+const askSource = async (url, preview) => (await import("./screens/manage.js")).askSource(url, { insecure: !preview.found });
 const saveSource = async (answer) => (await import("./screens/manage.js")).saveKeptSource(answer);
 
 export const setPreviewAdder = (fn) => { adder = fn; };
@@ -46,7 +46,7 @@ export async function settlePreview(pkg, add = adder, { ask = askSource, queue =
     return false;
   }
   const queued = queue.get(pkg.stanza?.ipa?.bundleIdentifier ?? pkg.row?.id)?.addSource;
-  const answer = queued?.url === preview.url ? queued : await ask(preview.url);
+  const answer = queued?.url === preview.url ? queued : await ask(preview.url, preview);
   if (!answer) return false;
   if (answer.added) delete pkg.preview;
   else preview.answer = answer;
