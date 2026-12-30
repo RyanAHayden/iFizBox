@@ -62,6 +62,7 @@
 // record's url is library:..., native MyIPAs.fileOf) and re-sign from that file (signing.resign does).
 import * as browse from "./browse.js";
 import * as myipas from "./myipas.js";
+import { KEYS } from "../core/storagekeys.js";
 import { badgeCells } from "./appbadge.js"; // B643
 import { renderRecordApp, signatureRow, resignDueJob, setAppResign, navHooks } from "./altstore.js"; // B417
 import { DETAILS_TITLE } from "./details.js"; // B417
@@ -229,7 +230,7 @@ export async function autoInstalled(native = nativeBridge()) {
 // it pushes the route (empty after a reload).
 export const ADD_APP = "addtoapp";
 export const addToAppPage = {};
-const isAddToApp = (route) => route.path.length === 1 && route.path[0].startsWith(`${ADD_APP}:`);
+const isAddToApp = (route) => Boolean(route.path[0]?.startsWith(`${ADD_APP}:`)); // and its Browse IPAs pages (F665b)
 
 // Cydia's User | Expert | Recent, in the nav bar in place of the title (app.js titleView).
 export function modeControl(modes, current, onPick) {
@@ -278,6 +279,8 @@ const loadAllApps = () => { for (const v of appsLive()) loadApps(v); };
 export function init(ctx) {
   // B81: the IPA queue's Q'd badge and Queue button (the jailbreak app's come from apt's queue, queue.js initQueue).
   if (recordsApps() && typeof document !== "undefined") import("./queue.js").then((q) => q.initAppQueueChrome(ctx), () => {});
+  // F665b: a tweak kept for an app Add to App had queued when the app closed (read only when there is one)
+  if (detectMode() === "sideload" && globalThis.localStorage?.getItem(KEYS.addToAppPending)) import("./addtoapp-browse.js").then((m) => m.dropLeftovers()).catch(() => {});
   catalog.onChange(() => {
     for (const v of dpkgLive()) load(v);
     loadAllApps();

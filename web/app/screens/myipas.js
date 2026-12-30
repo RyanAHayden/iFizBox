@@ -368,10 +368,11 @@ function badgeRows(ctl) {
 }
 
 // The Add an IPA group: the app's Files picker and a download; the website's Choose File (kept in this browser) and a link.
-export function addGroups(isSite, { jailbreak: jb = jailbreak() } = {}) {
+// F665b: `added(file, ipas)` (the app, not the website) takes an added IPA instead of showing it in My IPAs.
+export function addGroups(isSite, { jailbreak: jb = jailbreak(), added = null } = {}) {
   const groups = [{ header: "Add an IPA", rows: [
-    { label: isSite ? "Choose File" : "Choose from Files", onClick: () => (isSite ? chooseSiteFile() : oneAtATime("pick-ipa", pickFiles)), chevron: false },
-    { label: "Download from URL", onClick: () => addFromUrl(), chevron: false },
+    { label: isSite ? "Choose File" : "Choose from Files", onClick: () => (isSite ? chooseSiteFile() : oneAtATime("pick-ipa", () => pickFiles(added))), chevron: false },
+    { label: "Download from URL", onClick: () => addFromUrl(added), chevron: false },
   ] }];
   // F374: the jailbreak app makes IPAs of the apps on the phone too (Installed Apps: Decrypt, Add Tweaks)
   if (jb && !isSite) groups[0].rows.push(userAppsRow(format({ tab: "installed", path: [MYIPAS, USERAPPS] })));
@@ -871,12 +872,13 @@ export const appsOf = (rows) => (rows ?? []).filter((r) => r?.kind === "ipa");
 
 // All Apps and a category: their list with a search bar that narrows this list only.
 export const matchApp = (r, q) => [r.name, r.short, r.author, r.id].some((v) => String(v ?? "").toLowerCase().includes(q.toLowerCase()));
-async function renderFiltered(body, route, fetchRows, hint) { // hint: the search bar's label (not "placeholder", the loading rows)
+// F665b: `pick` (Add to App's Browse IPAs): a row hands its app over instead of opening its page.
+export async function renderFiltered(body, route, fetchRows, hint, { pick = null, empty = "No apps." } = {}) { // hint: the search bar's label (not "placeholder", the loading rows)
   const wait = placeholder("list");
   body.append(wait);
   let rows;
   try { await catalog.ensure(); rows = await fetchRows(); } catch (e) { wait.replaceWith(note(e.message)); return; }
-  if (!rows.length) { wait.replaceWith(note("No apps.")); return; }
+  if (!rows.length) { wait.replaceWith(note(empty)); return; }
   wait.remove();
   const lettered = (list) => withLetterHeaders(list, (r) => indexLetter(r.name));
   const none = note("No Results");
@@ -888,7 +890,7 @@ async function renderFiltered(body, route, fetchRows, hint) { // hint: the searc
     list.setItems(q ? shown : lettered(shown));
     none.hidden = shown.length > 0;
   } }));
-  const list = browse.packageList(results, route, rows, { letters: true });
+  const list = browse.packageList(results, route, rows, { letters: true, pick });
   results.append(none, list.el);
 }
 
@@ -951,15 +953,17 @@ function putIconUrl(box, url) {
 
 const refresh = () => { if (view.body?.isConnected) load(); };
 
-async function pickFiles() {
+async function pickFiles(added = null) {
   let r;
-  try { r = await libraryCall("pick", {}); } catch (e) {
+  try { r = await libraryCall("pick", added ? { single: true } : {}); } catch (e) {
     await showAlert({ title: "Couldn't Add", message: deviceError(e).message, buttons: ["OK"] });
     return;
   }
   remember(r?.ipas);
   if (view.body?.isConnected) draw(r?.ipas ?? []);
-  if (r?.files?.length === 1) go(ipaPath(r.files[0]));
+  if (r?.files?.length !== 1) return;
+  if (added) await added(r.files[0], r.ipas ?? []);
+  else go(ipaPath(r.files[0]));
 }
 
 // ---- F197: the website's Choose File: an IPA from Files, kept in this browser -----------------------------------
@@ -1066,7 +1070,7 @@ export function siteFileInstall(entry, { store = siteStore, sign = signAndInstal
 }
 
 // The Add alert as Sources has it: a URL field with Paste, cleaned up by cleanSourceUrl.
-async function addFromUrl() {
+async function addFromUrl(added = null) {
   const { index, value } = await showAlert({
     title: "Enter IPA URL",
     message: site() ? "A link to an .ipa, kept on this iPhone. Install opens it in a sideloader." : `A link to an .ipa: ${NAME} downloads it into My IPAs.`,
@@ -1100,6 +1104,7 @@ async function addFromUrl() {
   if (hide.done) hide.done("Added"); else hide();
   remember(r?.ipas);
   if (view.body?.isConnected) draw(r?.ipas ?? []);
+  if (added && r?.file) await added(r.file, r.ipas ?? []);
 }
 
 // ---- an IPA's page ----------------------------------------------------------------------------------------------

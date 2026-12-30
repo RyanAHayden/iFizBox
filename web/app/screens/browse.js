@@ -642,7 +642,8 @@ function showRowIcon(row, item, src, tried = new Set()) {
 // later eras drag the row off (the sideload build's Remove from List; the jailbreak build queues the uninstall and the row stays, marked queued).
 // F514: `olderCopy`: an app a whole major version behind the App Store gets a red version and "Older than the App Store's X"
 // under its name (storeage.js), once the App Store's answer is in.
-export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false, olderCopy = false, hides = false } = {}) {
+// F665b: `pick(row)` makes a tap hand the row over instead of opening its page (no hold menu, no swipe to queue).
+export function packageList(body, route, rows, { letters = true, decorate = null, wide = false, moreItems = null, removeSwipe = false, noTv = false, olderCopy = false, hides = false, pick = null } = {}) {
   rememberNames(rows.filter((r) => r.id));
   startIndex(); // F585: the index holds every source's apps, records and App Store answers before the icons are asked
   const items = letters ? withLetterHeaders(rows, (r) => indexLetter(r.name)) : rows;
@@ -653,7 +654,7 @@ export function packageList(body, route, rows, { letters = true, decorate = null
   const list = createVList(body, {
     items, rowHeight: wide ? WIDE_ROW_HEIGHT : ROW_HEIGHT, headerHeight: 23,
     createRow: wide ? createWideRow : createRow,
-    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (noTv) row._.tv.hidden = true; decorate?.(row, item); if (older) { if (marks()) older.see(item); paintOlder(row, older.versionOf(item)); } }, // B529: Search shows no tvOS pill
+    bindRow: (row, item) => { swipe?.reset(row); bindRow(row, item, route); if (pick) row._.a.removeAttribute("href"); if (noTv) row._.tv.hidden = true; decorate?.(row, item); if (older) { if (marks()) older.see(item); paintOlder(row, older.versionOf(item)); } }, // B529: Search shows no tvOS pill
     idle: loadIcon,
   });
   if (older) { // F514: asked for what is drawn (B760), the rows around it in the same request
@@ -663,8 +664,12 @@ export function packageList(body, route, rows, { letters = true, decorate = null
   }
   list.el.classList.add("pkg-vlist"); // placeholder rows show through wherever real rows aren't drawn yet
   list.el.classList.toggle("wide", wide); // F348: the placeholders at the wide rows' height
-  attachRowMenu(list.el, route, moreItems); // F192: hold a row for Install / Share / Source
-  swipe = attachQueueSwipe(list.el, route, removeSwipe ? list : null); // F193: swipe a row left to queue it
+  if (pick) {
+    list.el.addEventListener("click", (e) => { const row = e.target.closest(".pkg-row"); if (row?._item) pick(row._item); });
+  } else {
+    attachRowMenu(list.el, route, moreItems); // F192: hold a row for Install / Share / Source
+    swipe = attachQueueSwipe(list.el, route, removeSwipe ? list : null); // F193: swipe a row left to queue it
+  }
   // Sorted by name with A–Z headers: Cydia's index down the right edge, instead of the scroll indicator.
   if (letters && body.parentElement) createSectionIndex(body, list);
   return list;

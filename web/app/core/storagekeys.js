@@ -7,6 +7,7 @@ export const PREFIX = "ifizbox.";
 
 export const KEYS = Object.freeze({
   // Settings read or written by name
+  addToAppPending: "ifizbox.addToAppPending", // F665b: tweaks kept for an app Add to App has queued
   appearance: "ifizbox.appearance",
   arch: "ifizbox.arch",
   darkTheme: "ifizbox.darkTheme",
