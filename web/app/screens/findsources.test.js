@@ -158,7 +158,65 @@ test("Report This Source sends the reason; Cancel sends nothing", async () => {
   assert.match(said, /Source Reported.*If enough people report it, it gets a warning\./);
 });
 
-test("no import loop: nothing this page imports leads back to it or to moresources.js; manage.js leads to neither", () => {
+// The slide watcher (nav/slide.js) over fake elements: a copy of a box that went, fading out, is a
+// [data-slide-ghost] appended to the root. Installs the watcher for the rest of this file.
+test("the switch, a filter and a search change the list at once: no fading copy of the old one", async () => {
+  const { installSlides } = await import("../nav/slide.js");
+  const make = document.createElement;
+  // What the watcher asks of an element, which the fake DOM doesn't have.
+  const measurable = (n) => Object.assign(n, {
+    offsetTop: 0, offsetLeft: 0, offsetWidth: 320, offsetHeight: 10, clientHeight: 600, ownerDocument: document,
+    getAnimations: () => [], getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 320, height: 10 }),
+    matches: (sel) => sel.split(",").some((s) => s.trim().startsWith(".") && n.classList.contains(s.trim().slice(1))),
+    cloneNode: () => measurable(make("div")),
+  });
+  document.createElement = (t) => measurable(make(t));
+  let mutated;
+  Object.assign(globalThis, {
+    Element: class { animate() {} },
+    MutationObserver: class { constructor(f) { mutated = f; } observe() {} },
+    getComputedStyle: () => ({ display: "block", position: "static", transform: "none" }),
+    addEventListener: () => {}, removeEventListener: () => {}, // the Filter panel's route watch
+  });
+  localStorage.setItem("ifizbox.device", "iphoneos-arm64"); // a jailbroken device: Apps | Tweaks shows
+  try {
+    assert.equal(installSlides(), true);
+    const body = measurable(fakePage());
+    body.className = "page-body";
+    await more.render(body, route(), ctx());
+    const box = body.querySelector(".find-more");
+    const settle = async (ms = 0) => { await new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 20; i++) await tick(); };
+    // The watcher's look at the page after a change, as the browser's MutationObserver would give it one.
+    const look = () => mutated([{ type: "childList", target: box, addedNodes: [], removedNodes: [{ nodeType: 1, hasAttribute: () => false }] }]);
+    const ghosts = (n = body) => n.children.reduce((sum, c) => sum + (c.hasAttribute("data-slide-ghost") ? 1 : ghosts(c)), 0);
+    const button = (label) => body.querySelectorAll("button").find((b) => b.textContent === label);
+    const changes = async (what, act, ms) => {
+      look();
+      act();
+      await settle(ms);
+      look();
+      assert.equal(ghosts(), 0, what);
+    };
+    await settle();
+    await changes("Tweaks", () => button("Tweaks").click());
+    await changes("Apps", () => button("Apps").click());
+    const input = body.querySelector("input");
+    await changes("a search", () => { input.value = "beta"; input.fire("input"); }, 400);
+    assert.deepEqual(texts(box, ".cell-label"), ["Beta Shelf"]);
+    await changes("the search cleared", () => { input.value = ""; input.fire("input"); }, 400);
+    await changes("a filter", () => {
+      button("Filter").click();
+      settle().then(() => document.body.querySelectorAll("button").find((b) => b.textContent.includes("Known Safe")).click());
+    }, 50);
+    assert.match(box.textContent, /No sources match your filters\./);
+  } finally {
+    document.createElement = make;
+    localStorage.setItem("ifizbox.device", "none");
+    for (const k of ["Element", "MutationObserver", "getComputedStyle", "addEventListener", "removeEventListener"]) delete globalThis[k];
+  }
+});
+
+test("no import loop:nothing this page imports leads back to it or to moresources.js; manage.js leads to neither", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const statics = (file) => [...readFileSync(file, "utf8").matchAll(/(?:^import\s*|^(?:import|export|\})[^;"'()]*?\bfrom\s*)["'](\.[^"']+\.js)["']/gm)]
     .map((m) => resolve(dirname(file), m[1]));
