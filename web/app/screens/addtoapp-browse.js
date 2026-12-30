@@ -19,7 +19,7 @@ import { isTvIpa } from "../core/appqueue.js";
 import { NAME } from "../brand.js";
 import { KEYS } from "../core/storagekeys.js";
 import { appQueue } from "../app-queue.js";
-import { queueApp, appRunHolds } from "./queue.js";
+import { queueApp } from "./queue.js";
 import * as browse from "./browse.js";
 import { addGroups, appsOf, matchApp, renderFiltered, installedOf, sharedInstalls, queueLibraryInstall } from "./myipas.js";
 import { addDebTo, debName, savedTweaks, saveTweaks, isEncrypted, markEncrypted, lockedAlert, tweakStore } from "./tweaks.js";
@@ -56,6 +56,14 @@ function setPending(bundleId, name, on, storage = globalThis.localStorage) {
   try { storage?.setItem(PENDING_KEY, JSON.stringify(rest)); } catch { /* private mode */ }
 }
 
+// One change to an app's kept tweaks at a time: Cancel on Confirm undoes several at once.
+const chains = new Map();
+function inTurn(bundleId, f) {
+  const p = (chains.get(bundleId) ?? Promise.resolve()).then(f, f);
+  chains.set(bundleId, p);
+  return p;
+}
+
 // Keeps the tweak for the app -> undo(), or null when it was kept already (nothing of ours to take out).
 export async function keepTweak(bundleId, st, data, { store = tweakStore, storage } = {}) {
   const name = debName(st);
@@ -66,22 +74,24 @@ export async function keepTweak(bundleId, st, data, { store = tweakStore, storag
   const older = before.filter((x) => x.name.startsWith(`${st.package}_`)); // the version addDebTo replaced
   return {
     done() { setPending(bundleId, name, false, storage); },
-    async undo() {
-      const now = await savedTweaks(bundleId, { store });
-      if (now.some((x) => x.name === name)) await saveTweaks(bundleId, [...now.filter((x) => x.name !== name), ...older], { store });
-      setPending(bundleId, name, false, storage);
+    undo() {
+      return inTurn(bundleId, async () => {
+        const now = await savedTweaks(bundleId, { store });
+        if (now.some((x) => x.name === name)) await saveTweaks(bundleId, [...now.filter((x) => x.name !== name), ...older], { store });
+        setPending(bundleId, name, false, storage);
+      });
     },
   };
 }
 
 // Follows the queued app: installed by a run (the run clears it) keeps the tweak; taken out of the queue any other way
 // (Cancel on Confirm, Clear) takes it out again.
-export function watchQueued(id, kept, { queue = appQueue, holds = appRunHolds } = {}) {
+export function watchQueued(id, kept, { queue = appQueue } = {}) {
   if (!kept) return () => {};
   const off = queue.subscribe((e) => {
     if ((e.type !== "clear" && e.type !== "clearAll") || (e.id && e.id !== id) || queue.get(id)) return;
     off();
-    Promise.resolve(holds(id) ? kept.done() : kept.undo()).catch(() => {});
+    Promise.resolve(e.installed ? kept.done() : kept.undo()).catch(() => {});
   });
   return off;
 }
@@ -108,7 +118,7 @@ export async function dropLeftovers({ store = tweakStore, storage = globalThis.l
 // ---- what a pick does ----------------------------------------------------------------------------------------------
 
 export function browseActions({ name, works, tweak }, deps = {}) {
-  const { alert = showAlert, queue = appQueue, add = queueApp, store = tweakStore, storage, holds = appRunHolds,
+  const { alert = showAlert, queue = appQueue, add = queueApp, store = tweakStore, storage,
     pkg = (id, key) => catalog.package(id, key),
     rowJob = async (p) => (await (await import("./altstore.js")).rowAppJob(p, null))?.job ?? null,
     queueIpa = queueLibraryInstall, installed = installedOf, shared = sharedInstalls } = deps;
@@ -128,7 +138,7 @@ export function browseActions({ name, works, tweak }, deps = {}) {
     const prev = queue.get(job.id);
     const tweaks = [...(prev?.tweaks ?? []).filter((t) => t.id !== st.package), { id: st.package, name }];
     try { add({ ...job, tweaks, tweaksOf: keepId }, { queue }); } catch (e) { await kept?.undo(); throw e; }
-    watchQueued(job.id, kept, { queue, holds });
+    watchQueued(job.id, kept, { queue });
     return job;
   }
 

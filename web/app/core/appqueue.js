@@ -145,7 +145,8 @@ export function createAppQueue() {
       emit({ type: "tweaks", id });
       return job;
     },
-    clear(id) { if (jobs.delete(id)) emit({ type: "clear", id }); },
+    // F665b: `installed`: a run clearing what it installed, not the user dropping it
+    clear(id, { installed = false } = {}) { if (jobs.delete(id)) emit(installed ? { type: "clear", id, installed } : { type: "clear", id }); },
     clearAll() { if (!jobs.size) return; jobs.clear(); emit({ type: "clearAll" }); },
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
   };

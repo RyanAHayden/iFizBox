@@ -771,7 +771,7 @@ export async function runAppQueue(jobs, { queue = appQueue, install = installApp
       try { ok = await install(j); } catch { ok = false; }
       if (!ok) break;
       done++;
-      queue.clear(j.id);
+      queue.clear(j.id, { installed: true });
       try { await record(j); } catch { /* no store: Installed won't list it */ }
       recount(); // B264: a re-sign records nothing here, so nothing else counts it
     }

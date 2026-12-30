@@ -456,7 +456,7 @@ export async function runAppRun(jobs, deps) {
       if (endedNow) {
         cleared.add(r.id);
         if (isSelf(r)) sentSelf = true;
-        queue.clear(r.id);
+        queue.clear(r.id, { installed: true });
         if (r.unsure) Promise.resolve().then(() => handoff?.check()); // B76: iOS may have it already
       }
       recordIf(r); // B136: only once iOS has it (a confirm comes back here with unsure off)

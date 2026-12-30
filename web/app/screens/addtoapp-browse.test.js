@@ -29,15 +29,14 @@ function setup({ info = INFO, ...deps } = {}) {
   const store = async () => mem;
   const storage = memStorage();
   const alerts = [];
-  const running = new Set();
   const actions = browseActions({ name: "Tweak", works: "Example", tweak: { st: ST, info, data: DATA } }, {
-    queue, store, storage, holds: (id) => running.has(id),
+    queue, store, storage,
     add: (job, { queue: q }) => q.add(job),
     alert: async (o) => { alerts.push(o); return 1; },
     installed: async () => ({}), shared: async () => ({}),
     ...deps,
   });
-  return { queue, store, storage, alerts, running, actions, kept: (id) => savedTweaks(id, { store }).then((l) => l.map((x) => x.name)) };
+  return { queue, store, storage, alerts, actions, kept: (id) => savedTweaks(id, { store }).then((l) => l.map((x) => x.name)) };
 }
 
 const row = (id, extra = {}) => ({ kind: "ipa", id, name: id, key: "alt:x", ...extra });
@@ -119,11 +118,24 @@ test("Cancel on Confirm, or Clear, takes the tweak out again; a run that install
   }
   const s = setup({ queueIpa });
   await s.actions.pickIpa("a.ipa", [entry()]);
-  s.running.add("com.example.app");
-  s.queue.clear("com.example.app"); // the run clears what it installed
+  s.queue.clear("com.example.app", { installed: true }); // the run clears what it installed
   await settle();
   assert.deepEqual(await s.kept("com.example.app"), [debName(ST)]);
   assert.equal(s.storage.getItem(PENDING_KEY), "[]");
+});
+
+test("two tweaks queued for one app both go on Cancel", async () => {
+  const mem = memoryIpaStore();
+  const store = async () => mem;
+  const storage = memStorage();
+  const queue = createAppQueue();
+  queue.add({ id: "a", name: "A", url: "https://x.test/a.ipa" });
+  for (const st of [ST, { package: "com.y.other", version: "1" }]) {
+    watchQueued("a", await keepTweak("a", st, DATA, { store, storage }), { queue });
+  }
+  queue.clearAll();
+  await settle();
+  assert.deepEqual(await savedTweaks("a", { store }), []);
 });
 
 test("the undo gives back the version that was there, and takes nothing that was already kept", async () => {
