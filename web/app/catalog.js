@@ -706,6 +706,15 @@ function installCounts(now = Date.now()) {
   }
   return Promise.race([installsKept.counts, new Promise((done) => setTimeout(done, RATINGS_WAIT, {}))]);
 }
+// Both, for the Popular, Rating and Installs sorts (core/ratingsort.js rankByScore).
+export const scores = async () => {
+  const [ratings, installs] = await Promise.all([reviewRatings(), installCounts()]);
+  return { ratings, installs };
+};
+async function refineByScore(rows, opts, q) {
+  const [out, got, mod] = await Promise.all([q("refine", [rows, { ...opts, sort: "popular" }]), scores(), import("./core/ratingsort.js")]);
+  return mod.rankByScore(out, opts.sort, got);
+}
 // F450a: a package with no rating here falls back to its depiction's (Sileo) stars. Per list at most DEPICTION_CAP
 // depictions are fetched, DEPICTION_PARALLEL at a time, each once per session (a miss is kept too); what isn't
 // back within DEPICTION_WAIT ranks unrated this time and is there next time.
@@ -827,6 +836,7 @@ function pageReads(q) {
     featured: (refs) => q("featured", [refs]),
     collection: (id) => q("collection", [id]), // F154: Browse's Collections (core/catalog.js COLLECTIONS)
     refine: (rows, opts) => (opts?.sort === "rating" ? refineByRating(rows, opts, q) // F450
+      : ["popular", "installs"].includes(opts?.sort) ? refineByScore(rows, opts, q)
       : q("refine", opts ? [rows, opts] : [rows])), // F426b: a list's filters and sort (core/catalog.js refine)
     fresh: async (kind, now = Date.now()) => {
       const rows = await q("list", [ALL, ALL]);
