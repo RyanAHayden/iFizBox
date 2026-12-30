@@ -28,7 +28,7 @@ const releases = [
 const fetcher = async (url, init) => {
   seen.push({ url, auth: init.headers.Authorization ?? null, ua: init.headers["User-Agent"] });
   if (url.includes("/repos/a/b/releases")) return new Response(JSON.stringify(releases), { status: 200 });
-  if (url.endsWith("/repos/a/b")) return new Response(JSON.stringify({ name: "b", description: "d", owner: { login: "a", avatar_url: "https://av/a", id: 1 }, node_id: "x" }), { status: 200 });
+  if (url.endsWith("/repos/a/b")) return new Response(JSON.stringify({ name: "b", description: "d", language: "Swift", owner: { login: "a", avatar_url: "https://av/a", id: 1 }, node_id: "x" }), { status: 200 });
   if (url.includes("/repos/limited/")) return new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0" } });
   return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
 };
@@ -53,6 +53,7 @@ r = await githubApi(new URL("https://api.github.com/repos/a/b"), {}, { fetcher, 
 body = await r.json();
 assert.deepEqual(body.owner, { login: "a", avatar_url: "https://av/a" });
 assert.equal(body.node_id, undefined);
+assert.equal(body.language, "Swift", "Source Code needs it (core/appcode.js)");
 assert.equal(seen.at(-1).auth, null, "no token, no Authorization");
 
 r = await githubApi(new URL("https://api.github.com/repos/a/missing"), {}, { fetcher, cache: edge });
