@@ -45,7 +45,7 @@ test("Infuse (fastsign.dev): the source's own minimum iOS, else the versions in 
   assert.deepEqual(buildLabels([fast("InfusePro-7.6.7-1.1.4.ipa", "10.0", 42854299), fast("InfusePro-7.6.7.ipa", "14.0", 40197875)], nothing),
     ["iOS 10", "iOS 14 or later"]);
   assert.deepEqual(buildLabels([fast("InfusePro-7.7.5-1.1.6.ipa", "14.0", 43610271), fast("InfusePro-7.7.5-1.1.5.ipa", "14.0", 39026309)], nothing),
-    ["1.1.6", "1.1.5"]);
+    ["InfusePro 1.1.6", "InfusePro 1.1.5"]); // F649b: a tweak's versions
 });
 
 test("nothing readable differs: the file names stay, and the labels stay unique", () => {
