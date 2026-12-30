@@ -23,8 +23,6 @@ import { getBackend, getParser, getArch } from "./backend.js";
 import { repoLayout } from "./core/apt.js";
 import { openIndexCache } from "./core/cache.js";
 import { ALL, freshLists, createCatalog } from "./core/catalog.js";
-import { loadDirectory, directory } from "./core/directory.js";
-import { recommendedSeed } from "./core/sourcelist.js";
 import { openSeenStore, recordRefresh, dayGroups, ownPicks } from "./core/changes.js";
 import { withEntries } from "./core/altstore.js";
 import { looksLikeStatus, apps } from "./core/installed.js";
@@ -668,8 +666,9 @@ const ask = askWith(true);
 const unadded = new Map(); // key -> Promise<{ url, c }>
 async function unaddedCatalog(key) {
   if ((await getBackend().sources()).some((s) => s.key === key)) return null;
-  await loadDirectory();
-  const found = directory().find((s) => recommendedSeed({ url: s.url }).key === key);
+  // import(), not static: this file loads at startup (module-graph.test.js).
+  const [{ loadDirectory }, { recommendedSeed }] = await Promise.all([import("./core/directory.js"), import("./core/sourcelist.js")]);
+  const found = (await loadDirectory()).find((s) => recommendedSeed({ url: s.url }).key === key);
   if (!found) return null;
   if (!unadded.has(key)) {
     const p = getBackend().text(found.url).then((text) => {
