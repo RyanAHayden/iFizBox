@@ -23,6 +23,7 @@ import { storedUdid, startUdid, watchUdid } from "./signing.js";
 import { ascGuideHref, ASC_GUIDE_LINK } from "./guides.js";
 import { nativeBridge } from "../native.js";
 import { KEYS } from "../core/storagekeys.js";
+import { oneAtATime } from "../nav/tapguard.js"; // B813
 import { format, settingsRoute } from "../router.js";
 
 const KEY = KEYS.asc;
@@ -463,7 +464,7 @@ export function accountGroup({ native, redraw = () => {} } = {}) {
     const footer = accountFooter({ key: Boolean(info), app: Boolean(nativeOf(native)?.call) });
     const rows = info
       ? [{ label: "API Key", detail: info.keyId }, { label: "Issuer ID", subtitle: info.issuerId },
-        { label: "Check Account", onClick: () => checkAccount(native, redraw) },
+        { label: "Check Account", onClick: () => oneAtATime("check-account", () => checkAccount(native, redraw)) },
         ...((await hasCertificate(native)) ? [] : [{ label: MAKE_CERT_BUTTON, subtitle: "No certificate yet: make one with this key", chevron: true,
           onClick: () => makeCertificateFlow(native).then((ok) => { if (ok) redraw(); }, (e) => alertOK("Couldn't Make Certificate", message(e))) }]),
         { label: "Remove API Key", onClick: () => removeKey(native, redraw) }]
