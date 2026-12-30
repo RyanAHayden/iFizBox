@@ -154,4 +154,4 @@ server.on("upgrade", (inc, socket, head) => {
   });
 });
 const port = Number(process.env.PORT ?? 8787);
-server.listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(`ifizbox: http://${process.env.HOST ?? "0.0.0.0"}:${port} (web: ${WEB}${env.REVIEWS ? `, reviews: ${REVIEWS_DB}` : ""})`));
+server.listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(`ifizbox: http://${process.env.HOST ?? "0.0.0.0"}:${server.address().port} (web:${WEB}${env.REVIEWS ? `, reviews: ${REVIEWS_DB}` : ""})`));

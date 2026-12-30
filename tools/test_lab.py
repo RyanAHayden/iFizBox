@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/lab/adapter.py without agent-lab installed: a stand-in for its lab.adapter module."""
-import importlib.util, shutil, subprocess, sys, tempfile, types, unittest
+import importlib.util, itertools, shutil, subprocess, sys, tempfile, types, unittest
 from dataclasses import dataclass, field
 from pathlib import Path
 from unittest import mock
@@ -102,6 +102,13 @@ class Lab(unittest.TestCase):
         a = self.get("/api/fetch", url="http://127.0.0.1:1/x")
         self.assertIn(a.status, (400, 403), a.body)
         self.assertIn(b"error", a.body)
+
+    @unittest.skipUnless(shutil.which("node"), "node isn't installed")
+    def test_a_slow_start_of_the_sites_server_is_waited_for(self):
+        clock = itertools.count(0, 1000)  # as on a loaded machine: ages pass while node starts
+        with mock.patch("time.time", lambda: next(clock)):
+            url = self.app.base()
+        self.assertRegex(url, r"^http://127\.0\.0\.1:[1-9]\d*$")
 
 
 if __name__ == "__main__":
