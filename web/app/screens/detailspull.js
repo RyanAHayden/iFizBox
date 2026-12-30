@@ -5,13 +5,30 @@ import { pullToRefresh } from "../nav/pullrefresh.js";
 import { catalog, ALL } from "../catalog.js";
 import { settings } from "../settings-store.js";
 import { load as loadLazy } from "../lazy.js";
+import { getBackend } from "../backend.js";
+import { canisterKey } from "./canisterpage.js";
+
+// The added source at the repo a preview's key (canisterpage.js canisterKey) was made from: the one that has the
+// package, else the first (not loaded yet). -> its key, or null: not added.
+async function addedKey(key, id, { sources, fresh }) {
+  const there = (await sources()).filter((s) => canisterKey(s) === key);
+  for (const s of there) {
+    const found = await fresh(id, s.key);
+    if (found && !found.installedOnly) return s.key;
+  }
+  return there[0]?.key ?? null;
+}
 
 // Refetches the app's source, then redraws `body` with `draw(found)` for the page's newest row. The route's key may be
 // "all sources" (a page opened from Search, Changes or Installed): the source is the one the package row is from.
 // -> true when the page was redrawn. A refresh already running leaves the page; a source that did not answer redraws
 // it from the old list.
 export async function refreshPage(body, key, id, draw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)),
-  fresh = (i, k) => catalog.partial.package(i, k), load = (k) => catalog.ensureSource(k) } = {}) {
+  fresh = (i, k) => catalog.partial.package(i, k), load = (k) => catalog.ensureSource(k),
+  sources = () => getBackend().sources() } = {}) {
+  // B845: a preview page's key is no source's; once its repo was added, the source there is the one to refetch
+  if (String(key).startsWith("cnstr-")) key = (await addedKey(key, id, { sources, fresh })) ?? key;
+  if (String(key).startsWith("cnstr-")) return false;
   // B839: neither waits for other sources' downloads
   const now = await fresh(id, key);
   if (!now && key === ALL) return false;
