@@ -158,7 +158,8 @@ const defaultHideIncompatible = () => settings.get("worksOnMyPhone") === true;
 const defaultTweaks = () => tweakSourcesOn(settings.deviceType(), detectMode());
 export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible, search: ask = (q) => canisterApi().search(q),
   sources = () => getBackend().sources(), arch = getArch, wait = 450, tweaks = defaultTweaks, injectable = async (rows) => (await import("./tweaks.js")).outsideTweakCheck(rows),
-  label = null, onRows = null } = {}) { // `onRows(rows, q, tweaks)`: Search lists them among its own results, no group here
+  label = null, onRows = null, own, ownWait } = {}) { // `onRows(rows, q, tweaks)`: Search lists them among its own results, no group here
+  // `own` (a repo's own index) and `ownWait` are findmore.js checkOwn's seams.
   const box = el("div", "discovery");
   let seq = 0;
   async function search(q) {
@@ -179,12 +180,23 @@ export function discoveryGroup(ctx, { hideIncompatible = defaultHideIncompatible
     if (turn !== seq || !json) return;
     if (tweaks()) {
       const all = mapResults(json, { have });
-      let check;
-      try { check = await injectable(all); } catch { return; }
+      let check, rows, unchecked;
+      try {
+        check = await injectable(all);
+        if (turn !== seq) return;
+        const likely = all.filter((r) => !r.repo.added && !piracyRepo(r.repo.uri) && check(r).ok && !foreignName(r.name, q)).slice(0, 25);
+        // B831: Canister sends no Depends, so each repo's own index is read, as Search All Repos does (B825).
+        const { checkOwn } = await import("./findmore.js");
+        ({ kept: rows, unchecked } = await checkOwn(likely, check, { own, wait: ownWait }));
+      } catch { return; }
       if (turn !== seq) return;
-      const rows = all.filter((r) => !r.repo.added && !piracyRepo(r.repo.uri) && check(r).ok && !foreignName(r.name, q)).slice(0, 25);
-      if (onRows) return onRows(rows, q, true);
-      if (rows.length) box.replaceChildren(await tweakGroup(rows, ctx, label));
+      const warn = unchecked && rows.length;
+      if (onRows) {
+        // Search's list holds other rows too, so the note names these; it sits under the list.
+        if (warn) box.replaceChildren(el("p", "group-footer", "Some tweaks from other sources couldn't be checked and may need a jailbreak."));
+        return onRows(rows, q, true);
+      }
+      if (rows.length) box.replaceChildren(await tweakGroup(rows, ctx, label), ...(warn ? [el("p", "group-footer", "Some couldn't be checked and may need a jailbreak.")] : []));
       return;
     }
     const hide = hideIncompatible();
