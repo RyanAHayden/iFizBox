@@ -110,6 +110,9 @@ export function mapResults(json, { have = [], arch = null } = {}) {
       arch: str(x.architecture, 40), archOk: !arch || !x.architecture || x.architecture === arch || x.architecture === "all",
       latest: x.latest_version !== false, repo,
     };
+    // B824: only a repo's own index has these (core/repoindex.js); never cut short, or a name at the end is lost.
+    if (x.depends) item.depends = str(x.depends, Infinity);
+    if (x.pre_depends) item.preDepends = str(x.pre_depends, Infinity);
     const k = id + "\n" + normalRepo(repo.uri);
     const cur = best.get(k);
     if (!cur || (item.archOk && !cur.archOk) || (item.archOk === cur.archOk && ((item.latest && !cur.latest)
@@ -155,7 +158,7 @@ export function priceFor(json, repoUri, name = null) {
 //   repoLabel(repo, { trusted })      -> { kind, label, why }: blocked | safe (our list) | canister | trusted | unknown
 //   repoMatch(json, uri)              -> the search answer's repo at that URI (the safest one when several), or null
 //   injectableResult(row)             -> core/tweaks.js injectableFromFields on a package result's Architecture,
-//                                        Section and tags (Canister's results carry no Depends)
+//                                        Section and tags, and Depends where the row has them (Canister's don't)
 //   createRepoCache({ storage, now }) -> .get(uri) undefined (not asked) | null (not in Canister) | facts; .put(uri, r)
 //
 // The ranking's `quality` is the search's `tier` (Chariz: tier 1, quality 1); bootstrap repos answer bootstrap and
@@ -280,7 +283,8 @@ export async function loadInjectable() {
   return (row) => injectableWith(tweaksMod.injectableFromFields, row);
 }
 export function injectableWith(check, row) {
-  return check({ package: row?.id, architecture: row?.arch, section: row?.section, tag: row?.tag, description: row?.description }); // B185: libraries
+  return check({ package: row?.id, architecture: row?.arch, section: row?.section, tag: row?.tag, description: row?.description, // B185: libraries
+    depends: row?.depends, "pre-depends": row?.preDepends });
 }
 
 export const REPO_CACHE_KEY = KEYS.canisterRepos;
