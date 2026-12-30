@@ -1489,6 +1489,20 @@ import { cappedBody, FETCH_MAX_BYTES } from "./src/index.js";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
+// node.mjs on a port it takes itself (PORT=0: one picked here could be taken before node had it), with the port
+// it prints once it listens. No time limit: a loaded machine starts it slowly, and one that can't start exits.
+async function startNode(extra = {}) {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./node.mjs", import.meta.url))],
+    { env: { ...process.env, PORT: "0", HOST: "127.0.0.1", REVIEWS_DB: "off", ...extra }, stdio: ["ignore", "pipe", "inherit"] });
+  const port = await new Promise((ok, no) => {
+    let said = "";
+    child.stdout.on("data", (d) => { const m = /ifizbox: http:\/\/127\.0\.0\.1:(\d+) /.exec(said += d); if (m) ok(Number(m[1])); });
+    child.on("error", no);
+    child.on("close", (c) => no(new Error(`node.mjs exited ${c}: ${said}`)));
+  });
+  return { port, child };
+}
 {
   for (const ip of ["127.0.0.1", "127.255.0.9", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254",
     "100.64.0.1", "100.127.255.255", "0.0.0.0", "224.0.0.1", "255.255.255.255", "198.18.0.1", "::1", "::", "fe80::1", "fc00::1",
@@ -1589,18 +1603,8 @@ import { fileURLToPath } from "node:url";
   } finally { inner.close(); }
 
   // node.mjs itself, as the audit found it: /api/fetch on its own port, localhost and the decimal form, refused
-  const free = http.createServer();
-  await new Promise((ok) => free.listen(0, "127.0.0.1", ok));
-  const port = free.address().port;
-  await new Promise((ok) => free.close(ok));
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./node.mjs", import.meta.url))],
-    { env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", REVIEWS_DB: "off" }, stdio: ["ignore", "pipe", "inherit"] });
+  const { port, child } = await startNode();
   try {
-    await new Promise((ok, no) => {
-      const deadline = setTimeout(() => no(new Error("node.mjs didn't start in 15 s")), 15000);
-      child.stdout.on("data", (d) => { if (String(d).includes("ifizbox:")) { clearTimeout(deadline); ok(); } });
-      child.on("exit", (c) => { clearTimeout(deadline); no(new Error(`node.mjs exited ${c}`)); });
-    });
     for (const u of [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`, `http://2130706433:${port}/`, `http://[::1]:${port}/`]) {
       const r = await fetch(`http://127.0.0.1:${port}/api/fetch?url=${encodeURIComponent(u)}`, { signal: AbortSignal.timeout(15000) });
       assert.equal(r.status, 403, u);
@@ -1659,18 +1663,8 @@ import { fileURLToPath } from "node:url";
   for (let i = 0; i < 20; i++) assert.notEqual((await call("/sign/status", "192.0.2.7", {}, { ...lenv, HOST_RATE: "1", UPLOAD_RATE: "1", FETCH_RATE: "1" })).status, 429);
 
   // node.mjs: the same limits in memory, counted by the socket's address, never by a header the visitor sends
-  const free = http.createServer();
-  await new Promise((ok) => free.listen(0, "127.0.0.1", ok));
-  const port = free.address().port;
-  await new Promise((ok) => free.close(ok));
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./node.mjs", import.meta.url))],
-    { env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", REVIEWS_DB: "off", FETCH_RATE: "3", UPLOAD_RATE: "2" }, stdio: ["ignore", "pipe", "inherit"] });
+  const { port, child } = await startNode({ FETCH_RATE: "3", UPLOAD_RATE: "2" });
   try {
-    await new Promise((ok, no) => {
-      const deadline = setTimeout(() => no(new Error("node.mjs didn't start in 15 s")), 15000);
-      child.stdout.on("data", (d) => { if (String(d).includes("ifizbox:")) { clearTimeout(deadline); ok(); } });
-      child.on("exit", (c) => { clearTimeout(deadline); no(new Error(`node.mjs exited ${c}`)); });
-    });
     const get = (path, headers = {}, method = "GET") => fetch(`http://127.0.0.1:${port}${path}`, { method, headers, signal: AbortSignal.timeout(15000) });
     // a proxy on this machine: its X-Forwarded-For entry (the last) is the address
     await roomInMinute();
@@ -1699,20 +1693,7 @@ import { fileURLToPath } from "node:url";
   await mkdir(pjoin(root, "site")); await mkdir(pjoin(root, "site-secret"));
   await writeFile(pjoin(root, "site", "index.html"), "home");
   await writeFile(pjoin(root, "site-secret", "secret.txt"), "SECRET");
-  const start = async (extra) => {
-    const free = http.createServer();
-    await new Promise((ok) => free.listen(0, "127.0.0.1", ok));
-    const port = free.address().port;
-    await new Promise((ok) => free.close(ok));
-    const child = spawn(process.execPath, [fileURLToPath(new URL("./node.mjs", import.meta.url))],
-      { env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", REVIEWS_DB: "off", WEB: pjoin(root, "site"), TRUST_PROXY: "", ...extra }, stdio: ["ignore", "pipe", "inherit"] });
-    await new Promise((ok, no) => {
-      const deadline = setTimeout(() => no(new Error("node.mjs didn't start in 15 s")), 15000);
-      child.stdout.on("data", (d) => { if (String(d).includes("ifizbox:")) { clearTimeout(deadline); ok(); } });
-      child.on("exit", (c) => { clearTimeout(deadline); no(new Error(`node.mjs exited ${c}`)); });
-    });
-    return { port, child };
-  };
+  const start = (extra) => startNode({ WEB: pjoin(root, "site"), TRUST_PROXY: "", ...extra });
   let s = await start({});
   try {
     assert.equal((await httpReq(s.port, "/")).body, "home");
@@ -1736,32 +1717,18 @@ import { fileURLToPath } from "node:url";
 { // B538: node.mjs's Apple relay: APPLE_RELAY reaches the routes, the anisette WebSocket is forwarded, Apple's root is trusted
   const net = await import("node:net");
   const { ANISETTE_HOSTS } = await import("./src/apple-relay.js");
-  const start = async (extra) => {
-    const free = http.createServer();
-    await new Promise((ok) => free.listen(0, "127.0.0.1", ok));
-    const port = free.address().port;
-    await new Promise((ok) => free.close(ok));
-    const child = spawn(process.execPath, [fileURLToPath(new URL("./node.mjs", import.meta.url))],
-      { env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", REVIEWS_DB: "off", ...extra }, stdio: ["ignore", "pipe", "inherit"] });
-    await new Promise((ok, no) => {
-      const deadline = setTimeout(() => no(new Error("node.mjs didn't start in 15 s")), 15000);
-      child.stdout.on("data", (d) => { if (String(d).includes("ifizbox:")) { clearTimeout(deadline); ok(); } });
-      child.on("exit", (c) => { clearTimeout(deadline); no(new Error(`node.mjs exited ${c}`)); });
-    });
-    return { port, child };
-  };
   // the handshake's answer line, from a raw upgrade request
   const upgrade = (port, path, extra = "") => new Promise((ok) => {
     const s = net.connect(port, "127.0.0.1", () => s.write(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n${extra}\r\n`));
     let b = ""; s.on("data", (d) => { b += d; }); s.on("close", () => ok(b.split("\r\n")[0])); s.on("error", () => ok("error"));
     setTimeout(() => { s.destroy(); }, 5000);
   });
-  let s = await start({});
+  let s = await startNode();
   try {
     assert.match(await upgrade(s.port, "/apple/new.ani.sidestore.io/v3/provisioning_session"), /404/, "relay off: no upgrade");
     assert.equal((await fetch(`http://127.0.0.1:${s.port}/apple/status`)).status, 404);
   } finally { s.child.kill(); }
-  s = await start({ APPLE_RELAY: "1" });
+  s = await startNode({ APPLE_RELAY: "1" });
   try {
     assert.equal((await (await fetch(`http://127.0.0.1:${s.port}/apple/status`)).json()).on, true);
     assert.match(await upgrade(s.port, "/apple/example.com/v3/provisioning_session"), /403/, "a host off the list");
