@@ -1639,7 +1639,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
       const newest = tvBuilds(early?.versions ?? st.ipa.versions).newest;
       if (only || newest) tv = { only, version: newest?.version ?? st.version, install: () => tvInstall(pkg, early).catch(() => {}),
         mark: (await import("./appletv-mark.js")).markSection({ name: st.ipa.name, bundleId: st.ipa.bundleIdentifier, // F659
-          row: { id: pkg.row.id, key: pkg.key }, versions: async () => early?.versions ?? st.ipa.versions,
+          row: { id: pkg.row.id, key: pkg.key }, only, versions: async () => early?.versions ?? st.ipa.versions,
           allow: () => settlePreview(pkg), kept: () => keepSource(pkg.preview?.answer) }) };
     }
     const drawn = renderApp(body, route, pkg, altSrc, { related: (pane) => relatedPane(pane, route, pkg, id), tv });

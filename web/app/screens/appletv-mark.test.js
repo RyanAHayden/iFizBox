@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { markGroup, markOnTv, markState, MARK_LABEL, tvVersions, UNMARK_LABEL, unmarkOnTv } from "./appletv-mark.js";
-import { dueToResign, installedOn, readState, resignable, sendApp, tvUpgrades, writeState } from "./appletv.js";
+import { dueToResign, installedOn, installOnTv,readState, resignable, sendApp, tvUpgrades, writeState } from "./appletv.js";
 import { tvReminders } from "../core/tvreminders.js";
 
 const rows = [{ id: "stremio", bundle: "com.stremio.tv", name: "Stremio", version: "2.2.0", tvos: true, tv: "2.2.0" }];
@@ -70,7 +70,27 @@ test("several TVs: it asks which, and offers both rows once one is marked", asyn
   assert.deepEqual(Object.keys(readState(storage).installs), ["b"]);
   const group = markGroup(readState(storage), app.bundleId, {});
   assert.deepEqual(group.rows.map((r) => r.label), [MARK_LABEL, UNMARK_LABEL]);
-  assert.equal(group.footer, "Marked as installed on Bedroom.");
+  assert.equal(group.footer, "Its updates are offered on Bedroom.");
+});
+
+test("a TV-only app's unlabelled older versions can be picked", () => {
+  const older = [...versions.slice(1), { version: "2.0", downloadURL: "https://x/old.ipa" }];
+  assert.deepEqual(tvVersions(older), ["2.2.0", "2.1.2"]);
+  assert.deepEqual(tvVersions(older, true), ["2.2.0", "2.1.2", "2.0"]);
+});
+
+test("Install over a marked copy at the same version installs, not Up to Date", async () => {
+  const { storage, deps } = setup({ apps: { a: [{ bundleID: "com.stremio.tv", version: "2.2.0" }] } });
+  await markOnTv(app, deps);
+  const calls = [];
+  const send = { storage, native: { call: async () => ({ identity: {} }) },
+    library: async (method) => (method === "add" ? { file: "new.ipa" } : {}),
+    history: async () => ({ versions }), alert: async () => assert.fail("asked"),
+    tvs: { list: async () => [DEN], apps: async () => [{ bundleID: "com.stremio.tv", version: "2.2.0" }],
+      sign: async () => ({ path: "/s.ipa" }), install: async () => { calls.push("install"); } } };
+  assert.ok(await installOnTv({ ...app, version: "2.2.0" }, send, (_, [a], done, one) => one(DEN, a, () => {})));
+  assert.deepEqual(calls, ["install"]);
+  assert.equal(readState(storage).installs.a["com.stremio.tv"].marked, undefined);
 });
 
 test("the row: none with no TV or a copy iFizBox installed that the TV has; a deleted copy can be marked", async () => {

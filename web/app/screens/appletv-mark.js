@@ -45,9 +45,12 @@ export function markState(state, bundleId) {
   return { marked, markable };
 }
 
-/** The app's tvOS version numbers, newest first. */
-export const tvVersions = (versions) => uniqueVersions(withKnownPlatforms(versions).filter((v) => v.platform === "tvos"))
-  .map((v) => v.version).sort((a, b) => compareVersions(b, a));
+/**
+ * The app's tvOS version numbers, newest first. `only`: nothing of the app is for the iPhone, so an older version
+ * whose IPA was never read (no platform) is tvOS's too.
+ */
+export const tvVersions = (versions, only = false) => uniqueVersions(withKnownPlatforms(versions)
+  .filter((v) => only || v.platform === "tvos")).map((v) => v.version).sort((a, b) => compareVersions(b, a));
 
 // Home's line and the TV's row count the updates kept here.
 async function recount(tvId, deps) {
@@ -65,7 +68,7 @@ async function which(tvs, title, deps) {
 }
 
 /**
- * Marks the app as on a TV. `app`: {name, bundleId, row: {id, key}, versions()}. The version is what the TV said when
+ * Marks the app as on a TV. `app`: {name, bundleId, row: {id, key}, only, versions()}. The version is what the TV said when
  * it was last seen, else the one picked. -> the record, or null (Cancel).
  */
 export async function markOnTv(app, deps = defaultDeps()) {
@@ -73,7 +76,7 @@ export async function markOnTv(app, deps = defaultDeps()) {
   if (!tv) return null;
   let version = readState(deps.storage).apps[tv.id]?.find((a) => a.bundleID === app.bundleId)?.version;
   if (!version) {
-    const list = tvVersions(await app.versions());
+    const list = tvVersions(await app.versions(), app.only);
     if (!list.length) return null;
     version = list[await deps.sheet({ title: MARK_WHICH_TITLE, buttons: list })];
     if (!version) return null;
@@ -108,7 +111,7 @@ export function markGroup(state, bundleId, { mark, unmark }) {
     ...(marked.length ? [{ label: UNMARK_LABEL, onClick: unmark }] : [])];
   if (!rows.length) return null;
   return { rows, footer: marked.length
-    ? `Marked as installed on ${marked.map((t) => t.name).join(" and ")}.`
+    ? `Its updates are offered on ${marked.map((t) => t.name).join(" and ")}.`
     : "Installed it another way, such as SideDrop? Mark it to get its updates." };
 }
 

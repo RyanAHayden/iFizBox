@@ -417,7 +417,8 @@ export async function openApp(tv, a, { tvs, alert = showAlert, hud = liveHUD }) 
 // by the bundle ID, except YouTube's own (that is the App Store's app: the question in sendApp() is for it).
 async function hasAlready(tv, app, deps) {
   const found = Object.entries(readState(deps.storage).installs[tv.id] ?? {}).find(([, r]) => r.originalBundleId === app.bundleId);
-  if (found && Date.parse(found[1].expires) <= Date.now()) return false;
+  // F659: a marked copy was put there another way: installing replaces it
+  if (found && (found[1].marked || Date.parse(found[1].expires) <= Date.now())) return false;
   const id = found ? found[0] : app.bundleId;
   if (!found && id === YOUTUBE_ID) return false;
   const apps = await deps.tvs.apps(tv.id).catch(() => null); // not answering: the install says why
