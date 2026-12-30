@@ -28,6 +28,7 @@ import { sectionGroup } from "../core/sections.js";
 import { SORT_ICONS } from "./listfilter.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { handleOf } from "../nav/go.js";
+import { stillChange } from "../nav/slide.js";
 import { trustOf } from "../core/trust.js";
 import * as dir from "../core/directory.js";
 import { catalog } from "../catalog.js";
@@ -236,31 +237,36 @@ export function render(body, route, ctx) {
   body.replaceChildren();
   pinned(body, bar, scope).append(box);
   showKind();
-  const draw = async () => {
+  // The switch, a filter, the sort and a search change the list at once, as Search's and Installed's do: no fading
+  // copy of the old list, no sliding rows. ADD's redraw (`added`) still slides.
+  const draw = async (still = true) => {
     const t = ++turn;
+    const show = (...nodes) => (still ? stillChange(box, () => box.replaceChildren(...nodes)) : box.replaceChildren(...nodes));
     if (kind === TWEAKS) {
       if (!tweaks) {
         const pane = el("div");
-        box.replaceChildren(pane);
+        pane.dataset.noslide = ""; // renderFind draws in it a moment later too
+        show(pane);
         tweaks = renderFind(pane, ctx, { bare: true, keep: (r) => !(picked.show && r.added) && !(picked.trust && labelOf(r).kind === "unknown") });
       }
       return tweaks.draw(q);
     }
-    if (!dir.directory().length) box.replaceChildren(placeholder("list", 6));
+    if (!dir.directory().length) show(placeholder("list", 6));
     const trusted = trustedNow();
     const all = (await rows()).filter((r) => !(picked.show && r.added) && !(picked.trust && trustOf({ uri: r.rec.url }, { trusted }) === "unknown"));
     if (t !== turn) return;
-    if (!all.length) return box.replaceChildren(note(dir.directory().length ? "No sources match your filters." : NO_LIST));
-    if (q) return drawFound(all);
+    if (!all.length) return show(note(dir.directory().length ? "No sources match your filters." : NO_LIST));
+    if (q) return drawFound(all, show);
     const sort = picked.sort ?? "new";
-    box.replaceChildren(list([{ header: SORTS[sort], items: dir.sortSources(all, sort).map((r) => sourceCell(r, sort)) }], ctx, draw), foot());
+    show(list([{ header: SORTS[sort], items: dir.sortSources(all, sort).map((r) => sourceCell(r, sort)) }], ctx, added), foot());
   };
+  const added = () => draw(false);
   // Sources by name, then the apps that match, each opening its own page.
-  const drawFound = (all) => {
+  const drawFound = (all, show) => {
     const f = dir.find(all, q);
     const sections = [{ header: "Sources", items: f.sources.map((r) => sourceCell(r, "updated")) },
       { header: "Apps", items: f.apps.map((x) => appCell(x, "updated")) }].filter((s) => s.items.length);
-    box.replaceChildren(sections.length ? list(sections, ctx, draw) : note("No sources or apps found."));
+    show(sections.length ? list(sections, ctx, added) : note("No sources or apps found."));
   };
   return draw();
 }
