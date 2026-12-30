@@ -12,7 +12,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { inputHost } from "../../web/app/core/warnings.js";
 import { NAME } from "../../web/app/brand.js";
-import { gate, schema } from "./directory.js";
+import { gate, schema, LISTED_MAX } from "./directory.js";
 import { addressOf } from "./limits.js";
 import { network } from "./sourcevotes.js";
 import { hashOf } from "./reviews.js";
@@ -79,8 +79,7 @@ function page(title, body, status = 200, headers = {}) {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>${esc(title)}</title><style nonce="${nonce}">${STYLE}</style></head><body>${body}</body></html>\n`, { status, headers: {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow",
     "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
-    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
-    "Strict-Transport-Security": "max-age=31536000", ...headers } });
+    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", ...headers } });
 }
 const message = (text, status, headers) => page(text, `<p>${esc(text)}</p>`, status, headers);
 const missing = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
@@ -137,7 +136,7 @@ async function overview(env) {
   return page(`${NAME} sources`, `<h1>${esc(NAME)} sources</h1>
 <nav>${SECTIONS.map(([k, title]) => `<a href="#${k}">${title} ${all[k].length}</a>`).join("")}</nav>
 ${SECTIONS.map(([k, title]) => `<h2 id="${k}">${title} (${all[k].length})</h2>
-${all[k].length ? `<ul>${all[k].map(entry).join("\n")}</ul>` : `<p class="none">None</p>`}`).join("\n")}`);
+${k === "listed" && all[k].length > LISTED_MAX ? `<p class="none">Find Sources shows only the ${LISTED_MAX} most recently updated of these.</p>\n` : ""}${all[k].length ? `<ul>${all[k].map(entry).join("\n")}</ul>` : `<p class="none">None</p>`}`).join("\n")}`);
 }
 
 async function browse(env, key) {

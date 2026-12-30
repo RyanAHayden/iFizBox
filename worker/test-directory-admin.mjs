@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from "node:assert/strict";
 import { directoryAdmin, sameSecret, TRIES_MAX, TRIES_WINDOW_MS, SIGNED_IN_S } from "./src/directory-admin.js";
-import { schema } from "./src/directory.js";
+import { schema, LISTED_MAX } from "./src/directory.js";
 import { d1 } from "./src/d1-sqlite.js";
 import w from "./src/index.js";
 
@@ -153,6 +153,12 @@ assert.equal((await get(`${PAGE}/apps?key=refused`, cookie)).status, 404);
 r = await get(`${PAGE}/apps?key=approved`);
 assert.equal(r.status, 303, "signed out: back to the form");
 assert.equal(await r.text(), "");
+
+// ---- more listed than Find Sources shows: the page says so
+const over = /Find Sources shows only the/;
+assert.doesNotMatch(await (await get(PAGE, cookie)).text(), over);
+for (let i = 0; i < LISTED_MAX; i++) await add(`many${i}`, { approved: 1 });
+assert.match(section(await (await get(PAGE, cookie)).text(), "listed"), over);
 
 // ---- a database that fails says so, and no password reaches the log
 const broken = { ...env, DIRECTORY: { prepare: () => { throw new Error("database down"); }, batch: async () => { throw new Error("database down"); } } };
