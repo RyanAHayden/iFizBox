@@ -45,6 +45,13 @@ export function searchBar({ placeholder = "Search", ariaLabel = placeholder, val
     else onQuery(input.value);
   });
   input.addEventListener("search", () => { if (!input.value) now(); }); // the field's own clear, where a browser draws one
+  // Coming back to the field selects what it holds, so typing starts a new search. After a tap it waits for the click: the
+  // tap itself puts the caret down and would undo it. A tap in a field already being edited just moves the caret.
+  let tapped = false;
+  field.addEventListener("pointerdown", () => { tapped = document.activeElement !== input; });
+  field.addEventListener("pointercancel", () => { tapped = false; }); // a drag that began on the field is no tap
+  input.addEventListener("focus", () => { if (!tapped) input.select(); });
+  input.addEventListener("click", () => { if (tapped && input.value) input.setSelectionRange(0, input.value.length); tapped = false; });
   if (onFocus) input.addEventListener("focus", onFocus);
   cancel.addEventListener("click", () => { input.value = ""; now(); input.blur(); });
   bar.addEventListener("submit", (e) => { e.preventDefault(); now(); onSubmit?.(input.value); input.blur(); });

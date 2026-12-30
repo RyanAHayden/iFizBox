@@ -245,7 +245,10 @@ export function createVList(scroller, { items = [], rowHeight = 58, headerHeight
     const top = scroller.scrollTop - offset;
     const at = new Map(list.map((it, i) => [keyOf(it), i]));
     const was = new Map(); // key -> { y on screen, node }
-    for (const [i, n] of live) was.set(keyOf(items[i]), { y: tops[i] - top, node: n, item: items[i] });
+    for (const [i, n] of live) {
+      if (was.has(keyOf(items[i]))) { release(i, n); live.delete(i); } // two items with one key: a row kept twice would be left on screen for good
+      else was.set(keyOf(items[i]), { y: tops[i] - top, node: n, item: items[i] });
+    }
     let anchor = null;
     if (top > 0 && items.length) {
       for (let i = indexAt(top); i < items.length && !anchor; i++) {

@@ -120,13 +120,18 @@ export function passes(x, f) {
   if (f?.updated && !(x.at >= Date.now() - f.updated * 864e5)) return false;
   return !f?.section || (f.section.startsWith("group:") ? x.group === f.section.slice(6) : x.section === f.section);
 }
-export function merge(own, extra, q) {
-  const have = new Set(own.flatMap((r) => [String(r.name).toLowerCase(), String(r.id).replace(/~.*$/, "")]));
-  const add = extra.filter((x) => !have.has(x.name.toLowerCase()) && !have.has(x.bundle));
+// `mine`: every match of the person's own, the filtered-out ones too: a copy of one of them is still a duplicate.
+export function merge(own, extra, q, mine = own) {
+  const have = new Set(mine.flatMap((r) => [String(r.name).toLowerCase(), String(r.id).replace(/~.*$/, "")]));
+  // Among the others only a name is dropped twice: mods share a bundle ID and are different apps.
+  const add = extra.filter((x) => !have.has(x.name.toLowerCase()) && !have.has(x.bundle) && have.add(x.name.toLowerCase()));
   const key = q.toLowerCase(), out = [], left = [0, 1, 2, 3].map((t) => add.filter((x) => tier(x.name, key) === t));
-  for (const r of own) {
-    const t = tier(r.name, key);
-    for (let i = 0; i < t; i++) out.push(...left[i].splice(0));
+  // best[i]: the best name match among own[i] and after. The others go ahead only of rows none of which matches as well
+  // (the catalog also ranks by ID, so own rows aren't in order of their names' match).
+  const best = own.map((r) => tier(r.name, key));
+  for (let i = best.length - 2; i >= 0; i--) best[i] = Math.min(best[i], best[i + 1]);
+  for (const [n, r] of own.entries()) {
+    for (let i = 0; i < best[n]; i++) out.push(...left[i].splice(0));
     out.push(r);
   }
   return [...out, ...left.flat()];
