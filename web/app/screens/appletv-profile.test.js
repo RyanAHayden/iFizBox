@@ -2,7 +2,7 @@
 // app answers: appletv.profile says whether one can be had, and appletv.sign refuses when it can't.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installOnTv, run, sendApp } from "./appletv.js";
+import { certificateRow, installOnTv, run, sendApp } from "./appletv.js";
 import { appleTv } from "../core/appletv.js";
 
 const TV = { id: "tv1", name: "Office", udid: "U" };
@@ -33,15 +33,32 @@ function fake(state) {
   return { deps, calls, asked, opened };
 }
 
-test("no key: nothing downloads; the alert says the certificate is fine and Add Key opens the account", async () => {
+// B829d
+test("no key: the alert says the iPhone's profile can't list an Apple TV and offers to import a tvOS profile", async () => {
+  const f = fake("no_key"), opened = [];
+  f.deps.alert = async (o) => { f.asked.push(o); return { index: o.buttons.indexOf("Import tvOS Profile") }; };
+  f.deps.openSigning = async () => opened.push("signing");
+  assert.equal(await sendApp(TV, app, undefined, f.deps), null);
+  assert.equal(f.asked[0].message, "Your iPhone's profile can't list an Apple TV. You can import a separate tvOS profile "
+    + "that lists Office, or add an App Store Connect API key from your certificate's account to make one.");
+  assert.deepEqual(f.asked[0].buttons, ["Add Key", "Import tvOS Profile", "Cancel"]);
+  assert.deepEqual(opened, ["signing"]);
+});
+
+// B829d: B829a signs other apps with an explicit App ID's profile, unless it is a free Apple ID's (pinned)
+test("the Certificate row says 'only' just for a profile that signs no other app", () => {
+  const row = (appId, pinned) => certificateRow([{ name: "Seller", appId, pinned, expired: false, tvs: [{ id: "tv1" }] }], "tv1", {}).subtitle;
+  assert.equal(row("com.other.app", false), "Seller");
+  assert.equal(row("*", false), "Seller");
+  assert.equal(row("com.a.*", false), "Seller, for com.a.* only");
+  assert.equal(row("com.a", true), "Seller, for com.a only");
+});
+
+test("no key: nothing downloads; Add Key opens the account", async () => {
   const f = fake("no_key"), steps = [];
   assert.equal(await sendApp(TV, app, (s) => steps.push(s), f.deps), null);
   assert.ok(!f.calls.includes("library.add"), "downloaded first");
   assert.ok(!f.calls.includes("appletv.sign"));
-  assert.match(f.asked[0].message, /certificate is fine/);
-  assert.match(f.asked[0].message, /lists Office/);
-  assert.match(f.asked[0].message, /App Store Connect API key from the same developer account/);
-  assert.deepEqual(f.asked[0].buttons, ["Add Key", "Import Certificate", "Cancel"]);
   assert.equal(f.asked[0].cancel, 2);
   assert.equal(steps.at(-1), null); // the HUD is gone before the question
   assert.equal(f.opened.length, 1);

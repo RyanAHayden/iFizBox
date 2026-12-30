@@ -263,9 +263,11 @@ export function certificateRow(certs, tvId, status) {
   const own = tvCertFor(certs, tvId);
   if (own) {
     const name = own.name || "Apple TV Certificate";
-    // a profile for some apps only: the others are signed another way
+    // a profile for some apps only: the others are signed another way. B829d: another app's explicit App ID signs
+    // every app (B829a) unless it is a free Apple ID's (pinned)
+    const only = own.appId && own.appId !== "*" && (own.pinned || own.appId.endsWith(".*"));
     // B817: the limit is at the end, so the line wraps (style.css .tv-cert)
-    return { label: "Certificate", cls: "tv-cert", subtitle: own.appId && own.appId !== "*" ? `${name}, for ${own.appId} only` : name };
+    return { label: "Certificate", cls: "tv-cert", subtitle: only ? `${name}, for ${own.appId} only` : name };
   }
   return { label: "Certificate", detail: freeProfile(status) ? "Free Apple ID" : status?.identity ? "iPhone's" : "None" };
 }
