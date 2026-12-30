@@ -13,8 +13,8 @@ server for two things, and this Worker is that server:
 Beside those it stores only what you send it for other features: iFizBox Account's encrypted blobs (KV, ciphertext
 only), package reviews (the `REVIEWS` D1 database, tokens and addresses hashed) and push devices with the sources
 they follow (the `PUSH` D1 database). The tweak index (the `TWEAKS` D1 database) keeps only public facts about public
-Tweak Sources' packages, nothing about who asked. The source directory (the `DIRECTORY` D1 database) keeps only public facts about public app
-sources. It logs no request bodies. iFizBox uses `https://sign.ifizbox.com` unless you set your own.
+Tweak Sources' packages, nothing about who asked. The source directory (the `DIRECTORY` D1 database) keeps public facts about app sources, the
+links offered with Submit, and reports with addresses only as salted hashes. It logs no request bodies. iFizBox uses `https://sign.ifizbox.com` unless you set your own.
 
 ## What it serves
 

@@ -284,7 +284,7 @@ export async function submit(ctx) {
   hide();
   if (got.status === "listed") return listed(got.name);
   if (got.status === "waiting") return say("Already Submitted", `${got.name || "It"} is waiting to be checked.`);
-  return say("Source Submitted", `${got.name || "It"} has ${count(got.count)}. It'll be under New once it's checked, marked Unknown until people trust it.`);
+  return say("Source Submitted", `${got.name || "It"} has ${count(got.count)}. If it passes the check, it'll be under New, marked Unknown until people trust it.`);
 }
 
 const foot = () => el("p", "group-footer find-credit", "Found on GitHub, on iOS-Hub and by users.");

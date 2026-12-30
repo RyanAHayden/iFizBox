@@ -129,7 +129,7 @@ test("Submit sends the link to the server; a held one isn't called listed", asyn
   const [asks, said] = await submitted("made.test/apps.json", [200, { status: "held", name: "Made Up", count: 1 }]);
   assert.match(asks, /Submit a Source.*Everyone can find it once the link is checked\./);
   assert.deepEqual(posted.at(-1), ["/api/directory/submit", { url: "https://made.test/apps.json" }]);
-  assert.match(said, /Source Submitted.*Made Up has 1 app\. It'll be under New once it's checked, marked Unknown/);
+  assert.match(said, /Source Submitted.*Made Up has 1 app\. If it passes the check, it'll be under New, marked Unknown/);
 });
 
 test("Submit: already listed and piracy links aren't sent; the server's refusals are shown", async () => {

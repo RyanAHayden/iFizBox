@@ -271,16 +271,17 @@ const same = (row, url) => addressOf(row.url) === addressOf(url) || (repoOf(url)
 
 // What the database already says about `url`: an answer, or null with the unread rows a submission replaces.
 async function known(db, { listed, refused }, url) {
-  const at = place(url);
+  const at = place(url), address = addressOf(url);
   if (refused.has(at)) return { answer: cant("This source was checked and isn't listed.") };
-  const rows = (await all(db, "SELECT * FROM directory_sources WHERE place = ?", at)).filter((r) => same(r, url));
+  // its own address or repo, or where another one's redirects ended
+  const rows = (await all(db, "SELECT * FROM directory_sources WHERE place = ? OR instr(lower(json_extract(data, '$.final')), ?) > 0", at, address))
+    .map((r) => ({ ...r, read: r.data ? JSON.parse(r.data) : null }))
+    .filter((r) => same(r, url) || (r.read?.final && addressOf(r.read.final) === address));
   for (const r of rows) {
-    if (!r.data) continue;
-    const s = JSON.parse(r.data);
-    return { answer: json({ status: listed(r, s.final) ? "listed" : "waiting", name: s.name || inputHost(r.url) }) };
+    if (r.read) return { answer: json({ status: listed(r, r.read.final) ? "listed" : "waiting", name: r.read.name || inputHost(r.url) }) };
   }
-  // found by the registry but not read yet: its own row stands
-  if (rows.some((r) => r.via === "iOS-Hub")) return { answer: json({ status: "waiting", name: "" }) };
+  // not read yet, but it will be listed once it is (registry, approval, a picked or trusted place): its row stands
+  if (rows.some((r) => r.via === "iOS-Hub" || listed(r))) return { answer: json({ status: "waiting", name: "" }) };
   return { answer: null, unread: rows };
 }
 
@@ -309,13 +310,18 @@ async function submit(req, env, fetcher, now) {
   if (had.answer) return had.answer;
   const key = keyOf(url), icons = await ownIcons(got, g.warned);
   const [, added] = await db.batch([
-    db.prepare("DELETE FROM directory_sources WHERE key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(had.unread.map((r) => r.key))),
+    // a full queue takes nothing away either
+    db.prepare(`DELETE FROM directory_sources WHERE key IN (SELECT value FROM json_each(?))
+      AND (SELECT COUNT(*) FROM directory_sources WHERE ${HELD}) < ?`).bind(JSON.stringify(had.unread.map((r) => r.key)), writes.HELD_MAX),
     // the cap is checked in the insert itself; the same link sent twice at once is kept once
     db.prepare(`INSERT INTO directory_sources (key, url, place, via, first, tried, data) SELECT ?, ?, ?, 'user', ?, ?, ?
       WHERE (SELECT COUNT(*) FROM directory_sources WHERE ${HELD}) < ? ON CONFLICT (key) DO NOTHING`)
       .bind(key, url, place(url), new Date(now).toISOString().slice(0, 10), Math.floor(now / 1000), JSON.stringify(got), writes.HELD_MAX),
   ]);
-  if (!added.meta?.changes) return fail("unavailable", "Too many links are waiting to be checked. Try again later.", 503);
+  if (!added.meta?.changes) {
+    if (await db.prepare("SELECT 1 FROM directory_sources WHERE key = ?").bind(key).first()) return json({ status: "waiting", name: got.name || inputHost(url) });
+    return fail("unavailable", "Too many links are waiting to be checked. Try again later.", 503);
+  }
   await db.batch(iconRows(db, key, icons));
   return json({ status: "held", name: got.name || inputHost(url), count: got.count });
 }
@@ -325,8 +331,10 @@ async function report(req, env, now) {
   if (!url || !writes.REPORT_REASONS.includes(body.reason)) return fail("bad_request", 'Send JSON: {url, reason: "malware" | "broken"}.');
   if (!(await writes.allowWrite(db, env, req, "report", now))) return fail("rate_limited", "Too many reports from here. Try again later.", 429);
   const { listed } = await gate(env);
-  const row = (await all(db, "SELECT * FROM directory_sources WHERE key = ? AND data IS NOT NULL", keyOf(url)))[0];
-  if (!row || !listed(row, JSON.parse(row.data).final)) return fail("bad_request", "That source isn't listed.", 404);
+  // by the address the list gives: a topic's find is keyed by its repo, not its URL
+  const row = (await all(db, "SELECT * FROM directory_sources WHERE url = ? AND data IS NOT NULL", url))
+    .find((r) => listed(r, JSON.parse(r.data).final));
+  if (!row) return fail("bad_request", "That source isn't listed.", 404);
   await writes.keepReport(db, env, req, row.key, body.reason, now);
   return json({ ok: true });
 }

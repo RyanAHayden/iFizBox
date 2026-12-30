@@ -259,6 +259,23 @@ assert.ok(read[0] < 25 && (await list(many)).length === 25, String(read));
   assert.equal((await list(sub))[0].flag, "malware");
   assert.equal((await post("report", { url: shown.url, reason: "rude" }))[0], 400);
 
+  // a topic's find (keyed by its repo) is reported by the address the list gives
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, approved, first, data) VALUES ('gh:top/ic', 'https://raw.githubusercontent.com/top/ic/HEAD/apps.json', 'gh:top/ic', 'GitHub', 1, '2030-01-01', ?)")
+    .bind(JSON.stringify({ name: "Topic", icon: "", upd: null, count: 0, apps: [] })).run();
+  assert.deepEqual(await post("report", { url: "https://raw.githubusercontent.com/top/ic/HEAD/apps.json", reason: "broken" }), [200, { ok: true }]);
+
+  // where a held link's redirects ended is the same source
+  web.set("https://short.example.net/a", { final: "https://long.example.org/apps.json", body: source("Long") });
+  web.set("https://long.example.org/apps.json", source("Long"));
+  assert.equal((await submit("https://short.example.net/a")).status, "held");
+  assert.deepEqual(await submit("https://long.example.org/apps.json"), { status: "waiting", name: "Long" });
+
+  // an unread row a person approved is left as it is
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, approved, first) VALUES ('gh:kept/repo', 'https://raw.githubusercontent.com/kept/repo/HEAD/apps.json', 'gh:kept/repo', 'GitHub', 1, '2030-01-01')").run();
+  web.set("https://raw.githubusercontent.com/kept/repo/main/a.json", source("Kept"));
+  assert.equal((await submit("https://raw.githubusercontent.com/kept/repo/main/a.json")).status, "waiting");
+  assert.equal((await db.prepare("SELECT approved FROM directory_sources WHERE key = 'gh:kept/repo'").first()).approved, 1);
+
   // a refused place stays refused
   await db.prepare("UPDATE directory_sources SET approved = -1").run();
   assert.match((await submit("https://offered.example.org/other.json")).error, /isn't listed/);
@@ -283,8 +300,10 @@ assert.ok(read[0] < 25 && (await list(many)).length === 25, String(read));
   // a full queue takes no more
   await db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
     INSERT INTO directory_sources (key, url, place, via, first) SELECT 'h' || i, 'h' || i, 'h' || i, 'user', '2030-01-01' FROM n`).run();
-  web.set("https://late.example.org/apps.json", source("Late"));
-  assert.equal((await submit("https://late.example.org/apps.json")).code, "unavailable");
+  web.set("https://raw.githubusercontent.com/late/repo/main/a.json", source("Late"));
+  await db.prepare("INSERT INTO directory_sources (key, url, place, via, first) VALUES ('gh:late/repo', 'https://raw.githubusercontent.com/late/repo/HEAD/apps.json', 'gh:late/repo', 'GitHub', '2030-01-01')").run();
+  assert.equal((await submit("https://raw.githubusercontent.com/late/repo/main/a.json")).code, "unavailable");
+  assert.ok(await db.prepare("SELECT 1 FROM directory_sources WHERE key = 'gh:late/repo'").first(), "a full queue takes nothing away");
 
   assert.equal((await post("submit", { url: shown.url }, { e: {} }))[0], 503, "no binding");
   const pre = await w.fetch(new Request("https://ifizbox.example/api/directory/submit", { method: "OPTIONS" }), {});
