@@ -169,6 +169,14 @@ test("the app's refusal is said in its own words", async () => {
   const s = setup({ refuse: ["not_tv_profile", why] });
   await s.flow.add([PROFILE]);
   assert.deepEqual(s.alerts.map((a) => [a.title, a.message]), [["Couldn't Import", why]]);
+  assert.equal(s.flow.staged(), null); // nothing waits, so no .p12 is asked for
+});
+
+test("with two certificates kept, the waiting picks are on the group whose Replace was tapped", () => {
+  const second = { ...CERT, id: "c2" };
+  const [one, two] = tvCertParts({ certs: [CERT, second], tvs: [DEN], staged: { why: "Why.", replaces: second } });
+  assert.deepEqual([one.staged, foot(one)], [false, CERT_KEPT_FOOTER]);
+  assert.deepEqual([two.staged, foot(two)], [true, "Why."]);
 });
 
 test("files that are none of these say what to choose", async () => {

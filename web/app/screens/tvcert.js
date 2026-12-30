@@ -41,6 +41,8 @@ const stagedNote = (s) => s.why ?? (!s.profile ? "Choose the .mobileprovision to
 export function tvCertParts({ certs = [], tvs = [], staged = null, iPhone = false } = {}) {
   if (!certs.length && !tvs.length && !staged) return [];
   const none = iPhone && !staged ? IPHONE_NONE_FOOTER : CERT_NONE_FOOTER;
+  // the waiting picks belong to the group whose Replace it was, else the first
+  const waits = Math.max(0, certs.findIndex((c) => c.id === staged?.replaces?.id));
   const parts = (certs.length ? certs : [null]).map((c, i) => {
     const covered = (c?.tvs ?? []).map((t) => t.name).join(", ");
     const problem = !c ? null : c.expired ? EXPIRED_FOOTER : c.unusable ? UNUSABLE_FOOTER
@@ -50,8 +52,8 @@ export function tvCertParts({ certs = [], tvs = [], staged = null, iPhone = fals
       rows: c ? [value("Name", c.name || "Unknown"), value("Expires", c.expired ? "Expired" : expiryDate(c.expires)),
         value("Apple TVs", covered || (c.unusable ? "None" : "None Paired"))] : [],
       has: Boolean(c),
-      staged: Boolean(staged) && i === 0,
-      notes: [i === 0 && staged ? stagedNote(staged) : null, problem].filter(Boolean),
+      staged: Boolean(staged) && i === waits,
+      notes: [staged && i === waits ? stagedNote(staged) : null, problem].filter(Boolean),
       footer: c?.iPhone ? IPHONE_KEPT_FOOTER : CERT_KEPT_FOOTER,
       none,
       cert: c,
@@ -94,7 +96,10 @@ export function tvCertImport({ tvs, alert = showAlert, hud = showHUD, changed = 
         return;
       }
       if (!p12 && (e?.code === "no_identity" || e?.code === "cert_not_in_profile")) s.why = e.message; // the .p12 is wanted
-      else await say("Couldn't Import", e?.message || "Something went wrong.");
+      else {
+        staged = null; // refused for good: no note asks for another file
+        await say("Couldn't Import", e?.message || "Something went wrong.");
+      }
       changed();
       return;
     }
