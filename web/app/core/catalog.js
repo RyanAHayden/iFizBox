@@ -24,7 +24,7 @@
 //   c.history(id, key | "*")               -> Version History (F29): { kind: "apt", id, name, versions:
 //                                             aptVersionList } or { kind: "ipa", id, name, key, sourceUrl,
 //                                             versions: altVersionList }; null when unknown
-//   c.versions()                           -> [[key, id, version]] for every source (Changes, core/changes.js)
+//   c.versions(keys?)                      -> [[key, id, version]] for every source, or `keys`' (Changes, core/changes.js)
 //   c.row(id, key)                         -> that source's row for id (Newest Copy Only aside), or null
 //   c.categories()                         -> Browse (F46): [{ name, count }] in BROWSE_CATEGORIES order, empty
 //                                             ones and (Not Jailbroken) tweak categories left out
@@ -1441,10 +1441,11 @@ export function createCatalog() {
   // Every (source, id, candidate version) loaded: what the Changes tab files on a refresh (core/changes.js).
   // F51: AltStore apps add every runnable versions[] entry with its date, [key, id, version, date], so the tab
   // files them under the day they came out (and an app with an older version shows as Updated).
-  function versions() {
+  // F661: `keys` narrows it to those sources (the ones that landed since the last filing).
+  function versions(keys = null) {
     const out = [];
-    for (const [k, { byId }] of sources) {
-      for (const e of byId.values()) {
+    for (const k of keys ?? sources.keys()) {
+      for (const e of sources.get(k)?.byId.values() ?? []) {
         const id = e.row.id;
         const vs = e.stanza.ipa?.versions;
         if (!Array.isArray(vs) || !vs.length) { out.push([k, id, e.stanza.version ?? ""]); continue; }
