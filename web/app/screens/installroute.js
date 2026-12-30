@@ -50,9 +50,10 @@ const route =(sub) => format(settingsRoute(sub ? [PAGE, sub] : [PAGE]));
 const goTo = (sub) => navGo(route(sub));
 const call = (native, m, p = {}, ev) => native?.call ? native.call(m, p, ev) : Promise.reject(new Error(`This needs the ${NAME} app.`));
 // F301: every call the page waits on has a deadline. Past it the row (or the alert) says Not Responding instead of
-// spinning on; a later answer is dropped. idevice.status answers in under a second; idevice.verify talks to iOS, so
-// it gets longer.
-export const TIMEOUTS = { status: 5000, verify: 20000 };
+// spinning on; a later answer is dropped. idevice.status answers in under a second; idevice.verify talks to iOS, and
+// (B812) may first start the built-in VPN twice before saying why it didn't: up to 8 s for a network, then two tries
+// of 10 s + 3 s route + 2 s reason (LocalVPN.swift).
+export const TIMEOUTS = { status: 5000, verify: 40000 };
 export const NOT_RESPONDING = "Not Responding";
 export function within(p, ms) {
   let t = null;
