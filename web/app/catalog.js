@@ -149,7 +149,7 @@ async function altText(source) {
   } catch {
     // a broken cache only costs a fetch
   }
-  const text = await getBackend().text(source.uri);
+  const text = await getBackend().text(source.uri, { keep: true });
   return text; // kept by loadSource once it parsed, so a broken answer never replaces the last good copy
 }
 

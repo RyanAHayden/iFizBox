@@ -319,9 +319,9 @@ enum Apt {
             guard let http = resp as? HTTPURLResponse else { return done(.failure(BridgeError("network", "no HTTP answer"))) }
             let body = data ?? Data()
             if body.count > maxBody { return done(.failure(BridgeError("too_large", "more than \(maxBody >> 20) MB"))) }
-            var headers: [String: String] = [:]
-            for (k, v) in http.allHeaderFields { headers["\(k)".lowercased()] = "\(v)" }
-            done(.success((http.statusCode, headers, body)))
+            var answered: [String: String] = [:]
+            for (k, v) in http.allHeaderFields { answered["\(k)".lowercased()] = "\(v)" }
+            done(.success((http.statusCode, answered, body)))
         }
         task.delegate = toHTTP
         task.resume()

@@ -132,17 +132,34 @@ test("the app asks with the validators kept on disk and reuses the text on a 304
     return { status: 200, headers: { etag, "last-modified": "Sat, 16 Nov 2026 10:00:00 GMT" }, body: btoa(body) };
   } });
   const app = () => createNativeBackend({ native, sourceOptions: { indexedDB: idb, altDefaults: [] } });
-  assert.equal(await app().text(ALT), "first");
-  assert.equal(await app().text(ALT), "first", "a new session reads it from disk");
+  const read = () => app().text(ALT, { keep: true });
+  await app().text(`${ALT}?t=1`);
+  await app().text(`${ALT}?t=1`);
+  assert.deepEqual(sent.splice(0), [null, null], "only a source's answer is kept");
+  assert.equal(await read(), "first");
+  assert.equal(await read(), "first", "a new session reads it from disk");
   assert.deepEqual(sent, [null, { "If-None-Match": '"a"', "If-Modified-Since": "Sat, 16 Nov 2026 10:00:00 GMT" }]);
   etag = '"b"';
   body = "second";
-  assert.equal(await app().text(ALT), "second");
-  assert.equal(await app().text(ALT), "second");
+  assert.equal(await read(), "second");
+  assert.equal(await read(), "second");
 
-  const db = await openIndexCache({ name: "ifizbox-http" });
-  await db.delete(ALT);
+  await app().forgetText(ALT);
   sent.length = 0;
-  assert.equal(await app().text(ALT), "second");
+  assert.equal(await read(), "second");
   assert.deepEqual(sent, [null], "the copy is gone: a full read");
+});
+
+test("content that reads the same after a failed refresh is still unchanged; newly encrypted is a change", async () => {
+  served.release = release("four");
+  await refresh();
+  const [apt] = list;
+  const down = { ...backend, text: async () => { throw new Error("no network"); }, packages: async () => { throw new Error("no network"); } };
+  const failed = { ...apt, ...(await refreshSource(down, apt)) };
+  assert.ok(failed.error);
+  assert.equal((await refreshSource(backend, failed)).contentAt, apt.contentAt);
+
+  const gbox = { key: `alt:${ALT}`, uri: ALT, format: "gbox", count: 1, contentAt: 1 };
+  const locked = await refreshAltSource({ text: async () => JSON.stringify({ appRepositories: "secret" }) }, gbox);
+  assert.ok(locked.unsupported && locked.contentAt > 1);
 });

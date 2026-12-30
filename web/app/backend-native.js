@@ -122,8 +122,9 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
     return null;
   }
 
-  // F660: text() keeps each answer with its validators on disk (one record, so there are no validators without the
-  // text): the next ask is conditional and a 304 costs no transfer. A store that can't be used only costs that.
+  // F660: text() keeps a source's answer (a Release, or one asked with `keep`) with its validators on disk (one
+  // record, so there are no validators without the text): the next ask is conditional and a 304 costs no transfer.
+  // Nothing else is kept (some URLs are new each time). A store that can't be used only costs that.
   let answers = null; // Promise of the cache, or of null
   const answerStore = () => (answers ??= openIndexCache({ indexedDB: sourceOptions.indexedDB, name: "ifizbox-http" })
     .catch(() => null));
@@ -244,7 +245,10 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
       const r = await native.call("icon.file", { url });
       return { type: r?.type, bytes: fromBase64(r?.body) };
     },
-    async text(url) {
+    async forgetText(url) {
+      await (await answerStore())?.delete(url).catch(() => {});
+    },
+    async text(url, { keep = /\/(In)?Release$/.test(url) } = {}) {
       if (/\/(In)?Release$/.test(url)) {
         const hit = await localList(url);
         if (hit) return hit.text;
@@ -252,7 +256,7 @@ export function createNativeBackend({ native = globalThis.ifizboxNative, sourceO
         const other = url.endsWith("/InRelease") ? url.replace(/InRelease$/, "Release") : url.replace(/Release$/, "InRelease");
         if (await localList(other)) throw new BackendError("not_found", `apt has no ${url.split("/").pop()} for this source`);
       }
-      return textOf(url);
+      return keep ? textOf(url) : (await fetchUrl(url)).text();
     },
     // `source` says where the text came from: "apt:<list file>" or the URL the shell fetched.
     async packages(repoDir) {

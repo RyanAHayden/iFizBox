@@ -433,7 +433,9 @@ export async function verifySource(backend, input, { arch = DEFAULT_ARCH, count 
   source.count = text == null ? null : await count(text, arch);
   source.updated = source.reachedAt = source.contentAt = Date.now(); // F19: health; F660: read anew
   source.failures = 0;
-  source.releaseHash = source.packagesHash = null; // F660: a re-add keeps nothing an older read left on the record
+  // F660: a re-add keeps nothing an older read left on the record.
+  source.releaseHash = null;
+  source.packagesHash = !release && text != null ? fingerprint(text) : null;
   if (release) {
     source.releaseDate = releaseTime(release);
     source.releaseHash = fingerprint(release.raw);
@@ -537,14 +539,16 @@ async function refreshOne(backend, source, { arch = DEFAULT_ARCH, count = countI
       out.releaseHash = fingerprint(release.raw);
     }
     out.countArch = arch;
-    if (release && out.releaseHash === source?.releaseHash && source?.countArch === arch
-        && source?.countBy === COUNT_BY && typeof source?.count === "number" && !source?.error) {
-      Object.assign(out, { count: source.count, countBy: COUNT_BY, unchanged: true,
-        contentAt: source.contentAt ?? source.updated ?? out.updated });
+    // F660: the hashes are only kept from a read that worked (see the catch), so an equal one means the content
+    // `contentAt` was set for, whatever failed since.
+    const kept = source?.contentAt ?? source?.updated ?? out.updated;
+    const sameRelease = Boolean(release) && out.releaseHash === source?.releaseHash && source?.countArch === arch;
+    if (sameRelease && source?.countBy === COUNT_BY && typeof source?.count === "number" && !source?.error) {
+      Object.assign(out, { count: source.count, countBy: COUNT_BY, unchanged: true, contentAt: kept });
       return out;
     }
     if (!layout.flat && release?.architectures.length && !release.architectures.includes(arch)) {
-      Object.assign(out, { count: 0, countBy: COUNT_BY, contentAt: out.updated });
+      Object.assign(out, { count: 0, countBy: COUNT_BY, contentAt: sameRelease ? kept : out.updated });
       return out;
     }
     // Every component's Packages counted as one list, so a package two components carry counts once (B366).
@@ -557,12 +561,13 @@ async function refreshOne(backend, source, { arch = DEFAULT_ARCH, count = countI
     Object.assign(out, { count: await count(text, arch), countBy: COUNT_BY });
     // F660: no Release to compare, so the Packages themselves say whether anything changed.
     const hash = release ? null : fingerprint(text);
-    const same = hash != null && hash === source?.packagesHash && source.countArch === arch && !source.error;
-    out.contentAt = same ? source.contentAt ?? source.updated : out.updated;
+    const same = release ? sameRelease : hash === source?.packagesHash && source?.countArch === arch;
+    out.contentAt = same ? kept : out.updated;
     out.packagesHash = hash;
     if (!release) out.releaseHash = null;
   } catch (e) {
     out.error = e?.message || String(e);
+    delete out.releaseHash; // F660: the last good one stays
   }
   return out;
 }
