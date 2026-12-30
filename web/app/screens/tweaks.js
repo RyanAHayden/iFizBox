@@ -753,7 +753,8 @@ export async function sourceTweakRows({ catalogMod = null } = {}) {
   if (!keys.length) return [];
   const read = async () => {
     const byId = new Map();
-    for (const k of keys) for (const r of await catalog.partial.list(k).catch(() => [])) if (!byId.has(r.id)) byId.set(r.id, { ...r, key: k });
+    // F667: never one Show Incompatible lists as needing a jailbreak: nothing here may offer it
+    for (const k of keys) for (const r of await catalog.partial.list(k).catch(() => [])) if (!r.jailbreakOnly && !byId.has(r.id)) byId.set(r.id, { ...r, key: k });
     return [...byId.values()];
   };
   return (await catalog.soon(read, (rows) => rows.length > 0)) ?? [];

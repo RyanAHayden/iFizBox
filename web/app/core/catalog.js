@@ -148,12 +148,15 @@ function makeRow(st, key) {
 const purposeOf = (st) => tagsOf(st).find((t) => t.startsWith("purpose::"))?.slice(9) || null;
 
 // `guess` (B391): the apps a Tweak Source's tweak with no verdict mentions, there only when it mentions one.
-const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, tv, tvGithub, bundle, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+const slim = ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose, tvos, tv, tvGithub, bundle, jailbreakOnly, _guess }) => ({ id, name, short, version, section, icon, key, author, compat, paid, kind, purpose,
+  ...(jailbreakOnly ? { jailbreakOnly, why: JAILBREAK_WHY } : {}), // F667
   ...(tvGithub ? { tvGithub } : {}), // F650: that build is one the source left out
   ...(bundle ? { bundle } : {}), // F514
   ...(tvos ? { tvos } : {}), // F473
   ...(tv ? { tv } : {}), // F624a
   ...(_guess?.length ? { guess: _guess } : {}) });
+// F667: a jailbreak-only tweak's row says so (screens/browse.js draws it as Search's exact misfit).
+const JAILBREAK_WHY = "Needs a jailbroken iPhone";
 
 // A section filter value -> a row test: "group:Tweaks" (sectionGroup), a section's name, or null/"*" for any.
 function sectionTest(section) {
@@ -628,6 +631,7 @@ export function createCatalog() {
     sorted.clear();
     shown.clear();
     fitting.clear();
+    syncJailbreak(); // F667: a source's own Works on My Phone
     return filterStore ? Object.keys(filterStore).length : 0;
   }
   // B377: the Tweak Index's (or this device's) verdicts: "id@version" -> true when that tweak can't go into an app
@@ -640,6 +644,10 @@ export function createCatalog() {
   let mentions = hintMatcher();
   function systemTweak(r) {
     if (!tweakKeys.has(r.key)) return false;
+    const not = notForApps(r);
+    return not && !showsJailbreak(r.key); // F667: Show Incompatible lists them, marked (syncJailbreak)
+  }
+  function notForApps(r) {
     const drop = tweakVerdicts.get(`${r.id}@${r.version}`);
     if (drop !== undefined) {
       r._guess = undefined;
@@ -653,7 +661,62 @@ export function createCatalog() {
     sorted.clear();
     shown.clear();
     fitting.clear();
+    syncJailbreak(); // F667: a new verdict or known app changes which are jailbreak-only
   }
+  // F667: Show Incompatible (Works on My Phone off; a source's own switch wins, as in misfit()) in the sideload build
+  // also lists a Tweak Source's jailbreak-only tweaks: those load() left out and those systemTweak() hides. Each is
+  // marked `jailbreakOnly`, never `injectable`. The ones left out are parsed from the kept text only while the switch is
+  // on: off keeps just the text, and gives the lists as they were.
+  const showsJailbreak = (key) => appsOnly && tweakKeys.has(key) && !(filtersOf(key)?.fit ?? fitFilter);
+  function markJailbreak(e, on) {
+    if (on === Boolean(e.row.jailbreakOnly)) return false;
+    if (on) {
+      e.plain = e.stanza;
+      e.stanza = { ...e.stanza, injectable: false, jailbreakOnly: true };
+      e.row.jailbreakOnly = true;
+    } else {
+      e.stanza = e.plain;
+      delete e.row.jailbreakOnly;
+    }
+    judge(e);
+    return true;
+  }
+  function syncJailbreak() {
+    let changed = false;
+    for (const key of tweakKeys) {
+      const src = sources.get(key);
+      const on = showsJailbreak(key);
+      if (!src || (!on && !src.jailbreak)) continue;
+      if (on && !src.jailbreak) {
+        const { text, root } = src.raw;
+        const extra = new IdMap();
+        for (const st of parseControl(text)) {
+          if (!st.package || src.byId.has(st.package) || !isVisible(st) || !forIPhone(st)) continue;
+          addStanza(extra, st, key, root);
+        }
+        for (const [id, e] of extra) { judge(e); src.byId.set(id, e); }
+        src.jailbreak = new Set(extra.keys()); // the ids to take out again
+        changed = true;
+      } else if (!on) {
+        for (const id of src.jailbreak) src.byId.delete(id);
+      }
+      for (const e of src.byId.values()) {
+        if (markJailbreak(e, on && (src.jailbreak.has(e.row.id) || notForApps(e.row)))) changed = true;
+      }
+      if (!on) { src.jailbreak = null; changed = true; }
+    }
+    if (!changed) return;
+    merged = null;
+    filterGen++;
+    sorted.clear();
+    shown.clear();
+    fitting.clear();
+  }
+  // A jailbreak tweak for an iPhone, or for any: not a Mac's or an Apple TV's build.
+  const forIPhone = (st) => /^(iphoneos-|all$)/.test(String(st.architecture ?? "").trim());
+  // A jailbreak-only copy never stands in for one that isn't, whatever their versions.
+  const better = (cur, e) => Boolean(cur.row.jailbreakOnly) !== Boolean(e.row.jailbreakOnly)
+    ? Boolean(cur.row.jailbreakOnly) : compareVersions(cur.stanza.version, e.stanza.version) < 0;
   function setTweakVerdicts(map) {
     let changed = false;
     for (const [k, drop] of Object.entries(map && typeof map === "object" ? map : {})) {
@@ -680,13 +743,14 @@ export function createCatalog() {
     if (listCacheOf[0] === all && listCacheOf[1] === filterGen) return;
     newestCopy = mergeMap();
     listMerged = mergeMap();
+    const newestEntry = mergeMap();
     for (const [k, { byId }] of sources) {
       if (!counts(k)) continue;
       for (const e of byId.values()) {
         const id = e.row.id;
         if (filteredOut(e.row) || systemTweak(e.row) || !listed(e.row)) continue;
-        const v = newestCopy.get(id);
-        if (v == null || compareVersions(v, e.stanza.version) < 0) newestCopy.set(id, e.stanza.version);
+        const best = newestEntry.get(id);
+        if (!best || better(best, e)) { newestEntry.set(id, e); newestCopy.set(id, e.stanza.version); }
         if (!inAll(k)) continue;
         const cur = listMerged.get(id);
         if (!cur || compareVersions(cur.stanza.version, e.stanza.version) < 0) listMerged.set(id, e);
@@ -712,8 +776,24 @@ export function createCatalog() {
     e.row.tvGithub = tv?.fromGithub;
   };
 
+  // One visible stanza into a source's packages (`tweaks`: a Tweak Source's).
+  function addStanza(byId, st, key, root, tweaks = false) {
+    const cur = byId.get(st.package);
+    st.debUrl = root ? resolveFilename(root, st.filename) : null;
+    // One source can list several versions of a package: the newest is the candidate, as in apt. The others
+    // stay in `older` for the Version History page (F29, history()).
+    const than = cur ? compareVersions(cur.stanza.version, st.version) : -1;
+    // B429: the same version built for both architectures (Chariz: iphoneos-arm first): App Tweaks Only asks whether
+    // any of its builds can go into an app. The first stays the candidate, the one the Tweak Index checked.
+    if (tweaks && than === 0) cur.row._app ||= isAppTweak(st);
+    if (than >= 0) { cur.older.push(st); return; }
+    st.iconUrl = resolveIcon(root, st.icon);
+    byId.set(st.package, { stanza: st, row: makeRow(st, key), older: cur ? [cur.stanza, ...cur.older] : [] });
+  }
+
   // F302: `opts.tweaks`: a Tweak Source of the sideload build: only what core/tweaks.js injectableFromFields keeps,
-  // iphoneos-arm64 and iphoneos-arm alike, each stanza marked `injectable`.
+  // iphoneos-arm64 and iphoneos-arm alike, each stanza marked `injectable`. F667: the text is kept for the rest
+  // (syncJailbreak).
   function load(key, text, root, arch = DEFAULT_ARCH, opts = {}) {
     const byId = new IdMap();
     const tweaks = Boolean(opts?.tweaks);
@@ -723,25 +803,17 @@ export function createCatalog() {
         if (!st.package || !isVisible(st) || !injectableFromFields(st).ok) continue;
         st.injectable = true;
       } else if (!st.package || !matchesArch(st, arch) || !isVisible(st)) continue;
-      const cur = byId.get(st.package);
-      st.debUrl = root ? resolveFilename(root, st.filename) : null;
-      // One source can list several versions of a package: the newest is the candidate, as in apt. The others
-      // stay in `older` for the Version History page (F29, history()).
-      const than = cur ? compareVersions(cur.stanza.version, st.version) : -1;
-      // B429: the same version built for both architectures (Chariz: iphoneos-arm first): App Tweaks Only asks whether
-      // any of its builds can go into an app. The first stays the candidate, the one the Tweak Index checked.
-      if (tweaks && than === 0) cur.row._app ||= isAppTweak(st);
-      if (than >= 0) { cur.older.push(st); continue; }
-      st.iconUrl = resolveIcon(root, st.icon);
-      byId.set(st.package, { stanza: st, row: makeRow(st, key), older: cur ? [cur.stanza, ...cur.older] : [] });
+      addStanza(byId, st, key, root, tweaks);
     }
     for (const e of byId.values()) judge(e);
-    sources.set(key, { byId });
+    const count = byId.size; // without the jailbreak-only ones syncJailbreak may add
+    sources.set(key, { byId, ...(tweaks ? { raw: { text, root } } : {}) });
     merged = null;
     sorted.clear();
     shown.clear();
     fitting.clear();
-    return byId.size;
+    syncJailbreak();
+    return count;
   }
 
   // F9: an AltStore source's JSON (text or parsed). Its apps go in like packages; the rest (news, header, tint,
@@ -850,6 +922,7 @@ export function createCatalog() {
     fitFilter = Boolean(device && filter);
     const apps = device?.jailbreak === "none";
     if (apps !== appsOnly) { appsOnly = apps; merged = null; sorted.clear(); }
+    syncJailbreak(); // F667
     let no = 0;
     for (const { byId } of sources.values()) for (const e of byId.values()) { judge(e); if (isIncompatible(e.row.compat)) no++; }
     shown.clear();
@@ -936,10 +1009,10 @@ export function createCatalog() {
     for (const k of tweakKeys) {
       for (const [id, e] of sources.get(k)?.byId ?? []) {
         const cur = tweakMerged.get(id);
-        if (!cur || compareVersions(cur.stanza.version, e.stanza.version) < 0) tweakMerged.set(id, e);
+        if (!cur || better(cur, e)) tweakMerged.set(id, e);
         if (filteredOut(e.row) || systemTweak(e.row)) continue;
         const was = kept.get(id);
-        if (!was || compareVersions(was.stanza.version, e.stanza.version) < 0) kept.set(id, e);
+        if (!was || better(was, e)) kept.set(id, e);
       }
     }
     tweakSorted = [...kept.values()].map((e) => e.row).sort(compareNames);
@@ -1509,7 +1582,7 @@ export function createCatalog() {
   // sections and authors, blocks and Works on My Phone leave out.
   function liteUsable(key) {
     let n = 0;
-    for (const { row: r } of entries(key).values()) if (listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r) && !filteredOut(r) && !misfit(r)) n++; // B704: what the badge counts (Source Filters, Works on My Phone)
+    for (const { row: r } of entries(key).values()) if (!r.jailbreakOnly && listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r) && !filteredOut(r) && !misfit(r)) n++; // B704: what the badge counts (Source Filters, Works on My Phone)
     return n;
   }
 

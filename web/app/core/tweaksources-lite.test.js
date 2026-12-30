@@ -10,6 +10,7 @@ import {
 import { packIndexFile } from "./tweakindexfile.js";
 import { indexSource } from "./tweakindex.js";
 import { githubTweakRecord, isGithubSource } from "./github.js";
+import { createCatalog, ALL, APP_TWEAKS } from "./catalog.js";
 
 const raw = JSON.parse(readFileSync(new URL(`../${TWEAK_SOURCES_FILE}`, import.meta.url), "utf8"));
 
@@ -73,6 +74,95 @@ test("askTweakIndex reads the index file, never for a GitHub source; nothing nam
   assert.equal(reads, 2);
   assert.equal(await askTweakIndex(src, { file: { read: async () => { throw new Error("no file"); } } }), null);
   assert.equal(await askTweakIndex(src, {}), null);
+});
+
+// F667: Show Incompatible also lists a Tweak Source's jailbreak-only tweaks: those its load leaves out (a theme, a
+// tweak needing something only a jailbreak has) and those the Tweak Index says can't go into an app.
+const stanza = (id, name, extra = {}) => Object.entries({
+  Package: id, Name: name, Version: "1.0", Architecture: "iphoneos-arm64", Section: "Tweaks",
+  Depends: "mobilesubstrate, firmware (>= 15.0)", Description: `${name} for YouTube`, Filename: `${id}.deb`, ...extra,
+}).map(([k, v]) => `${k}: ${v}`).join("\n");
+const PACKAGES = [
+  stanza("app.ok", "Good Tweak"),
+  stanza("jb.theme", "Jail Theme", { Section: "Themes" }),
+  stanza("jb.activator", "Jail Gestures", { Depends: "libactivator" }),
+  stanza("jb.system", "Jail Springboard", { Description: "Changes SpringBoard" }),
+  stanza("mac.only", "Jail Mac", { Architecture: "darwin-arm64" }),
+  // An older build of a tweak that fits never stands in for it.
+  stanza("app.ok", "Good Tweak", { Version: "2.0", Depends: "libactivator" }),
+].join("\n\n") + "\n";
+const JB = ["jb.activator", "jb.system", "jb.theme"];
+
+function liteCatalog() {
+  const c = createCatalog();
+  c.setDevice({ ios: "17.0", jailbreak: "none" });
+  c.setTweakVerdicts({ "jb.system@1.0": true, "app.ok@1.0": false });
+  c.load("src", PACKAGES, "https://repo.example/", undefined, { tweaks: true });
+  return c;
+}
+const ids = (rows) => rows.map((r) => r.id).sort();
+const seen = (c) => ({
+  list: c.list("src"), sections: c.sections("src"), all: c.sections(), app: c.list(ALL, APP_TWEAKS),
+  search: c.search("jail"), good: c.search("good"), pkg: c.package("app.ok", "src"), usable: c.liteUsable("src"),
+});
+
+test("F667: with the switch off a Tweak Source lists only what can go into an app", () => {
+  const c = liteCatalog();
+  assert.deepEqual(ids(c.list("src")), ["app.ok"]);
+  assert.deepEqual(ids(c.list(ALL, APP_TWEAKS)), ["app.ok"]);
+  assert.deepEqual(c.search("jail"), []);
+  assert.equal(c.package("jb.theme", "src"), null);
+  assert.equal(c.package("jb.system", "src").stanza.injectable, true, "a hidden one still opens as before");
+});
+
+test("F667: with the switch on the jailbreak-only tweaks are listed, marked, never injectable", () => {
+  const c = liteCatalog();
+  c.setDevice({ ios: "17.0", jailbreak: "none" }, { filter: false });
+  for (const rows of [c.list("src"), c.list(ALL, APP_TWEAKS)]) {
+    assert.deepEqual(ids(rows), ["app.ok", ...JB], "no Mac build");
+    for (const r of rows.filter((x) => x.id !== "app.ok")) {
+      assert.equal(r.compat, "jailbreak");
+      assert.equal(r.why, "Needs a jailbroken iPhone");
+      assert.equal(r.jailbreakOnly, true);
+    }
+    const good = rows.find((r) => r.id === "app.ok");
+    assert.equal(good.version, "1.0");
+    assert.equal(good.jailbreakOnly, undefined);
+  }
+  assert.deepEqual(ids(c.search("jail")), JB);
+  assert.equal(c.search("Jail Theme")[0].why, "Needs a jailbroken iPhone");
+  for (const id of JB) {
+    const { stanza: st } = c.package(id, "src");
+    assert.ok(!st.injectable, id);
+    assert.equal(st.jailbreakOnly, true, id);
+  }
+  assert.equal(c.package("jb.theme").stanza.jailbreakOnly, true, "opened from App Tweaks (All Sources)");
+  assert.equal(c.package("app.ok", "src").stanza.injectable, true);
+  assert.equal(c.liteUsable("src"), 1, "none of them counts as a tweak Lite can use");
+});
+
+test("F667: flipped live, off is exactly as before; a source's own switch wins", () => {
+  const c = liteCatalog();
+  const before = seen(c);
+  const set = (filter) => c.setDevice({ ios: "17.0", jailbreak: "none" }, { filter });
+  set(false);
+  assert.equal(c.list("src").length, 4);
+  set(true);
+  assert.deepEqual(seen(c), before);
+  // the source's own Works on My Phone off, All Sources' on
+  c.setFilters({ src: { fit: false } }, { lite: true });
+  assert.deepEqual(ids(c.list("src")), ["app.ok", ...JB]);
+  // the source's own on, All Sources' off
+  set(false);
+  c.setFilters({ src: { fit: true } }, { lite: true });
+  assert.deepEqual(ids(c.list("src")), ["app.ok"]);
+  // loaded again (a refresh) with the switch on, then a verdict that says it can go into an app
+  c.setFilters({}, { lite: true });
+  c.load("src", PACKAGES, "https://repo.example/", undefined, { tweaks: true });
+  assert.deepEqual(ids(c.list("src")), ["app.ok", ...JB]);
+  c.setTweakVerdicts({ "jb.system@1.0": false });
+  assert.equal(c.package("jb.system", "src").stanza.injectable, true);
+  assert.equal(c.list("src").find((r) => r.id === "jb.system").jailbreakOnly, undefined);
 });
 
 test("shownTweakSources leaves the hidden keys out", () => {
