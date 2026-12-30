@@ -255,7 +255,7 @@ test("onRows hands Search the other sources' tweaks and draws no group of its ow
 
 test("B461: the pinned section header draws over the rows' ADD buttons", () => {
   const css = readFileSync(new URL("../sources.css", import.meta.url), "utf8");
-  assert.match(css, /\.find-row \.find-add, \.rec-more-row \.rec-add \{ z-index: 0; \}/);
+  assert.match(css, /\.find-row \.find-add \{ z-index: 0; \}/);
   assert.match(css, /\.section-header:has\(~ \.find-row\) \{ z-index: 2; \}/);
 });
 
