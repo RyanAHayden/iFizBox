@@ -51,4 +51,4 @@ html[data-style="ios5"][data-theme="dark"] {
 html[data-style="ios5"][data-theme="dark"] .navbar { background: var(--i5-dk-nav-gloss), var(--dk-nav-bar); }
 
 /* No shine over a page's large icon: Cydia 1.1.6's section icons have no background, so it showed as a bubble. */
-html[data-style="ios5"] .store-icon-gloss { display: none; }
+html[data-style="ios5"] .store-icon-gloss { background: none; }
