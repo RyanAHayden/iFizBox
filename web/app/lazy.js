@@ -26,6 +26,7 @@ export const LAZY = {
   // F464: the Donate page, with its counts (core/devstats.js)
   donate: "./screens/donate.js",
   appletv: "./screens/appletv.js", // F612c: Apple TV (the sideload build)
+  findsources: "./screens/findsources.js", // Find Sources (moresources.js), and its rows on other pages
   // Settings' parts that only its pages draw
   account: "./screens/account.js",
   devaccount: "./screens/devaccount.js",
