@@ -21,7 +21,7 @@
 //     F216: Your Rating clears with the same star again or Remove (a written review asks first, confirmDelete);
 //     it sends rateDelay (1.5 s) after the last touch, only the final value, and on pagehide / hidden at once.
 //     `rating.flush()` sends a waiting change now (Write a Review does that first).
-//   writeReviewSheet({ initial, version, onSend, footnote }) -> { sheet, close, send, stars, fields }
+//   writeReviewSheet({ initial, version, onSend, footnote }) -> { sheet, close, send, stars, fields, gone }
 //     The iOS 6 modal: Cancel / Send, the five stars, Title, Name, Review. onSend(draft) -> Promise; it closes when
 //     that resolves and shows the error under the form when it throws. F207: with `initial` and `onDelete`, a red
 //     Delete Review at the bottom; `confirmDelete()` (an action sheet) asks first, then onDelete() and it closes.
