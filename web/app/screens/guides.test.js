@@ -64,7 +64,13 @@ test("F157: the FAQ's groups, answer pages and their Next rows", () => {
   assert.equal(g.linkRow("installed").href, "#/installed");
   assert.equal(g.linkRow("add").href, "#/sources/manage/sources");
   assert.equal(g.linkRow("more").href, "#/sources/more");
-  assert.equal(g.LINKS.more.label, "More Sources");
+  assert.equal(g.LINKS.more.label, "Find Sources");
+  for (const lite of [false, true]) {
+    for (const id of ["addsource", "moresources"]) {
+      assert.match(g.answerFor(id, lite).a, /Find Sources.*tap ADD/, id);
+      assert.doesNotMatch(g.answerFor(id, lite).a, /More Sources/, id);
+    }
+  }
   assert.equal(g.linkRow("help").href, "#/home/help");
 
   // an answer page: the question heading, the answer in a cell, then Next

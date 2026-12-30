@@ -31,7 +31,7 @@ function openManage() {
   return { route: went[0], ctx };
 }
 
-test("Manage opens #/sources/manage with its rows, More Sources last (F327: Recommended and Find More are on it)", async () => {
+test("Manage opens #/sources/manage with its rows, Find Sources last, with no number", async () => {
   const { route, ctx } = openManage();
   assert.equal(format(route), "#/sources/manage");
   assert.equal(sources.nav(route, ctx).title, "Manage");
@@ -39,12 +39,14 @@ test("Manage opens #/sources/manage with its rows, More Sources last (F327: Reco
   sources.render(body, route, ctx); // threw "no row icon globe"
   await tick();
   const rows = labels(body);
-  for (const l of ["Sources", "Import & Export", "Hidden", "More Sources"]) {
+  for (const l of ["Sources", "Import & Export", "Hidden", "Find Sources"]) {
     assert.ok(rows.some((r) => r.startsWith(l)), `Manage lists ${l} (got ${rows.join(", ")})`);
   }
+  assert.ok(rows.at(-1).startsWith("Find Sources"), rows.join(", "));
+  assert.equal(body.querySelector(".rec-entry .cell-count"), null);
 });
 
-test("Manage, not jailbroken: the same rows, More Sources among them", async () => {
+test("Manage, not jailbroken: the same rows, Find Sources among them", async () => {
   globalThis.localStorage.setItem("ifizbox.device", "none");
   try {
     const { route, ctx } = openManage();
@@ -52,8 +54,9 @@ test("Manage, not jailbroken: the same rows, More Sources among them", async () 
     sources.render(body, route, ctx);
     await tick();
     const rows = labels(body);
-    assert.ok(rows.some((r) => r.startsWith("More Sources")), rows.join(", "));
-    assert.ok(!rows.some((r) => r.startsWith("Recommended") || r.startsWith("Find More")), "F327: both moved to More Sources");
+    assert.ok(rows.some((r) => r.startsWith("Find Sources")), rows.join(", "));
+    assert.ok(!rows.some((r) => r.startsWith("Recommended") || r.startsWith("Find More") || r.startsWith("More Sources")),
+      rows.join(", "));
   } finally {
     globalThis.localStorage.setItem("ifizbox.device", "iphoneos-arm64");
   }
