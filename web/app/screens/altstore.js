@@ -46,7 +46,7 @@ import { ignoreVersionLabel, withVersionButton, versionToStore, IGNORE_VERSION }
 import { queueApp } from "./queue.js";
 import { descriptionGroup } from "./description.js";
 import { countText, hiddenCopiesNote } from "./source-count.js"; // B676
-import { infoGroup, sourceHeader } from "./sourcepage.js"; // F384: one source page
+import { infoGroup, sourceHeader, reportSlot } from "./sourcepage.js"; // F384: one source page
 import { storeHeader, headerLine, storeTabs, whatsNewGroup } from "./storepage.js";
 import { appRows, moreInfoShown, detailRows, descGroup, tileCells, footerGroup, detailsFooter, MORE_INFO_LABEL,
   PREVIEW_HEADER } from "./details.js"; // F350
@@ -141,12 +141,23 @@ export function isLightTint(hex) {
 
 // ---- the source page -------------------------------------------------------------------------------------------
 
-export async function renderAltSource(body, route, key, ctx = null) {
+export async function renderAltSource(body, route, key, ctx = null, { report = true } = {}) {
+  const again = () => renderAltSource(body, route, key, ctx, { report });
   // B177: a source whose refresh failed: the whole error and what to do, at the top; drawn again after Refresh
   const failedGroup = (source, status) => sourceErrorGroup(source, { status, ctx,
-    onChange: () => { if (body.isConnected) { body.replaceChildren(); renderAltSource(body, route, key, ctx); } } });
+    onChange: () => { if (body.isConnected) { body.replaceChildren(); again(); } } });
+  // F656: an added source Find Sources lists keeps its report warning and Report This Source. One box, moved into each
+  // redraw; `report: false` is the page before adding (manage.js), which has its own.
+  let reportBox = null;
+  const addReport = (source) => {
+    if (!report || !source) return;
+    const manage = () => import("./manage.js"); // not a static import: it imports this file's screens
+    reportBox ??= reportSlot(key, { rows: async () => (await manage()).directoryRows(),
+      report: async (row) => (await manage()).reportSource(row) });
+    body.append(reportBox);
+  };
   // F607: pulling the page down refetches this source alone and draws the page again
-  sourcePull(body, key, () => renderAltSource(body, route, key, ctx), ctx);
+  sourcePull(body, key, again, ctx);
   body.append(placeholder("page"));
   // B571: the page from the sources loaded so far, drawn again as more land (not after the slowest source)
   const read = async () => {
@@ -155,25 +166,27 @@ export async function renderAltSource(body, route, key, ctx = null) {
     return { meta, source, all: all || null, older };
   };
   try {
-    await catalog.live(read, (got) => drawAltSource(body, route, key, ctx, got, failedGroup), { has: (got) => Boolean(got.meta || got.source?.unsupported || catalog.status(key)?.error), alive: () => body.isConnected });
+    await catalog.live(read, (got) => drawAltSource(body, route, key, ctx, got, failedGroup, addReport),{ has: (got) => Boolean(got.meta || got.source?.unsupported || catalog.status(key)?.error), alive: () => body.isConnected });
   } catch (e) {
     body.replaceChildren(note(e.message));
   }
 }
 
-function drawAltSource(body, route, key, ctx, { meta, source, all, older = 0 }, failedGroup) {
+function drawAltSource(body, route, key, ctx, { meta, source, all, older = 0 }, failedGroup, addReport) {
   const status = catalog.status(key);
   // F16a: a source in a format only its own app reads (an encrypted GBox source): the reason, and Open in (F8).
   if (source?.unsupported) {
     body.replaceChildren(grouped([{ header: displayName(source), rows: [{ label: "Can't List Apps", subtitle: source.uri }],
       footer: source.unsupported }]));
+    addReport(source);
     setSourceShare(body, source); // F76: Share in the nav bar (screens/handoff.js)
     return;
   }
   if (!meta) {
     const failed = source && failedGroup(source, status);
-    if (failed) { body.replaceChildren(failed); setSourceShare(body, source); return; }
-    body.replaceChildren(note(status?.error || source?.error || "This source could not be loaded. Tap Refresh on Sources."));
+    body.replaceChildren(failed || note(status?.error || source?.error || "This source could not be loaded. Tap Refresh on Sources."));
+    addReport(source);
+    if (failed) setSourceShare(body, source);
     return;
   }
   const page = el("div", "alt-source");
@@ -236,6 +249,7 @@ function drawAltSource(body, route, key, ctx, { meta, source, all, older = 0 }, 
   // F384: Trust, Website and when it was last reached in one Information group at the bottom (screens/sourcepage.js).
   // F76: Share in the nav bar (screens/handoff.js) above.
   body.append(infoGroup(source ?? { key, uri: key.slice(4) }, { website: meta.website }));
+  addReport(source);
   const failed = source && failedGroup(source, status);
   if (failed) page.after(failed); // B177: under the header, above All Apps
   else if (status?.error) body.append(note(status.error));
