@@ -82,6 +82,20 @@ check(TVSign.held(kept: [], imported: other, udid: udid, certificate: cert, bund
 check(TVSign.held(kept: [tv], imported: other, udid: udid, certificate: cert, bundleID: "com.me.fixture")?.data == tv.data, "the app's own before it")
 check(TVSign.held(kept: [], imported: phone, udid: udid, certificate: cert, bundleID: "com.me.fixture") == nil, "the iPhone's profile isn't")
 
+// B829a: an imported certificate whose profile has another app's explicit App ID (SideDrop's) is the last choice
+let otherLong = try profile("tv-other-long")
+func certificates(_ profiles: [Profile]) -> Int? {
+    TVSign.pickCertificate(profiles.map { (cert, $0) }, udid: udid, bundleID: "com.me.fixture")
+}
+check(certificates([other]) == 0, "another app's explicit App ID, when nothing better is held")
+check(certificates([tv, otherLong]) == 0 && certificates([otherLong, tv]) == 1, "never before an exact App ID")
+check(certificates([wild, otherLong]) == 0 && certificates([otherLong, wild]) == 1, "never before a wildcard")
+check(certificates([otherLong, free]) == 1, "never before the free Apple ID's <bundle ID>.<team>")
+check(certificates([other, otherLong]) == 1, "of two other apps', the one good longest")
+check(certificates([try profile("tv-wild-other")]) == nil, "a wildcard over other apps only isn't taken")
+check(certificates([try profile("tv-free-shelf")]) == nil, "nor a free Apple ID's for another App ID: the app would take that ID")
+check(TVSign.pickCertificate([(cert, other)], udid: "OTHER", bundleID: "com.me.fixture") == nil, "nor one without this TV")
+
 // B775: asked before the download
 var asked = 0
 let wrong = { () throws -> Void in asked += 1; throw SignError("cert_not_in_account", "another team's key") }

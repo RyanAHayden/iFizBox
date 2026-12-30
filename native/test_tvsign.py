@@ -70,6 +70,8 @@ class TVSign(unittest.TestCase):
         profile("phone", tvos=False, app_id="com.me.fixture")
         profile("tv", app_id="com.me.fixture")
         profile("tv-other", app_id="com.other.id")
+        profile("tv-other-long", app_id="com.other.id", days=400)  # B829a: outlasts every profile that fits
+        profile("tv-wild-other", app_id="com.other.*")
         profile("tv-long",app_id="com.me.fixture", days=30)
         profile("tv-wild", app_id="*", days=300)
         profile("tv-free", app_id=f"com.me.fixture.{T.TEAM}", name="tvOS Team Provisioning Profile: com.me.fixture")
