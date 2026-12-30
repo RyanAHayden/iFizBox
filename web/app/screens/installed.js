@@ -1086,7 +1086,7 @@ export function selfIconUrl(r) {
   return r?.self && /^icons\/[\w.-]+\.(png|svg)$/.test(s) ? s : null;
 }
 
-// Delete controls as on the Sources tab (sources.css styles .source-row: the red minus, Delete, the swipe).
+// A row's picture in its .cell-icon, over the letter (Add to App's page too).
 export function rowIconImage(li, r) {
   const src = mediaUrl(r.icon) ?? selfIconUrl(r);
   if (!src) return;
@@ -1100,6 +1100,7 @@ export function rowIconImage(li, r) {
   li.querySelector(".cell-icon").append(img);
 }
 
+// Delete controls as on the Sources tab (sources.css styles .source-row: the red minus, Delete, the swipe).
 function decorateApp(li, r) {
   li.classList.add("source-row", "installed-app");
   li.dataset.id = r.id;

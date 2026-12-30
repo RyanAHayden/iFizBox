@@ -12,8 +12,8 @@ import { searchBar, pinned } from "../nav/searchbar.js";
 import { showAlert } from "../nav/alert.js";
 import { go as navGo, back as navBack } from "../nav/go.js";
 import { loadStyle } from "../nav/motion.js";
+import { onPageShow } from "../nav/pagestate.js";
 import { parse } from "../router.js";
-import { queryRows } from "../core/installed.js";
 import { HOW_TO_GET_ONE, HOW_TO_TEXT } from "../core/tweaks.js";
 import { APP_MODES, ADD_APP, addToAppPage, appSections, appSubtitle, modeControl, rowIconImage } from "./installed.js";
 import { appIndex, signedIcons } from "./appindex-feed.js";
@@ -28,15 +28,19 @@ const sourceIcons = (rows) => signedIcons(rows.map((r) => ({ bundleId: r.id })),
 export function openAddToApp(data, { go = navGo, back = navBack, win = globalThis, alert = showAlert, icons = sourceIcons } = {}) {
   const token = `${ADD_APP}:${++seq}`;
   return new Promise((resolve) => {
-    let picked = null, tab = null;
+    let picked = null, tab = null, off = () => {};
     const left = () => {
       const r = parse(win.location.hash);
       if (r.path.includes(token)) { tab = r.tab; return; }
       if (!tab || r.tab !== tab) return; // another tab: the page stays on its own tab's stack
       win.removeEventListener("hashchange", left);
+      off();
       requests.delete(token);
       resolve(picked);
     };
+    // Back after a tab switch replaces the history entry (app.js goBack), which fires no hashchange: the page below
+    // being shown again says it too.
+    off = onPageShow(() => true, left);
     requests.set(token, { data, alert, icons, mode: "user", query: "", found: null, draw: null,
       tap: (app) => { if (picked) return; picked = app; back(); } });
     win.addEventListener("hashchange", left);

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { openAddToApp, addToAppList, noAppText } from "./addtoapp.js";
 import { pageKind, nav, render } from "./installed.js";
 import { parse, format, mountLink } from "../router.js";
+import { pageShown } from "../nav/pagestate.js";
 import { fakeDocument, fakePage, tick, withDocument } from "../fakes.test-helper.js";
 import { HOW_TO_GET_ONE } from "../core/tweaks.js";
 
@@ -126,6 +127,23 @@ test("Back answers null; another tab shown meanwhile leaves the page waiting", (
   p.win.show(on);
   p.back();
   assert.equal(await p.done, null);
+}));
+
+test("after a tab switch, a tap still answers: that Back replaces the entry and fires no hashchange", () => withDoc(async () => {
+  const w = fakeWin();
+  const from = w.win.location.hash;
+  // app.js goBack on a page no longer "pushed": router.replace, then the page below is shown again
+  const back = () => { w.win.location.hash = from; pageShown({ tab: "sources", path: [] }, null); };
+  const done = openAddToApp(DATA, { win: w.win, go: w.go, back, icons: async () => new Map() });
+  const on = w.win.location.hash;
+  pageShown({ tab: "sources", path: [] }, null); // the page itself shown: still waiting
+  w.win.show("#/changes");
+  w.win.show(on);
+  const body = fakePage();
+  render(body, { tab: "installed", path: [parse(on).path.at(-1)] }, {});
+  await body.querySelectorAll(".cell").find((li) => li.textContent.includes("Zed")).querySelector("button").click();
+  assert.equal(await done, DATA.made[0]);
+  assert.equal(w.heard.size, 0);
 }));
 
 test("with no fitting app the page still opens and says so, the others under Not Targeted", () => withDoc(() => {

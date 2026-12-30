@@ -215,7 +215,8 @@ export function tweaksGroup({ bundleId = "", store = tweakStore, alert = showAle
 //   await tweaksKnown()                     B391: { apps, held, worked }: core/catalog.js setTweakKnown
 //   await tweakDeb(stanza, { fetchDeb })    the .deb's bytes (the session's copy, else fetched)
 //   await addDebTo(bundleId, stanza, data)  puts the .deb in that app's kept tweaks (the next sign injects it)
-//   await signableApps()                    [{ bundleId, name, from }] My IPAs and the apps signed here
+//   await signableApps()                    [{ bundleId, name, from, version?, date?, icon?, sourceName?, category? }]
+//                                           My IPAs and the apps signed here
 //   await addToApp(stanza, { … })           the package page's Add to App…: checks the .deb (HUD), then pushes
 //                                           screens/addtoapp.js's page of the apps its filter names (F665a). The picked
 //                                           app is queued as a re-sign with it (B342), or keeps it when not signed here
