@@ -56,18 +56,21 @@ export const modelName = (model) => MODELS[model] ?? (model || "Apple TV");
 export const tvRows = (rows) => (rows ?? []).filter((r) => r.tv).map((r) => ({ ...r, version: r.tv }));
 
 /**
- * The TV's apps iFizBox knows: those it installed (their record) and those a source's tvOS app matches.
- * -> [{bundleID, name, version, expires, row, record, update}]
+ * The TV's apps iFizBox knows: those it installed (their record), those a source's tvOS app matches, and those
+ * marked as installed (F659) that the TV doesn't report (`unseen`).
+ * -> [{bundleID, name, version, expires, row, record, update, unseen}]
  */
 export function installedOn(apps, installs = {}, rows = []) {
   const byBundle = new Map(tvRows(rows).map((r) => [r.bundle ?? r.id, r]));
   const out = [];
-  for (const a of apps ?? []) {
+  const unseen = Object.entries(installs).filter(([b, r]) => r.marked && !apps?.some((a) => a.bundleID === b))
+    .map(([bundleID, r]) => ({ bundleID, name: r.name, version: r.version, unseen: true }));
+  for (const a of [...(apps ?? []), ...unseen]) {
     const record = installs[a.bundleID] ?? null;
     const row = byBundle.get(record?.originalBundleId ?? a.bundleID) ?? null;
     if (!record && !row) continue;
     const version = a.version || record?.version || "";
-    out.push({ bundleID: a.bundleID, name: row?.name ?? a.name, version, expires: record?.expires ?? null, row, record,
+    out.push({ bundleID: a.bundleID, name: row?.name ?? a.name, version, expires: record?.expires ?? null, row, record, unseen: Boolean(a.unseen),
       update: Boolean(row?.version && !row.tvGithub && version && compareVersions(row.version, version) > 0) }); // F650: never by a build the source left out
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -211,7 +214,8 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps(), si
     throw e;
   }
   const bundleID = signed.bundleId ?? app.bundleId;
-  if (bundleID === YOUTUBE_ID && !readState(deps.storage).installs[tv.id]?.[bundleID]) {
+  const had = readState(deps.storage).installs[tv.id]?.[bundleID];
+  if (bundleID === YOUTUBE_ID && (!had || had.marked)) { // F659: a marked one was signed by someone else
     step(null); // the question, not the HUD
     const a = await deps.alert({ title: "YouTube Is on This Apple TV",
       message: `${app.name} uses the App Store YouTube's ID, so ${tv.name} can't keep both. Delete YouTube on the Apple TV, then install.`,
@@ -224,6 +228,9 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps(), si
   const record = { originalBundleId: signed.originalBundleId ?? app.bundleId, name: signed.name ?? app.name,
     version: signed.version ?? app.version, expires: signed.expires ?? null, file, id: app.row?.id, key: app.row?.key };
   writeState((s) => {
+    for (const [b, r] of Object.entries(s.installs[tv.id] ?? {})) { // F659: the mark is replaced
+      if (r.marked && [app.bundleId, record.originalBundleId].includes(r.originalBundleId)) delete s.installs[tv.id][b];
+    }
     (s.installs[tv.id] ??= {})[bundleID] = record;
     const apps = (s.apps[tv.id] ??= []).filter((a) => a.bundleID !== bundleID);
     s.apps[tv.id] = [...apps, { bundleID, name: record.name, version: record.version }];
@@ -233,9 +240,9 @@ export async function sendApp(tv, app, step = () => {}, deps = defaultDeps(), si
   return record;
 }
 
-/** What Re-sign Apps Now installs again: what iFizBox installed and the TV still has, as last seen. */
-export const resignable = (apps, installs = {}) =>
-  Object.entries(installs).filter(([b]) => !apps || apps.some((a) => a.bundleID === b)).map(([b, r]) => resignOf(b, r));
+/** What Re-sign Apps Now installs again: what iFizBox installed and the TV still has, as last seen (never a mark). */
+export const resignable = (apps, installs = {}) => Object.entries(installs)
+  .filter(([b, r]) => !r.marked && (!apps || apps.some((a) => a.bundleID === b))).map(([b, r]) => resignOf(b, r));
 
 /** F612e: under Re-sign Apps Now; signed out, the row above is the fix. F627: `reminds`: Re-sign Reminder is on. */
 export const resignFooter = (signedOut, reminds = false) => signedOut
@@ -296,7 +303,7 @@ export const resignOf = (bundleID, r) => ({ name: r.name, bundleId: r.originalBu
 
 /** Fired on the window when what a TV has changes: Changes and the TV's page draw again. */
 export const CHANGED = "ifizbox:appletv";
-const changed = () => globalThis.dispatchEvent?.(new Event(CHANGED));
+export const changed = () => globalThis.dispatchEvent?.(new Event(CHANGED));
 
 const DAY = 86400000;
 
@@ -305,7 +312,7 @@ const DAY = 86400000;
  * window less than a day ago (`triedAt`). -> [[bundleID, record]]
  */
 export function dueToResign(apps, installs = {}, days = RESIGN_WINDOW, now = Date.now()) {
-  return Object.entries(installs).filter(([b, r]) => (!apps || apps.some((a) => a.bundleID === b))
+  return Object.entries(installs).filter(([b, r]) => !r.marked && (!apps || apps.some((a) => a.bundleID === b))
     && Date.parse(r.expires) - now <= days * DAY // no date: NaN, never due
     && !(now - r.triedAt < DAY));
 }
@@ -410,7 +417,8 @@ export async function openApp(tv, a, { tvs, alert = showAlert, hud = liveHUD }) 
 // by the bundle ID, except YouTube's own (that is the App Store's app: the question in sendApp() is for it).
 async function hasAlready(tv, app, deps) {
   const found = Object.entries(readState(deps.storage).installs[tv.id] ?? {}).find(([, r]) => r.originalBundleId === app.bundleId);
-  if (found && Date.parse(found[1].expires) <= Date.now()) return false;
+  // F659: a marked copy was put there another way: installing replaces it
+  if (found && (found[1].marked || Date.parse(found[1].expires) <= Date.now())) return false;
   const id = found ? found[0] : app.bundleId;
   if (!found && id === YOUTUBE_ID) return false;
   const apps = await deps.tvs.apps(tv.id).catch(() => null); // not answering: the install says why
@@ -629,6 +637,7 @@ function tvPage(page, id) {
       footer: problem || null }])];
     if (mine.length) {
       out.push(group("Installed", mine.map((a) => {
+        if (a.unseen && !a.update) return appCell(a, appSubtitle(a)); // F659: the TV has no such ID to open
         const button = el("button", "price-btn", a.update ? "UPDATE" : "OPEN");
         button.type = "button";
         button.addEventListener("click", (e) => {

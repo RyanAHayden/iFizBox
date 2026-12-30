@@ -473,3 +473,10 @@ _Said_: Report
 _On screen_: Report This Source
 _In code_: POST /api/directory/report, directory_reports, flag
 _Avoid_: flagging, complaint
+
+**Apple TV mark**:
+A note that an app was put on a paired Apple TV another way, so its updates are offered; it is never re-signed by itself
+_Said_: Mark as Installed
+_On screen_: Mark as Installed on Apple TV
+_In code_: appletv-mark.js, marked
+_Avoid_: manual install record
