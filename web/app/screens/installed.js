@@ -225,8 +225,14 @@ export async function autoInstalled(native = nativeBridge()) {
 }
 
 
+// F665a: Add to App's page ("addtoapp:<n>"), laid out as this list; screens/addtoapp.js fills nav and render in before
+// it pushes the route (empty after a reload).
+export const ADD_APP = "addtoapp";
+export const addToAppPage = {};
+const isAddToApp = (route) => route.path.length === 1 && route.path[0].startsWith(`${ADD_APP}:`);
+
 // Cydia's User | Expert | Recent, in the nav bar in place of the title (app.js titleView).
-function modeControl(modes, current, onPick) {
+export function modeControl(modes, current, onPick) {
   const wrap = Object.assign(document.createElement("div"), { className: "nav-segments" });
   wrap.append(segments(modes, MODE_LABEL, current, onPick));
   return wrap;
@@ -250,6 +256,7 @@ export const recordsApps = (mode = detectMode()) => mode !== "jailbreak";
 // Which page a route is: "apps" (F30's list), "dpkg" (the status file's packages), "myipas" (F77) or a browse.js page.
 export function pageKind(route, mode = detectMode()) {
   if (route.path.length === 1 && route.path[0] === WISH) return "wishlist"; // F125, in every mode
+  if (isAddToApp(route)) return "addtoapp"; // F665a
   if (isAppPage(route, mode)) return "app"; // B36
   if (route.path[0] === myipas.MYIPAS) return "myipas"; // F209: ifizbox://myipas in the jailbreak app too
   if (!recordsApps(mode)) return !route.path.length ? "dpkg" : route.path.length === 1 && route.path[0] === APPS ? "apps" : "browse";
@@ -339,6 +346,9 @@ function dpkgNav(view) {
 // view, C25), `render` its page. nav() and render() only look the kind up here.
 const ROUTES = [
   { match: "browse", nav: (route) => browse.nav(route), render: (body, route, ctx) => browse.render(body, route, ctx) },
+  { match: "addtoapp", nav: (route) => addToAppPage.nav?.(route) ?? { title: "Add to App", style: "plain" },
+    render: (body, route) => (addToAppPage.render ? addToAppPage.render(body, route)
+      : body.replaceChildren(note("Open the tweak again to add it to an app.", "empty"))) },
   { match: "myipas", nav: (route) => myipas.nav(route), render: (body, route, ctx) => myipas.render(body, route, ctx) },
   { match: "app", nav: (route) => installedAppNav(route), render: (body, route, ctx) => { renderInstalledApp(body, route, ctx); } },
   { match: "wishlist",
@@ -1077,20 +1087,23 @@ export function selfIconUrl(r) {
 }
 
 // Delete controls as on the Sources tab (sources.css styles .source-row: the red minus, Delete, the swipe).
+export function rowIconImage(li, r) {
+  const src = mediaUrl(r.icon) ?? selfIconUrl(r);
+  if (!src) return;
+  const img = new Image();
+  img.alt = "";
+  img.decoding = "async";
+  img.referrerPolicy = "no-referrer";
+  img.onload = () => img.classList.add("loaded");
+  img.onerror = () => img.remove();
+  img.src = src;
+  li.querySelector(".cell-icon").append(img);
+}
+
 function decorateApp(li, r) {
   li.classList.add("source-row", "installed-app");
   li.dataset.id = r.id;
-  const src = mediaUrl(r.icon) ?? selfIconUrl(r);
-  if (src) {
-    const img = new Image();
-    img.alt = "";
-    img.decoding = "async";
-    img.referrerPolicy = "no-referrer";
-    img.onload = () => img.classList.add("loaded");
-    img.onerror = () => img.remove();
-    img.src = src;
-    li.querySelector(".cell-icon").append(img);
-  }
+  rowIconImage(li, r);
   li._app = r; // B36: what a hold or Delete acts on
   if (!canDelete(r)) { li.dataset.self = "1"; return; } // iFizBox's own row: no Delete
   const toggle = Object.assign(document.createElement("button"), { type: "button", className: "del-toggle" });

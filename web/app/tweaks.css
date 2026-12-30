@@ -65,6 +65,9 @@ html[data-theme="dark"] .tw-add.on { color: var(--text); border-color: var(--dk-
 .cell-icon.tw-icon img { opacity: 0; background: #fff; }
 .cell-icon.tw-icon img.loaded { opacity: 1; }
 .tw-locked .cell-label, .tw-locked .cell-detail, .tw-locked .cell-subtitle { opacity: .45; }
+/* F665a: How to Get One, a link in its footer, not a browser button */
+.group-footer .link-button { display: block; margin: 4px auto 0; padding: 0; border: 0; background: none; font: inherit; font-weight: bold; color: var(--detail-blue, #385487); text-shadow: inherit; }
+html[data-style="ios7"] .group-footer .link-button { color: var(--i7-tint); font-weight: normal; }
 .tweak-pill {
   border-radius: 8px;
   font-size: 10.5px; font-weight: bold; line-height: 15px; color: #fff; text-shadow: none;

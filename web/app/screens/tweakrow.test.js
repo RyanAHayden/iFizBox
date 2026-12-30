@@ -61,9 +61,8 @@ test("Search All Repos: the bar is pinned and the results scroll on their own sc
   });
 });
 
-test("wiring: Browse Tweak Sources and Add to App are page scrollers under the sheet's bar", () => {
+test("wiring: Browse Tweak Sources is a page scroller under the sheet's bar", () => {
   const tweaks = readFileSync(new URL("./tweaks.js", import.meta.url), "utf8");
   assert.match(tweaks, /el\("div", "sheet-scroll page-body grouped tweak-pick tw-browse"\)/);
-  assert.match(tweaks, /el\("div", "sheet-scroll page-body grouped tweak-pick"\); \/\/ B267/);
   assert.match(tweaks, /tweakListRow\(r, \{ onClick/);
 });

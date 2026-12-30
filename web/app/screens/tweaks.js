@@ -216,8 +216,8 @@ export function tweaksGroup({ bundleId = "", store = tweakStore, alert = showAle
 //   await tweakDeb(stanza, { fetchDeb })    the .deb's bytes (the session's copy, else fetched)
 //   await addDebTo(bundleId, stanza, data)  puts the .deb in that app's kept tweaks (the next sign injects it)
 //   await signableApps()                    [{ bundleId, name, from }] My IPAs and the apps signed here
-//   await addToApp(stanza, { … })           the package page's Add to App…: checks the .deb (HUD), then an action sheet
-//                                           of the apps its filter names; the rest listed as not targeted. The picked
+//   await addToApp(stanza, { … })           the package page's Add to App…: checks the .deb (HUD), then pushes
+//                                           screens/addtoapp.js's page of the apps its filter names (F665a). The picked
 //                                           app is queued as a re-sign with it (B342), or keeps it when not signed here
 //                                           F401: `app` (the app whose Add Tweaks page the tweak was opened from): no
 //                                           picker, kept for that app, then `put(app, stanza, data)` queues it
@@ -545,13 +545,22 @@ export async function addDebTo(bundleId, st, data, { store = tweakStore } = {}) 
 
 export async function signableApps({ library = null, records = null } = {}) {
   const out = new Map();
+  // F665a: what Add to App's rows show besides the name; only what is known
+  const known = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
   try {
     const list = library ? await library() : (await (await import("../signing/library.js")).libraryCall("list"))?.ipas ?? [];
-    for (const e of list) if (e?.bundleId && e.platform !== "tvos" && !out.has(e.bundleId)) out.set(e.bundleId, { bundleId: e.bundleId, name: e.options?.name || e.name || e.bundleId, from: "My IPAs" });
+    for (const e of list) if (e?.bundleId && e.platform !== "tvos" && !out.has(e.bundleId)) out.set(e.bundleId, { bundleId: e.bundleId, name: e.options?.name || e.name || e.bundleId, from: "My IPAs",
+      ...known({ version: e.version, date: Date.parse(e.added), icon: e.icon }) });
   } catch { /* no library (the website): the signed apps only */ }
   try {
     const recs = records ? await records() : await (await (await import("../core/installed.js")).apps()).all();
-    for (const r of recs ?? []) if (r?.id && !r.self && !out.has(r.id)) out.set(r.id, { bundleId: r.id, name: r.name || r.id, from: "Signed" });
+    for (const r of recs ?? []) {
+      if (!r?.id || r.self) continue;
+      // the record says what is installed, so it wins over the library file's version and date
+      const info = known({ version: r.version, date: r.date, icon: r.icon, sourceName: r.sourceName || r.source, category: r.category });
+      if (out.has(r.id)) Object.assign(out.get(r.id), info);
+      else out.set(r.id, { bundleId: r.id, name: r.name || r.id, from: "Signed", ...info });
+    }
   } catch { /* none remembered */ }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -572,7 +581,7 @@ export function splitApps(info, apps) {
 }
 
 export async function addToApp(st, opts = {}) {
-  const { alert = showAlert, pick = pickApp, hud = null, apps = signableApps, fetchDeb, storage, store = tweakStore, paid = null,
+  const { alert = showAlert, pick = async (o) => (await import("./addtoapp.js")).openAddToApp(o), hud = null, apps = signableApps, fetchDeb, storage, store = tweakStore, paid = null,
     sheet = showActionSheet, records = signedRecords, job = null, queue = null, app: only = null, put = async () => false } = opts;
   const name = st.name || st.package;
   const hide = hud ? hud("Checking Tweak") : (await import("../nav/hud.js")).showHUD("Checking Tweak");
@@ -605,11 +614,6 @@ export async function addToApp(st, opts = {}) {
       await alert({ title: "Can't Add This Tweak", message: `${name} works in ${works ?? "other apps"}, not in ${only.name}.`, buttons: ["OK"] });
       return null;
     }
-  }
-  if (!made.length && !locked.length) {
-    await alert({ title: "No App for This Tweak", message: `${name} works in ${works ?? "apps you don't have"}. `
-      + "Add that app's IPA to Install IPAs (or sign it here) first.", buttons: ["OK"] });
-    return null;
   }
   const app = only ? made.find((a) => a.bundleId === only.bundleId) : await pick({ name, made, locked, not, works });
   if (!app || !made.includes(app)) return null;
@@ -860,48 +864,6 @@ export async function checkPickedIpa(file, { alert = showAlert, storage, read = 
   if (r?.bundleId) markEncrypted(r.bundleId, r.encrypted, { storage });
   if (r?.encrypted) await lockedAlert(r.name, { alert });
   return r;
-}
-
-// Add to App's choice (addToApp): a sheet with Made For (a tap picks the app), Can't Take Tweaks (App Store copies,
-// greyed, How to Get One under them) and the rest as Not Targeted. -> the app, or null when closed.
-export function pickApp({ name, made, locked = [], not = [] }, { sheet = null, alert = showAlert } = {}) {
-  style();
-  return new Promise((resolve) => {
-    let picked = null;
-    const body = el("div", "sheet-scroll page-body grouped tweak-pick"); // B267: its own scroller, as Add Tweaks
-    const group = (header, apps, { onTap = null, cls = "", detail = (a) => a.from ?? null, footer = null } = {}) => {
-      const g = el("div", "group");
-      g.append(el("h2", "group-header", header));
-      const ul = el("ul", "table grouped");
-      for (const a of apps) {
-        const li = el("li", `cell tw-row ${cls}`.trim());
-        const b = el(onTap ? "button" : "div", `cell-inner${onTap ? " chevron" : ""}`);
-        if (onTap) { b.type = "button"; b.addEventListener("click", () => onTap(a)); }
-        const t = el("span", "cell-text");
-        t.append(el("span", "cell-label", a.name));
-        b.append(t);
-        const d = detail(a);
-        if (d) b.append(el("span", "cell-detail", d));
-        li.append(b);
-        ul.append(li);
-      }
-      g.append(ul);
-      if (footer) g.append(footer);
-      return g;
-    };
-    if (made.length) body.append(group("Made For", made, { onTap: (a) => { picked = a; close(); } }));
-    if (locked.length) {
-      const foot = el("p", "group-footer", "Apps from the App Store are locked by Apple, so tweaks can't go in. Add a decrypted IPA to My IPAs. ");
-      const how = el("button", "link-button", HOW_TO_GET_ONE);
-      how.type = "button";
-      how.addEventListener("click", () => alert({ title: HOW_TO_GET_ONE, message: HOW_TO_TEXT, buttons: ["OK"] }));
-      foot.append(how);
-      body.append(group("Can't Take Tweaks", locked, { cls: "tw-locked", detail: () => "App Store copy", footer: foot }));
-    }
-    if (not.length) body.append(group("Not Targeted", not, { cls: "tw-locked", footer: el("p", "group-footer", `${name}'s filter doesn't name these apps.`) }));
-    const show = sheet ?? ((o) => { let c = () => {}; import("../nav/sheet.js").then(({ showSheet }) => { c = showSheet(o); }); return () => c(); });
-    const close = show({ title: "Add to App", body, onClose: () => resolve(picked) });
-  });
 }
 
 // The kept tweaks' bundle ID for a queue job: the app's own (a source's bundleIdentifier, a My IPAs entry's).

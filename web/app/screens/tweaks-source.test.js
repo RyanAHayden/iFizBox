@@ -93,9 +93,20 @@ test("addToApp: checks under a HUD, offers the apps it's made for, names the res
   assert.deepEqual(seen.sheets[0].not.map((a) => a.name), ["Other"]);
   assert.equal(seen.alerts.at(-1).title, "Tweak Added");
   assert.deepEqual((await savedTweaks("com.me.fixture", { store })).map((x) => x.name), ["com.me.fixture_9.deb"]);
-  // nobody's app: says which apps it works in, adds nothing
+  // nobody's app (F665a): the page still opens, with nothing to pick, and nothing is added
   const none = [];
-  assert.equal(await addToApp(st({ version: "9" }), { hud: () => () => {}, sheet: async () => 0, alert: async (o) => { none.push(o); },
+  assert.equal(await addToApp(st({ version: "9" }), { hud: () => () => {}, pick: async (o) => { none.push(o); return null; },
+    alert: async () => assert.fail("no popup"),
     apps: async () => [{ bundleId: "com.x.other", name: "Other" }], fetchDeb: async () => fx("tweak-xz.deb"), storage: storage(), store }), null);
-  assert.equal(none[0].title, "No App for This Tweak");
+  assert.deepEqual(none[0].made, []);
+  assert.deepEqual(none[0].not.map((a) => a.name), ["Other"]);
+});
+
+test("signableApps: each app's version, date, icon and source for Add to App's rows, the record's over the file's", async () => {
+  const [a, b] = await signableApps({
+    library: async () => [{ bundleId: "com.a", name: "A", version: "1", added: "2026-01-02T00:00:00.000Z", icon: "data:image/png;base64,AA" }],
+    records: async () => [{ id: "com.a", version: "2", date: 5, source: "Repo" }, { id: "com.b", name: "B", version: "3", date: 7 }],
+  });
+  assert.deepEqual(a, { bundleId: "com.a", name: "A", from: "My IPAs", version: "2", date: 5, icon: "data:image/png;base64,AA", sourceName: "Repo" });
+  assert.deepEqual(b, { bundleId: "com.b", name: "B", from: "Signed", version: "3", date: 7 });
 });
