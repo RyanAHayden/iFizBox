@@ -157,6 +157,63 @@ test("F505 trackingSection: an installed app with an update out asks for the Upg
   });
 });
 
+// B835: a refresh draws an open page again (B561) while the old version's section may still be reading: the old one
+// ending last must not put plain Modify back over the new one's Upgrade.
+const gate = () => { let open; const wait = new Promise((res) => { open = res; }); return { wait, open }; };
+
+test("B835 trackingSection: the old version's slower draw, ending last, leaves the redrawn page's Upgrade", async () => {
+  await withDocument(async (doc) => {
+    globalThis.ifizboxNative = { mode: "sideload" };
+    try {
+      const mem = memoryAppStore([testersRecord()]); // installed 1.0
+      const body = fakeElement("div");
+      doc.body.append(body);
+      const nav = navFor(body);
+      const slow = gate();
+      const section = (versions, signedOf) => {
+        const app = { ...TESTERS.stanza.ipa, versions };
+        const box = trackingSection(app, pkgOf(app), null, body, { store: async () => mem, signedOf });
+        body.replaceChildren(box);
+        return box;
+      };
+      const versions = TESTERS.stanza.ipa.versions;
+      const old = section(versions.slice(1), async () => { await slow.wait; return null; }); // the source before: 1.0 newest
+      await section(versions, async () => null).drawn; // the refresh: 2.0 is out
+      assert.equal(appUpgradeOn(body), true);
+      nav.textContent = "Upgrade"; // as browse.js decorateUpgrade draws it
+      slow.open();
+      await old.drawn;
+      assert.equal(appUpgradeOn(body), true, "the page still asks for Upgrade");
+      assert.equal(nav.textContent, "Upgrade", "the old draw leaves the nav button alone");
+    } finally { delete globalThis.ifizboxNative; }
+  });
+});
+
+test("B835 trackingSection: of two draws of one section, the one asked last wins", async () => {
+  await withDocument(async (doc) => {
+    globalThis.ifizboxNative = { mode: "sideload" };
+    try {
+      let records = [{ ...testersRecord(), version: "2.0" }];
+      const slow = gate();
+      let calls = 0;
+      const body = fakeElement("div");
+      doc.body.append(body);
+      navFor(body);
+      // the first draw reads the records as they were (2.0, up to date) and ends after the second (1.0)
+      const store = async () => { const now = records; if (calls++ === 0) await slow.wait; return memoryAppStore(now); };
+      const box = trackingSection(TESTERS.stanza.ipa, TESTERS, null, body, { store, signedOf: async () => null });
+      body.append(box);
+      await new Promise((res) => setTimeout(res, 0));
+      records = [testersRecord()];
+      await box.redraw();
+      assert.equal(appUpgradeOn(body), true);
+      slow.open();
+      await box.drawn;
+      assert.equal(appUpgradeOn(body), true);
+    } finally { delete globalThis.ifizboxNative; }
+  });
+});
+
 test("F505 trackingSection: the website keeps Modify for an app with an update", async () => {
   await withDocument(async (doc) => {
     assert.equal(appUpgradeOn((await pageOf(doc, TESTERS)).body), false);
