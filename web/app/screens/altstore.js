@@ -279,6 +279,9 @@ export const appResignJob = (body) => resignBodies.get(body) ?? null;
 export const setAppResign = (body, job) => { if (job) resignBodies.set(body, job); else resignBodies.delete(body); };
 export const navHooks = { decorate: null, gear: null }; // gear(body, button): the gear of a page drawn from a record (installed.js)
 
+// B835: the section a page shows now: a refresh draws the page again (B561) while an older section may still be reading.
+const trackingBoxes = new WeakMap();
+
 // B338: `box.redraw()` draws it again (the nav bar's mark toggle calls it after a tap); `box.drawn` is the first draw.
 // `store` and `signedOf` are where the section reads the record and the signature (tests hand in fakes).
 export function trackingSection(app, pkg, source, body = null, { store = apps, signedOf = (id) => signedRecordOf(id) } = {}) {
@@ -289,7 +292,12 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
   // (the records as they were, the signature's expiry too)
   const held = () => forgetHeld(app.bundleIdentifier);
   const remark = () => { cancelHeldForget(app.bundleIdentifier); return draw(); };
+  // B835: only the last draw asked, of the page's newest section, writes to the page: a slower one says nothing
+  let draws = 0;
+  if (body) trackingBoxes.set(body, box);
+  const stale = (n) => n !== draws || Boolean(body && trackingBoxes.get(body) !== box);
   async function draw() {
+    const n = ++draws;
     let rec = null;
     let signed = held() ? null : await Promise.resolve().then(() => signedOf(app.bundleIdentifier)).catch(() => null);
     // B358: a custom bundle ID's record is under the installed ID, not the source's
@@ -299,6 +307,7 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
       try { records = await (await store()).all(); } catch { /* no store */ }
       ({ rec, signed } = pageInstall(records, app.bundleIdentifier, signed, pkg?.key, app));
     }
+    if (stale(n)) return;
     box.installed = Boolean(rec || signed); // F600b: what the Open Links group follows
     box.onDraw?.(box.installed);
     const sigRow = signatureRow(signed); // F91
@@ -326,6 +335,7 @@ export function trackingSection(app, pkg, source, body = null, { store = apps, s
     const job = body && !upgrade && !queuedNow && detectMode() === "sideload" ? resignDueJob(signed) : null;
     if (body) { if (job) resignBodies.set(body, job); else resignBodies.delete(body); }
     const relabel = () => {
+      if (stale(n)) return true;
       const b = handleOf(body)?.rightButton((x) => /^(Install|Upgrade|Re-sign|Reinstall|Modify)$/.test(x.textContent));
       if (b) { b.textContent = label; navHooks.decorate?.(body, b); }
       return Boolean(b);
