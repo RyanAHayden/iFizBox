@@ -75,8 +75,8 @@ test("every connection refused is kept too", async () => {
 });
 
 test("a timeout, a failed connect or a VPN that didn't start shows no warning and leaves a kept one", async () => {
-  const was = TIMEOUTS.verify;
-  TIMEOUTS.verify = 5;
+  const was = { ...TIMEOUTS };
+  TIMEOUTS.verify = TIMEOUTS.verifyVPN = 5;
   try {
     const keep = setTimeout(() => {}, 5000); // `within`'s deadline alone doesn't keep node up
     for (const a of [() => new Promise(() => {}), coded("timeout"), coded("connect_failed"), coded("vpn_failed"), coded("developer_mode")]) {
@@ -90,7 +90,7 @@ test("a timeout, a failed connect or a VPN that didn't start shows no warning an
       assert.equal(routeFailure().at, 1);
     }
     clearTimeout(keep);
-  } finally { TIMEOUTS.verify = was; }
+  } finally { Object.assign(TIMEOUTS, was); }
 });
 
 test("another VPN, cellular, no network, an untested VPN, not paired, the VPN on: no verify, and the day isn't used up", async () => {
