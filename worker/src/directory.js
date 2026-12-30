@@ -142,7 +142,7 @@ const SCHEMA = [
 // submitted and not yet looked at: after every other row, so a flood of links can't push those out of a LIMIT
 const HELD = "(via = 'user' AND approved = 0)";
 const ready = new WeakMap();
-function schema(db) {
+export function schema(db) {
   if (!ready.has(db)) ready.set(db, db.batch(SCHEMA.map((s) => db.prepare(s))).catch((e) => { ready.delete(db); throw e; }));
   return ready.get(db);
 }
@@ -205,7 +205,7 @@ async function trustedPlaces(env) {
   } catch { return new Set(); } // no vote yet: no table
 }
 
-async function gate(env) {
+export async function gate(env) {
   const { warned, picked } = await curated(env);
   const trusted = await trustedPlaces(env);
   // a refusal holds for its whole place, so a source that changes its address stays refused

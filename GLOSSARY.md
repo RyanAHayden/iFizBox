@@ -480,3 +480,10 @@ _Said_: Mark as Installed
 _On screen_: Mark as Installed on Apple TV
 _In code_: appletv-mark.js, marked
 _Avoid_: manual install record
+
+**Owner Page**:
+The password-protected page on the server where its owner signs in to browse the Source Directory: waiting, reported, listed and refused sources
+_Said_: owner page for Find Sources
+_On screen_: iFizBox sources
+_In code_: worker/src/directory-admin.js, /admin/sources, DIRECTORY_ADMIN
+_Avoid_: admin panel, dashboard
