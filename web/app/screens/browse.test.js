@@ -518,3 +518,27 @@ test("a section's list has the search field and Filter, as every list by name", 
   assert.equal(page.querySelector("input").getAttribute("aria-label"), "Search Tweaks");
   assert.equal(page.querySelector(".scope-filter").textContent, "Filter");
 });
+
+// B843: a preview page whose source was added from it (B842): once that source's packages load, the page is the added
+// source's package page. The preview's own key never loads.
+test("B843: a preview page of an added source is drawn again from that source once it lists the package", async () => {
+  const { refreshPackagePages } = await import("./browse.js");
+  const { canisterPackage } = await import("./canisterpage.js");
+  const repo = { uri: "https://repo.example/", name: "Example", flat: true, added: true };
+  const pkg = canisterPackage({ id: "com.x.tweak", name: "Tweak", version: "1.0", repo });
+  const source = { key: "deb:https://repo.example/:./", uri: "https://repo.example" };
+  const there = { key: source.key, stanza: { package: "com.x.tweak", version: "1.0" }, others: [], installedOnly: false };
+  const run = async ({ listed = there, sources = [source], added = true } = {}) => {
+    const drawn = [];
+    const preview = added ? pkg : canisterPackage({ ...pkg.preview.canister, repo: { ...repo, added: false } });
+    const pages = new Map([["#/search", { body: { isConnected: true }, id: "com.x.tweak", key: pkg.key, pkg: preview }]]);
+    await refreshPackagePages(pages, { fresh: async (id, key) => (key === source.key ? listed : null), sources: async () => sources,
+      history: async () => null, redraw: (p, found) => drawn.push(found), label: () => {}, loading: () => false });
+    return drawn;
+  };
+  assert.deepEqual(await run(), [there]);
+  assert.deepEqual(await run({ listed: null }), [], "not loaded yet, or not listed there");
+  assert.deepEqual(await run({ listed: { ...there, installedOnly: true } }), [], "installed, in no list");
+  assert.deepEqual(await run({ sources: [{ key: "deb:other", uri: "https://other.example/" }] }), [], "removed again");
+  assert.deepEqual(await run({ added: false }), []);
+});

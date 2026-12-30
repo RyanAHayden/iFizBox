@@ -29,6 +29,7 @@ import { catalog, ALL } from "../catalog.js";
 import { olderWatcher, olderLine, outdated, storeAsk } from "./storeage.js"; // F514, F618, B760
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
 import { canisterLabel, canisterNotice, listedNotice, reloadCanisterPage, runCanisterAction } from "./canisterpage.js"; // F611
+import { normalRepo } from "../core/canister.js"; // B843
 import { previewOf, settlePreview, withSource, keepSource } from "../shared-app-preview.js"; // F495, B823
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
@@ -1637,6 +1638,10 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
     showRightButton(body, false); // B821: nothing to install
     return;
   }
+  // B843: a preview route whose source was added since draws, and reads versions and dependencies, from that source.
+  const added = await addedPackage(id, pkg.preview?.canister).catch(() => null);
+  if (added) pkg = added;
+  if (String(key).startsWith("cnstr-") && !pkg.preview) key = pkg.key;
   const st = pkg.stanza;
   if (st.kind === "ipa" && st.ipa) { // F9: an AltStore app
     names.set(id, st.name);
@@ -2061,7 +2066,8 @@ export const packagePages = new Map(); // exported for tests
 
 function rememberPackage(body, route, page) {
   for (const [k, p] of packagePages) if (!p.body.isConnected) packagePages.delete(k);
-  packagePages.set(format(route), { body, route, key: pageOf(route).key, ...page });
+  const { key } = pageOf(route); // B843: a preview route drawn from the added source goes on reading that source
+  packagePages.set(format(route), { body, route, key: key.startsWith("cnstr-") && !page.pkg.preview ? page.pkg.key : key, ...page });
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
   const outside = page.pkg.preview?.canister;
   setRightLabel(body, outside ? canisterLabel(outside) : openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
@@ -2147,15 +2153,29 @@ installQueue.subscribe(() => {
 const versionOfRow = (st) => st?.version; // B836: an app's too (appStanza's newest; a parsed app has no ipa.version)
 const redraws = new WeakMap(); // page body -> (found) => draws the page again
 const redrawPage = (p, found) => redraws.get(p.body)?.(found);
+// B843: a preview page's key (canisterpage.js canisterKey) is no source's, so its package never loads under it. Once
+// the source was added from the page and lists the package, this is the package from there, else null.
+async function addedPackage(id, canister, { sources = () => getBackend().sources(),
+  fresh = (i, k) => catalog.partial.package(i, k) } = {}) {
+  if (!canister?.repo.added) return null;
+  const want = normalRepo(canister.repo.uri);
+  for (const s of await sources()) {
+    if (normalRepo(s.uri) !== want) continue;
+    const found = await fresh(id, s.key);
+    if (found && !found.installedOnly) return found;
+  }
+  return null;
+}
 // B568: also as sources land, for a page drawn from part of them: an installed-only one now on a source, and one whose
 // dependency problems were held back until every source had answered (`depsHeld`).
 export async function refreshPackagePages(pages = packagePages, { history = (id, key) => catalog.partial.history(id, key ?? ALL),
   label = setRightLabel, fresh = (id, key) => catalog.partial.package(id, key), redraw = redrawPage,
-  deps = (id, key) => catalog.partial.deps(id, key), loading = catalog.loading } = {}) {
+  deps = (id, key) => catalog.partial.deps(id, key), loading = catalog.loading, sources } = {}) {
   for (const [k, p] of [...pages]) {
     if (!p.body.isConnected) { pages.delete(k); continue; }
-    const now = await fresh(p.id, p.key).catch(() => null);
-    let stale = Boolean(now) && (versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza) || Boolean(p.pkg.installedOnly && !now.installedOnly)
+    const added = await addedPackage(p.id, p.pkg.preview?.canister, { sources, fresh }).catch(() => null); // B843
+    const now = added ?? await fresh(p.id, p.key).catch(() => null);
+    let stale = Boolean(added) || Boolean(now) && (versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza) || Boolean(p.pkg.installedOnly && !now.installedOnly)
       || Boolean(p.pkg.preview?.listed) // B821: the catalog has it now: its own page
       || Boolean(now.stanza.jailbreakOnly) !== Boolean(p.pkg.stanza.jailbreakOnly)); // F667: Show Incompatible flipped
     if (now && !stale && p.depsHeld && !loading()) {
