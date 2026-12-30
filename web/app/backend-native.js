@@ -49,6 +49,7 @@ import { BackendError } from "./backend-http.js";
 import { timedNet, log, redact, size } from "./core/applog.js"; // F601: each source fetch in the app log
 import { verifySource, refreshSource, openSourceStore, sortSources, loadTweakSources } from "./core/sources.js";
 import { sourceCalls, loadInjectSources } from "./core/sources.js"; // F302
+import { repoApiUrl, releasesApiUrl } from "./core/github.js"; // F664
 import { countInjectable } from "./core/tweakfields.js"; // F302; C32: the small module, not core/tweaks.js
 import { parseAptSources, listNamesFor } from "./core/aptsources.js";
 import { healthFields } from "./core/health.js";
@@ -823,7 +824,10 @@ function nativeSourceCalls(backend, call, opts) {
         throw new Error(`This source is listed in ${apt.file}, which ${NAME} doesn't change. Remove it there (Filza or a terminal), then Refresh.`);
       }
       added.delete(key);
-      return (await store()).remove(key);
+      const db = await store();
+      const gh = (await db.get(key))?.github; // F664: a GitHub Tweak Source's kept answers go with it
+      if (gh) for (const url of [repoApiUrl(gh), releasesApiUrl(gh)]) await backend.forgetText(url);
+      return db.remove(key);
     },
     // F144: drops a record from the device store only (core/altstore.js withAltSources dropApt, the sideload build).
     forget: async (key) => (await store()).remove(key),

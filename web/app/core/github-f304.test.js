@@ -4,13 +4,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   githubRepoPage, githubAccountPage, tagVersion, githubPackageId, githubAssets, githubPackagesText, githubToAlt,
-  detectGithub, readGithubRepo, forgetGithubRepo, refreshGithubSource, githubApiRepo, NEITHER_MESSAGE, releasesApiUrl, repoApiUrl,
+  detectGithub, readGithubRepo, forgetGithubRepo, refreshGithubSource, githubSourceText, githubApiRepo, NEITHER_MESSAGE, releasesApiUrl, repoApiUrl,
 } from "./github.js";
+import { createNativeBackend } from "../backend-native.js";
+import { fakeIndexedDB, fakeNative } from "../fakes.test-helper.js";
 import { parseControl } from "./apt.js";
 import { injectableFromFields, countInjectable } from "./tweaks.js";
 import { detectSource } from "./sources/add.js";
 import { parseSource } from "./altstore.js";
-import { githubRepo, sourceIcons, sourceSubtitle, displayName, refreshSource } from "./sources.js";
+import { githubRepo, sourceIcons, sourceSubtitle, displayName, refreshSource, openSourceStore } from "./sources.js";
 import { sourceLinks, addLink } from "./handoff.js";
 
 const asset = (name, size = 1000) => ({ name, size, browser_download_url: `https://github.com/o/r/releases/download/x/${name}` });
@@ -160,6 +162,41 @@ test("GitHub's answers are kept ten minutes; Refresh asks again", async () => {
   assert.equal(backend.asked.length, 6, "refresh is fresh");
   const gone = await refreshGithubSource(fakeBackend({}), rec);
   assert.match(gone.error, /404/);
+});
+
+test("F664: Refresh asks GitHub with the ETag it kept and reuses the answer on a 304; removing the source drops it", async () => {
+  forgetGithubRepo();
+  const indexedDB = fakeIndexedDB();
+  const answers = { [repoApiUrl(GH)]: INFO, [releasesApiUrl(GH)]: [rel("v5.2", [asset("a.deb")])] };
+  const sent = [];
+  const native = fakeNative({ "net.fetch": ({ url, headers }) => {
+    if (!answers[url]) return { status: 404, headers: {}, body: "" };
+    const etag = `W/"${url.length}"`;
+    sent.push([url, headers?.["If-None-Match"] ?? null]);
+    if (headers?.["If-None-Match"] === etag) return { status: 304, headers: {}, body: "" };
+    return { status: 200, headers: { etag }, body: btoa(JSON.stringify(answers[url])) };
+  } });
+  const backend = createNativeBackend({ native, sourceOptions: { indexedDB, altDefaults: [], tweakDefaults: () => [] } });
+  const source = { key: "deb:https://github.com/dayanch96/YTLite/:./", uri: "https://github.com/dayanch96/YTLite/", dist: "./", components: [], github: GH };
+  const count = async (t) => countInjectable(t);
+  const asks = (etags) => [repoApiUrl(GH), releasesApiUrl(GH)].map((u) => [u, etags ? `W/"${u.length}"` : null]);
+
+  const first = await refreshGithubSource(backend, source, { count });
+  assert.deepEqual(sent.splice(0), asks(false));
+  const second = await refreshGithubSource(backend, source, { count });
+  assert.deepEqual(sent.splice(0), asks(true));
+  assert.equal(second.error, null);
+  assert.equal(second.count, 1);
+  assert.equal(second.packagesHash, first.packagesHash);
+
+  forgetGithubRepo(); // a new launch: the catalog's load is conditional too
+  assert.match((await githubSourceText(backend, source)).text, /Version: 5\.2/);
+  assert.deepEqual(sent.splice(0), asks(true));
+
+  await (await openSourceStore({ indexedDB, name: "ifizbox-native-sources" })).put(source);
+  await backend.removeSource(source.key);
+  await refreshGithubSource(backend, source, { count });
+  assert.deepEqual(sent.splice(0), asks(false));
 });
 
 test("rows: the repo's name, github.com/<owner>/<repo>, the owner's avatar, no other app's links", () => {

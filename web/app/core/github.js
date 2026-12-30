@@ -103,12 +103,15 @@ const parseJson = (text, what) => {
 
 // The repo and its releases -> { info, releases }. Kept CACHE_MS in memory (a failure isn't kept), so Add Source, the
 // refresh after it and the catalog's load cost GitHub one pair of calls. `fresh` asks again whatever is kept.
-export function readGithubRepo(backend, gh, { now = Date.now(), fresh = false, perPage = RELEASES_PER_PAGE } = {}) {
+// `keep` (a Tweak Source's Refresh and load, F664): the backend keeps the answers with their ETag, so the next ask is
+// conditional and an unchanged repo costs no download (GitHub doesn't count a 304 against its rate limit).
+export function readGithubRepo(backend, gh, { now = Date.now(), fresh = false, perPage = RELEASES_PER_PAGE, keep = false } = {}) {
   const k = `${gh.user}/${gh.repo}`.toLowerCase() + (perPage === RELEASES_PER_PAGE ? "" : ` ${perPage}`);
   const hit = memo.get(k);
   if (hit && !fresh && now - hit.at < CACHE_MS) return hit.promise;
   const promise = (async () => {
-    const [infoText, relText] = await Promise.all([backend.text(repoApiUrl(gh)), backend.text(releasesApiUrl(gh, perPage))]);
+    const ask = (url) => backend.text(url, keep ? { keep } : undefined);
+    const [infoText, relText] = await Promise.all([ask(repoApiUrl(gh)), ask(releasesApiUrl(gh, perPage))]);
     const info = parseJson(infoText, repoLabel(gh));
     const releases = parseJson(relText, `${repoLabel(gh)}'s releases`);
     if (!Array.isArray(releases)) throw new Error(`GitHub's answer for ${repoLabel(gh)}'s releases wasn't a list.`);
@@ -330,7 +333,7 @@ export async function refreshGithubSource(backend, source, { count = countInline
   const out = { updated: Date.now(), error: null, countArch: "iphoneos-arm64" };
   try {
     const gh = source.github;
-    const data = await readGithubRepo(backend, gh, { fresh: true });
+    const data = await readGithubRepo(backend, gh, { fresh: true, keep: true });
     const rec = await githubTweakRecord(gh, data, { count, now: out.updated });
     out.count = rec.count;
     out.name = rec.name;
@@ -346,7 +349,7 @@ export async function refreshGithubSource(backend, source, { count = countInline
 
 // The catalog's text for a GitHub Tweak Source (web/app/catalog.js): { text, root }.
 export async function githubSourceText(backend, source) {
-  const data = await readGithubRepo(backend, source.github);
+  const data = await readGithubRepo(backend, source.github, { keep: true });
   return { text: githubPackagesText(data, source.github), root: source.uri };
 }
 
