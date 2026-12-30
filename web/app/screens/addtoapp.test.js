@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { openAddToApp, addToAppList, noAppText } from "./addtoapp.js";
 import { pageKind, nav, render } from "./installed.js";
 import { parse, format, mountLink } from "../router.js";
@@ -70,6 +71,14 @@ test("rows: icon, name, version and where it came from; the fitting apps under l
   assert.equal(zed.querySelector(".cell-detail").textContent, "2.0");
   assert.match(zed.querySelector(".cell-subtitle").textContent, /^Repo One · .*2026/);
   assert.equal(p.row("Nope").querySelector(".cell-subtitle").textContent, "Signed");
+}));
+
+// F665b1: on the phone the icon images drew at their own size (1024px) over the page: nothing sized them.
+test("F665b1: every group's list is one tweaks.css sizes the icon images in", () => withDoc(() => {
+  const p = open();
+  for (const name of ["Alpha", "Locked App", "Nope"]) assert.ok(p.row(name).parentNode.classList.contains("addtoapp-apps"), name);
+  const css = readFileSync(new URL("../tweaks.css", import.meta.url), "utf8");
+  assert.match(css, /\.addtoapp-apps \.cell-icon img:not\(\.app-corner-badge\) \{[^}]*width: 100%; height: 100%/);
 }));
 
 test("App Store copies are greyed, can't be tapped, and How to Get One says how; the rest can't be tapped either", () => withDoc(async () => {

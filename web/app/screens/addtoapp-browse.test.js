@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { browsePath, fittingApps, browseActions, keepTweak, watchQueued, dropLeftovers, addGroup, PENDING_KEY, BROWSE_IPAS } from "./addtoapp-browse.js";
 import { openAddToApp } from "./addtoapp.js";
 import { nav, render, pageKind } from "./installed.js";
@@ -44,7 +45,12 @@ const sourceJob = (id = "com.example.app") => async () => ({ id, name: "Example"
 const entry = (o = {}) => ({ file: "a.ipa", name: "Example", bundleId: "com.example.app", version: "1.0", options: {}, encrypted: false, ...o });
 const queueIpa = async (e, { add }) => { add({ id: e.bundleId, name: e.name, library: e.file }); return true; };
 
-test("Browse lists only the apps the tweak fits, all for an Any App tweak, and no Apple TV builds or packages", () => {
+test("F665b1: the A–Z index starts below a list's bare search bar, as Browse IPAs' All Apps has", () => {
+  const css = readFileSync(new URL("../packages.css", import.meta.url), "utf8");
+  assert.match(css, /\n\.search-root:has\(> \.search-bar \+ \.search-results\) > \.section-index \{ top: calc\(var\(--nav-h\) \+ var\(--strip-room, 0px\) \+ 44px \+ 6px\); \}/);
+});
+
+test("Browse lists only the apps the tweak fits, all for an Any App tweak, and no Apple TV builds or packages",() => {
   const rows = [row("com.example.app"), row("com.other"), row("com.example.app~Beta"), row("com.z", { bundle: "com.example.app" }),
     row("com.example.app", { tvos: true }), { id: "com.example.app" }];
   assert.deepEqual(fittingApps(rows, INFO).map((r) => r.id), ["com.example.app", "com.example.app~Beta", "com.z"]);

@@ -614,6 +614,8 @@ html[data-theme="dark"] .price-btn.version-mark.added { color: var(--subtitle); 
    list has both; the apps list only the bar). */
 .search-root:has(> .installed-scope) > .section-index { top: calc(var(--nav-h) + var(--strip-room, 0px) + 88px + 6px); }
 .search-root:has(> .installed-search):not(:has(> .installed-scope)) > .section-index { top: calc(var(--nav-h) + var(--strip-room, 0px) + 44px + 6px); }
+/* F665b1: and under a list's bare search bar (myipas.js renderFiltered: My IPAs' All Apps, Add to App's Browse IPAs) */
+.search-root:has(> .search-bar + .search-results) > .section-index { top: calc(var(--nav-h) + var(--strip-room, 0px) + 44px + 6px); }
 body.qr-stripped .section-index { --strip-room: 30px; }
 /* F615: the apps list's rows are a plain table's: their pill, badge and chevron end before the index too. */
 .search-root:has(> .installed-search) > .search-results[data-section-index] > .table > .cell > .cell-inner { padding-right: 26px; }
