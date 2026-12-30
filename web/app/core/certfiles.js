@@ -5,9 +5,10 @@ import { parseProfile, checkP12Password } from "./signing.js";
 
 const ext = (name) => (name.toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || "";
 
-// files: [{ name, bytes: Uint8Array }]. Returns { p12, profile, passwords: [string] } (p12/profile: { name, bytes }).
+// files: [{ name, bytes: Uint8Array }]. Returns { p12, profile, tvProfile, passwords: [string] } (each file { name, bytes }).
+// B829e: tvProfile is an Apple TV's (Platform tvOS); profile is any other, the iPhone's.
 export async function sortCertFiles(files, { unzip = unzipEntries } = {}) {
-  const out = { p12: null, profile: null, passwords: [] };
+  const out = { p12: null, profile: null, tvProfile: null, passwords: [] };
   const queue = [...files];
   while (queue.length) {
     const f = queue.shift();
@@ -15,8 +16,11 @@ export async function sortCertFiles(files, { unzip = unzipEntries } = {}) {
     if (f.name.startsWith("__MACOSX/") || f.name.split("/").pop().startsWith("._")) continue;
     if (e === "zip") { queue.push(...await unzip(f.bytes)); continue; }
     if ((e === "p12" || e === "pfx") && !out.p12) { out.p12 = f; continue; }
-    if (e === "mobileprovision" && !out.profile) {
-      try { parseProfile(f.bytes); out.profile = f; } catch { /* not a profile */ }
+    if (e === "mobileprovision") {
+      try {
+        const { platforms } = parseProfile(f.bytes);
+        out[platforms.includes("tvOS") && !platforms.includes("iOS") ? "tvProfile" : "profile"] ||= f;
+      } catch { /* not a profile */ }
       continue;
     }
     if (e === "txt" || e === "" || e === "md") out.passwords.push(...passwordCandidates(new TextDecoder().decode(f.bytes), f.name));

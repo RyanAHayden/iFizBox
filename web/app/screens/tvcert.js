@@ -119,6 +119,7 @@ export function tvCertImport({ tvs, alert = showAlert, hud = showHUD, changed = 
         let found;
         try { found = await sort(files); } catch { found = { p12: null, profile: null, passwords: [] }; }
         done();
+        if (found.tvProfile) found = { ...found, profile: found.tvProfile }; // B829e: here the TV's one wins
         if (!found.p12 && !found.profile && !found.passwords.length) {
           await say("No Certificate Files", "Choose your .p12, its .mobileprovision and (if you have one) a .txt with the password, or the .zip they came in.");
           return;
@@ -150,6 +151,33 @@ export function tvCertImport({ tvs, alert = showAlert, hud = showHUD, changed = 
       try { await send(true); } finally { busy = false; }
     },
   };
+}
+
+/**
+ * B829e: a tvOS profile picked under the iPhone's Certificate (settings.js): imported with the iPhone's certificate,
+ * else with the .p12 picked beside it. `saved`: the iPhone's saved password, tried on that .p12 too.
+ */
+export async function tvPickImport({ profile, p12 = null, passwords = [], saved = null },
+  { tvs = appleTv(nativeBridge()), alert = showAlert, hud = showHUD, resolve = resolvePassword } = {}) {
+  const say = (title, message) => alert({ title, message, buttons: ["OK"] });
+  const done = hud("Importing");
+  const send = (what) => tvs.importCert({ ...what, profile: b64encode(profile.bytes) });
+  try {
+    try {
+      await send({});
+    } catch (e) {
+      if (!p12 || (e?.code !== "no_identity" && e?.code !== "cert_not_in_profile")) throw e;
+      const { password } = await resolve(p12.bytes, saved, passwords);
+      await send({ p12: b64encode(p12.bytes), password: password ?? "" });
+    }
+    done();
+  } catch (e) {
+    done();
+    const hint = e?.code === "wrong_password" ? " Pick the files again with a .txt that holds the password." : "";
+    await say("Couldn't Import for Apple TV", (e?.message || "Something went wrong.") + hint);
+    return;
+  }
+  await say("Apple TV Profile Imported", "It's listed under Apple TV Certificate on Installation & Signing.");
 }
 
 /** The group as a block for the Installation & Signing page; `refresh()` reads the TVs and certificates again. */
