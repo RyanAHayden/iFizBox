@@ -781,7 +781,9 @@ enum Sideload {
         let way = "\(LocalVPN.viaApp ? "Clash" : LocalVPN.routeName) (\(IDevice.address))"
         log?("Using this iPhone's own install route through \(way); nothing goes to a Signing Server")
         emit?("here", 0)
+        let hostBefore = SignedRecords.only(records(), bundleID: app.bundleID) // B822: read before either save below
         if isSelf {
+            UserDefaults.standard.removeObject(forKey: "ifizbox.ownUpdate") // B822: an older, cancelled update's record
             saveRecords(SignedRecords.adding(record, to: records()))
             log?("\(app.name) replaces this app: it closes once iOS has the new one, so iOS can finish; open it again once it's done")
             // B124: installd ends this process mid-install, so the icon badge stops counting this update now
@@ -789,7 +791,6 @@ enum Sideload {
         }
         // F576: the host of this guest (LiveContainer) goes down with its install too, so its record is kept first and the
         // next launch's checkRenewResult finds the new profile's expiry; a failed install puts the old record back.
-        let hostBefore = SignedRecords.only(records(), bundleID: app.bundleID)
         let hosted = !isSelf && HostBundle.isHostID(app.bundleID) && HostBundle.bundle(for: app.bundleID) != nil
         if hosted { saveRecords(SignedRecords.adding(record, to: records())) }
         // B159/B173: iOS 17.4+ installd waits for this copy to go instead of ending it (installation_proxy's Complete
@@ -971,6 +972,7 @@ enum Sideload {
             job?.end()
             if ok {
                 SignBridge.queue.async { // B822
+                    if bid == Bundle.main.bundleIdentifier { UserDefaults.standard.removeObject(forKey: "ifizbox.ownUpdate") }
                     saveRecords(SignedRecords.adding(record, to: records()))
                     reschedule()
                     BackgroundCheck.appHandedOff(ids: [record.bundleID, record.originalBundleID], version: record.version) // B264

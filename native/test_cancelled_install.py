@@ -81,6 +81,14 @@ class Wiring(unittest.TestCase):
         src = source()
         self.assertIn("adoptOwnUpdate()", function(src, "static func installedJSON("))
 
+    def test_later_self_install_drops_a_cancelled_updates_record(self):
+        for start in ("static func installHere(", "private static func serveChecked("):
+            self.assertIn('removeObject(forKey: "ifizbox.ownUpdate")', function(source(), start), start)
+
+    def test_failed_install_restores_what_was_there_before_any_save(self):
+        body = function(source(), "static func installHere(")
+        self.assertLess(body.index("let hostBefore ="), body.index("saveRecords("))
+
 
 if __name__ == "__main__":
     unittest.main()
