@@ -655,7 +655,8 @@ const askWith = (wait) => async (op, args) => {
     await getParser().catalog("setTweakKnown", [tweakKnown]);
   }
   const got = await getParser().catalog(op, args);
-  const empty = got == null || got.length === 0 || got.total === 0;
+  // installedOnly: dpkg's own entry of an installed package with the same ID, not the source's app
+  const empty = got == null || got.length === 0 || got.total === 0 || Boolean(got.installedOnly);
   return empty ? (await askUnadded(op, args)) ?? got : got;
 };
 const ask = askWith(true);

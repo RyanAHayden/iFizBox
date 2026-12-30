@@ -57,6 +57,11 @@ test("its page, lists, app pages and versions open; Search still has none of its
   assert.deepEqual(read, [], "kept from the read before");
 });
 
+test("an installed package with the same ID doesn't stand in for its app", async () => {
+  await catalog.setStatus("Package: com.x.tube\nStatus: install ok installed\nVersion: 0.5\nArchitecture: iphoneos-arm64\n");
+  assert.equal((await catalog.package("com.x.tube", KEY)).preview?.url, URL_);
+});
+
 test("Install adds the source first, with the page's own adder", async () => {
   const pkg = await catalog.package("com.x.tube", KEY);
   assert.equal(typeof pkg.preview.add, "function");

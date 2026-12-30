@@ -874,9 +874,13 @@ export const recHref = (row) => (row.added ? format({ tab: "sources", path: [row
 // its real page.
 async function previewRow(route) {
   const key = route.path[2];
-  return (await directoryRows()).find((r) => r.key === key) // its own full page, where Recommended lists it too
-    ?? (await recRows()).find((r) => r.key === key) ?? (await appSourceRows()).find((r) => r.key === key) ?? null; // B272
+  const listed = directoryRows().then((rows) => rows.find((r) => r.key === key)); // its own full page, Recommended's too
+  const known = (await recRows()).find((r) => r.key === key) ?? (await appSourceRows()).find((r) => r.key === key); // B272
+  // a page we can draw without the directory waits only briefly for it
+  const found = known ? Promise.race([listed, new Promise((done) => setTimeout(done, DIRECTORY_WAIT))]) : listed;
+  return (await found) ?? known ?? null;
 }
+const DIRECTORY_WAIT = 3000;
 
 async function addFromPreview(route, ctx) {
   const row = await previewRow(route);
