@@ -66,7 +66,7 @@ export const title = "Home";
 export const SEARCH_HREF = format(rootOn("search"));
 const HELP_ROUTE = { tab: "home", path: ["help"] };
 
-// F327: More Sources (screens/moresources.js), with the Sources tab's plus tile, on Home's own stack (router
+// Find Sources (screens/findsources.js), with the Sources tab's plus tile, on Home's own stack (router
 // mountLink): Back comes home.
 export const MORE_SOURCES_HREF = format({ tab: "sources", path: ["more"] });
 // B295 (user 2026-11-21): the tile is always the same, with no number: it doesn't follow the sources or upgrades (the
