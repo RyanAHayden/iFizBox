@@ -814,17 +814,9 @@ export async function loadPreview(row) {
 }
 const reading = new Map(); // key -> the read in flight
 
-// Search's "Recommended Sources" group: the AltStore sources Recommended lists that aren't added yet, each with its
-// apps (read once per visit, as above). A source that doesn't answer is left out.
-export async function recommendedApps() {
-  const rows = (await recRows()).filter((r) => !r.added && !r.rec.jailbreak);
-  const read = await Promise.all(rows.map((row) => loadPreview(row).then((p) => ({ row, apps: p?.apps ?? [] }), () => null)));
-  return read.filter(Boolean);
-}
-
 // A successful add tells onSourcesChanged's listeners with `ctx`: screens/sources.js starts loading the new source
-// under the reload bar (loadNew), and an open Search drops it from Recommended Sources and runs its query again
-// once its packages land (B98). `backend` and `alert` are for the tests.
+// under the reload bar (loadNew), and an open Search runs its query again, then once more when its packages land
+// (B98). `backend` and `alert` are for the tests.
 export async function addRecommended(row, ctx, { backend = getBackend(), alert = showAlert } = {}) {
   const hide = ctx.showHUD("Verifying URL");
   let error = null;
