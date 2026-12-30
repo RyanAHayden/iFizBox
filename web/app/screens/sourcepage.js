@@ -22,6 +22,7 @@ import { sourceIconImage } from "../source-icon.js";
 import { getBackend } from "../backend.js";
 import { rowIcon } from "../icons/rowicons.js";
 import { showMenu, longPress, copyText } from "../nav/menu.js";
+import { urlRow, sourceUrlRow, urlHold } from "./handoff.js";
 
 // The header card, as AltStore sources draw it (altstore.css .alt-header). `iconEl` an element or null.
 export function sourceHeader({ name, subtitle = "", banner = null, iconEl = null, tint = null }) {
@@ -55,7 +56,7 @@ export function aptHeader(source, { backend = getBackend() } = {}) {
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // The Information group: the status rows every source has, in one grouped table with row icons. Website (an AltStore
-// source's) opens on a tap and holds for Copy URL, as a source row on Sources does. Canister's HTTPS and Signed
+// source's) opens on a tap; it and Source URL hold for Share and Copy URL. Canister's HTTPS and Signed
 // Releases fill in when `canister` (a promise of canisterTrust's facts) answers; the footer names Canister only then.
 export function infoGroup(source, { website = null, canister = null, now = Date.now(), menu = showMenu, copy = copyText,
   hold = longPress } = {}) {
@@ -65,10 +66,6 @@ export function infoGroup(source, { website = null, canister = null, now = Date.
   const votes = voteGroup(source, { onChange: () => draw(last) });
   const h = healthOf(source, now);
   const rows = [{ label: "Trust", detail: "", icon: rowIcon("srcTrust"), cls: "source-info-trust" }];
-  if (website) {
-    rows.push({ label: "Website", icon: rowIcon("srcWebsite"), detail: shortUrl(website), cls: "source-info-website",
-      onClick: () => window.open(website, "_blank", "noopener") });
-  }
   if (h.state === "down") rows.push({ label: "Status", icon: rowIcon("srcStatus"), detail: "Not Responding", cls: "find-warn" });
   else if (h.reachedAt) rows.push({ label: "Updated", icon: rowIcon("srcUpdated"), detail: sentence(ago(h.reachedAt, now)) });
   if (h.releaseDate) rows.push({ label: "Last Release", icon: rowIcon("srcRelease"), detail: sentence(ago(h.releaseDate, now)) });
@@ -80,14 +77,16 @@ export function infoGroup(source, { website = null, canister = null, now = Date.
     if (facts?.gpg != null) all.push({ label: "Signed Releases", icon: rowIcon("srcSigned"), detail: facts.gpg ? "Yes" : "No" });
     const named = all.length > rows.length;
     last = facts;
+    if (website) all.push({ ...urlRow("Website", website, () => window.open(website, "_blank", "noopener"), "srcWebsite"), chevron: true });
+    const address = sourceUrlRow(source);
+    if (address) all.push(address);
     box.replaceChildren(...(votes ? [votes] : []), grouped([{ header: "Information", rows: all,
       footer: named ? "HTTPS and Signed Releases are from Canister (canister.me), which checks this repo's files." : null }]));
     box.querySelector(".source-info-trust .cell-detail")?.replaceChildren(trustPill(trustOf(source, { trusted: trustedNow() })));
     return named ? facts : null;
   };
   draw(null);
-  // Hold Website: iOS 6's black menu with Copy URL (nav/menu.js), the same as a source row's hold on Sources.
-  if (website) hold(box, ".source-info-website", (li, e) => menu(li, [{ label: "Copy URL", onClick: () => copy(website) }], { x: e?.clientX }));
+  urlHold(box, { menu, copy, hold }); // Website and Source URL: Share and Copy URL
   box.ready = Promise.resolve(canister).then((f) => (f ? draw(f) : null), () => null);
   return box;
 }

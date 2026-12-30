@@ -30,7 +30,7 @@ import { siteGateRows, markiFizBoxInstalled, websiteInstallsOn } from "../websig
 import { showAlert } from "../nav/alert.js";
 import { showActionSheet } from "../nav/actionsheet.js";
 import { guarded } from "../nav/tapguard.js";
-import { setSourceShare, headerShareButton } from "./handoff.js";
+import { setSourceShare, headerShareButton, urlRow, sourceUrlRow, urlHold } from "./handoff.js";
 import { sourceErrorGroup } from "./sourceerror.js"; // B177
 import { openIpaInstall, markIpaNeeds } from "./ipa-install.js";
 import { ipaInstallAvailable } from "../ipa-install.js";
@@ -133,6 +133,12 @@ function card(children, cls = "") {
   g.append(t);
   return g;
 }
+// Whether white text on `hex` (#rrggbb) has under 3.5:1 contrast (WCAG relative luminance over .25).
+export function isLightTint(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25;
+}
+
 // ---- the source page -------------------------------------------------------------------------------------------
 
 export async function renderAltSource(body, route, key, ctx = null) {
@@ -171,7 +177,10 @@ function drawAltSource(body, route, key, ctx, { meta, source, all, older = 0 }, 
     return;
   }
   const page = el("div", "alt-source");
-  if (meta.tintColor) page.style.setProperty("--alt-tint", meta.tintColor);
+  if (meta.tintColor) {
+    page.style.setProperty("--alt-tint", meta.tintColor);
+    page.classList.toggle("tint-light", isLightTint(meta.tintColor)); // dark text on it, white can't be read
+  }
 
   // Header: the source's banner (headerURL) on its tint, with its icon, name and subtitle (screens/sourcepage.js, the
   // same card an APT repo's page draws).
@@ -591,7 +600,8 @@ export function renderApp(body, route, pkg, source, { related = null, tv = null 
     href: route.tab === "sources" && route.path[0] === pkg.key ? null : format({ tab: "sources", path: [pkg.key] }) };
   const linksBox = el("div");
   const drawLinks = (store, sourceWebsite) => linksBox.replaceChildren(appLinksGroup(pageLinks({ ownLinks, store, source: sourceRow,
-    sourceWebsite, appUrls: [app.sourceUrl] })));
+    sourceWebsite, appUrls: [app.sourceUrl] }), source ?? { key: pkg.key, uri: app.sourceUrl }));
+  urlHold(linksBox);
   drawLinks(null, null);
   details.append(linksBox);
   Promise.all([looked, catalog.altSource(pkg.key).then((m) => m?.website ?? null, () => null)])
@@ -760,9 +770,13 @@ function ipaCompatText(v, info) {
 
 // F161: core/applookup.js pageLinks' rows as the Links group: a link row opens out, the source row opens its page.
 // F350: the source isn't repeated here: it is Information's Source row on the Details page.
-function appLinksGroup(links) {
+// The source's website and address come last, whole (handoff.js urlRow).
+function appLinksGroup(links, source) {
   const rows = links.filter((l) => l.kind !== "source")
-    .map((l) => ({ label: l.label, subtitle: l.detail || l.url, icon: rowIcon("pkgLink"), onClick: () => openOut(l.url), chevron: true }));
+    .map((l) => (l.label === "Source Website" ? { ...urlRow(l.label, l.url, () => openOut(l.url)), chevron: true }
+      : { label: l.label, subtitle: l.detail || l.url, icon: rowIcon("pkgLink"), onClick: () => openOut(l.url), chevron: true }));
+  const address = sourceUrlRow(source);
+  if (address) rows.push(address);
   if (!rows.length) return document.createDocumentFragment();
   const g = grouped([{ header: "Links", rows }]);
   g.firstElementChild?.classList.add("links-group");
