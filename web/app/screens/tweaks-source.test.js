@@ -54,6 +54,28 @@ test("splitApps and signableApps: the filter's apps are made for it; My IPAs and
   assert.equal(splitApps({ ok: true, anyApp: true, bundles: [] }, apps).made.length, 3);
 });
 
+// B834: the Works In row says which apps a tweak fits; the footer under the group is only for a problem.
+test("worksInGroup: no footer when apps fit, any-app or named; one when none does", async () => {
+  const { worksInGroup } = await import("./tweaks.js");
+  const node = (tag) => ({ tag, children: [], classList: { add() {} }, className: "", textContent: "", dataset: {},
+    append(...k) { this.children.push(...k); }, replaceChildren(...k) { this.children = k; }, addEventListener() {} });
+  const saved = globalThis.document;
+  globalThis.document = { createElement: node };
+  const apps = async () => ["com.me.fixture", "com.x.other", "com.y.third"].map((bundleId) => ({ bundleId, name: bundleId }));
+  const footer = async (version, info) => {
+    const s = storage();
+    s.setItem(INFO_KEY, JSON.stringify({ [`com.me.fixture@${version}`]: { v: 3, ...info } }));
+    const g = worksInGroup(st({ version }), { apps, storage: s, fetchDeb: async () => { throw new Error("offline"); } });
+    await g.ready;
+    return g.el.children.find((c) => c.className === "group-footer").textContent;
+  };
+  try {
+    assert.equal(await footer("any", { ok: true, anyApp: true, bundles: [] }), "");
+    assert.equal(await footer("named", { ok: true, bundles: ["com.me.fixture", "com.x.other"] }), "");
+    assert.equal(await footer("none", { ok: true, bundles: ["com.nobody.app"] }), "None of your apps is one it's made for yet.");
+  } finally { globalThis.document = saved; }
+});
+
 test("addToApp: checks under a HUD, offers the apps it's made for, names the rest, and keeps the .deb for the chosen one", async () => {
   const mem = memoryIpaStore();
   const store = async () => mem;

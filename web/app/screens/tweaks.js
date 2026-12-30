@@ -722,7 +722,7 @@ export function worksInGroup(st, { paid = null, onAdd = () => addToApp(st, { pai
     const works = worksInText(info, knownNames(list)) ?? "—";
     const { made } = splitApps(info, list);
     ul.replaceChildren(row("Works In", works), row("Add to App…", made.length ? String(made.length) : null, () => onAdd()));
-    foot.textContent = made.length ? `Made for ${made.map((a) => a.name).join(", ")}.` : "None of your apps is one it's made for yet.";
+    foot.textContent = made.length ? "" : "None of your apps is one it's made for yet."; // B834: Works In says the rest
     return info;
   }, (e) => {
     if (e instanceof PaidNeeded) return paidRows(e);

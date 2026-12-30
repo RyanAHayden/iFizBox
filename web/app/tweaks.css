@@ -49,6 +49,7 @@
 }
 .ss-tweak, .ss-tweak-add { text-align: left; }
 .group-footer.ss-tweak-problem { color: #b5322c; text-shadow: none; }
+.tweak-works > .group-footer:empty { display: none; } /* B834: no text, no gap */
 .tw-add {
   border-radius: 4px;
   font: bold 12px/1 "Helvetica Neue", Helvetica, sans-serif; color: #5d6b81; text-shadow: var(--price-btn-emboss);
