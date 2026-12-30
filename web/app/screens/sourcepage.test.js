@@ -23,23 +23,23 @@ test("one Information group: Trust, Updated, Last Release, each with its row ico
   const box = infoGroup(apt, { now: NOW });
   assert.equal(await box.ready, null);
   assert.match(box.textContent, /Information/);
-  assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release"]);
+  assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release", "Source URL"]);
   assert.deepEqual(details(box).slice(1), ["Yesterday", "3 days ago"]);
-  assert.equal(info(box).flatMap((g) => g.querySelectorAll(".cell-icon.row-icon")).length, 3);
+  assert.equal(info(box).flatMap((g) => g.querySelectorAll(".cell-icon.row-icon")).length, 4);
   assert.ok(box.querySelector(".source-info-trust .trust-word, .source-info-trust .trust-pill"), "Trust shows its pill");
   assert.doesNotMatch(box.textContent, /Canister/, "no Canister footer without its facts");
 });
 
 test("a source whose last refresh failed says Not Responding in place of Updated", () => {
   const box = infoGroup({ ...apt, error: "timed out" }, { now: NOW });
-  assert.deepEqual(labels(box), ["Trust", "Status", "Last Release"]);
+  assert.deepEqual(labels(box), ["Trust", "Status", "Last Release", "Source URL"]);
   assert.equal(box.querySelectorAll(".find-warn").length, 1);
 });
 
 test("Canister's facts add HTTPS and Signed Releases and name Canister in the footer", async () => {
   const box = infoGroup(apt, { now: NOW, canister: Promise.resolve({ https: false, gpg: true }) });
   assert.deepEqual(await box.ready, { https: false, gpg: true });
-  assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release", "HTTPS", "Signed Releases"]);
+  assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release", "HTTPS", "Signed Releases", "Source URL"]);
   assert.deepEqual(details(box).slice(3), ["No", "Yes"]);
   assert.equal(box.querySelectorAll(".find-warn").length, 1, "plain http is flagged");
   assert.match(box.textContent, /from Canister \(canister\.me\)/);
@@ -49,38 +49,40 @@ test("no Canister rows for a repo it doesn't list, a fact it doesn't know, or of
   for (const canister of [Promise.resolve(null), Promise.resolve({ tier: 2 }), Promise.reject(new Error("offline"))]) {
     const box = infoGroup(apt, { now: NOW, canister });
     assert.equal(await box.ready, null);
-    assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release"]);
+    assert.deepEqual(labels(box), ["Trust", "Updated", "Last Release", "Source URL"]);
   }
   const half = infoGroup(apt, { now: NOW, canister: Promise.resolve({ https: true, gpg: null }) });
   await half.ready;
-  assert.deepEqual(labels(half).slice(3), ["HTTPS"], "an unknown fact is left out");
+  assert.deepEqual(labels(half).slice(3), ["HTTPS", "Source URL"], "an unknown fact is left out");
 });
 
-test("Website: after Trust, the short address; a hold opens the menu with Copy URL", () => {
+const subtitles = (box) => info(box).flatMap((g) => g.querySelectorAll(".cell-subtitle").map((n) => n.textContent));
+
+test("Website and Source URL come last, whole; a hold on either opens Share and Copy URL", () => {
   const holds = [], shown = [], copied = [];
   const box = infoGroup({ key: "alt:https://x.example/s.json", uri: "https://x.example/s.json" }, {
     now: NOW, website: "https://www.example.org/",
     hold: (root, sel, onHold) => holds.push({ root, sel, onHold }),
     menu: (li, items, opts) => shown.push({ li, items, opts }),
     copy: (t) => copied.push(t) });
-  assert.deepEqual(labels(box), ["Trust", "Website"]);
-  assert.equal(details(box)[1], "example.org");
+  assert.deepEqual(labels(box), ["Trust", "Website", "Source URL"]);
+  assert.deepEqual(subtitles(box), ["https://www.example.org/", "https://x.example/s.json"]);
   assert.equal(holds.length, 1);
   assert.equal(holds[0].root, box);
-  assert.equal(holds[0].sel, ".source-info-website");
-  const li = box.querySelector(".source-info-website");
+  assert.equal(holds[0].sel, ".url-row");
+  const li = box.querySelectorAll(".url-row")[1];
   holds[0].onHold(li, { clientX: 40 });
   assert.equal(shown[0].li, li);
-  assert.deepEqual(shown[0].items.map((i) => i.label), ["Copy URL"]);
+  assert.deepEqual(shown[0].items.map((i) => i.label), ["Share…", "Copy URL"]);
   assert.equal(shown[0].opts.x, 40);
-  shown[0].items[0].onClick();
-  assert.deepEqual(copied, ["https://www.example.org/"]);
+  shown[0].items[1].onClick();
+  assert.deepEqual(copied, ["https://x.example/s.json"]);
 });
 
-test("no Website, no hold", () => {
-  let held = 0;
-  infoGroup(apt, { now: NOW, hold: () => held++ });
-  assert.equal(held, 0);
+test("Website and Source URL rows name no Canister footer", async () => {
+  const box = infoGroup(apt, { now: NOW, website: "https://example.org/", canister: Promise.resolve(null) });
+  await box.ready;
+  assert.doesNotMatch(box.textContent, /Canister/);
 });
 
 test("shortUrl drops the scheme, www and the trailing slash", () => {

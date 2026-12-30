@@ -16,6 +16,8 @@ import { NAME } from "../brand.js";
 import { nativeBridge } from "../native.js";
 import { getBackend } from "../backend.js";
 import { inLiveContainer } from "../guest.js"; // B797
+import { showMenu, longPress } from "../nav/menu.js";
+import { rowIcon } from "../icons/rowicons.js";
 
 // pkg: an id for a package's page; leave it out on a source's page.
 // Only the visitor's format: APT managers run on jailbroken iPhones, so a phone set to Not Jailbroken (Settings >
@@ -172,6 +174,20 @@ export async function shareLink(url, { nav = globalThis.navigator, copy = copyTe
   }
   copy(url);
   return "copied";
+}
+
+// A source's address at the bottom of its page and its apps' pages: the whole URL, a tap opens its share sheet.
+// `urlHold(box)` gives every `.url-row` in `box` a hold menu for the URL it shows.
+export const urlRow = (label, url, onClick, icon = "pkgLink") => ({ label, subtitle: url, icon: rowIcon(icon), cls: "url-row", onClick });
+export function sourceUrlRow(source) {
+  const url = sourceUrlOf(source);
+  return url ? urlRow("Source URL", url, () => showShareFor(source), "sources") : null;
+}
+export function urlHold(box, { menu = showMenu, copy = copyText, hold = longPress } = {}) {
+  hold(box, ".url-row", (li, e) => {
+    const url = li.querySelector(".cell-subtitle").textContent;
+    menu(li, [{ label: "Share…", onClick: () => shareLink(url) }, { label: "Copy URL", onClick: () => copy(url) }], { x: e?.clientX });
+  });
 }
 
 export function showShareFor(source, opts) {

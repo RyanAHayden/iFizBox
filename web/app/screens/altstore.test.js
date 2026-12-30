@@ -3,7 +3,7 @@
 // from there; a pick installs that version (sideload: queued as Version History does; site: signed in the browser).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installWhichButtons, installWhichVersion, INSTALL_WHICH_TITLE, MARK_WHICH_TITLE } from "./altstore.js";
+import { installWhichButtons, installWhichVersion, isLightTint, INSTALL_WHICH_TITLE, MARK_WHICH_TITLE } from "./altstore.js";
 
 const APP = { bundleIdentifier: "com.x.a", name: "A", sourceUrl: "https://s/apps.json",
   versions: [{ version: "2.0", downloadURL: "https://s/a20.ipa" }, { version: "2.1", downloadURL: "https://s/a21.ipa" },
@@ -219,4 +219,9 @@ test("B373 section row: nothing left to forget: the row never marks the app inst
   assert.equal(await sectionMarkNotInstalled(APP, PKG, null, { store: async () => mem, signedOf: async () => null }), false);
   assert.deepEqual(await mem.all(), []);
   assert.equal(forgetHeld("com.x.a"), false);
+});
+
+test("isLightTint: white text can't be read on a pale or bright source colour, it can on a deep one", () => {
+  for (const hex of ["#ffffff", "#ffd60a", "#8ee6c0"]) assert.equal(isLightTint(hex), true, hex);
+  for (const hex of ["#000000", "#385487", "#99140b", "#8a28f7"]) assert.equal(isLightTint(hex), false, hex);
 });

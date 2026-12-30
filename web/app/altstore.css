@@ -47,6 +47,7 @@ html[data-theme="dark"] .alt-source { --alt-tint: var(--alt-tint-dark); } /* dar
 .alt-header:not(:has(.alt-banner)) .alt-id { background: none; }
 .alt-icon { border-radius: 10px; box-shadow: var(--alt-icon-shadow); }
 .alt-names { text-shadow: var(--alt-name-emboss); }
+.tint-light .alt-header:not(:has(.alt-banner)) .alt-names { color: #1a1a1a; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
 .alt-name { font-size: 20px; font-weight: bold; }
 .alt-subtitle { font-size: 14px; opacity: .9; }
 
