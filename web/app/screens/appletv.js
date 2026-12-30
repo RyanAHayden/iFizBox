@@ -153,36 +153,42 @@ async function downloadOf(app, deps) {
 }
 
 /**
- * Downloads (unless the IPA is still in My IPAs), signs and installs one app on a TV, and remembers it.
- * `app`: {name, bundleId, version, row?, url?, file?}; `step(text)` says what it is doing. null when the user
- * closed the free Apple ID's sign-in, or (B775) when no profile can be had, which is said before the download.
+ * What signs an app for a TV, found without reaching the TV. -> {free} (a free Apple ID does), or null when
+ * (B775) no profile can be had, which is said here.
  */
-export async function sendApp(tv, app, step = () => {}, deps = defaultDeps()) {
+async function signerFor(tv, app, step, deps) {
   // B775: an app too old to answer leaves it to sign()
   const ready = await deps.tvs.profile?.(tv.id, app.bundleId).then((r) => r, () => null);
-  let session = null;
   // F626: the TV's own certificate signs it: nothing of the iPhone's is asked for
-  if (!ready?.own) {
-    const status = await deps.native.call("signing.status", {});
-    const free = freeProfile(status);
-    if (!free && !status?.identity) throw new Error("Set up signing first: Settings > Signing.");
-    if (free) {
-      session = await deps.session();
-      if (!session) {
-        step(null); // the sign-in is a page of its own
-        if (await deps.signIn()) session = await deps.session();
-        if (!session) return null;
-      }
-    } else {
-      const ask = tvProfileAlert(ready?.state, tv.name);
-      if (ask) {
-        if (deps.quiet) throw new Error(ask.message); // nobody to ask: this app fails, the next is still tried
-        step(null);
-        const { index } = await deps.alert(ask);
-        if (index === 0) await deps.openAccount();
-        else if (index === 1) await deps.openSigning(); // F634: the Apple TV Certificate group is there
-        return null;
-      }
+  if (ready?.own) return { free: false };
+  const status = await deps.native.call("signing.status", {});
+  const free = freeProfile(status);
+  if (!free && !status?.identity) throw new Error("Set up signing first: Settings > Signing.");
+  const ask = free ? null : tvProfileAlert(ready?.state, tv.name);
+  if (!ask) return { free };
+  if (deps.quiet) throw new Error(ask.message); // nobody to ask: this app fails, the next is still tried
+  step(null);
+  const { index } = await deps.alert(ask);
+  if (index === 0) await deps.openAccount();
+  else if (index === 1) await deps.openSigning(); // F634: the Apple TV Certificate group is there
+  return null;
+}
+
+/**
+ * Downloads (unless the IPA is still in My IPAs), signs and installs one app on a TV, and remembers it.
+ * `app`: {name, bundleId, version, row?, url?, file?}; `step(text)` says what it is doing. null when the user
+ * closed the free Apple ID's sign-in, or when no profile can be had. `signer`: signerFor()'s, if already asked.
+ */
+export async function sendApp(tv, app, step = () => {}, deps = defaultDeps(), signer = null) {
+  signer ??= await signerFor(tv, app, step, deps);
+  if (!signer) return null;
+  let session = null;
+  if (signer.free) {
+    session = await deps.session();
+    if (!session) {
+      step(null); // the sign-in is a page of its own
+      if (await deps.signIn()) session = await deps.session();
+      if (!session) return null;
     }
   }
   let file = app.file;
@@ -408,41 +414,41 @@ async function hasAlready(tv, app, deps) {
   return Boolean(apps?.some((a) => a.bundleID === id && a.version === app.version));
 }
 
-let asking = false;
-/** Install on an Apple TV: which one (or pair one first), then sendApp() under a HUD. `app` as sendApp's. */
-export async function installOnTv(app, deps = defaultDeps(), hud = run) {
-  if (asking) return;
-  asking = true;
-  try {
-    let paired;
-    try {
-      paired = await deps.tvs.list();
-    } catch (e) {
-      await deps.alert({ title: `${app.name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
-      return;
-    }
-    writeState((s) => { s.tvs = paired; }, deps.storage);
-    if (!paired.length) {
-      const a = await deps.alert({ title: "No Apple TV Paired", message: `${app.name} runs on Apple TV. Pair one to install it.`,
-        buttons: ["Pair Apple TV", "Cancel"], cancel: 1 });
-      if (a.index === 0) deps.go(PAIR);
-      return;
-    }
-    let tv = paired[0];
-    if (paired.length > 1) {
-      const a = await deps.alert({ title: `Install ${app.name}`, message: "On which Apple TV?",
-        buttons: [...paired.map((t) => t.name), "Cancel"], cancel: paired.length });
-      tv = paired[a.index];
-      if (!tv) return;
-    }
-    if (await hasAlready(tv, app, deps)) {
-      await deps.alert({ title: `${app.name} Is Up to Date`, message: `${tv.name} already has ${app.version}.`, buttons: ["OK"] });
-      return;
-    }
-    await hud(tv, [app], "Installed", (t, a, step) => sendApp(t, a, step, deps));
-  } finally {
-    asking = false;
+// The paired TV to install on: the only one, or the one chosen; null (after offering to pair) when there's none.
+async function chooseTv(app, step, deps) {
+  const paired = await deps.tvs.list();
+  writeState((s) => { s.tvs = paired; }, deps.storage);
+  if (paired.length === 1) return paired[0];
+  step(null); // the question, not the HUD
+  if (!paired.length) {
+    const a = await deps.alert({ title: "No Apple TV Paired", message: `${app.name} runs on Apple TV. Pair one to install it.`,
+      buttons: ["Pair Apple TV", "Cancel"], cancel: 1 });
+    if (a.index === 0) deps.go(PAIR);
+    return null;
   }
+  const a = await deps.alert({ title: `Install ${app.name}`, message: "On which Apple TV?",
+    buttons: [...paired.map((t) => t.name), "Cancel"], cancel: paired.length });
+  const tv = paired[a.index] ?? null;
+  if (tv) step("Connecting…");
+  return tv;
+}
+
+/**
+ * Install on an Apple TV: which one (or pair one first), then sendApp(), all under run()'s HUD, which is up from
+ * the tap (B828). The profile is asked about before the TV is reached. `app` as sendApp's.
+ */
+export async function installOnTv(app, deps = defaultDeps(), hud = run) {
+  await hud(null, [app], "Installed", async (_, a, step) => {
+    const tv = await chooseTv(a, step, deps);
+    const signer = tv && await signerFor(tv, a, step, deps);
+    if (!signer) return null;
+    if (await hasAlready(tv, a, deps)) {
+      step(null);
+      await deps.alert({ title: `${a.name} Is Up to Date`, message: `${tv.name} already has ${a.version}.`, buttons: ["OK"] });
+      return null;
+    }
+    return sendApp(tv, a, step, deps, signer);
+  });
 }
 
 // ---- Pairing ---------------------------------------------------------------------------------------------------
