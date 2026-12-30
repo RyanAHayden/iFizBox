@@ -26,7 +26,8 @@
 // Exit 0: every run clean; 1: an error or a failed check (listed); 2: Chromium didn't start.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { readFile, writeFile, mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtempSync } from "node:fs";
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FULL_SWIPE_ERAS } from "../../web/app/nav/rowswipe.js";
@@ -69,10 +70,32 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const prof = await mkdtemp(join(tmpdir(), "ifizbox-concept-"));
+// However the run ends (its last line, a thrown error, a signal), Chromium is stopped and its profile removed.
+let prof, chrome, closed, cleaning, signalled;
+const stop = async () => {
+  server.close();
+  chrome.kill();
+  // "close": Chromium has exited and so have its child processes (they hold its stderr), which write into the profile
+  // until then. A child that outlives even the SIGKILL isn't waited for.
+  const hard = setTimeout(() => chrome.kill("SIGKILL"), 3000);
+  const giveUp = setTimeout(() => chrome.stderr?.destroy(), 5000);
+  await closed;
+  clearTimeout(hard);
+  clearTimeout(giveUp);
+  await rm(prof, { recursive: true, force: true, maxRetries: 10 }).catch((e) => console.error(`concept check: profile left: ${e.message}`));
+};
+const cleanup = () => (cleaning ??= stop());
+for (const [signal, code] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 129]]) {
+  process.on(signal, () => { signalled ??= code; cleanup().then(() => process.exit(signalled)); });
+}
+// both synchronous: no signal is handled between making the profile and starting Chromium
+prof = mkdtempSync(join(tmpdir(), "ifizbox-concept-"));
 const port = 9300 + Math.floor(Math.random() * 600);
-const chrome = spawn(CHROME, ["--headless", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore" });
-const cleanup = async () => { try { chrome.kill(); } catch {} server.close(); await sleep(300); await rm(prof, { recursive: true, force: true }).catch(() => {}); };
+chrome = spawn(CHROME, ["--headless", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+chrome.stderr?.resume();
+closed = new Promise((r) => chrome.once("close", r));
+chrome.on("error", () => {}); // not installed: the loop below says it didn't start
+try { // the run isn't indented under it, so merges stay clean
 let ws;
 for (let i = 0; i < 60 && !ws; i++) {
   try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = l.find((t) => t.type === "page"); if (p) ws = new WebSocket(p.webSocketDebuggerUrl); } catch {}
@@ -533,6 +556,9 @@ for (const mode of MODES) {
   }
   check(!stray.length, `${name}: no requests besides the page` + (stray.length ? ": " + stray.slice(0, 5).join(" ") : ""));
 }
-await cleanup();
 console.log(failures.length ? `concept check: ${failures.length} failed` : "concept check: all clean");
-process.exit(failures.length ? 1 : 0);
+process.exitCode = failures.length ? 1 : 0;
+} finally {
+  await cleanup();
+}
+process.exit(signalled ?? process.exitCode);
