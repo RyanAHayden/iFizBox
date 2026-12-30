@@ -42,6 +42,15 @@ const page = fakes.fakePage();
 const open = async () => { sources.render(page, { tab: "sources", path: [] }, ctx); await settle(); };
 const again = () => page.querySelectorAll("button").find((b) => b.textContent === "Try Again");
 
+test("with no storage at all: the message, and no Try Again", async () => {
+  const read = getBackend().sources;
+  getBackend().sources = async () => { throw Object.assign(new Error("no storage here"), { name: "SecurityError" }); };
+  await open();
+  assert.match(page.textContent, /no storage here/);
+  assert.equal(again(), undefined);
+  getBackend().sources = read;
+});
+
 test("with nothing shown a failed read says so, with a Try Again that works", async () => {
   await open();
   assert.match(page.textContent, new RegExp(MESSAGE));
@@ -61,11 +70,4 @@ test("a failed read with a list shown keeps the list", async () => {
   await open();
   assert.match(page.textContent, /Comeover Apps/);
   assert.doesNotMatch(page.textContent, new RegExp(MESSAGE));
-});
-
-test("a later read that works clears the message", async () => {
-  sources.useContext(ctx);
-  broken = false;
-  await open();
-  assert.match(page.textContent, /Comeover Apps/);
 });

@@ -92,4 +92,14 @@ test("no storage at all stays an empty app source list", async () => {
   assert.deepEqual(await calls.sources(), []);
   assert.deepEqual(await calls.sources(), []);
   assert.deepEqual(await withAltSources(NONE, {}, {}).sources(), [], "no indexedDB at all");
+  await assert.rejects(sourceCalls({}, { indexedDB: none }).sources(), { name: "SecurityError" }, "Tweak Sources, as before");
+});
+
+test("a private window that refuses with InvalidStateError stays an empty app source list", async () => {
+  const idb = { open() {
+    const req = { error: Object.assign(new Error("refused"), { name: "InvalidStateError" }) };
+    setTimeout(() => req.onerror(), 0);
+    return req;
+  } };
+  assert.deepEqual(await withAltSources(NONE, {}, { indexedDB: idb }).sources(), []);
 });

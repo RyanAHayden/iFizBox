@@ -15,6 +15,7 @@ import { showMenu, longPress, copyText, nativeHasUrl } from "../nav/menu.js";
 import { format, parse } from "../router.js";
 import { offerEmptyRemoval } from "./emptysources.js"; // F598
 import { getBackend } from "../backend.js";
+import { noStorage } from "../core/cache.js"; // B827
 import { displayName, sourceIcons, sourceSubtitle, sourcesFor, sourceFilter, loadNeverLoaded } from "../core/sources.js";
 import { tweakSourcesFor, tweakSourcesOn } from "../core/sources.js"; // F302
 import { askTweakIndex, tweakSourceVerdict, shownTweakSources } from "../core/sources.js"; // F344a
@@ -276,8 +277,10 @@ function scrollToNew() {
 
 // B827: a list that was read takes the message about one that couldn't be with it.
 function setList(list) {
+  const said = state.loadError;
   state.sources = list;
   state.loadError = null;
+  if (said) drawAll(); // a refresh reads the list well before it next draws
 }
 
 async function load(ctx) {
@@ -291,6 +294,7 @@ async function load(ctx) {
     if (!state.sources?.length) {
       state.sources = [];
       state.loadError = e.message;
+      state.canRetry = !noStorage(e); // with no storage at all there is nothing to try again
     }
     drawAll();
     return;
@@ -669,7 +673,8 @@ function draw(view) {
   if (!state.sources) { el.classList.remove("search-root"); el.replaceChildren(); return; }
   if (state.loadError) {
     el.classList.remove("search-root");
-    el.replaceChildren(note(state.loadError), grouped([{ rows: [{ label: "Try Again", onClick: () => tryAgain(view) }] }]));
+    el.replaceChildren(note(state.loadError),
+      ...(state.canRetry ? [grouped([{ rows: [{ label: "Try Again", onClick: () => tryAgain(view) }] }])] : []));
     return;
   }
   const bar = sourcesSearchBar(view);
