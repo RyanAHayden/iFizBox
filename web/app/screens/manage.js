@@ -20,6 +20,7 @@ import { grouped, plain, collapse, placeholder, el, note, barButton } from "../n
 import { showActionSheet } from "../nav/actionsheet.js";
 import { showAlert } from "../nav/alert.js";
 import { showSheet } from "../nav/sheet.js";
+import { oneAtATime } from "../nav/tapguard.js";
 import { format, mounted, parse } from "../router.js";
 import { getBackend, getParser, getArch, siteJailbroken } from "../backend.js";
 import { detectMode } from "../core/settings.js";
@@ -602,10 +603,11 @@ function renderIO(body, route, ctx) {
   });
   body.replaceChildren(grouped([
     { header: "Export", rows: [
-      { label: "Share List", onClick: () => shareList(), icon: rowIcon("share") },
+      // B814: a double tap opens one share sheet, alert or QR sheet.
+      { label: "Share List", onClick: () => oneAtATime("share-list", shareList), icon: rowIcon("share") },
       { label: "Copy to Clipboard", onClick: () => copyList(), icon: rowIcon("copy") },
-      { label: "Save as File", onClick: () => saveFile(), icon: rowIcon("saveFile") },
-      { label: "Show QR Code", onClick: () => showQR(), icon: rowIcon("qr") },
+      { label: "Save as File", onClick: () => oneAtATime("save-file", saveFile), icon: rowIcon("saveFile") },
+      { label: "Show QR Code", onClick: () => oneAtATime("show-qr", showQR), icon: rowIcon("qr") },
     ], footer: `Every source's URL, one per line. Another phone's ${NAME} reads it back (Import), and so do most `
       + "package managers, one URL at a time." },
     { header: "Import", rows: [
@@ -642,7 +644,7 @@ async function shareList() {
 }
 
 // A file through the share sheet where it takes files (iOS: Save to Files, AirDrop), else a download.
-async function saveFile() {
+async function saveFile(linger = () => {}) {
   const { text } = await exportNow();
   const blob = new Blob([text], { type: "text/plain" });
   const f = typeof File === "function" ? new File([blob], EXPORT_FILENAME, { type: "text/plain" }) : null;
@@ -653,6 +655,7 @@ async function saveFile() {
   document.body.append(a);
   a.click();
   a.remove();
+  linger(1000); // B814: a download ends at once; a double tap's second tap comes just after
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
@@ -671,7 +674,7 @@ async function showQR() {
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   box.append(img, el("p", "group-footer", `${plural(count, "source")}. Scan it with the other phone's Camera, `
     + "copy the text it shows, then Import > From Clipboard."));
-  showSheet({ title: "QR Code", body: box });
+  await new Promise((gone) => showSheet({ title: "QR Code", body: box, onClose: gone }));
 }
 
 // Import > From Clipboard, as Sources' Add (sources.js addFromClipboard): the app reads UIPasteboard (nav/menu.js

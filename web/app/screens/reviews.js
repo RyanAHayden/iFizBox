@@ -21,7 +21,7 @@
 //     F216: Your Rating clears with the same star again or Remove (a written review asks first, confirmDelete);
 //     it sends rateDelay (1.5 s) after the last touch, only the final value, and on pagehide / hidden at once.
 //     `rating.flush()` sends a waiting change now (Write a Review does that first).
-//   writeReviewSheet({ initial, version, onSend, footnote }) -> { sheet, close, send, stars, fields }
+//   writeReviewSheet({ initial, version, onSend, footnote }) -> { sheet, close, send, stars, fields, gone }
 //     The iOS 6 modal: Cancel / Send, the five stars, Title, Name, Review. onSend(draft) -> Promise; it closes when
 //     that resolves and shows the error under the form when it throws. F207: with `initial` and `onDelete`, a red
 //     Delete Review at the bottom; `confirmDelete()` (an action sheet) asks first, then onDelete() and it closes.
@@ -32,6 +32,7 @@ import { el, segmented } from "../nav/ui.js";
 import { showAlert } from "../nav/alert.js";
 import { showActionSheet } from "../nav/actionsheet.js";
 import { showSheet } from "../nav/sheet.js";
+import { oneAtATime } from "../nav/tapguard.js";
 import { ratingsCard, reviewCell, appStoreCard } from "./storepage.js";
 import { checkDraft, mergeReviews, ourReview, withStars, LIMITS, buildRating, pageRating, compactCount, appStoreReview } from "../core/reviews.js";
 
@@ -102,8 +103,10 @@ export function writeReviewSheet({ initial = null, version = "", onSend = async 
     wrap.append(del);
     scroll.append(wrap);
   }
+  let left = null; // B814: resolves once the sheet is gone
+  const gone = new Promise((resolve) => { left = resolve; });
   const close = showSheet({ title: "Write a Review", body: scroll, left: cancel, right: send, cls: "review-sheet",
-    bodyCls: "review-sheet-body", onClose });
+    bodyCls: "review-sheet-body", onClose: () => { try { onClose(); } finally { left(); } } });
   const { sheet } = close;
   const showError = (msg) => { error.textContent = msg; error.hidden = false; };
 
@@ -140,7 +143,7 @@ export function writeReviewSheet({ initial = null, version = "", onSend = async 
   cancel.addEventListener("click", () => close());
   send.addEventListener("click", doSend);
   del?.addEventListener("click", doDelete);
-  return { sheet, close: () => close(), send: doSend, remove: doDelete, deleteButton: del, stars, fields, error, closed: close.closed };
+  return { sheet, close: () => close(), send: doSend, remove: doDelete, deleteButton: del, stars, fields, error, closed: close.closed, gone };
 }
 
 const resolved = (p) => Promise.resolve(p).catch(() => null);
@@ -280,7 +283,10 @@ export async function reviewsTab(pane, { id, version = "", depiction = null, app
     const actions = el("div", "review-actions");
     const write = el("button", "review-button", mine?.title || mine?.text ? "Edit Your Review" : "Write a Review");
     write.type = "button";
-    write.addEventListener("click", async () => { await rating?.flush(); sheet({ initial: mine, version, onSend: post, onDelete: mine ? removeMine : null, confirmDelete }); });
+    write.addEventListener("click", () => oneAtATime(write, async () => { // B814: taken until the sheet is gone
+      await rating?.flush();
+      await sheet({ initial: mine, version, onSend: post, onDelete: mine ? removeMine : null, confirmDelete })?.gone;
+    }));
     actions.append(write);
     // F291: `malicious()` (an app page: screens/safety.js reportMalicious) beside Write a Review
     if (typeof malicious === "function") {
