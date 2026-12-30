@@ -6,6 +6,7 @@ import { settings } from "../settings-store.js";
 import { SECTION_GROUPS, sectionGroup } from "../core/sections.js";
 import { el, segments } from "../nav/ui.js";
 import { rowIcon } from "../icons/rowicons.js";
+import { NAME } from "../brand.js";
 import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters, sharedFilters } from "./searchscope.js";
 
 // The panel loads after the page: imported from the top it would close an import cycle (it imports sources.js, which
@@ -14,13 +15,17 @@ const panel = () => import("./filterpanel.js");
 
 // F450: each Sort row's icon, by its label (a list's own order has one too).
 export const SORT_ICONS = { Name: "sortName", Newest: "sortNewest", Rating: "sortRating", Featured: "sortFeatured",
-  Popular: "sortPopular", "Recently Updated": "sortUpdated", Default: "sortDefault" };
+  Popular: "sortPopular", "Most Installed": "sortInstalls", "Recently Updated": "sortUpdated", Default: "sortDefault", Author: "sortAuthor", Section: "sortSection" };
 const sortIcon = (label) => rowIcon(SORT_ICONS[label] ?? "sortDefault");
+
+// The sorts by what people here rated and installed (core/ratingsort.js rankByScore), and the footer that says so.
+export const SCORED = [["Popular", "popular"], ["Rating", "rating"], ["Most Installed", "installs"]];
+export const SCORED_NOTE = `Ratings and installs come from ${NAME} users.`;
 
 // The Sort rows: the list's own order first, under the list's name for it, then the catalog's sorts not called the same
 // (F450: Rating is the stars given here, catalog.refine's "rating"; unrated last).
 export function listSorts(order) {
-  const rest = [["Name", "name"], ["Newest", "newest"], ["Rating", "rating"]];
+  const rest = [["Name", "name"], ["Newest", "newest"], ...SCORED];
   return [{ label: order, icon: sortIcon(order) },
     ...rest.filter(([label]) => label !== order).map(([label, value]) => ({ label, value, icon: sortIcon(label) }))];
 }
@@ -75,7 +80,7 @@ export function clearFiltersButton() {
 // false leaves the segments out (a list already of one kind), `rows()` is the unfiltered list (null: the panel lists
 // every section, Top 25's), `changed()` runs after each choice. `sync()` takes the stored filters (the page calls it
 // when they change); `applied` and `used` are searchscope.js sharedFilters'.
-export function listScope({ order, withSegments = true, rows, changed }) {
+export function listScope({ order, withSegments = true, rows, changed, oneSource = false }) {
   const filters = { ...emptyFilters(), sort: null };
   const shared = sharedFilters(filters, settings.listFilters);
   let drop = null;
@@ -96,7 +101,7 @@ export function listScope({ order, withSegments = true, rows, changed }) {
     if (drop || location.hash !== at) return;
     drop = openFilterPanel({ filters, anchor: scope, alive: () => location.hash === at,
       changed: () => { shared.save(); draw(); changed(); }, closed: () => { drop = null; draw(); },
-      sorts: listSorts(order), sectionRows: rows && (() => listSections(rows(), filters.section)),
+      sorts: listSorts(order), oneSource, sectionRows: rows && (() => listSections(rows(), filters.section)),
       compatFooter: "Packages that say they don't work on this iPhone." });
     draw();
   });

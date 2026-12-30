@@ -99,7 +99,7 @@ test("the Filter button: none on Featured, on New and Top 25 with the same filte
   p.button().click();
   await settle();
   const heads = document.body.querySelectorAll(".filter-drop").at(-1).querySelectorAll(".group-header").map((h) => h.textContent);
-  assert.deepEqual(heads, ["Sort", "Installed", "Price", "Source", "Section"]);
+  assert.deepEqual(heads, ["Sort", "Updated", "Installed", "Price", "Source", "Section"]);
   await p.pick("Name");
   assert.equal(p.body.querySelector(".browse-list-footer").hidden, true, "no ranks to explain");
   const was = settings.get("worksOnMyPhone"), asked = calls.length;
