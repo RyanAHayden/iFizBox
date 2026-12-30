@@ -2,9 +2,8 @@
 //   - iFizBox's icon beside "Welcome to iFizBox" and a by-line
 //   - tile rows: GitHub | Sources as one outlined pair (Cydia: Facebook | Twitter), then Featured and Themes as two
 //     white half-width tiles
-//   - a full-width blue Find Sources tile right under Browse (MORE_SOURCES_TILE; screens/findsources.js)
-//   - a grouped list like Cydia's help links: Upgrading & Jailbreaking Help (our page), Find Extensions for
-//     Applications (Search); User Guides (screens/guides.js); Credits
+//   - a full-width Find Sources tile right under Browse (MORE_SOURCES_TILE; screens/findsources.js)
+//   - grouped lists: User Guides (screens/guides.js), ending in Upgrading & Jailbreaking Help (our page); Credits
 // Every tile and row is a .cell-inner link, so it gets the table cells' held look (blue selection) from ios6.css
 // and app.js. No featured banners above the tiles (F154: Browse's Tweak of the Day card instead).
 //
@@ -46,7 +45,7 @@ import { bindRunCancel } from "../nav/cancelbutton.js"; // F478
 const refreshInBackground = (ctx) => load("sources").then((m) => m.refreshInBackground(ctx)); // F313: Sources loads after Home
 import { markiFizBoxInstalled, browsingLocked, askToBrowse } from "../websign-gate.js";
 // C32: Home's root needs only the guide list (guide-index.js); the guides load at #/home/guides (lazy.js).
-import { guideRows, JAILBREAK_INFO_URL, isLite } from "./guide-index.js";
+import { guideRows, isLite } from "./guide-index.js";
 const guides = lazyNs("guides");
 const donate = lazyNs("donate"); // F464: the Donate page (#/home/donate), loaded when its route opens
 const appletv = lazyNs("appletv"); // F612c: the Apple TV pages (#/home/appletv), sideload build
@@ -61,9 +60,6 @@ import { refreshing as refreshingNow } from "../update-alert.js"; // B560
 
 export const title = "Home";
 
-// B172: Home's link to Search (Find Extensions for Applications) pushes it onto Home's stack (it slides in, Back
-// returns to Home), as every other page opens; a plain #/search would switch tabs without a slide.
-export const SEARCH_HREF = format(rootOn("search"));
 const HELP_ROUTE = { tab: "home", path: ["help"] };
 
 // Find Sources (screens/findsources.js), with the Sources tab's plus tile, on Home's own stack (router
@@ -149,17 +145,14 @@ const guidesLite = () => isLite(settings.deviceType());
 export function homeLinks() {
   return [{ pair: true, rows: [{ label: "Settings", href: format(settingsRoute()), icon: settingsIcon(), cls: "home-settings-row" },
     { label: "Theme", href: format(settingsRoute(["theme"])), icon: { cls: THEME_ICON }, cls: "home-settings-row" }] }, {
-    rows: [
-      { label: "Upgrading & Jailbreaking Help", href: format({ tab: "home", path: ["help"] }) },
-      { label: "Find Extensions for Applications", href: SEARCH_HREF, chevron: true },
-    ],
-  }, { header: "User Guides", rows: guideRows(format, guidesLite()) },
-  { rows: [{ label: "Credits / Thank You", href: format({ tab: "home", path: ["credits"] }) }, DONATE_ROW] }];
+    header: "User Guides", rows: [...guideRows(format, guidesLite()),
+      { label: "Upgrading & Jailbreaking Help", href: format(HELP_ROUTE) }],
+  }, { rows: [{ label: "Credits / Thank You", href: format({ tab: "home", path: ["credits"] }) }, DONATE_ROW] }];
 }
 
 // F156: Home's link rows that stay open on the locked website (user 2026-11-18: "dont lock credits and thank you or
 // jailbreaking help"): Settings (F123), Upgrading & Jailbreaking Help, the User Guides and Credits / Thank You. They
-// need no install and help people get to one. Find Extensions and More Sources stay locked.
+// need no install and help people get to one. Find Sources stays locked.
 const OPEN_WHILE_LOCKED = new Set(["settings", "help", "guides", "credits", "donate", "why"]); // F303: Why <NAME> too; F464: Donate
 export function openWhileLocked(href) {
   if (!href?.startsWith?.("#/")) return false;
@@ -806,11 +799,11 @@ function renderRoot(body) {
   const ipas = ipasTile(settings.mode);
   const browseRow = tileRow("stack browse", tile({ label: "Browse", subtitle: BROWSE_SUBTITLE,
     href: format({ tab: "home", path: ["browse"] }), glyph: "browse" }));
-  const ipasRow = ipas ? tileRow("halves", tile({ label: ipas.label, href: ipas.href, glyph: "install" })) : null;
+  const ipasRow = ipas ? tileRow("halves ipas", tile({ label: ipas.label, href: ipas.href, glyph: "install" })) : null;
 
   const tvRow = appleTvRow(settings.mode);
 
-  const stateRow = tileRow("stack findsources fresh", tile({ ...MORE_SOURCES_TILE, subtitle: FIND_SOURCES_LINE }));
+  const stateRow = tileRow("stack findsources", tile({ ...MORE_SOURCES_TILE, subtitle: FIND_SOURCES_LINE }));
   // Locked Home (the website before iFizBox is installed): Signing full width at the top, Browse down among the
   // locked rows (user 2026-11-18); unlocked, Browse is the first row under GitHub | Discord.
 
@@ -881,7 +874,7 @@ export { footLine };
 // and Refresh Sources a group each. F144: the sideload build lists apps only and has no Settings > Device, so its
 // kinds footer names the jailbreak app instead of the Device setting.
 export const HELP_NOT_JAILBROKEN_FOOTER = { sideload: "Apps from AltStore-style sources, signed and installed on this iPhone.",
-  other: "Apps from AltStore-style sources, installed with a sideloader." };
+  other: "Apps from AltStore-style sources. They need no jailbreak." };
 export const HELP_KINDS_FOOTER = { sideload: `Tweaks and themes need a jailbroken iPhone and ${NAME}'s jailbreak app.`,
   other: "Set Settings > Device to Jailbroken to list packages for your kind. A package built for another kind will not install." };
 export const HELP_CHANGES_FOOTER = "Shows what is new or updated since the last refresh. Hold a package to keep it at its version.";
@@ -899,19 +892,27 @@ export function helpSections(mode = "site", { changes = null, refresh = null } =
 
 // Our own help page: what iFizBox lists, for which jailbreaks, and how upgrades reach the phone.
 function renderHelp(body) {
+  const site = (label, detail, url) => ({ label, detail, chevron: true, onClick: () => window.open(url, "_blank", "noopener") });
   body.append(wrap(grouped([
-    ...helpSections(settings.mode, { changes: format(rootOn("changes", { tab: "home", path: ["help"] })),
-      refresh: format(rootOn("sources", HELP_ROUTE)) }),
     {
       header: "Jailbreaking",
-      // ponytail: the site isn't up yet; drop "Coming Soon" once it is.
-      rows: [{ label: "jailbreakme.dev", detail: "Coming Soon", chevron: true, onClick: () => window.open(JAILBREAK_INFO_URL, "_blank", "noopener") }],
-      footer: "A throwback to the old JailbreakMe look, for jailbreaks still to come.",
+      rows: [site("Dopamine", "iOS 15 to 16.6.1", "https://ellekit.space/dopamine/")],
+      footer: "An app that jailbreaks from the iPhone itself. iPhone XS and later stop at iOS 16.5 or 16.5.1.",
     },
     {
+      rows: [site("palera1n", "iPhone 6s to X", "https://palera.in/")],
+      footer: "For iOS 15 and later. Needs a computer, again after every restart.",
+    },
+    {
+      rows: [site("iOS CFW Guide", "ios.cfw.guide", "https://ios.cfw.guide/")],
+      footer: "Look up your iPhone and iOS version to see if there is a jailbreak for it.",
+    },
+    ...helpSections(settings.mode, { changes: format(rootOn("changes", HELP_ROUTE)),
+      refresh: format(rootOn("sources", HELP_ROUTE)) }),
+    {
       header: "Before You Upgrade iOS",
-      footer: "A jailbreak supports only the iOS versions it was made for. Check that one exists for the "
-        + "version you are about to install, and keep a list of your packages so you can put them back.",
+      footer: "Upgrading removes the jailbreak, and Apple rarely lets you go back. First check that the new "
+        + "version has a jailbreak, and note which packages you use.",
     },
   ])));
 }

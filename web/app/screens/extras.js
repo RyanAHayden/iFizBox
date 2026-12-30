@@ -307,8 +307,9 @@ export async function addSourceAndAddToApp(r, deps) {
 async function addAndLoad(r, { backend, catalog, showHUD: hud, showAlert: alert, go = () => {}, banner = showBanner }) {
   let hide = hud("Verifying URL");
   let added;
+  const was = r.repo.added ? "is in your sources" : "was added"; // already added: only refreshed
   try {
-    added = await backend.addSource(r.repo.flat ? r.repo.uri : { uri: r.repo.uri, dist: r.repo.dist, components: r.repo.components });
+    if (!r.repo.added) added = await backend.addSource(r.repo.flat ? r.repo.uri : { uri: r.repo.uri, dist: r.repo.dist, components: r.repo.components });
   } catch (e) {
     hide();
     await alert({ title: e.title || "Verification Error", message: e.message, buttons: ["OK"] });
@@ -334,13 +335,13 @@ async function addAndLoad(r, { backend, catalog, showHUD: hud, showAlert: alert,
     pkg = key ? await catalog.package(r.id, key) : null;
   } catch (e) {
     hide();
-    await alert({ title: "Error", message: `${r.repo.name} was added, but refreshing it failed: ${e.message}`, buttons: ["OK"] });
+    await alert({ title: "Error", message: `${r.repo.name} ${was}, but refreshing it failed: ${e.message}`, buttons: ["OK"] });
     return { status: "error" };
   }
   hide();
   if (!pkg || pkg.installedOnly || (pkg.key && pkg.key !== key)) {
     await alert({ title: "Not Found",
-      message: `${r.repo.name} was added, but it doesn't list ${r.name} for this device. Canister's copy may be out of date.`,
+      message: `${r.repo.name} ${was}, but it doesn't list ${r.name} for this device. Canister's copy may be out of date.`,
       buttons: ["OK"] });
     return { status: "missing" };
   }

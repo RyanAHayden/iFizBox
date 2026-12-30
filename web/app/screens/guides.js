@@ -4,7 +4,7 @@
 // built from ios6.css's grouped tables (styles in guides.css):
 //   faq          question rows grouped Getting Started / Problems / Sources; each opens faq/<id> on Home's stack: a
 //                bold question, the answer in a white cell (or numbered steps) and a Next group to the places it names
-//   copying      a segmented control (nav/ui.js segmented, ios6.css .store-segmented): On iPhone (Filza) / Computer (SFTP) / No Jailbreak
+//   copying      a segmented control (nav/ui.js segmented, ios6.css .store-segmented): Computer (SFTP) / No Jailbreak
 //   openssh      numbered steps whose blue badges tick green when tapped (kept per guide in localStorage), the
 //                OpenSSH package's Install row, the ssh command in a terminal panel with Copy (F151's log look)
 //   password     a yellow warning row, the whole session as a terminal transcript, then the steps with Copy
@@ -24,12 +24,40 @@ import { icon, guideSvg, GUIDE_TILE_NAMES } from "../icons/rowicons.js";
 
 // C32: the guide list, isLite and the guide links are in guide-index.js, which Home's root loads without this file.
 import { shows, GUIDES, guideIds, guideRows, ASC_GUIDE } from "./guide-index.js";
-export { JAILBREAK_INFO_URL, isLite, GUIDES, guideIds, guideRows, keepGuideHref, ascGuideHref,
+export { isLite, GUIDES, guideIds, guideRows, keepGuideHref, ascGuideHref,
   ASC_GUIDE } from "./guide-index.js";
 
 // ---- the places answers point at (their Next rows) ----------------------------------------------------------
-export const PACKAGES = { openssh: "openssh", filza: "com.tigisoftware.filza" };
+export const PACKAGES = { openssh: "openssh" };
 const packageHref = (id) => format({ tab: "search", path: [`package:${id}`] });
+
+// The package's page: from an added source, else what Canister knows of it (its page offers Add Source, or Install for an
+// added source whose packages aren't loaded), where the plain link would say Package not found. Nothing found, or
+// offline: the plain link.
+export function pickOutside(rows, id, blocked = () => false) {
+  const all = rows.filter((r) => r.id === id && !blocked(r.repo.uri));
+  const fits = all.filter((r) => r.archOk);
+  // An added source first, even when Canister lists its build for another device only: once loaded it may have this one's.
+  return all.find((r) => r.repo.added) ?? fits.find((r) => r.repo.flat) ?? fits[0] ?? all[0] ?? null; // flat: Add Source can add it
+}
+async function openPackage(id, query) {
+  let found = null;
+  const { showHUD } = await import("../nav/hud.js");
+  const done = showHUD("Loading");
+  try {
+    const [{ catalog }, { ALL }] = await Promise.all([import("../catalog.js"), import("../core/catalog.js")]);
+    // waits for sources still loading: only then is the package known to be missing
+    if (!await catalog.soon(() => catalog.partial.package(id, ALL), Boolean).catch(() => null)) {
+      const [{ canisterApi }, { mapResults }, { sourceWarning }, { getBackend, getArch }] = await Promise.all([
+        import("./extras.js"), import("../core/canister.js"), import("../core/warnings.js"), import("../backend.js")]);
+      const [json, have] = await Promise.all([canisterApi().search(query), getBackend().sources()]);
+      found = pickOutside(mapResults(json, { have, arch: getArch() }), id, (uri) => Boolean(sourceWarning(uri)));
+    }
+  } catch { /* offline: the plain link */ } finally { done(); }
+  if (found) (await import("./canisterpage.js")).openCanisterPage(found);
+  else navGo(packageHref(id));
+}
+const packageLink = (id, query) => ({ href: packageHref(id), onClick: (e) => { e.preventDefault(); openPackage(id, query); } });
 export const LINKS = {
   device: { label: "Settings > Device", href: () => format(settingsRoute(["device"])) },
   signing: { label: "Settings > Signing", href: () => format(settingsRoute(["signing"])) },
@@ -173,8 +201,6 @@ export const glyph = (id, text) => ({
 });
 export const GLYPH_IDS = GUIDE_TILE_NAMES;
 
-export const FILZA_CAN = ["Browse the whole file system", "Unzip and zip archives", "Edit plists and text files",
-  "Open files shared from other apps", "Install .deb files"];
 export const SFTP_ROWS = [["Protocol", "SFTP"], ["Server", "iPhone's IP"], ["User", "mobile"], ["Port", "22"]];
 // One row per computer: [system, its SFTP apps].
 export const SFTP_APPS = [
@@ -183,11 +209,11 @@ export const SFTP_APPS = [
   ["Linux", "The file manager's sftp:// address, or FileZilla"],
 ];
 const systemGlyph = (s) => glyph(s.toLowerCase(), s[0]);
-export const COPYING_SEGMENTS = ["On iPhone", "Computer", "No Jailbreak"];
+export const COPYING_SEGMENTS = ["Computer", "No Jailbreak"];
 export const IFUSE_EXAMPLE = "ifuse --documents <bundle id> <dir>";
 export const PAIRDROP_URL = "pairdrop.net";
 
-// The no-jailbreak page: the whole Copying Files in lite, and its third segment otherwise. F176 (user 2026-11-18):
+// The no-jailbreak page: the whole Copying Files in lite, and its second segment otherwise. F176 (user 2026-11-18):
 // Windows lost iTunes' sharing tab to the Apple Devices app, so From a Computer has one row per system, as of 2026.
 export function noJailbreakSections() {
   const wrap = "guide-wrap-row";
@@ -227,17 +253,6 @@ export function noJailbreakSections() {
   ];
 }
 
-export function onIphoneSections() {
-  return [
-    {
-      rows: [{ label: "Filza File Manager", subtitle: "Install it from your sources", icon: glyph("filza", "F"),
-        href: packageHref(PACKAGES.filza), cls: "guide-icon-row" }],
-    },
-    { header: "Filza Can", rows: FILZA_CAN.map((label) => ({ label, cls: "guide-plain-row" })),
-      footer: "Install the build for your jailbreak." },
-  ];
-}
-
 export function computerSections() {
   return [
     { header: "Connect With", rows: SFTP_ROWS.map(([label, detail]) => ({ label, detail })),
@@ -258,7 +273,7 @@ export const SSH_EXAMPLE = "ssh mobile@192.168.1.20";
 export const STEPS = {
   openssh: [
     { title: "Install OpenSSH", text: "It starts on its own once installed.",
-      rows: [{ label: "OpenSSH", subtitle: "Install", icon: { text: ">_", color: "#4a4a4a" }, href: packageHref(PACKAGES.openssh) }] },
+      rows: [{ label: "OpenSSH", subtitle: "Install", icon: { text: ">_", color: "#4a4a4a" }, ...packageLink(PACKAGES.openssh, "OpenSSH") }] },
     { title: "Find the IP Address", text: "Settings > Wi-Fi, tap ⓘ beside your network: IP Address." },
     { title: "Connect", text: "On a computer on the same Wi-Fi, open Terminal (PowerShell on Windows) and type ssh "
       + "mobile@ followed by the address. Accept the host key the first time.",
@@ -447,7 +462,7 @@ function answerView(f, route = null) {
 
 function copyingView(first) {
   const wrap = el("div", "guide-copying");
-  const panes = [onIphoneSections(), computerSections(), noJailbreakSections()].map((s) => {
+  const panes = [computerSections(), noJailbreakSections()].map((s) => {
     const pane = el("div", "guide-pane");
     pane.append(grouped(s));
     return pane;

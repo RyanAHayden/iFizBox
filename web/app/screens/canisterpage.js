@@ -19,18 +19,26 @@ import { el, grouped } from "../nav/ui.js";
 import { showActionSheet } from "../nav/actionsheet.js";
 import { showAlert } from "../nav/alert.js";
 import { showHUD } from "../nav/hud.js";
-import { getBackend } from "../backend.js";
+import { getBackend, getArch } from "../backend.js";
+import { sourceWarning } from "../core/warnings.js";
 import { settings } from "../settings-store.js";
 import { detectMode } from "../core/settings.js";
 import { tweakSourcesOn } from "../core/sources.js";
-import { injectableWith, normalRepo } from "../core/canister.js";
+import { injectableWith, mapResults, normalRepo } from "../core/canister.js";
 import { injectableFromFields } from "../core/tweakfields.js";
 import { sectionName } from "../core/sections.js";
 import { NAME } from "../brand.js";
-import { ADD_SOURCE_AND_ADD, VIEW_REPO, addSourceAndInstall, addSourceAndAddToApp } from "./extras.js";
+import { canisterApi, ADD_SOURCE_AND_ADD, VIEW_REPO, addSourceAndInstall, addSourceAndAddToApp } from "./extras.js";
 
 export const ADD_SOURCE = "Add Source";
 export const ADD_SOURCE_AND_INSTALL = "Add Source & Install";
+// An added source whose packages aren't loaded (the guides' OpenSSH link, screens/guides.js).
+export const REFRESH_AND_INSTALL = "Refresh Source & Install";
+export const GO_TO_SOURCES = "Go to Sources";
+// What backend.addSource takes: a flat repo's URL, or a suite with its components. Null: no components known.
+const inputOf = (repo) => (repo.flat ? repo.uri : repo.components?.length ? { uri: repo.uri, dist: repo.dist, components: repo.components } : null);
+const where = (r) => (r.repo.added ? `${r.name} is in ${r.repo.name}, one of your sources, but its packages aren't loaded.`
+  : `${r.name} is in ${r.repo.name}, which you haven't added.`);
 
 // A short stable key from the repo's URL, with no characters a route needs to escape.
 export function canisterKey(repo) {
@@ -84,24 +92,47 @@ export function openCanisterPage(r, { go = navGo, tab = "search" } = {}) {
   go(canisterHref(r, tab));
 }
 
+// The page opened again after a reload, its kept preview gone: the row asked of Canister again; once its source is added
+// and loaded, the package from there (`own()`: from any added source). -> the package, or null.
+export async function reloadCanisterPage(id, key, { api = canisterApi(), backend = getBackend(), arch = getArch(), own = async () => null } = {}) {
+  if (!String(key ?? "").startsWith("cnstr-")) return null;
+  try {
+    const [json, have] = await Promise.all([api.lookup(id), backend.sources()]);
+    const r = mapResults(json, { have, arch }).find((x) => x.id === id && canisterKey(x.repo) === key && !sourceWarning(x.repo.uri));
+    if (!r) return null;
+    const loaded = r.repo.added ? await own() : null;
+    if (loaded?.key && !loaded.installedOnly) return loaded;
+    const pkg = canisterPackage(r);
+    holdPreview(key, id, pkg);
+    return pkg;
+  } catch { return null; } // offline
+}
+
 // The sheet's buttons: the jailbreak app's flat source adds and installs, the sideload app's tweak adds and goes into an
-// app, the site just adds; View Repo (Find More's page) where Canister knows the repo. A source with a suite can't be
-// added here (Sources > Edit does), so it has View Repo only.
+// app, the site just adds; View Repo (Find More's page) where Canister knows the repo. A source with a suite but no
+// known components can't be added here (Sources > Edit does), so it has View Repo only.
 export function canisterActions(r, { mode = detectMode(), tweaks = false, canQueue = false } = {}) {
+  if (r.repo.added) return [mode === "jailbreak" && canQueue ? REFRESH_AND_INSTALL : GO_TO_SOURCES];
   const out = [];
   if (tweaks) out.push(ADD_SOURCE_AND_ADD);
-  else if (r.repo.flat) out.push(mode === "jailbreak" && canQueue ? ADD_SOURCE_AND_INSTALL : ADD_SOURCE);
+  else if (inputOf(r.repo)) out.push(mode === "jailbreak" && canQueue ? ADD_SOURCE_AND_INSTALL : ADD_SOURCE);
   if (r.repo.slug) out.push(VIEW_REPO);
   return out;
+}
+
+// The nav bar button that opens those: what its sheet can do.
+export function canisterLabel(r, { mode = detectMode(), queue = canQueue(getBackend()) } = {}) {
+  if (!r.repo.added) return ADD_SOURCE;
+  return mode === "jailbreak" && queue ? "Install" : "Sources";
 }
 
 // The line under the header: where the package is, that it isn't added, and Unknown repos' warning.
 export function canisterNotice(r, { kind = null } = {}) {
   const draw = (k) => {
-    const unknown = k === "unknown" ? ` ${NAME} hasn't checked this repo.` : "";
-    const suite = r.repo.flat ? "" : ` It uses suite "${r.repo.dist}": add it from Sources > Edit.`;
+    const unknown = k === "unknown" && !r.repo.added ? ` ${NAME} hasn't checked this repo.` : "";
+    const suite = r.repo.added || inputOf(r.repo) ? "" : ` It uses suite "${r.repo.dist}": add it from Sources > Edit.`;
     const arch = r.archOk === false ? ` Built for ${r.arch}, not this device.` : "";
-    return grouped([{ footer: `${r.name} is in ${r.repo.name}, which you haven't added.${unknown}${suite}${arch}` }]);
+    return grouped([{ footer: `${where(r)}${unknown}${suite}${arch}` }]);
   };
   const slot = el("div", "canister-notice-slot");
   slot.append(draw(kind));
@@ -121,13 +152,14 @@ export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = 
   const buttons = canisterActions(r, { tweaks: isTweaks, canQueue: canQueue(backend) });
   const findmore = await import("./findmore.js");
   const trust = kind ?? findmore.labelOf(r.repo).kind;
-  const unknown = trust === "unknown" ? ` ${NAME} hasn't checked this repo.` : "";
+  const unknown = trust === "unknown" && !r.repo.added ? ` ${NAME} hasn't checked this repo.` : "";
   if (!buttons.length) {
     await showAlert({ title: r.name, message: `${r.repo.uri}\nThis source uses suite "${r.repo.dist}": add it from Sources > Edit.`, buttons: ["OK"] });
     return "cancel";
   }
-  const i = await sheet({ title: `${r.name} is in ${r.repo.name}, which you haven't added.${unknown}`, buttons });
+  const i = await sheet({ title: `${where(r)}${unknown}`, buttons });
   const pick = buttons[i];
+  if (pick === GO_TO_SOURCES) { go(format({ tab: "sources" })); return "sources"; }
   if (pick === VIEW_REPO) { go(findmore.repoHref({ ...r.repo, count: null })); return "view"; }
   if (!pick) return "cancel";
   if (add) return add(r, pick);
@@ -136,13 +168,13 @@ export async function runCanisterAction(r, ctx, { sheet = showActionSheet, go = 
     const [{ catalog }, { addToApp }, { sourcesChanged }] = await Promise.all([import("../catalog.js"), import("./tweaks.js"), import("./manage.js")]);
     return addSourceAndAddToApp(r, { backend, catalog, showHUD: hud, showAlert, addToApp, changed: () => sourcesChanged(ctx) });
   }
-  if (pick === ADD_SOURCE_AND_INSTALL) {
+  if (pick === ADD_SOURCE_AND_INSTALL || pick === REFRESH_AND_INSTALL) {
     const { catalog } = await import("../catalog.js");
     return addSourceAndInstall(r, { backend, catalog, showHUD: hud, showAlert, go });
   }
   const done = hud("Verifying URL");
   let error = null;
-  try { await backend.addSource(r.repo.uri); } catch (e) { error = e; } finally { done(); }
+  try { await backend.addSource(inputOf(r.repo)); } catch (e) { error = e; } finally { done(); }
   if (error) await showAlert({ title: error.title || "Verification Error", message: error.message, buttons: ["OK"] });
   else await showAlert({ title: "Source Added", message: `${r.repo.name} is in your sources. Refresh Sources to list ${r.name}.`, buttons: ["OK"] });
   return error ? "error" : "added";

@@ -182,7 +182,6 @@ const GUIDE_TILES = {
   mac: ["#d9dde3", "#7c8592", "<rect x='9' y='12' width='40' height='27' rx='3'/><rect x='12' y='15' width='34' height='21' fill='#5e7fa8'/><path d='M24 39h10l2 7H22z'/><rect x='18' y='45' width='22' height='3' rx='1.5'/>"],
   windows: ["#74b6f2", "#1d5fc0", "<rect x='9' y='13' width='40' height='32' rx='3'/><rect x='12' y='20' width='34' height='22' fill='#2f74d0'/><g fill='#1d5fc0'><circle cx='14' cy='16.5' r='1.5'/><circle cx='19' cy='16.5' r='1.5'/></g><path d='M15 24h12v7H15zM30 24h13v15H30zM15 34h12v5H15z' fill='#bcd8f6'/>"],
   linux: ["#5d5d5d", "#1d1d1d", "<ellipse cx='29' cy='34' rx='13' ry='15'/><ellipse cx='29' cy='35' rx='8.5' ry='11' fill='#1d1d1d'/><circle cx='29' cy='19' r='9'/><g fill='#1d1d1d'><circle cx='25.5' cy='18' r='1.6'/><circle cx='32.5' cy='18' r='1.6'/></g><path d='M25 22h8l-4 4z' fill='#f6b73c'/><path d='M17 48h9l-2-4h-6zM32 48h9l-1-4h-6z' fill='#f6b73c'/>"],
-  filza: ["#ffc66b", "#e07e14", "<path d='M11 16h12l4 4h20v24H11z'/><g fill='none' stroke='#e07e14' stroke-width='3' stroke-linecap='round'><path d='M19 27v11h8M19 32h8'/></g><rect x='29' y='25' width='10' height='5' rx='1' fill='#e07e14'/><rect x='29' y='35' width='10' height='5' rx='1' fill='#e07e14'/>"],
 };
 
 // Home's tiles (home.css .home-glyph, .glyph-<name>): the tile's colour, its gradient (optional), the glyph SVG on
@@ -321,7 +320,6 @@ const GUIDE_TILES_7 = {
   mac: ["#e5e5ea", "#8e8e93", `${G7}<rect x='9' y='12' width='40' height='27' rx='3'/><path d='M24 39l-2 7h14l-2-7M18 46.5h22'/></g>`],
   windows: ["#5ac8fa", "#007aff", `${G7}<rect x='9' y='13' width='40' height='32' rx='3'/><path d='M9 20h40M29 24v17M13 32.5h32'/></g>`],
   linux: ["#8e8e93", "#48484a", `${G7}<ellipse cx='29' cy='35' rx='12' ry='13.5'/><circle cx='29' cy='19' r='8'/><path d='M17 48h9M32 48h9'/></g><circle cx='26' cy='18' r='1.5'/><circle cx='32' cy='18' r='1.5'/><path d='M26 22h6l-3 3z'/>`],
-  filza: ["#ffe066", "#ff9500", `${G7}<path d='M11 16h12l4 4h20v24H11z'/><path d='M23 26v12'/><path d='M23 30h4M23 34h4'/></g>`],
 };
 
 // Home's tiles: iOS 7's flat colours (no gradients) and line glyphs, the row glyphs' 1.9-unit line. A tile with no

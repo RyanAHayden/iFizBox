@@ -37,10 +37,23 @@ test("F157: guide routes and titles, full and lite", () => {
   assert.equal(g.isLite("iphoneos-arm64"), false);
 });
 
+test("a guide's package link picks a source to add: the right package, for this device, one Add Source can add", () => {
+  const r = (id, uri, o = {}) => ({ id, archOk: o.archOk ?? true, repo: { uri, flat: o.flat ?? true, added: o.added ?? false } });
+  const suite = r("openssh", "a", { flat: false }), flat = r("openssh", "b"), other = r("openssh", "c", { archOk: false });
+  assert.equal(g.pickOutside([r("openssh-client", "x"), other, suite, flat], "openssh"), flat);
+  assert.equal(g.pickOutside([other, suite], "openssh"), suite);
+  assert.equal(g.pickOutside([flat], "openssh", () => true), null, "a source on the piracy list is never offered");
+  const added = r("openssh", "d", { added: true, flat: false });
+  assert.equal(g.pickOutside([flat, added], "openssh"), added, "an added source first");
+  const unfit = r("openssh", "e", { added: true, archOk: false });
+  assert.equal(g.pickOutside([flat, unfit], "openssh"), unfit, "even when Canister lists its build for another device");
+});
+
 test("F157: Home uses the lite guide rows while Not Jailbroken", async () => {
   const rows = home.homeLinks().find((s) => s.header === "User Guides").rows;
   // the tests run as the website with Settings > Device unset: Not Jailbroken
-  assert.deepEqual(rows.map((r) => r.label), ["Frequently Asked Questions", "Copying Files to/from Device", "Notifications for Signed Apps"]);
+  assert.deepEqual(rows.map((r) => r.label), ["Frequently Asked Questions", "Copying Files to/from Device", "Notifications for Signed Apps",
+    "Upgrading & Jailbreaking Help"]);
 });
 
 test("F157: the FAQ's groups, answer pages and their Next rows", () => {
@@ -135,18 +148,18 @@ test("F157: Copy puts the command on the clipboard and says Copied", async () =>
   assert.equal(b.textContent, "Copy");
 });
 
-test("F157: Copying Files: three segments when jailbroken, the no-jailbreak page alone in lite", async () => {
+test("F157: Copying Files: two segments when jailbroken, the no-jailbreak page alone in lite", async () => {
   const page = draw(["guides", "copying"]);
   const segs = byClass(page, "store-segment");
-  assert.deepEqual(segs.map((s) => s.textContent), ["On iPhone", "Computer", "No Jailbreak"]);
+  assert.deepEqual(segs.map((s) => s.textContent), ["Computer", "No Jailbreak"]);
   const panes = byClass(page, "guide-pane");
-  assert.deepEqual(panes.map((p) => p.hidden), [false, true, true]);
-  assert.match(panes[0].textContent, /Filza File Manager/);
+  assert.deepEqual(panes.map((p) => p.hidden), [false, true]);
+  assert.doesNotMatch(page.textContent, /Filza/);
   await segs[1].click();
-  assert.deepEqual(panes.map((p) => p.hidden), [true, false, true]);
+  assert.deepEqual(panes.map((p) => p.hidden), [true, false]);
   assert.ok(segs[1]._cls.has("selected"));
-  for (const v of ["SFTP", "iPhone's IP", "mobile", "22", "Cyberduck", "WinSCP", "FileZilla"]) assert.ok(panes[1].textContent.includes(v), v);
-  assert.ok(all(panes[1]).some((x) => x.href === "#/home/guides/openssh"));
+  for (const v of ["SFTP", "iPhone's IP", "mobile", "22", "Cyberduck", "WinSCP", "FileZilla"]) assert.ok(panes[0].textContent.includes(v), v);
+  assert.ok(all(panes[0]).some((x) => x.href === "#/home/guides/openssh"));
   const lite = draw(["guides", "copying"], { lite: true });
   assert.equal(byClass(lite, "store-segmented").length, 0);
   for (const v of ["Files", "AirDrop", "LocalSend", "Finder", "Apple Devices", "PairDrop"]) assert.ok(lite.textContent.includes(v), v);
@@ -176,9 +189,9 @@ test("F157: the lite build's rendered guides name nothing jailbreak-only", () =>
 
 // F176: Copying Files' rows that name an app or a computer each carry an icon (our own SVG glyph), iTunes File
 // Sharing is gone, and both builds have a Mac, a Windows and a Linux row. Exempt, as they're not apps: the SFTP
-// fields (Protocol, Server, User, Port), Filza Can's feature list and the OpenSSH How-To link.
+// fields (Protocol, Server, User, Port) and the OpenSSH How-To link.
 const NOT_APPS = /^(Protocol|Server|User|Port|OpenSSH Access How-To)$/;
-const cellsOf = (n) => byClass(n, "cell").filter((c) => !c._cls.has("guide-plain-row"));
+const cellsOf = (n) => byClass(n, "cell");
 const labelOf = (c) => byClass(c, "cell-label")[0].textContent;
 const iconOf = (c) => byClass(c, "cell-icon")[0];
 const systemRows = (n) => cellsOf(n).filter((c) => ["Mac", "Windows", "Linux"].includes(labelOf(c)));
