@@ -252,6 +252,9 @@ a.cell-inner, button.cell-inner { cursor: pointer; }
 .cell-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cell-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cell-subtitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* B817: the Apple TV page's Certificate row says which apps it is limited to: all of it, on as many lines as it takes */
+.tv-cert .cell-inner { padding-top: 5px; padding-bottom: 5px; }
+.tv-cert .cell-subtitle { white-space: normal; overflow-wrap: anywhere; }
 .cell-detail { flex: none; max-width: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cell-count { flex: none; min-width: 26px; height: 20px; padding: 0 7px; }
 .cell-icon { flex: none; width: 29px; height: 29px; display: grid; place-items: center; }

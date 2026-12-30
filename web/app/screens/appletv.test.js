@@ -1,6 +1,7 @@
 // F612c: the Apple TV pages' own logic: what they list, the install run and the pairing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { appSubtitle, errorWords, expiryText, HOME_SUBTITLE, installedOn, modelName, openApp, pairingLost, pairTv, readState,
   resignable, resignOf, sendApp, tileSubtitle, writeState, certificateRow, deviceIdSection, ownSigns } from "./appletv.js";
 import { appleTv } from "../core/appletv.js";
@@ -187,7 +188,7 @@ test("F634: every profile alert offers Import Certificate, which opens Installat
 
 test("F626: the TV page says which certificate it uses and its Device ID; own certificates need no sign-in", async () => {
   const cert = { name: "Seller", expired: false, expires: "2027-12-01T00:00:00Z", tvs: [{ id: "tv1" }] };
-  assert.deepEqual(certificateRow([cert], "tv1", {}), { label: "Certificate", subtitle: "Seller" });
+  assert.deepEqual(certificateRow([cert], "tv1", {}), { label: "Certificate", cls: "tv-cert", subtitle: "Seller" });
   const one = { ...cert, appId: "com.a", expires: "2028-01-01T00:00:00Z" };
   assert.equal(certificateRow([one], "tv1", {}).subtitle, "Seller, for com.a only");
   assert.equal(certificateRow([one, { ...cert, appId: "*" }], "tv1", {}).subtitle, "Seller");
@@ -201,6 +202,13 @@ test("F626: the TV page says which certificate it uses and its Device ID; own ce
   assert.equal(await ownSigns(tvs, "tv1", [{ bundleId: "a" }]), true);
   assert.equal(await ownSigns(tvs, "tv1", [{ bundleId: "a" }, { bundleId: "b" }]), false);
   assert.equal(await ownSigns(tvs, "tv1", []), false);
+});
+
+test("B817: a certificate's name and limit wrap instead of being cut off", () => {
+  const cert = { name: "Seller", appId: "com.a.*", expired: false, tvs: [{ id: "tv1" }] };
+  assert.equal(certificateRow([cert], "tv1", {}).cls, "tv-cert");
+  const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.match(css, /\.tv-cert \.cell-subtitle \{[^}]*white-space: normal/);
 });
 
 test("OPEN starts the app on the TV through the bridge; a refusal says why and how else to open it", async () => {
