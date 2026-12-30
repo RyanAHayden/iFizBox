@@ -459,3 +459,17 @@ _Said_: server list for Find Sources
 _On screen_: Find Sources
 _In code_: worker/src/directory.js, GET /api/directory.json, /api/directory/icon, DIRECTORY
 _Avoid_: source catalog, source index
+
+**Submitted Source**:
+A link someone offers for Find Sources. It is checked and then held, unlisted, until a person approves it.
+_Said_: Submit
+_On screen_: Submit a Source
+_In code_: POST /api/directory/submit, directory-submit.js, via 'user'
+_Avoid_: submission
+
+**Source Report**:
+Someone saying a listed source is malware or does not work. Enough of them add a warning; they never hide or block it.
+_Said_: Report
+_On screen_: Report This Source
+_In code_: POST /api/directory/report, directory_reports, flag
+_Avoid_: flagging, complaint

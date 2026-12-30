@@ -130,14 +130,27 @@ listed.
 A source is listed only if it is not on the piracy list, no one refused it, and one of these holds: it is reviewed in
 iOS-Hub's registry (not its `community` collections), it is Recommended or Known Safe in `lists.json`, the operator
 approved it, or it has at least 10 trust votes with 80% saying Trust. An optional `GITHUB_TOKEN` (above) raises
-GitHub's limits. `node.mjs` has no directory: it answers an empty list.
+GitHub's limits. `node.mjs` has no directory: it answers an empty list, and both POSTs below answer 503.
 
-To approve or refuse a source, run these from `worker/` with the default config (`-c wrangler.ifizbox.toml` only for
-ifizbox.com's own database):
+People can offer a link with Submit in Find Sources: `POST /api/directory/submit` with `{url}`. The server reads it with
+the same limits as the list (public addresses only, 3 MB, the piracy list) and holds it for the operator. A submitted
+source (`via = 'user'`) is listed only once the operator approves it (`approved = 1`), even if it is in `lists.json` or
+has trust votes. At most 300 wait at once, and each address may submit 5 a minute and 20 a day.
+
+Report This Source sends `POST /api/directory/report` with `{url, reason}`, `reason` being `malware` or `broken`. It
+counts only for listed sources, one report per network per source, and each address may send 10 a minute and 50 a day.
+At 10 reporting networks the list entry gets `flag` and the source page shows a warning. Reports never hide or block a
+source.
+
+To approve or refuse a source, or to read or clear its reports (kept in the `directory_reports` table: `source`, `net`,
+`reason`, `at`), run these from `worker/` with the default config (`-c wrangler.ifizbox.toml` only for ifizbox.com's own
+database):
 
 ```sh
-npx wrangler d1 execute ifizbox-directory --remote --command "SELECT key, url FROM directory_sources WHERE approved = 0 AND reviewed = 0 AND data IS NOT NULL"
+npx wrangler d1 execute ifizbox-directory --remote --command "SELECT key, url, via FROM directory_sources WHERE approved = 0 AND reviewed = 0 AND data IS NOT NULL"
 npx wrangler d1 execute ifizbox-directory --remote --command "UPDATE directory_sources SET approved = 1 WHERE key = '<key>'"   # -1 refuses and hides it
+npx wrangler d1 execute ifizbox-directory --remote --command "SELECT source, reason, COUNT(*) FROM directory_reports GROUP BY source, reason"
+npx wrangler d1 execute ifizbox-directory --remote --command "DELETE FROM directory_reports WHERE source = '<key>'"   # clears a source's reports
 ```
 
 The list is cached for 30 minutes, so a change shows within that time.
@@ -160,6 +173,8 @@ The list is cached for 30 minutes, so a change shows within that time.
 | `GET /api/tweaks?source=<uri>&dist=<dist>[&components=a,b][&bundle=<id>]` | for older builds, which ask per source; the app reads `/api/tweaks.json` now. The tweak index (`src/tweakindex.js`): which app each tweak of that Tweak Source is for (`{enabled, source, pending, tweaks: [{package, version, ok, why, bundles, executables, anyApp, systemOnly, dylibs, needs}]}`), from each free tweak's .deb, downloaded once per version; `bundle` keeps that app's tweaks and the every-app ones. A source not seen before is added and read after the answer; the Cron Trigger reads the rest, `TWEAK_INDEX_PER_RUN` .debs a run (20). A cron run unpacks 6 MB at most (the Packages text counts); a .deb over 4 MB, or one that unpacks to over 5 MB, is left to the phone's own check, and a try is written before the work, so a run killed for CPU can't retry one forever. Kept in the `TWEAKS` D1 database (made on the first deploy); without it `{enabled: false}` and the app checks tweaks on the phone. `node.mjs` has none |
 | `GET /api/directory.json` | the app sources Find Sources lists (see [Source directory](#source-directory)); `[]` without the `DIRECTORY` D1 database |
 | `GET /api/directory/icon/<id>` | a listed source's icon, fetched here, so a phone never contacts the source's host |
+| `POST /api/directory/submit` (body `{url}`) | offers a source for the operator to approve (see [Source directory](#source-directory)); 503 on `node.mjs` |
+| `POST /api/directory/report` (body `{url, reason}`) | reports a listed source as `malware` or `broken`; never hides it; 503 on `node.mjs` |
 
 `node test.mjs` checks them against an in-memory KV. ifizbox.com's own deploy: `npx wrangler deploy -c wrangler.ifizbox.toml`, run on release tags only by `tools/deploy.sh vX.Y.Z` (which `tools/publish.sh` runs after tagging; a push to main deploys nothing).
 

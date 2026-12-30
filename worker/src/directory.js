@@ -6,6 +6,8 @@
 //                                  `via` "iOS-Hub" | "GitHub", `stars` the source's GitHub repo's or null, `count`
 //                                  every app, `apps` the newest APPS_MAX. Cached LIST_TTL_S. Without DIRECTORY: [].
 //   GET /api/directory/icon/<id>   a listed source's icon, fetched here, so a phone never contacts its host
+//   POST /api/directory/submit, /api/directory/report   F648j: see src/directory-submit.js. A submitted source (via
+//                                  "user", "" in the list) is listed only once a person approved it.
 //   scheduled()                    the DIRECTORY_CRON trigger: once a day the two discoveries (iOS-Hub's registry,
 //                                  MIT, github.com/CaseyCZ/iOS-Hub; GitHub's source topics), then up to PER_RUN sources
 //                                  read again. Its own trigger, so it has a run's outside requests to itself.
@@ -23,10 +25,11 @@ import { sourceWarning, inputHost } from "../../web/app/core/warnings.js";
 import { NAME } from "../../web/app/brand.js";
 import { blockedHost } from "./ssrf.js";
 import { MIN_VOTES } from "./sourcevotes.js";
+import * as writes from "./directory-submit.js";
 
 export const DIRECTORY_PATH = "/api/directory.json", ICON_PATH = "/api/directory/icon/";
 export const DIRECTORY_CRON = "15 * * * *"; // the wrangler files' second trigger
-export const isDirectoryPath = (p) => p === DIRECTORY_PATH || p.startsWith(ICON_PATH);
+export const isDirectoryPath = (p) => p === DIRECTORY_PATH || p.startsWith(ICON_PATH) || p === writes.SUBMIT_PATH || p === writes.REPORT_PATH;
 
 const MB = 1024 * 1024;
 export const REGISTRY_URL = "https://raw.githubusercontent.com/CaseyCZ/iOS-Hub/main/sources/registry.json";
@@ -39,7 +42,8 @@ export const PER_RUN = 10, RUN_REQUESTS = 36, FAILS_MAX = 8, TRUST_SHARE = 0.8;
 export const LIST_TTL_S = 1800, ICON_TTL_S = 86400;
 const DAY = 86400, DISCOVER_S = DAY, AGAIN_S = 6 * 3600, STARS_S = 7 * DAY;
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type" };
 const json = (body, cache = "no-store", status = 200) => new Response(JSON.stringify(body), { status,
   headers: { "Content-Type": "application/json", "Cache-Control": cache, "X-Content-Type-Options": "nosniff", ...CORS } });
 const notFound = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store", ...CORS } });
@@ -133,7 +137,10 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS directory_icons (id TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL, PRIMARY KEY (id, source))",
   "CREATE INDEX IF NOT EXISTS directory_icons_source ON directory_icons (source)",
   "CREATE TABLE IF NOT EXISTS directory_state (k TEXT PRIMARY KEY, at INTEGER NOT NULL)",
+  ...writes.SCHEMA,
 ];
+// submitted and not yet looked at: after every other row, so a flood of links can't push those out of a LIMIT
+const HELD = "(via = 'user' AND approved = 0)";
 const ready = new WeakMap();
 function schema(db) {
   if (!ready.has(db)) ready.set(db, db.batch(SCHEMA.map((s) => db.prepare(s))).catch((e) => { ready.delete(db); throw e; }));
@@ -150,9 +157,10 @@ async function read(url, max, { fetcher, headers = {}, warned, count = () => {} 
   try {
     const r = await fetcher(url, { signal: ac.signal, redirect: "follow", headers: { "User-Agent": `${NAME} directory`, ...headers } });
     const final = r.url || url;
-    if (!r.ok || !publicUrl(final, warned) || Number(r.headers.get("content-length") || 0) > max) {
+    const large = Number(r.headers.get("content-length") || 0) > max;
+    if (!r.ok || !publicUrl(final, warned) || large) {
       r.body?.cancel?.();
-      throw new Error(r.ok ? "refused" : `HTTP ${r.status}`);
+      throw new Error(!r.ok ? `HTTP ${r.status}` : large ? "too big" : "refused");
     }
     const reader = r.body.getReader(), parts = [];
     let n = 0;
@@ -203,8 +211,8 @@ async function gate(env) {
   // a refusal holds for its whole place, so a source that changes its address stays refused
   const refused = new Set((await all(env.DIRECTORY, "SELECT place FROM directory_sources WHERE approved = -1")).map((r) => r.place));
   const listed = (row, final) => !refused.has(row.place) && !warned(row.url) && !(final && warned(final))
-    && (row.approved === 1 || row.reviewed === 1 || picked.has(row.place) || trusted.has(row.place));
-  return { warned, listed };
+    && (row.approved === 1 || (row.via !== "user" && (row.reviewed === 1 || picked.has(row.place) || trusted.has(row.place))));
+  return { warned, listed, refused };
 }
 
 // ---- the list and the icons --------------------------------------------------------------------------------------
@@ -214,13 +222,14 @@ async function list(env, origin) {
   await schema(db);
   const { listed } = await gate(env);
   const icon = (id) => (id ? `${origin}${ICON_PATH}${id}` : "");
-  const out = [];
-  for (const row of await all(db, "SELECT * FROM directory_sources WHERE data IS NOT NULL AND approved >= 0 LIMIT ?", ROWS_MAX)) {
+  const out = [], flagged = await writes.flags(db);
+  for (const row of await all(db, `SELECT * FROM directory_sources WHERE data IS NOT NULL AND approved >= 0 ORDER BY ${HELD} LIMIT ?`, ROWS_MAX)) {
     let s;
     try { s = JSON.parse(row.data); } catch { continue; }
     if (!listed(row, s.final)) continue;
-    out.push({ url: row.url, name: s.name || inputHost(row.url), icon: icon(s.icon), first: row.first, upd: s.upd, via: row.via,
-      stars: row.stars, count: s.count, apps: s.apps.map((a) => ({ ...a, i: icon(a.i) })) });
+    out.push({ url: row.url, name: s.name || inputHost(row.url), icon: icon(s.icon), first: row.first, upd: s.upd,
+      via: row.via === "user" ? "" : row.via, stars: row.stars, count: s.count, apps: s.apps.map((a) => ({ ...a, i: icon(a.i) })),
+      ...(flagged.has(row.key) ? { flag: flagged.get(row.key) } : {}) });
   }
   return out.sort((a, b) => ((a.upd ?? "") < (b.upd ?? "") ? 1 : -1)).slice(0, LISTED_MAX);
 }
@@ -238,8 +247,8 @@ export function imageType(b) {
 async function icon(env, id, fetcher) {
   const db = env.DIRECTORY;
   await schema(db);
-  const rows = await all(db, `SELECT i.url AS icon, s.url, s.place, s.approved, s.reviewed, s.data FROM directory_icons i
-    JOIN directory_sources s ON s.key = i.source WHERE i.id = ? LIMIT 20`, id);
+  const rows = await all(db, `SELECT i.url AS icon, s.url, s.place, s.via, s.approved, s.reviewed, s.data FROM directory_icons i
+    JOIN directory_sources s ON s.key = i.source WHERE i.id = ? ORDER BY ${HELD} LIMIT 20`, id);
   if (!rows.length) return notFound();
   const { warned, listed } = await gate(env);
   const row = rows.find((r) => r.data && listed(r, JSON.parse(r.data).final));
@@ -251,10 +260,94 @@ async function icon(env, id, fetcher) {
     "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", ...CORS } });
 }
 
-export async function directory(req, env = {}, ctx = null, { fetcher = env.FETCH ?? globalThis.fetch, cache = env.LOOKUP_CACHE ?? globalThis.caches?.default ?? null } = {}) {
+// ---- Submit and Report (src/directory-submit.js) -----------------------------------------------------------------
+
+const fail = (code, error, status = 400) => json({ code, error }, "no-store", status);
+const cant = (error) => fail("refused", error);
+// one source however its address is spelled: http or https, any case, a closing slash
+const addressOf = (url) => keyOf(url).replace(/^https?:\/\//, "");
+// the same source: its address, or the same GitHub repo
+const same = (row, url) => addressOf(row.url) === addressOf(url) || (repoOf(url) !== null && repoOf(row.url) === repoOf(url));
+
+// What the database already says about `url`: an answer, or null with the unread rows a submission replaces.
+async function known(db, { listed, refused }, url) {
+  const at = place(url);
+  if (refused.has(at)) return { answer: cant("This source was checked and isn't listed.") };
+  const rows = (await all(db, "SELECT * FROM directory_sources WHERE place = ?", at)).filter((r) => same(r, url));
+  for (const r of rows) {
+    if (!r.data) continue;
+    const s = JSON.parse(r.data);
+    return { answer: json({ status: listed(r, s.final) ? "listed" : "waiting", name: s.name || inputHost(r.url) }) };
+  }
+  // found by the registry but not read yet: its own row stands
+  if (rows.some((r) => r.via === "iOS-Hub")) return { answer: json({ status: "waiting", name: "" }) };
+  return { answer: null, unread: rows };
+}
+
+async function submit(req, env, fetcher, now) {
+  const db = env.DIRECTORY;
+  const given = str((await writes.bodyOf(req))?.url);
+  if (!(await writes.allowWrite(db, env, req, "submit", now))) return fail("rate_limited", "Too many links from here. Try again later.", 429);
+  const g = await gate(env);
+  if (httpUrl(given) && g.warned(given)) return cant("This is a known piracy source.");
+  const url = publicUrl(given, g.warned);
+  if (!url) return cant("Use a public http or https link.");
+  let had = await known(db, g, url);
+  if (had.answer) return had.answer;
+  let got;
+  try {
+    const { bytes, final } = await read(url, SOURCE_MAX, { fetcher, warned: g.warned });
+    const s = readSource(parse(bytes), now);
+    if (!s) return cant("There are no apps in this source.");
+    got = { ...s, final };
+  } catch (e) {
+    if (e?.message === "too big") return cant("This source is too large to read.");
+    if (e?.message === "refused") return cant("This link leads to a place that can't be listed.");
+    return cant("Couldn't read an app source at this link.");
+  }
+  had = await known(db, g, got.final);
+  if (had.answer) return had.answer;
+  const key = keyOf(url), icons = await ownIcons(got, g.warned);
+  const [, added] = await db.batch([
+    db.prepare("DELETE FROM directory_sources WHERE key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(had.unread.map((r) => r.key))),
+    // the cap is checked in the insert itself; the same link sent twice at once is kept once
+    db.prepare(`INSERT INTO directory_sources (key, url, place, via, first, tried, data) SELECT ?, ?, ?, 'user', ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM directory_sources WHERE ${HELD}) < ? ON CONFLICT (key) DO NOTHING`)
+      .bind(key, url, place(url), new Date(now).toISOString().slice(0, 10), Math.floor(now / 1000), JSON.stringify(got), writes.HELD_MAX),
+  ]);
+  if (!added.meta?.changes) return fail("unavailable", "Too many links are waiting to be checked. Try again later.", 503);
+  await db.batch(iconRows(db, key, icons));
+  return json({ status: "held", name: got.name || inputHost(url), count: got.count });
+}
+
+async function report(req, env, now) {
+  const db = env.DIRECTORY, body = await writes.bodyOf(req), url = str(body?.url);
+  if (!url || !writes.REPORT_REASONS.includes(body.reason)) return fail("bad_request", 'Send JSON: {url, reason: "malware" | "broken"}.');
+  if (!(await writes.allowWrite(db, env, req, "report", now))) return fail("rate_limited", "Too many reports from here. Try again later.", 429);
+  const { listed } = await gate(env);
+  const row = (await all(db, "SELECT * FROM directory_sources WHERE key = ? AND data IS NOT NULL", keyOf(url)))[0];
+  if (!row || !listed(row, JSON.parse(row.data).final)) return fail("bad_request", "That source isn't listed.", 404);
+  await writes.keepReport(db, env, req, row.key, body.reason, now);
+  return json({ ok: true });
+}
+
+async function write(req, env, path, fetcher, now) {
+  if (req.method !== "POST") return notFound();
+  if (!env.DIRECTORY) return fail("unavailable", "This server keeps no source list.", 503);
+  try {
+    await schema(env.DIRECTORY);
+    return await (path === writes.SUBMIT_PATH ? submit(req, env, fetcher, now) : report(req, env, now));
+  } catch (e) {
+    console.log(`directory: ${e?.message ?? e}`);
+    return fail("unavailable", "The server couldn't take that. Try again later.", 503);
+  }
+}
+
+export async function directory(req, env = {}, ctx = null, { fetcher = env.FETCH ?? globalThis.fetch, cache = env.LOOKUP_CACHE ?? globalThis.caches?.default ?? null, now = Date.now() } = {}) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  if (req.method !== "GET") return notFound();
   const u = new URL(req.url);
+  if (u.pathname === writes.SUBMIT_PATH || u.pathname === writes.REPORT_PATH) return write(req, env, u.pathname, fetcher, now);
+  if (req.method !== "GET") return notFound();
   const id = u.pathname.startsWith(ICON_PATH) ? u.pathname.slice(ICON_PATH.length) : null;
   if (id !== null && !/^[0-9a-f]{32}$/.test(id)) return notFound();
   if (!env.DIRECTORY) return id === null ? json([]) : notFound();
@@ -291,33 +384,33 @@ async function fromRegistry(db, run, today) {
     if (url?.startsWith("https:")) found.push({ url, reviewed: e.compliance?.reviewStatus && e.community !== true ? 1 : 0 });
   }
   if (!found.length) throw new Error("the registry lists nothing");
-  const had = await all(db, "SELECT key, place, approved FROM directory_sources WHERE via = 'GitHub'");
-  const writes = [db.prepare("UPDATE directory_sources SET reviewed = 0 WHERE via = 'iOS-Hub'")];
+  const had = await all(db, "SELECT key, place, approved FROM directory_sources WHERE via = 'GitHub' OR (via = 'user' AND place LIKE 'gh:%')");
+  const batch = [db.prepare("UPDATE directory_sources SET reviewed = 0 WHERE via = 'iOS-Hub'")];
   for (const { url, reviewed } of found) {
     const at = place(url), twin = had.filter((r) => r.place === at);
-    // the registry's own entry takes over a repo the topics found; a person's approval or refusal stays
-    for (const r of twin) writes.push(db.prepare("DELETE FROM directory_sources WHERE key = ?").bind(r.key),
+    // the registry's own entry takes over a repo found by the topics or submitted; a person's approval or refusal stays
+    for (const r of twin) batch.push(db.prepare("DELETE FROM directory_sources WHERE key = ?").bind(r.key),
       db.prepare("DELETE FROM directory_icons WHERE source = ?").bind(r.key));
-    writes.push(db.prepare(`${UPSERT} reviewed = excluded.reviewed, via = 'iOS-Hub'`)
+    batch.push(db.prepare(`${UPSERT} reviewed = excluded.reviewed, via = 'iOS-Hub'`)
       .bind(keyOf(url), url, at, "iOS-Hub", reviewed, twin.some((r) => r.approved === -1) ? -1 : twin.some((r) => r.approved === 1) ? 1 : 0, today, null, 0));
   }
-  await db.batch(writes);
+  await db.batch(batch);
 }
 
 // GitHub's repos under the source topics, one row each; its file is looked for when the row is read.
 async function fromTopic(db, run, topic, today, at) {
   const { bytes } = await run.get(`https://api.github.com/search/repositories?q=topic:${topic}&sort=stars&per_page=100`, 2 * MB, true);
   const known = new Set((await all(db, "SELECT place FROM directory_sources")).map((r) => r.place));
-  const writes = [];
+  const batch = [];
   for (const r of parse(bytes).items ?? []) {
     const repo = str(r?.full_name);
     if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) continue;
     const url = `https://raw.githubusercontent.com/${repo}/HEAD/${FILES[0]}`, where = `gh:${repo.toLowerCase()}`;
     if (known.has(where)) continue;
-    writes.push(db.prepare(`${UPSERT} stars = excluded.stars`)
+    batch.push(db.prepare(`${UPSERT} stars = excluded.stars`)
       .bind(where, url, where, "GitHub", 0, 0, isoDay(r.created_at, at * 1000) || today, Number(r.stargazers_count) || 0, at));
   }
-  if (writes.length) await db.batch(writes);
+  if (batch.length) await db.batch(batch);
 }
 
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
@@ -344,16 +437,7 @@ async function refresh(db, run, row, at, nowMs) {
     ]);
     return;
   }
-  const icons = new Map();
-  const id = async (v) => {
-    const u = publicUrl(v, run.warned);
-    if (!u) return "";
-    const h = await sha(u);
-    icons.set(h, u);
-    return h;
-  };
-  got.icon = await id(got.icon);
-  for (const a of got.apps) a.i = await id(a.i);
+  const icons = await ownIcons(got, run.warned);
   let { stars, starred } = row;
   const repo = repoOf(url);
   if (repo && starred < at - STARS_S && !run.spent()) {
@@ -365,10 +449,28 @@ async function refresh(db, run, row, at, nowMs) {
   await db.batch([
     db.prepare("UPDATE directory_sources SET url = ?, tried = ?, fails = 0, stars = ?, starred = ?, data = ? WHERE key = ?")
       .bind(url, at, stars, starred, JSON.stringify(got), row.key),
-    db.prepare("DELETE FROM directory_icons WHERE source = ?").bind(row.key),
-    ...[...icons].map(([h, u]) => db.prepare("INSERT INTO directory_icons (id, source, url) VALUES (?, ?, ?)").bind(h, row.key, u)),
+    ...iconRows(db, row.key, icons),
   ]);
 }
+
+// A read source's icon URLs become our ids, in place; returns {id: URL} of those worth fetching.
+async function ownIcons(got, warned) {
+  const icons = new Map();
+  const id = async (v) => {
+    const u = publicUrl(v, warned);
+    if (!u) return "";
+    const h = await sha(u);
+    icons.set(h, u);
+    return h;
+  };
+  got.icon = await id(got.icon);
+  for (const a of got.apps) a.i = await id(a.i);
+  return icons;
+}
+const iconRows = (db, key, icons) => [
+  db.prepare("DELETE FROM directory_icons WHERE source = ?").bind(key),
+  ...[...icons].map(([h, u]) => db.prepare("INSERT INTO directory_icons (id, source, url) VALUES (?, ?, ?)").bind(h, key, u)),
+];
 
 export async function scheduled(event, env, ctx, { fetcher = env.FETCH ?? globalThis.fetch, now = Date.now() } = {}) {
   const db = env.DIRECTORY;
@@ -400,7 +502,7 @@ export async function scheduled(event, env, ctx, { fetcher = env.FETCH ?? global
   }
   // the longest untried first; one that keeps failing only once a week
   const rows = await all(db, `SELECT * FROM directory_sources WHERE approved >= 0 AND tried < ? AND (fails < ? OR tried < ?)
-    ORDER BY tried, reviewed DESC LIMIT ?`, at - AGAIN_S, FAILS_MAX, at - 7 * DAY, PER_RUN);
+    ORDER BY ${HELD}, tried, reviewed DESC LIMIT ?`, at - AGAIN_S, FAILS_MAX, at - 7 * DAY, PER_RUN);
   let done = 0;
   for (const row of rows) {
     if (run.spent()) break;
