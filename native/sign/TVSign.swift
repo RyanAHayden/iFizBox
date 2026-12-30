@@ -121,12 +121,14 @@ enum TVSign {
     }
 
     /// The imported certificate for this app and TV (its place in `all`): the profile lists the TV and covers the
-    /// app's bundle ID. Its own App ID before a wildcard, then the one good longest.
+    /// app's bundle ID, its own App ID before a wildcard. B829a: else one with another app's explicit App ID
+    /// (SideDrop's signs every app under its own bundle ID), unless a free Apple ID's, which would rename the app to
+    /// it. Then the one good longest.
     static func pickCertificate(_ all: [(certificate: Data, profile: Profile)], udid: String, bundleID: String, now: Date = Date()) -> Int? {
-        all.indices.filter {
-            covers(all[$0].profile, bundleID: bundleID)
-                && problem(all[$0].profile, udid: udid, certificate: all[$0].certificate, now: now) == nil
-        }.max { worse(all[$0].profile, all[$1].profile) }
+        let usable = all.indices.filter { problem(all[$0].profile, udid: udid, certificate: all[$0].certificate, now: now) == nil }
+        func best(_ indices: [Int]) -> Int? { indices.max { worse(all[$0].profile, all[$1].profile) } }
+        return best(usable.filter { covers(all[$0].profile, bundleID: bundleID) })
+            ?? best(usable.filter { !all[$0].profile.isWildcard && !all[$0].profile.pinsBundleID })
     }
 
     /// Without a key: a kept profile for this app, else the imported one, whatever its App ID, as the iPhone's signing

@@ -37,7 +37,7 @@ check(TVSign.pickCertificate(all, udid: "TVUDID", bundleID: "com.else.app") == 0
 check(TVSign.pickCertificate(all, udid: "SECOND", bundleID: app) == 2, "the one that lists that TV")
 check(TVSign.pickCertificate(all, udid: "THIRD", bundleID: app) == 3, "another seller's certificate for its TV")
 check(TVSign.pickCertificate(all, udid: "NONE", bundleID: app) == nil, "no certificate lists the TV")
-check(TVSign.pickCertificate([(cert, tv)], udid: "TVUDID", bundleID: "com.else.app") == nil, "the bundle ID doesn't fit")
+check(TVSign.pickCertificate([(cert, tv)], udid: "TVUDID", bundleID: "com.else.app") == 0, "another app's App ID, as the last choice (B829a)")
 check(TVSign.pickCertificate([(cert, try profile("phone")), (cert, try profile("tv-expired"))], udid: "TVUDID", bundleID: app) == nil,
       "neither an iPhone profile nor an expired one")
 check(TVSign.pickCertificate([(cert, tv), (cert, renewed)], udid: "TVUDID", bundleID: app) == 1, "the one good longest")
