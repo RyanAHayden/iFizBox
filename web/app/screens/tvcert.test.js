@@ -1,45 +1,54 @@
-// F626: the Apple TV Certificate group: what it shows and the import, with a fake bridge.
+// F626: the Apple TV Certificate group: what it shows and the import, with a fake bridge. B829c: it is laid out and
+// imports like the iPhone's Certificate group.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tvCertParts, tvCertImport, TV_CERT_FOOTER, TV_CERT_HEADER, EXPIRED_FOOTER, UNCOVERED_FOOTER } from "./tvcert.js";
+import { tvCertParts, tvCertImport, TV_CERT_HEADER, IPHONE_NONE_FOOTER, IPHONE_KEPT_FOOTER, EXPIRED_FOOTER, UNUSABLE_FOOTER,
+  UNCOVERED_FOOTER } from "./tvcert.js";
+import { certificateActions, certificateFooter, CERT_KEPT_FOOTER, CERT_NONE_FOOTER } from "./settings.js";
 import { appleTv, tvCertFor } from "../core/appletv.js";
 
-const DEN = { id: "tv1", name: "Den" };
+const DEN = { id: "tv1", name: "Den" }, LOFT = { id: "tv2", name: "Loft" };
 const CERT = { id: "c1", name: "Apple Distribution: A Seller (ZZZZZ99999)", team: "ZZZZZ99999", profile: "TV", expires: "2027-12-01T00:00:00Z",
   expired: false, tvs: [DEN] };
 const labels = (p) => p.rows.map((r) => r.label);
-const buttons = (p) => (p.buttons ?? []).map((b) => b.label);
+const foot = (p) => certificateFooter(p);
 
-test("nothing until an Apple TV is paired or a certificate is kept; none kept says None and offers Import", () => {
+test("nothing until an Apple TV is paired or a certificate is kept; none kept is the Certificate group with Import", () => {
   assert.deepEqual(tvCertParts({}), []);
   const [none, ...rest] = tvCertParts({ tvs: [DEN] });
   assert.equal(rest.length, 0);
   assert.equal(none.header, TV_CERT_HEADER);
-  assert.deepEqual(labels(none), ["Certificate", "Import Certificate"]);
-  assert.equal(none.footer, TV_CERT_FOOTER);
+  assert.deepEqual([none.rows, none.has, none.staged], [[], false, false]); // certificateGroup's None row
+  assert.deepEqual(certificateActions(none), ["Import Certificate"]);
+  assert.equal(foot(none), CERT_NONE_FOOTER);
 });
 
-test("each certificate has its name, expiry, the TVs it covers and Remove; it stays listed with no TV paired", () => {
-  const [one, add] = tvCertParts({ certs: [CERT], tvs: [DEN] });
-  assert.equal(one.header, TV_CERT_HEADER);
+test("B829c: with the iPhone's certificate set up it says that one is used and asks for the profile only", () => {
+  const [none] = tvCertParts({ tvs: [DEN], iPhone: true });
+  assert.equal(foot(none), IPHONE_NONE_FOOTER);
+  const [mine] = tvCertParts({ certs: [{ ...CERT, iPhone: true }], tvs: [DEN], iPhone: true });
+  assert.equal(foot(mine), IPHONE_KEPT_FOOTER);
+});
+
+test("each certificate has its name, expiry, TVs, Replace and Remove; it stays listed with no TV paired", () => {
+  const [one, two] = tvCertParts({ certs: [CERT, { ...CERT, id: "c2" }], tvs: [DEN] });
+  assert.deepEqual([one.header, two.header], [TV_CERT_HEADER, null]);
   assert.deepEqual(labels(one), ["Name", "Expires", "Apple TVs"]);
   assert.equal(one.rows[0].subtitle, CERT.name);
   assert.equal(one.rows[2].detail, "Den");
-  assert.deepEqual(buttons(one), ["Remove"]);
-  assert.deepEqual(labels(add), ["Import Certificate"]);
-  assert.equal(add.footer, TV_CERT_FOOTER);
+  assert.deepEqual(certificateActions(one), ["Replace Certificate", "Remove Certificate"]);
+  assert.equal(foot(one), CERT_KEPT_FOOTER);
   assert.equal(tvCertParts({ certs: [{ ...CERT, tvs: [] }] })[0].rows[2].detail, "None Paired");
 });
 
-test("an expired or uncovering certificate turns its footer into the fix, with Import beside Remove", () => {
-  const expired = tvCertParts({ certs: [{ ...CERT, expired: true }], tvs: [DEN] });
-  assert.equal(expired.length, 1);
-  assert.equal(expired[0].rows[1].detail, "Expired");
-  assert.equal(expired[0].footer, EXPIRED_FOOTER);
-  assert.deepEqual(buttons(expired[0]), ["Import Certificate", "Remove"]);
-  assert.equal(tvCertParts({ certs: [{ ...CERT, tvs: [] }], tvs: [DEN] })[0].footer, UNCOVERED_FOOTER);
-  const beside = tvCertParts({ certs: [{ ...CERT, expired: true }, CERT], tvs: [DEN] });
-  assert.equal(beside.at(-1).footer, TV_CERT_FOOTER);
+test("an expired, unusable or uncovering certificate turns its footer into what's wrong", () => {
+  const one = (c) => tvCertParts({ certs: [c], tvs: [DEN] })[0];
+  assert.equal(one({ ...CERT, expired: true }).rows[1].detail, "Expired");
+  assert.equal(foot(one({ ...CERT, expired: true })), EXPIRED_FOOTER);
+  assert.equal(foot(one({ ...CERT, tvs: [] })), UNCOVERED_FOOTER);
+  const changed = one({ ...CERT, iPhone: true, unusable: true, tvs: [] }); // B829b: its certificate is no longer the iPhone's
+  assert.equal(foot(changed), UNUSABLE_FOOTER);
+  assert.equal(changed.rows[2].detail, "None");
 });
 
 test("the certificate used for a TV is in date and lists it", () => {
@@ -51,59 +60,123 @@ test("the certificate used for a TV is in date and lists it", () => {
 });
 
 const file = (name, text = "x") => ({ name, bytes: new TextEncoder().encode(text) });
-const P12 = file("seller.p12"), PROFILE = file("tv.mobileprovision");
+const P12 = file("seller.p12"), PROFILE = file("tv.mobileprovision"), TXT = file("password.txt");
 
-// A bridge that takes one password; `answers`: the alerts' answers in turn.
-function setup({ password = "s3cret", passwords = [], right = null, answers = [], refuse = null } = {}) {
+// A bridge like the app's (B829b). `refusal`: [code, message] for a profile sent alone; `refuse`: [code, message] for
+// any import; `password`: the one the .p12 takes; `right`: the one found beside the files (or none: it is locked).
+function setup({ password = "s3cret", right = null, refusal = null, refuse = null, check = async (_, p) => p === password, kept = [CERT] } = {}) {
   const calls = [], alerts = [], changes = [];
+  const fail = ([code, message]) => Object.assign(new Error(message), { code });
   const native = { call: async (method, params) => {
     calls.push([method, params]);
-    if (refuse) throw Object.assign(new Error(refuse), { code: "not_tv_profile" });
-    if (params.password !== password) throw Object.assign(new Error("The password doesn't open that .p12."), { code: "wrong_password" });
-    return { certs: [CERT] };
+    if (method === "appletv.cert.remove") return { certs: kept.filter((c) => c.id !== params.id) };
+    if (refuse) throw fail(refuse);
+    if (!params.p12 && refusal) throw fail(refusal);
+    if (params.p12 && params.password !== password) throw fail(["wrong_password", "The password doesn't open that .p12."]);
+    return { certs: kept };
   } };
-  const flow = tvCertImport({ tvs: appleTv(native), hud: () => () => {}, changed: (c) => changes.push(c),
-    alert: async (o) => { alerts.push(o); return answers.shift() ?? { index: 0 }; },
+  const flow = tvCertImport({ tvs: appleTv(native), hud: () => () => {}, changed: (c) => changes.push(c), check,
+    alert: async (o) => { alerts.push(o); return { index: 0 }; },
     sort: async (files) => ({ p12: files.find((f) => f.name.endsWith(".p12")) ?? null,
-      profile: files.find((f) => f.name.endsWith(".mobileprovision")) ?? null, passwords }),
-    resolve: async () => (right ? { password: right, passwordOk: true } : { password: null, passwordOk: null }) });
+      profile: files.find((f) => f.name.endsWith(".mobileprovision")) ?? null, passwords: files.includes(TXT) ? ["x"] : [] }),
+    resolve: async () => (right ? { password: right, passwordOk: true, locked: false } : { password: null, passwordOk: null, locked: true }) });
   return { flow, calls, alerts, changes };
 }
+const sent = { p12: "eA==", password: "s3cret", profile: "eA==" };
 
-test("a password found beside the files imports with no question", async () => {
-  const s = setup({ right: "s3cret" });
-  await s.flow.add([P12, PROFILE]);
-  assert.deepEqual(s.alerts, []);
-  assert.deepEqual(s.calls, [["appletv.cert.import", { p12: "eA==", password: "s3cret", profile: "eA==" }]]);
+test("B829c: a profile alone is imported with the iPhone's certificate", async () => {
+  const s = setup();
+  await s.flow.add([PROFILE]);
+  assert.deepEqual(s.calls, [["appletv.cert.import", { profile: "eA==" }]]);
   assert.deepEqual(s.changes, [[CERT]]);
   assert.equal(s.flow.staged(), null);
 });
 
-test("a locked .p12 asks for the password in a secure field, again when wrong", async () => {
-  const s = setup({ answers: [{ index: 1, value: "nope" }, { index: 1, value: "s3cret" }] });
-  await s.flow.add([P12, PROFILE]);
-  assert.deepEqual(s.alerts.map((a) => [a.input.type, a.message]),
-    [["password", "Type the password seller.p12 was exported with."], ["password", "Wrong password. Try again."]]);
-  assert.equal(s.calls.length, 2);
+for (const code of ["cert_not_in_profile", "no_identity"]) {
+  test(`B829c: refused with ${code}, the .p12 is asked for and then sent with the profile`, async () => {
+    const why = "\"TV\" doesn't include this iPhone's certificate, so choose its .p12 too.";
+    const s = setup({ refusal: [code, why], right: "s3cret" });
+    await s.flow.add([PROFILE]);
+    assert.equal(s.calls.length, 1);
+    assert.deepEqual(s.alerts, []);
+    const [group] = tvCertParts({ tvs: [DEN], staged: s.flow.staged(), iPhone: true });
+    assert.equal(foot(group), why);
+    assert.deepEqual(certificateActions(group), ["Import Certificate", "Remove Certificate"]); // Incomplete, and droppable
+    await s.flow.add([P12]);
+    assert.deepEqual(s.calls[1], ["appletv.cert.import", sent]);
+    assert.equal(s.flow.staged(), null);
+  });
+}
+
+test("a .p12, its password file and the profile together import with no question", async () => {
+  const s = setup({ right: "s3cret" });
+  await s.flow.add([P12, PROFILE, TXT]);
+  assert.deepEqual(s.alerts, []);
+  assert.deepEqual(s.calls, [["appletv.cert.import", sent]]);
   assert.deepEqual(s.changes, [[CERT]]);
 });
 
-test("one file waits for the other; Cancel on the password keeps nothing", async () => {
+test("a locked .p12 waits for the Password field, and a wrong password keeps it waiting", async () => {
   const s = setup();
+  await s.flow.add([P12, PROFILE]);
+  assert.equal(s.calls.length, 0);
+  assert.equal(s.flow.staged().focus, true);
+  await s.flow.type("nope", true);
+  assert.equal(s.calls.length, 0);
+  assert.equal(s.flow.staged().passwordOk, false);
+  await s.flow.type("s3cret");
+  assert.deepEqual(s.calls, [["appletv.cert.import", sent]]);
+  assert.equal(s.flow.staged(), null);
+});
+
+test("a .p12 that can't be checked here is tried once the entry is finished; the app says if it is wrong", async () => {
+  const s = setup({ check: async () => null });
+  await s.flow.add([P12, PROFILE]);
+  await s.flow.type("nope");
+  assert.equal(s.calls.length, 0);
+  await s.flow.type("nope", true);
+  assert.equal(s.flow.staged().passwordOk, false);
+  await s.flow.type("s3cret", true);
+  assert.equal(s.flow.staged(), null);
+});
+
+test("one file waits for the other", async () => {
+  const s = setup({ right: "s3cret" });
   await s.flow.add([P12]);
   assert.equal(s.calls.length, 0);
-  assert.equal(tvCertParts({ staged: s.flow.staged() })[0].footer, "Choose the .mobileprovision too.");
+  assert.equal(foot(tvCertParts({ staged: s.flow.staged() })[0]), "Choose the .mobileprovision too.");
   await s.flow.add([PROFILE]);
-  assert.equal(s.alerts.length, 1);
-  assert.equal(s.calls.length, 0);
+  assert.equal(s.calls.length, 1);
   assert.equal(s.flow.staged(), null);
+});
+
+test("Replace Certificate drops the old one once the new one covers its TVs, else both stay", async () => {
+  const next = { ...CERT, id: "new" };
+  const s = setup({ kept: [CERT, next] });
+  await s.flow.add([PROFILE], { replaces: CERT, known: ["c1"] });
+  assert.deepEqual(s.calls.at(-1), ["appletv.cert.remove", { id: "c1" }]);
+  assert.deepEqual(s.changes, [[next]]);
+  const other = setup({ kept: [CERT, { ...next, tvs: [LOFT] }] });
+  await other.flow.add([PROFILE], { replaces: CERT, known: ["c1"] });
+  assert.equal(other.calls.length, 1);
+  const same = setup(); // the same one again, updated in place
+  await same.flow.add([PROFILE], { replaces: CERT, known: ["c1"] });
+  assert.equal(same.calls.length, 1);
 });
 
 test("the app's refusal is said in its own words", async () => {
   const why = "\"Phone\" isn't an Apple TV (tvOS) profile. Ask the seller for the Apple TV one.";
-  const s = setup({ right: "s3cret", refuse: why });
-  await s.flow.add([P12, PROFILE]);
+  const s = setup({ refuse: ["not_tv_profile", why] });
+  await s.flow.add([PROFILE]);
   assert.deepEqual(s.alerts.map((a) => [a.title, a.message]), [["Couldn't Import", why]]);
+  assert.equal(s.flow.staged(), null); // nothing waits, so no .p12 is asked for
+});
+
+test("with two certificates kept, the waiting picks are on the group whose Replace was tapped", () => {
+  const second = { ...CERT, id: "c2" };
+  const [one, two] = tvCertParts({ certs: [CERT, second], tvs: [DEN], staged: { why: "Why.", replaces: second } });
+  assert.deepEqual([one.staged, foot(one)], [false, CERT_KEPT_FOOTER]);
+  assert.deepEqual([two.staged, foot(two)], [true, "Why."]);
 });
 
 test("files that are none of these say what to choose", async () => {
