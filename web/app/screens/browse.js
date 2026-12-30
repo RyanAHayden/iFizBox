@@ -103,7 +103,8 @@ import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
 import { sameBuilds, pickBuild, tvBuilds, versionBuildLabels } from "../core/appbuilds.js"; // B514b
 import { githubDownload } from "../core/github.js"; // F650
-import { phoneBuilds } from "../core/ipainfo.js"; // F612d
+import { phoneBuilds, deviceInfo } from "../core/ipainfo.js"; // F612d
+import { readBuilds } from "./which-build.js"; // F649a
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
 import { queueApp, openAppConfirm, appQueueRunning, appRunHolds, onAppRunChange } from "./queue.js";
 import { fileOfToken } from "../core/myipas.js"; // F401
@@ -2567,13 +2568,14 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
     const on = mine ? history.versions.find((v) => v.version === mine) : null; // the newest entry of that version
     const forPhone = new Set(phoneBuilds(history.versions, pkg.row.tvos === true).map((x) => x.downloadURL));
     const buildNames = versionBuildLabels(history.versions); // F649a: rows of one version's builds, told apart
+    const rowLabel = (v, build) => `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}${build ? ` · ${build}` : ""}`;
     const cells = history.versions.map((v) => {
       const can = v.runs && v.installable;
       const buildName = buildNames.get(v.downloadURL);
       // F612d: a tvOS build goes to an Apple TV, never the iPhone (the sideload build)
       const forTv = detectMode() === "sideload" && Boolean(v.downloadURL) && !forPhone.has(v.downloadURL);
       const cell = versionCell({
-        label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}${buildName ? ` · ${buildName}` : ""}`,
+        label: rowLabel(v, buildName),
         tags: v.candidate ? ["Latest"] : v.fromGithub ? ["GitHub"] : [],
         // F650: a build the source left out is tagged, and named by the file that tells it from the source's (first: the line is cut off)
         sub: v.fromGithub ? [githubDownload(v.downloadURL)?.file, versionSub(v)].filter(Boolean).join(" · ") : versionSub(v),
@@ -2601,6 +2603,14 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
     });
     const off = history.versions.filter((v) => !(v.runs && v.installable)).length;
     const extra = history.versions.some((v) => v.fromGithub) ? " Those marked GitHub are from its GitHub releases: the source doesn't list them." : "";
+    // F649a: the builds' IPAs not read yet (the newest dozen), then their rows are named again as the sheet would
+    const unread = [...buildNames.keys()].filter((u) => !deviceInfo(u)).slice(0, 12);
+    if (unread.length) readBuilds(unread, { show: 1e9 }).then((got) => {
+      const named = versionBuildLabels(history.versions, (u) => got.get(u) ?? deviceInfo(u));
+      history.versions.forEach((v, i) => {
+        if (buildNames.has(v.downloadURL)) cells[i].querySelector(".version-top .cell-label").textContent = rowLabel(v, named.get(v.downloadURL));
+      });
+    }).catch(() => {});
     body.append(versionsGroup(cells, `Every version ${history.name}'s source lists.${extra}${off ? " Greyed ones don't run on this iPhone or have no download." : ""}`));
     return;
   }

@@ -11,7 +11,7 @@
 //                                     with nothing of its own). Nothing readable: the file names. Alike ones get the
 //                                     size, folder, server, else a number
 //   versionBuildLabels(versions)   -> Map download URL -> label, for the versions that have several builds
-//   offeredBuilds(builds, ios)     -> the ones this iOS runs, the best fit first
+//   offeredBuilds(builds, ios)     -> the ones this iOS runs, the best fit first ([] when none does)
 //   pickBuild(versions, v, ask)    -> the build to install: `v` itself, with no sheet, when there is no choice; else
 //                                     the one picked, or null for Cancel. `ask`: nav/actionsheet.js showActionSheet
 //   uniqueVersions(versions)       -> the first (newest) entry of each version number, for the lists that name a
@@ -157,12 +157,12 @@ const env = { ios: () => null, read: async () => new Map() };
 export const setBuildEnv = (more) => { Object.assign(env, more); };
 
 // F649a: the builds to offer on `ios`, the ones that fit this iPhone first (not iPad-only, then the newest iOS they are
-// made for). When none runs, all of them: the install's own checks say why.
+// made for). None when none runs: nothing is asked, and the install's own checks say why.
 export function offeredBuilds(builds, ios = env.ios(), infoOf = deviceInfo) {
   const seen = builds.map((b) => ({ b, j: judged(b, infoOf) }));
   const running = seen.filter(({ j }) => runsOn(j, ios));
   const pad = ({ j }) => Number(Array.isArray(j.deviceFamily) && j.deviceFamily.length > 0 && !j.deviceFamily.map(Number).includes(1));
-  return (running.length ? running : seen)
+  return running
     .sort((x, y) => pad(x) - pad(y) || compareOS(y.j.minOSVersion || "0", x.j.minOSVersion || "0"))
     .map(({ b }) => b);
 }

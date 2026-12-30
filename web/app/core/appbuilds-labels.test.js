@@ -59,8 +59,9 @@ test("nothing readable differs: the file names stay, and the labels stay unique"
 test("the build for this iOS comes first; one it can't run is not offered, and one left asks nothing", async () => {
   assert.deepEqual(offeredBuilds([YT[1], YT[0]], "17.4", ytInfo), [YT[0], YT[1]]);
   assert.deepEqual(offeredBuilds(YT, "16.7", ytInfo), [YT[1]]);
-  assert.deepEqual(offeredBuilds(YT, "15.0", ytInfo), [YT[0], YT[1]]); // none runs: the install's checks say why
+  assert.deepEqual(offeredBuilds(YT, "15.0", ytInfo), []);
   const never = () => assert.fail("no sheet");
+  assert.equal(await pickBuild(YT, YT[0], never, ytInfo, { ios: "15.0" }), YT[0]); // none runs: the install's checks say why
   assert.equal(await pickBuild(YT, YT[0], never, ytInfo, { ios: "16.7" }), YT[1]);
 });
 
