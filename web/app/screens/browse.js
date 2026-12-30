@@ -501,7 +501,8 @@ function iconSrc(item) {
   return mediaUrl(item.icon);
 }
 
-const flaggedRow = (item) => Boolean((item.exact || item.misfit) && isIncompatible(item.compat));
+// F667: every row of a jailbreak-only tweak (Show Incompatible in the sideload build) too.
+const flaggedRow = (item) => Boolean((item.exact || item.misfit || item.jailbreakOnly) && isIncompatible(item.compat));
 
 function bindRow(row, item, route) {
   const r = row._;
@@ -1752,6 +1753,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   const piracy = piracyBanner(packageWarning({ key: pkg.key, source: source?.uri }));
   if (piracy) details.append(piracy);
   if (canister) details.append(canisterNotice(canister)); // F611: in <repo>, which you haven't added
+  if (st.jailbreakOnly) details.append(jailbreakNotice(name)); // F667
   if (listed) { // B821: needs a jailbreak
     const status = catalog.status(key);
     details.append(listedNotice(listed, { loaded: Boolean(status && !status.error) }));
@@ -1776,7 +1778,7 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   }
   // F20: price; in the app Sign In, Buy, Install. B11: in the app its state also drives the nav bar button.
   // F308: a paid sideload tweak's Price, Sign In and Buy are in its Add to an App group (worksInGroup) instead.
-  const payBox = pkg.installedOnly || canister || listed || isSideloadTweak(st) ? null : paymentGroup(st, source, ctx, { onState: (s) => paidButton(body, s) });
+  const payBox = pkg.installedOnly || canister || listed || st.jailbreakOnly || isSideloadTweak(st) ? null : paymentGroup(st, source, ctx, { onState: (s) => paidButton(body, s) });
   if (payBox) details.append(payBox);
   const shownDeps = pageDepReport(depReport, st);
   if (shownDeps?.problems.length) details.append(depProblemsGroup(shownDeps, route, ctx));
@@ -2057,8 +2059,11 @@ function rememberPackage(body, route, page) {
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
   const outside = page.pkg.preview?.canister;
   setRightLabel(body, outside ? canisterLabel(outside) : openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
-  showRightButton(body, !page.pkg.preview?.listed); // B821
+  showRightButton(body, !page.pkg.preview?.listed && !page.pkg.stanza.jailbreakOnly); // B821, F667
 }
+
+// F667: a jailbreak-only tweak's page in the sideload build: why there is no Add to App or Install.
+export const jailbreakNotice = (name) => grouped([{ footer: `${name} needs a jailbroken iPhone, so it can't be added to an app.` }]);
 
 function showRightButton(body, shown) {
   const b = handleOf(body)?.rightButton();
@@ -2087,7 +2092,7 @@ export const isSideloadTweak = (st, mode = detectMode()) => Boolean(st?.injectab
 // what Add to App bundles or drops (core/tweakfields.js injectableFromFields: the hooking library, PreferenceLoader,
 // firmware, cy+ names), an unmet iOS range shows in the page's Works On (compat above) already, and the Lite app has no dpkg
 // status to conflict with, so every sentence would be wrong ("Can't Install Yet: needs mobilesubstrate").
-export const pageDepReport = (report, st, mode = detectMode()) => (isSideloadTweak(st, mode) ? null : report);
+export const pageDepReport = (report, st, mode = detectMode()) => (isSideloadTweak(st, mode) || st?.jailbreakOnly ? null : report);
 
 // B296: the Add to an App group's check (screens/tweaks.js tweakInfo: { ok, library, why }) says the tweak can't go
 // into an app: the nav bar's Add to App is hidden, as the group already says why. A check that couldn't finish
@@ -2145,7 +2150,8 @@ export async function refreshPackagePages(pages = packagePages, { history = (id,
     if (!p.body.isConnected) { pages.delete(k); continue; }
     const now = await fresh(p.id, p.key).catch(() => null);
     let stale = Boolean(now) && (versionOfRow(now.stanza) !== versionOfRow(p.pkg.stanza) || Boolean(p.pkg.installedOnly && !now.installedOnly)
-      || Boolean(p.pkg.preview?.listed)); // B821: the catalog has it now: its own page
+      || Boolean(p.pkg.preview?.listed) // B821: the catalog has it now: its own page
+      || Boolean(now.stanza.jailbreakOnly) !== Boolean(p.pkg.stanza.jailbreakOnly)); // F667: Show Incompatible flipped
     if (now && !stale && p.depsHeld && !loading()) {
       p.depsHeld = false;
       stale = Boolean((await deps(p.id, p.key).catch(() => null))?.problems.length);
