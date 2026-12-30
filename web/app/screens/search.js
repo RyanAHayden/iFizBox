@@ -20,6 +20,7 @@ import { catalog, ALL, scores } from "../catalog.js";
 import { compatFilterOn } from "../device.js";
 import { settings } from "../settings-store.js";
 import { searchable } from "../core/catalog.js";
+import { normalRepo } from "../core/canister.js";
 import { tweakSourcesOn } from "../core/sources.js"; // F305
 import { openFilterPanel, sourceChoices } from "./filterpanel.js";
 import { SCOPES, scopesFor, scopeIndex, sheetActive, emptyFilters, searchFilters, sharedFilters } from "./searchscope.js"; // F426c
@@ -93,6 +94,14 @@ export function followNewSources(ctx, rerun, alive = () => true,
 // bar's run) it says so rather than No Results, which comes once they have all answered.
 export const LOADING_NOTE = "Sources are still loading…";
 export const emptyNote = (count, loading) => (count ? "" : loading ? LOADING_NOTE : "No Results");
+
+// B846: Canister is asked once a query, so a repo added since (`sources`, the person's own now) still has its rows in
+// that answer: they are left out, as a new search would leave them out.
+export function stillOutside(packages, sources) {
+  const have = new Set(sources.map((s) => normalRepo(s.uri)));
+  return packages.filter((x) => !have.has(normalRepo(x.outside.pkg.repo.uri)));
+}
+const sameSources = (a, b) => a.length === b.length && a.every((s, i) => s.uri === b[i].uri);
 
 // F100: the Recent table's rows (nav/ui.js grouped), one per query, a tap hands it to `pick`.
 export function recentRows(list, pick) {
@@ -179,6 +188,8 @@ export function render(body, route, ctx) {
   // F20: packages from sources the user hasn't added (Canister), as rows of the same list; its box only says an error.
   // B33: its rows not built for this device follow Show Incompatible too (settings.onChange below runs it again).
   let packages = [];
+  let sources = []; // B846: as the last run read them
+  const readSources = () => getBackend().sources().catch(() => sources);
   const others = discoveryGroup(ctx, { hideIncompatible: compatFilterOn, onRows: (rows, q, tweaks) => {
     packages = rows.map((r) => finder.packageItem(r, tweaks));
     if (found?.q === q) paint(true);
@@ -253,6 +264,7 @@ export function render(body, route, ctx) {
     try {
       const filters = searchFilters(await shared.applied(canHave, { always: true }));
       drawScope();
+      sources = await readSources();
       rows = await catalog.partial.search(q, filters); // B568: never waits for a slow source
       all = filters ? await catalog.partial.search(q) : rows;
       filtered = !rows.length && all.length > 0;
@@ -291,7 +303,7 @@ export function render(body, route, ctx) {
   // App Store answers came in, so the rows go from where they stand (and a note left by the query stays put).
   let found = null;
   function paint(keep = false) {
-    const more = [...found.extra, ...packages];
+    const more = [...found.extra, ...stillOutside(packages, sources)];
     const shown = found.rank(finder.merge(outdated.rows(found.rows), more.filter((x) => finder.passes(x, shared.used)), found.q, found.all));
     if (keep) list.keepItems(shown);
     else list.setItems(shown);
@@ -309,8 +321,15 @@ export function render(body, route, ctx) {
     if (!searchable(q)) return;
     run({ again: true });
   }, () => body.isConnected);
+  // B846: coming back to the page. The package page's Add Source tells no listener, so a source added (or removed)
+  // since the last run is seen here: the query runs again, and the new source loads.
+  async function recheck() {
+    if (!found || sameSources(sources, await readSources())) return;
+    follow.load();
+    run({ again: true });
+  }
   run();
-  copies.set(body, { input, bar, drawScope, run, asked: askedKey() });
+  copies.set(body, { input, bar, drawScope, run, recheck, asked: askedKey() });
 }
 
 // B172: Search's root page can be on screen twice, its own tab and pushed on Home (Find Extensions for Applications:
@@ -318,14 +337,14 @@ export function render(body, route, ctx) {
 // session's (state) and rootInput is the copy drawn last. A copy that comes back to the top (a tab switch, Back)
 // becomes reselect()'s field, and takes the query and filters the other copy left and searches again. -> true when it
 // searched again.
-const copies = new WeakMap(); // a root copy's body -> { input, bar, drawScope, run, asked }
+const copies = new WeakMap(); // a root copy's body -> { input, bar, drawScope, run, recheck, asked }
 const askedKey = () => JSON.stringify([state.query, state.filters]);
 export function showCopy(body) {
   const copy = body && copies.get(body);
   if (!copy) return false;
   rootInput = copy.input;
   shared.sync();
-  if (copy.asked === askedKey() && copy.input.value === state.query) return false;
+  if (copy.asked === askedKey() && copy.input.value === state.query) { copy.recheck(); return false; }
   copy.bar.set(state.query);
   copy.drawScope();
   copy.run();
