@@ -24,7 +24,7 @@
 // record with `format`; parseSource(format, json) reads any of them into parseAltSource's shape (plus `extra`) through
 // core/sources/ipa.js parseIpaSource. A record with `unsupported` (an encrypted GBox source) has a reason and no
 // apps: its page shows the reason and the Open in row (F8).
-import { pool, withTimeout, healthFields, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
+import { healthyFirst, withTimeout, healthFields, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
 import { parseIpaSource } from "./sources/ipa.js";
 import { NAME } from "../brand.js";
 // The parse half lives in core/altparse.js (core/sources/ipa.js imports it from there, not from here: no cycle).
@@ -437,7 +437,7 @@ export function withAltSources(calls, backend, opts = {}) {
       const [apt, alts] = await Promise.all([
         aptWanted ? calls.refreshSources(onEach, aptOpts) : [],
         // F19: in waves, each with a time limit, and the health fields (core/health.js) saved with the result.
-        pool(alt, opts.concurrency ?? REFRESH_CONCURRENCY, async (s) => {
+        healthyFirst(alt, opts.concurrency ?? REFRESH_CONCURRENCY, async (s) => { // F662
           if (signal?.aborted) return null;
           onRow?.(s.key, "loading");
           let fields;

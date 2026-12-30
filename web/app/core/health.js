@@ -104,6 +104,16 @@ export async function pool(items, n, f) {
   return out;
 }
 
+// F662: pool() for Refresh, starting the sources with the fewest failures in a row first (ties keep their order), so
+// dead ones don't hold every slot while healthy ones wait. The results stay in `list`'s order.
+export async function healthyFirst(list, n, f) {
+  const failures = (s) => s?.failures ?? (s?.error ? 1 : 0);
+  const order = list.map((_, i) => i).sort((a, b) => failures(list[a]) - failures(list[b]));
+  const out = new Array(list.length);
+  await pool(order, n, async (i) => { out[i] = await f(list[i]); });
+  return out;
+}
+
 // Validators per URL for conditional GETs: send If-None-Match / If-Modified-Since, and on 304 hand back the text
 // kept from the 200. Small bodies only (Release files, AltStore JSON), at most `max` of them, least recently used
 // first out, so hundreds of repos cost a few MB at most.

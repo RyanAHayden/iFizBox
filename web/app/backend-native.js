@@ -52,7 +52,7 @@ import { sourceCalls, loadInjectSources } from "./core/sources.js"; // F302
 import { countInjectable } from "./core/tweakfields.js"; // F302; C32: the small module, not core/tweaks.js
 import { parseAptSources, listNamesFor } from "./core/aptsources.js";
 import { healthFields } from "./core/health.js";
-import { pool, withTimeout, REFRESH_CONCURRENCY } from "./core/health.js"; // B459
+import { healthyFirst, withTimeout, REFRESH_CONCURRENCY } from "./core/health.js"; // B459, F662
 import { DEFAULT_ARCH, compareVersions } from "./core/apt.js";
 import { withAltSources } from "./core/altstore.js";
 import { sharedOpen } from "./core/cache.js"; // B827
@@ -829,7 +829,7 @@ function nativeSourceCalls(backend, call, opts) {
       // every source at once and none, one that apt couldn't fetch (read again over the network: Release, then each
       // Packages form, 30 s idle and 120 s in all per request in the shell) held the whole refresh for many minutes,
       // the reload bar stuck on Downloading Packages and Changes left on the old lists (no Upgrade (N)).
-      const rows = await pool(sources, opts.concurrency ?? REFRESH_CONCURRENCY, async (s) => {
+      const rows = await healthyFirst(sources, opts.concurrency ?? REFRESH_CONCURRENCY, async (s) => { // F662
         if (signal?.aborted) return null; // the reload bar's Cancel: no more sources are started
         let fields;
         try {
