@@ -298,6 +298,11 @@ export async function addSourceAndAddToApp(r, deps) {
   const got = await addAndLoad(r, deps);
   if (got.status !== "ok") return got.status;
   deps.changed?.();
+  // F667: with Show Incompatible on, the catalog finds a jailbreak-only tweak too: never offered to an app.
+  if (got.pkg.stanza.jailbreakOnly) {
+    await deps.showAlert({ title: "Can't Add to App", message: `${r.name} needs a jailbroken iPhone.`, buttons: ["OK"] });
+    return "missing";
+  }
   await deps.addToApp(got.pkg.stanza);
   return "added";
 }

@@ -138,6 +138,7 @@ test("F667: with the switch on the jailbreak-only tweaks are listed, marked, nev
   }
   assert.equal(c.package("jb.theme").stanza.jailbreakOnly, true, "opened from App Tweaks (All Sources)");
   assert.equal(c.package("app.ok", "src").stanza.injectable, true);
+  assert.equal(c.liteUsable("src"), 1, "none of them counts as a tweak Lite can use");
 });
 
 test("F667: flipped live, off is exactly as before; a source's own switch wins", () => {

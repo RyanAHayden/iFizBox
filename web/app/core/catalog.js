@@ -666,7 +666,7 @@ export function createCatalog() {
   // F667: Show Incompatible (Works on My Phone off; a source's own switch wins, as in misfit()) in the sideload build
   // also lists a Tweak Source's jailbreak-only tweaks: those load() left out and those systemTweak() hides. Each is
   // marked `jailbreakOnly`, never `injectable`. The ones left out are parsed from the kept text only while the switch is
-  // on, so off costs nothing and gives the lists as they were.
+  // on: off keeps just the text, and gives the lists as they were.
   const showsJailbreak = (key) => appsOnly && tweakKeys.has(key) && !(filtersOf(key)?.fit ?? fitFilter);
   function markJailbreak(e, on) {
     if (on === Boolean(e.row.jailbreakOnly)) return false;
@@ -1582,7 +1582,7 @@ export function createCatalog() {
   // sections and authors, blocks and Works on My Phone leave out.
   function liteUsable(key) {
     let n = 0;
-    for (const { row: r } of entries(key).values()) if (listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r) && !filteredOut(r) && !misfit(r)) n++; // B704: what the badge counts (Source Filters, Works on My Phone)
+    for (const { row: r } of entries(key).values()) if (!r.jailbreakOnly && listed(r) && (!tweakKeys.has(key) || r._app) && !systemTweak(r) && !filteredOut(r) && !misfit(r)) n++; // B704: what the badge counts (Source Filters, Works on My Phone)
     return n;
   }
 
