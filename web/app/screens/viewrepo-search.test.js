@@ -67,7 +67,7 @@ test("Search > a tweak from a repo not added > View Repo: the sheet goes and the
   assert.ok(isFind(screen));
   assert.equal(nav(screen, null).title, "Keycap's Repo", "the title comes from the row at once");
 
-  // The page draws from the kept row (count: null) and asks Canister only for the tweak count.
+  // The page draws from the kept row (count: null) and asks Canister only for the package list.
   const asked = [];
   const api = { repo: async (s) => { asked.push(`repo ${s}`); return { data: null }; }, packages: async (s) => { asked.push(`packages ${s}`); return { data: [] }; } };
   const page = fakePage();
@@ -77,5 +77,6 @@ test("Search > a tweak from a repo not added > View Repo: the sheet goes and the
   assert.match(page.textContent, /All Packages—/);
   for (let i = 0; i < 5; i++) await tick();
   assert.deepEqual(asked, ["packages keycap"]);
-  assert.equal(page.querySelector(".find-tweaks").querySelector(".cell-detail").textContent, "0");
+  assert.match(page.textContent, /All Packages0/);
+  assert.doesNotMatch(page.textContent, /All Tweaks/);
 });

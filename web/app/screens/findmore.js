@@ -7,9 +7,10 @@
 //                                  in the nav bar (B272: addAllListed); Other Directories: ios-repo-updates.com
 //                                  (opens in the browser, "Not checked by <name>"); footer crediting Canister
 //   #/sources/manage/find/<slug>   one repo, as an added source's page: header card, its packages (in the sideload
-//                                  app Tweaks for Sideloaded Apps and All Tweaks), All Packages, Description,
+//                                  app the first Tweaks for Sideloaded Apps), All Packages, Description,
 //                                  Information; Add in the nav bar
-//   #/sources/manage/find/<slug>/<all|tweaks>  those lists, with search and Filter
+//   #/sources/manage/find/<slug>/all  all of its packages, with search and Filter (in the sideload app also Works in
+//                                  Sideloaded Apps; an old …/<slug>/tweaks link opens this too)
 //
 //   findMoreOn(type, mode)          whether Find More shows (APT repos are kept: jailbroken, or the sideload app)
 //   isFind(route) / nav / render    manage.js hands its find/… routes here
@@ -82,14 +83,14 @@ export const repoHref = (repo) => here(remember(repo)?.slug ?? "");
 export function nav(route, ctx) {
   const slug = route.path[2];
   if (!slug) return { title: "Find More", right: { label: "Add All", onClick: () => addAllListed(ctx) } }; // B272
-  if (route.path[3]) return { title: route.path[3] === "tweaks" ? "All Tweaks" : "All Packages", style: "plain" };
+  if (route.path[3]) return { title: "All Packages", style: "plain" };
   const r = stash.get(slug);
   return { title: r?.name || "Repo", right: { label: r?.added ? "Added" : "Add", onClick: (e) => oneAtATime(`find-add:${slug}`, () => addFromPage(slug, ctx, e?.currentTarget)) } };
 }
 
 export function render(body, route, ctx) {
   const slug = route.path[2];
-  if (route.path[3]) return renderPackages(body, route, slug, route.path[3]);
+  if (route.path[3]) return renderPackages(body, route, slug);
   return slug ? renderRepo(body, slug, ctx) : renderFind(body, ctx);
 }
 
@@ -393,8 +394,6 @@ export async function renderRepo(body, slug, ctx, { api = canisterApi(), sources
     const shown = (lite ? tweaks : list)?.slice(0, 5) ?? [];
     const g = grouped([{ header: lite ? "Tweaks for Sideloaded Apps" : "Packages", rows: [
       ...shown.map((p) => ({ label: p.name, subtitle: p.description || p.author, detail: p.version, icon: { text: "" }, href: packageHref(p) })),
-      ...(lite ? [{ label: "All Tweaks", detail: tweaks ? tweaks.length.toLocaleString() : error ? "—" : "…", cls: "find-tweaks",
-        ...(tweaks?.length ? { href: here(slug, "tweaks") } : {}) }] : []),
       { label: "All Packages", detail: (list?.length ?? r.count)?.toLocaleString() ?? "—", href: here(slug, "all") }],
     footer: error ? `Canister didn't answer: ${error.message}` : lite ? "These can go into an app you sign here. Most other packages need a jailbreak." : null }]);
     const cells = [...g.querySelectorAll(".cell")];
@@ -465,21 +464,23 @@ export function packageHref(p) {
   return format({ tab: "sources", path: [key, `package:${p.id}`] });
 }
 
-// #/sources/manage/find/<slug>/<all|tweaks>: the repo's packages in the list an added source's have, with a search field.
-async function renderPackages(body, route, slug, which) {
+// #/sources/manage/find/<slug>/all: the repo's packages in the list an added source's have, with a search field.
+// `sideload` is a seam for the tests.
+export async function renderPackages(body, route, slug, { sideload = sideloadTweaks } = {}) {
   body.replaceChildren(placeholder("list"));
   try {
     const r = stash.get(slug) ?? await loadRepo(slug);
     if (!r) return body.replaceChildren(note("Canister doesn't list this repo, or it is on the piracy list."));
     const [got, { packageList }, { filterRows }] = await Promise.all([repoPackages(r), import("./browse.js"), import("../core/changes.js")]);
-    const rows = (which === "tweaks" ? got.tweaks : got.all).map((p) => ({ id: p.id, name: p.name, short: p.description, version: p.version,
-      section: sectionName(p.section), icon: p.icon, key: canisterKey(p.repo), author: p.author, paid: p.paid, from: p }));
+    const lite = sideload(), injectable = new Set(got.tweaks);
+    const rows = got.all.map((p) => ({ id: p.id, name: p.name, short: p.description, version: p.version,
+      section: sectionName(p.section), icon: p.icon, key: canisterKey(p.repo), author: p.author, paid: p.paid, injectable: injectable.has(p), from: p }));
     const counts = new Map();
     for (const x of rows) counts.set(x.section, (counts.get(x.section) ?? 0) + 1);
     const sections = [...counts.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
     const kinds = SECTION_GROUPS.filter((g) => sections.some((s) => sectionGroup(s) === g));
-    const f = { sort: null, price: null, language: null, section: null }; // this page's own
-    const passes = (x) => (!f.price || (f.price === "paid") === x.paid) && (!f.language || !foreignName(x.name))
+    const f = { sort: null, works: null, price: null, language: null, section: null }; // this page's own
+    const passes = (x) => (!f.works || x.injectable) && (!f.price || (f.price === "paid") === x.paid) && (!f.language || !foreignName(x.name))
       && (!f.section || (f.section.startsWith("group:") ? sectionGroup(x.section) === f.section.slice(6) : x.section === f.section));
     // By name under letters, else under each section's or author's name.
     const items = (list) => {
@@ -496,10 +497,9 @@ async function renderPackages(body, route, slug, which) {
     let drop = null, index = null;
     const scope = el("div", "search-scope list-scope"), filter = el("button", "scope-filter");
     filter.type = "button";
-    const segs = which === "all" ? segments(SCOPES, {}, SCOPES[0], (name) => { f.section = name === SCOPES[0] ? null : `group:${name}`; drop?.close(); draw(); }) : null;
-    if (segs) scope.append(segs);
-    scope.append(filter);
-    const bar = searchBar({ placeholder: which === "tweaks" ? "Search Tweaks" : "Search Packages", delay: 150, className: "has-scope", onQuery: () => draw(), onFocus: () => drop?.close() });
+    const segs = segments(SCOPES, {}, SCOPES[0], (name) => { f.section = name === SCOPES[0] ? null : `group:${name}`; drop?.close(); draw(); });
+    scope.append(segs, filter);
+    const bar = searchBar({ placeholder: "Search Packages", delay: 150, className: "has-scope", onQuery: () => draw(), onFocus: () => drop?.close() });
     const draw = (top = true) => {
       const q = bar.input.value, found = filterRows(rows.filter(passes), { query: q });
       none.hidden = found.length > 0;
@@ -508,10 +508,10 @@ async function renderPackages(body, route, slug, which) {
       if (top) results.scrollTop = 0;
       if (!f.sort && !index) index = createSectionIndex(results, list);
       else if (f.sort && index) { index.destroy(); index = null; }
-      segs?.select(SCOPES[scopeIndex(f.section)] ?? null);
+      segs.select(SCOPES[scopeIndex(f.section)] ?? null);
       filter.textContent = drop ? "Done" : "Filter";
       filter.classList.toggle("done", Boolean(drop));
-      filter.classList.toggle("selected", !drop && Boolean(f.sort || f.price || f.language || (segs ? scopeIndex(f.section) === -1 : f.section)));
+      filter.classList.toggle("selected", !drop && Boolean(f.sort || f.works || f.price || f.language || scopeIndex(f.section) === -1));
     };
     const { openFilterPanel, choiceGroup, option, PRICES, sectionOptions } = await import("./filterpanel.js"); // not a static import: it imports sources.js
     filter.addEventListener("click", () => {
@@ -522,6 +522,8 @@ async function renderPackages(body, route, slug, which) {
         groups: (set) => [
           choiceGroup("Sort", [["Name", null, "sortName"], ...SCORED.map(([label, value]) => [label, value, SORT_ICONS[label]]),
             ["Section", "section", "sortSection"], ["Author", "author", "sortAuthor"]].map(option), f.sort, (v) => set("sort", v), SCORED_NOTE),
+          ...(lite ? [choiceGroup("Works In", [["All Packages", null, "filterAny"], ["Works in Sideloaded Apps", "apps", "filterApps"]].map(option),
+            f.works, (v) => set("works", v), "Most other packages need a jailbreak.")] : []),
           choiceGroup("Price", PRICES, f.price, (v) => set("price", v)),
           choiceGroup("Language", [["All Languages", null, "filterAny"], ["Only Names I Can Read", "mine", "filterLanguage"]].map(option), f.language,
             (v) => set("language", v), "Hides names in an alphabet your iPhone's languages don't use."),
@@ -535,12 +537,6 @@ async function renderPackages(body, route, slug, which) {
     results.append(none, list.el);
     draw();
   } catch (e) { body.replaceChildren(note(`Canister didn't answer: ${e.message}`)); }
-}
-
-// The repo's injectable tweaks, from Canister's copy of its package list (one request, kept 10 minutes).
-export async function repoTweaks(r, { api = canisterApi() } = {}) {
-  const rows = mapRepoPackages(await api.packages(r.slug), r), check = await outsideCheck(rows);
-  return rows.filter((row) => check(row).ok);
 }
 
 // B267: Cydia's list rows (tweakrow.js): the package's icon cropped to 29pt over its section's, the name, version ·
