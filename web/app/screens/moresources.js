@@ -4,7 +4,6 @@
 // (a saved link to the App Sources page, now gone) opens Find Sources too.
 //
 //   moreRow()            the Sources tab's and Home's row (icons/rowicons.js moreSources: a white plus, no badge)
-//   notAddedCount()      -> 0: the Sources row has no badge
 import { note } from "../nav/ui.js";
 import { format } from "../router.js";
 import { rowIcon } from "../icons/rowicons.js";
@@ -37,9 +36,4 @@ export function render(body, route, ctx) {
 export function moreRow() {
   return { label: "Find Sources", subtitle: FIND_SOURCES_LINE,
     href: moreHref(), icon: rowIcon("moreSources"), cls: "more-sources-row" };
-}
-
-// Find Sources wears no badge.
-export async function notAddedCount() {
-  return 0;
 }

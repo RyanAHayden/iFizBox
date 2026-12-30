@@ -261,8 +261,8 @@
 .safety-banner-title { color: #c0392b; font-size: 14px; }
 /* ==== } look-only ==== */
 
-/* F305: Find More Sources (screens/findmore.js). The Sources list's last row: a grey "+" icon. Find More's rows are
-   Recommended's (.rec-row); B272: ADD / ADDED is More Sources' price button (.rec-add, below), centred on the row,
+/* F305: Find More Sources (screens/findmore.js). Find More's rows are
+   Recommended's (.rec-row); B272: ADD / ADDED is the price button (.rec-add, below), centred on the row,
    holding the small spinner while the repo is added. The directory row's "opens outside" mark is a drawn arrow out of
    a box, not the ↗ character (iOS draws that as a colour emoji). */
 .find-row .find-add { /* the row's own selector: myipas.css .price-btn (position: relative) may load after this */
@@ -280,8 +280,7 @@
    Limneos Repo, as a ↗ emoji on the phone). */
 .find-directory { position: relative; }
 .find-external { position: absolute; right: 14px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; }
-/* ==== look-only { ==== Find More's icon, Add, external mark, credit and labels */
-.find-more-row .cell-icon { background: linear-gradient(#e9edf2, #c9d0da); background-origin: border-box; color: #385487; font-weight: bold; }
+/* ==== look-only { ==== Find More's Add, external mark, credit and labels */
 :root {
   --find-external: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M5.5 2.5h-3v8h8v-3' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M7.5 1.5h4v4M11.5 1.5l-5.5 5.5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
 }

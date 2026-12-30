@@ -704,7 +704,6 @@ function draw(view) {
   if (top.length) {
     cells[0].classList.add("all-sources-row");
     cells[0].querySelector(".cell-inner").prepend(Object.assign(document.createElement("span"), { className: "folder" }));
-    moreBadge(cells[1]);
   }
   let at = top.length;
   for (const g of groups) {
@@ -880,15 +879,6 @@ export function sourceGroups({ shown = [], list = [], tweakShown = [], tweakList
   const order = sideload ? [kinds[1], kinds[2], kinds[0]] : kinds;
   return order.filter((g) => g.all.length)
     .map((g) => ({ header: searching ? `${g.header}: ${g.list.length} of ${g.all.length}` : g.header, list: g.list, tweak: g.tweak }));
-}
-
-// The Find Sources row's badge: moresources.js notAddedCount(), which is 0, so the row wears none.
-function moreBadge(li) {
-  const inner = li?.querySelector(".cell-inner");
-  if (!inner) return;
-  more.notAddedCount().then((n) => {
-    if (n && !inner.querySelector(".cell-count")) inner.append(Object.assign(document.createElement("span"), { className: "cell-count", textContent: String(n) }));
-  }).catch(() => {});
 }
 
 function decorate(li, source, backend) {

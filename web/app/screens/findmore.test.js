@@ -7,7 +7,7 @@ import { fakeDocument, fakePage, tick } from "../nav/fakedom.test-helper.js";
 import { createRepoCache, CANISTER_SAFE_LABEL } from "../core/canister.js";
 import { PIRACY_HOSTS } from "../core/piracy-list.js";
 import {
-  canisterTrust, labelCanister, addRepo, findMoreOn, findMoreRow, labelOf, renderFind, renderRepo, remember, repoHref, isFind,
+  canisterTrust, labelCanister, addRepo, findMoreOn, labelOf, renderFind, renderRepo, remember, repoHref, isFind,
   searchAllRepos, NOT_CHECKED, DIRECTORY_URL,
 } from "./findmore.js";
 import { offerTweak, addSourceAndAddToApp, discoveryGroup, ADD_SOURCE_AND_ADD, VIEW_REPO } from "./extras.js";
@@ -32,9 +32,6 @@ test("Find More shows where APT repos are kept: jailbroken, or the sideload app"
   assert.equal(findMoreOn("none", "sideload"), true);
   assert.equal(findMoreOn("none", "site"), false, "the website while Not Jailbroken keeps no APT repos");
   assert.equal(findMoreOn("none", "jailbreak"), false);
-  const row = findMoreRow();
-  assert.equal(row.label, "Find More Sources");
-  assert.equal(row.href, "#/sources/manage/find");
   assert.ok(isFind({ tab: "sources", path: ["manage", "find"] }));
   assert.ok(isFind({ tab: "sources", path: ["manage", "find", "chariz"] }));
   assert.ok(!isFind({ tab: "sources", path: ["manage", "recommended"] }));

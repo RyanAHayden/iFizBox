@@ -45,7 +45,6 @@ test("F327: the Sources tab: Find Sources under All Sources (plus tile, no badge
   // wiring is read here, the drawn tab is in the journal's 3x renders.
   const src = readFileSync(new URL("./sources.js", import.meta.url), "utf8");
   assert.match(src, /href: format\(\{ tab: "sources", path: \["\*"\] \}\),\n  \}, moreSourcesRow\(\)\];/);
-  assert.match(src, /moreBadge\(cells\[1\]\)/, "the badge is asked for (notAddedCount says 0)");
   assert.doesNotMatch(src, /findMoreRow|recommendedRow|Individual Sources/);
 });
 
@@ -80,10 +79,4 @@ test("F327: every recommended app source is tagged dev or modded; no source on t
     assert.equal(sourceWarning(r.url), null, `${r.name} is not a piracy source`);
   }
   assert.deepEqual(RECOMMENDED_SOURCES.filter((r) => r.tag === "modded").map((r) => r.name), ["RyukGram"]);
-});
-
-test("Find Sources has no badge, though recommended sources aren't added", async () => {
-  const { recRows } = await import("./manage.js");
-  assert.ok((await recRows()).some((r) => !r.added));
-  assert.equal(await more.notAddedCount(), 0);
 });

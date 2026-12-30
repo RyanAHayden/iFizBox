@@ -1,6 +1,6 @@
 // Find More Sources (F305, concept https://claude.ai/artifact/ACNfYiCTv6dz39vphokG8R, user-approved 2026-11-20): Canister's
-// repository index inside the app, each repo with its trust label, and Add. Reached from the last row of the Sources
-// tab's Tweak Sources group (the sideload app; Individual Sources where the device is jailbroken) and from Manage.
+// repository index inside the app, each repo with its trust label, and Add. Find Sources (screens/findsources.js)
+// draws this list for its tweaks; a repo's page also opens from View Repo (repoHref).
 //
 //   #/sources/manage/find          search bar (Search Repos), Popular on Canister (tiers 1 and 2, most packages first)
 //                                  or the search's results, ADD / ADDED on each (the App Store price button), Add All
@@ -12,7 +12,6 @@
 //   #/sources/manage/find/<slug>/<all|tweaks>  those lists, with search and Filter
 //
 //   findMoreOn(type, mode)          whether Find More shows (APT repos are kept: jailbroken, or the sideload app)
-//   findMoreRow()                   the Sources list's row
 //   isFind(route) / nav / render    manage.js hands its find/… routes here
 //   canisterTrust(source)           -> Canister's facts for an APT source (cached a week per repo), or null
 //   labelCanister(li, source)       an Unknown APT source row turns Known Safe · Canister when Canister says tier 1/bootstrap
@@ -70,10 +69,6 @@ const sideloadTweaks = () => tweakSourcesOn(settings.deviceType(), detectMode())
 
 const here = (...p) => format({ tab: "sources", path: ["manage", FIND, ...p] });
 export const findHref = () => here();
-
-export function findMoreRow() {
-  return { label: "Find More Sources", subtitle: "Browse Canister's repos", href: here(), icon: { text: "+" }, cls: "find-more-row" };
-}
 
 // ---- routes ------------------------------------------------------------------------------------------------------
 

@@ -1,4 +1,4 @@
-// The ADD / ADDED button of a source not added yet (More Sources, Find More, Find Sources).
+// The ADD / ADDED button of a source not added yet (Find More, Find Sources).
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el } from "../nav/ui.js";
 import { addRecommended } from "./manage.js";
