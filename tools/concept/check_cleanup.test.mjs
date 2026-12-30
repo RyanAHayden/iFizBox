@@ -38,7 +38,8 @@ async function until(what, ok, ms = 20000) {
 
 // Runs check.mjs with its own TMPDIR, calls during(child, output, dir), waits for it to exit and checks nothing is left.
 async function run(t, html, during, env = {}) {
-  const dir = await mkdtemp(join(tmpdir(), "check-cleanup-"));
+  // a short name: Chromium puts a socket under TMPDIR and won't start when its path passes 107 bytes (the gate's is long)
+  const dir = await mkdtemp(join(tmpdir(), "cc-"));
   await writeFile(join(dir, "page.html"), html);
   // detached: its own process group, so whatever it leaks can be stopped by its pid
   const child = spawn(process.execPath, [CHECK, join(dir, "page.html")], { detached: true, env: { ...process.env, TMPDIR: dir, ...env } });
