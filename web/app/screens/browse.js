@@ -28,7 +28,7 @@ import { aptHeader, infoGroup } from "./sourcepage.js"; // F384: one source page
 import { catalog, ALL } from "../catalog.js";
 import { olderWatcher, olderLine, outdated, storeAsk } from "./storeage.js"; // F514, F618, B760
 import { pagePull, sourcePull } from "./detailspull.js"; // F499
-import { canisterNotice, listedNotice, runCanisterAction } from "./canisterpage.js"; // F611
+import { canisterLabel, canisterNotice, listedNotice, reloadCanisterPage, runCanisterAction } from "./canisterpage.js"; // F611
 import { previewOf, settlePreview, withSource, keepSource } from "../shared-app-preview.js"; // F495, B823
 import { sharedOpenLink, OPEN_IN_APP } from "../websign-gate.js"; // B680b
 import { NO_SECTION, indexLetter, parseAuthor } from "../core/catalog.js";
@@ -1621,6 +1621,11 @@ export async function renderPackage(body, route, key, id, ctx, { found = null } 
   }
   if (!pkg) pkg = previewOf(id, key); // F495: a shared link's source, read but not added
   if (!pkg) {
+    pkg = await reloadCanisterPage(id, key, { own: () => catalog.partial.package(id, ALL) });
+    // its source was added since: that source's page
+    if (pkg && !pkg.preview) { body.replaceChildren(); return renderPackage(body, route, pkg.key, id, ctx, { found: pkg }); }
+  }
+  if (!pkg) {
     body.replaceChildren(grouped([{ rows: [{ label: "Package not found" }], footer: id }]));
     showRightButton(body, false); // B821: nothing to install
     return;
@@ -2050,7 +2055,8 @@ function rememberPackage(body, route, page) {
   for (const [k, p] of packagePages) if (!p.body.isConnected) packagePages.delete(k);
   packagePages.set(format(route), { body, route, key: pageOf(route).key, ...page });
   const installed = page.pkg.stanza.kind !== "ipa" && page.history?.versions.some((v) => v.installed);
-  setRightLabel(body, page.pkg.preview?.canister ? "Add Source" : openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
+  const outside = page.pkg.preview?.canister;
+  setRightLabel(body, outside ? canisterLabel(outside) : openInAppLabel(page.pkg, page.id) ?? (isSideloadTweak(page.pkg.stanza) ? ADD_TO_APP : buttonLabel(body, installed)));
   showRightButton(body, !page.pkg.preview?.listed); // B821
 }
 

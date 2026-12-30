@@ -355,11 +355,10 @@ html[data-theme="dark"] .rec-add.added, html[data-theme="dark"] .rec-add:disable
 .dir-row .cell-icon img:not(.loaded) { opacity: 0; }
 .dir-row .cell-subtitle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dir-more .cell-label { font-size: 15px; }
-.home-row.findsources .glyph-more { background-color: #3f80e0; }
-.home-row.findsources.fresh > .table { border-color: #1c4a94; background: linear-gradient(#5b8fe0, #2a66c4); background-origin: border-box; }
-.home-row.findsources.fresh .cell-label, .home-row.findsources.fresh .cell-subtitle { color: #fff; text-shadow: 0 -1px 0 rgba(0,0,0,.35); }
-.home-row.findsources.fresh .home-glyph { background-color: #1c4a94; }
-.home-row.findsources.fresh .chevron::after { filter: brightness(10); }
+/* Home's Browse, Find Sources and Install IPAs: a light tint of their icon's colour over the theme's tile */
+.home-row.browse > .table { background: linear-gradient(rgba(243,156,18,.16), rgba(243,156,18,.16)) border-box, var(--tile); }
+.home-row.findsources > .table { background: linear-gradient(rgba(63,128,224,.2), rgba(63,128,224,.2)) border-box, var(--tile); }
+.home-row.ipas > .table { background: linear-gradient(rgba(55,169,74,.2), rgba(55,169,74,.2)) border-box, var(--tile); }
 .dir-source .cell-inner { padding-right: 102px; }
 .dir-source .find-add { right: 34px; }
 .dir-source::after { content: ""; position: absolute; right: 11px; top: 50%; width: 10px; height: 14px; margin-top: -7px; background: var(--chevron) center / contain no-repeat; pointer-events: none; }

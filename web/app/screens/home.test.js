@@ -4,12 +4,12 @@ import { GUIDES, guideRows } from "./guides.js";
 import { nav, deviceHint, DEVICE_HINT, showsThemes, versionLimits } from "./home.js";
 import { parse } from "../router.js";
 
-test("Home's blue Find Sources tile sits under Browse with no number, opening Sources > More on Home's stack", async () => {
+test("Home's Find Sources tile sits under Browse with no number, opening Sources > More on Home's stack", async () => {
   const { MORE_SOURCES_TILE } = await import("./home.js");
   assert.deepEqual(MORE_SOURCES_TILE, { label: "Find Sources", href: "#/sources/more", glyph: "more" });
   const { readFileSync } = await import("node:fs");
   const js = readFileSync(new URL("./home.js", import.meta.url), "utf8");
-  assert.match(js, /tileRow\("stack findsources fresh", tile\(\{ \.\.\.MORE_SOURCES_TILE, subtitle: FIND_SOURCES_LINE \}\)\)/);
+  assert.match(js, /tileRow\("stack findsources", tile\(\{ \.\.\.MORE_SOURCES_TILE, subtitle: FIND_SOURCES_LINE \}\)\)/);
   assert.match(js, /\.\.\.\(lockedNow \? \[\] : \[browseRow, stateRow\]\)/); // unlocked: right under Browse
   assert.match(js, /\.\.\.\(lockedNow \? \[stateRow\] : \[\]\)/); // locked: last, among the locked tiles
   // no state tile left: none of its words, and nothing repaints the row from the sources or upgrades
@@ -69,8 +69,8 @@ test("F123/F135: Home's list starts with Settings in its own group, with its ico
   const { rowIcon } = await import("../icons/rowicons.js");
   assert.deepEqual(groups[0], { pair: true, rows: [{ label: "Settings", href: "#/home/settings", icon: rowIcon("general"), cls: "home-settings-row" },
     { label: "Theme", href: "#/home/settings/theme", icon: { cls: "home-glyph glyph-theme" }, cls: "home-settings-row" }] });
-  assert.equal(groups[1].rows[0].label, "Upgrading & Jailbreaking Help", "the help links come right after Settings");
-  assert.equal(groups[2].header, "User Guides");
+  assert.equal(groups[1].header, "User Guides");
+  assert.equal(groups[1].rows.at(-1).label, "Upgrading & Jailbreaking Help", "last of the User Guides");
   assert.deepEqual(groups.at(-1).rows.map((r) => r.label), ["Credits / Thank You", "Donate"]); // F464
 });
 

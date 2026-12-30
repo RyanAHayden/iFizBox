@@ -182,12 +182,11 @@ test("B169: a real Back (history.back to the entry before) is still a pop, not a
   assert.equal(win.location.hash, "#/home");
 });
 
-// B172: the other links that open a tab's root push it too: Help's Refresh Sources (Sources), Find Extensions for Applications (Search), the guides' Refresh Sources and Installed.
+// B172: the other links that open a tab's root push it too: Help's Refresh Sources (Sources), the guides' Refresh Sources and Installed.
 test("B172: Home's links to Sources and Search push that root onto Home's stack, and Back pops it", async () => {
-  const { SEARCH_HREF } = await import("./screens/home.js");
   const cases = [
     [SOURCES_HREF, "#/home/~sources", "sources"],
-    [SEARCH_HREF, "#/home/~search", "search"], // Find Extensions for Applications
+    [format(rootOn("search")), "#/home/~search", "search"],
   ];
   for (const [href, hash, tab] of cases) {
     const { win, router, tap, results } = setup();
@@ -204,10 +203,11 @@ test("B172: Home's links to Sources and Search push that root onto Home's stack,
   }
 });
 
-test("B172: Find Extensions is Home's row to Search's pushed root", async () => {
-  const { homeLinks } = await import("./screens/home.js");
-  const row = homeLinks().flatMap((g) => g.rows).find((r) => r.label === "Find Extensions for Applications");
-  assert.equal(row.href, format(rootOn("search")));
+test("a guide stands right on Home, not on the User Guides list, opened by its address too", () => {
+  assert.deepEqual(prefixes(["guides", "faq", "app"]), [[], ["guides", "faq"], ["guides", "faq", "app"]]);
+  assert.deepEqual(prefixes(["guides"]), [[], ["guides"]]);
+  assert.deepEqual(parent({ tab: "home", path: ["guides", "openssh"] }), { tab: "home", path: [] });
+  assert.deepEqual(setup("#/home/guides/openssh").stacks.below().path, []);
 });
 
 test("B172: Help's Refresh Sources pushes Sources above Help", () => {

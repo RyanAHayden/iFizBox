@@ -7,7 +7,6 @@ import { format } from "../router.js";
 import { GUIDE_ID as KEEP_GUIDE } from "../core/keepid.js";
 
 export const ASC_GUIDE = "asc-key";
-export const JAILBREAK_INFO_URL = "https://jailbreakme.dev/";
 
 // Lite: what a Not Jailbroken device sees. `type` is settings.deviceType() ("none" in the sideload build).
 export const isLite = (type) => type === "none";

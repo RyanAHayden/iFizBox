@@ -36,8 +36,10 @@ export function prefixes(path) {
   // A "~tab" segment only opens another tab's pages inside this one (see mounted): it is no page of its own, except
   // at the end of the route, where it stands for that tab's root page (B169: Home's What's New, #/home/~changes).
   return Array.from({ length: path.length + 1 }, (_, i) => path.slice(0, i))
-    .filter((p) => p.length === path.length || !isMount(p.at(-1)));
+    .filter((p) => p.length === path.length || !(isMount(p.at(-1)) || isGuideList(p)));
 }
+// The User Guides list is no level above a guide: Home lists the guides itself, so Back from one goes to Home.
+const isGuideList = (path) => path.at(-1) === "guides" && (path.length === 1 || path.at(-2) === MOUNT + "home");
 
 // Another tab's pages opened inside this tab (user 2026-11-17: a link keeps the current page and slides the new one
 // in; Back comes back): #/home/~installed/myipas is Installed's myipas page on Home's stack.
@@ -122,7 +124,7 @@ function onSettings(from, to) {
 export function parent(route) {
   if (!route.path.length) return null;
   const path = route.path.slice(0, -1);
-  while (isMount(path.at(-1))) path.pop();
+  while (isMount(path.at(-1)) || isGuideList(path)) path.pop();
   return { tab: route.tab, path };
 }
 

@@ -100,7 +100,6 @@
 }
 html[data-theme="dark"] .guide-warning.table.grouped { background: var(--dk-warn-table); border-color: var(--dk-warn-edge); }
 html[data-theme="dark"] .guide-warning .cell-inner { color: var(--dk-warn-text); }
-.guide-plain-row .cell-label { font-weight: normal; font-size: 16px; }
 .guide .cell-icon.guide-glyph img { opacity: 0; }
 .guide .cell-icon.guide-glyph img.loaded { opacity: 1; }
 .guide-wrap-row .cell-subtitle { line-height: 18px; }
