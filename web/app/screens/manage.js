@@ -603,9 +603,9 @@ function renderIO(body, route, ctx) {
   });
   body.replaceChildren(grouped([
     { header: "Export", rows: [
-      // B814: a double tap opens one share sheet, alert or QR sheet.
+      // B814, B815: a double tap opens one share sheet, alert or QR sheet.
       { label: "Share List", onClick: () => oneAtATime("share-list", shareList), icon: rowIcon("share") },
-      { label: "Copy to Clipboard", onClick: () => copyList(), icon: rowIcon("copy") },
+      { label: "Copy to Clipboard", onClick: () => oneAtATime("copy-list", copyList), icon: rowIcon("copy") },
       { label: "Save as File", onClick: () => oneAtATime("save-file", saveFile), icon: rowIcon("saveFile") },
       { label: "Show QR Code", onClick: () => oneAtATime("show-qr", showQR), icon: rowIcon("qr") },
     ], footer: `Every source's URL, one per line. Another phone's ${NAME} reads it back (Import), and so do most `
