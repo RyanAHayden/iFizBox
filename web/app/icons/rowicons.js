@@ -111,6 +111,9 @@ export const GLYPHS = {
   badge: [["e", "M5.5 3.5h13v18h-13zM7.3 5.3v14.4h9.4V5.3z"], ["f", "M10 2h4v3h-4z"],
     ["f", "M12 8.2a2 2 0 1 1 0 4a2 2 0 0 1 0-4zM8.8 16.6c.2-2 1.5-3.2 3.2-3.2s3 1.2 3.2 3.2z"]],
   folder: [["f", "M2.5 5h7l2 2.2h10v11.8h-19z"]],
+  // the Filter panel: a price tag, a TV
+  tag: [["e", "M12.6 2.8h8.6v8.6L11 21.6 2.4 13zM17.2 5.2a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 0 0 0-3.4z"]],
+  tv: [["e", "M2 4.5h20v12.6H2zM4.2 6.7v8.2h15.6V6.7z"], ["f", "M7.5 18.6h9v2.2h-9z"]],
 };
 
 // Icon name -> tile colour and glyph. One name per thing a row is about, so the same thing looks the same everywhere.
@@ -138,7 +141,13 @@ export const ROW_ICONS = {
   findMore: [C.purple, "globe"], // Manage > Find More Sources (Canister's repo index)
   // F450: the Filter panel's Sort rows (screens/listfilter.js listSorts)
   sortName: [C.indigo, "list"], sortNewest: [C.green, "clock"], sortRating: [C.orange, "star"], sortFeatured: [C.gold, "seal"],
-  sortPopular: [C.red, "pulse"], sortUpdated: [C.sky, "refresh"], sortDefault: [C.grey, "list"],
+  sortPopular: [C.red, "pulse"], sortInstalls: [C.teal, "download"], sortUpdated: [C.sky, "refresh"], sortDefault: [C.grey, "list"],
+  sortAuthor: [C.pink, "person"], sortSection: [C.brown, "folder"],
+  // the Filter panel's other rows: grey is always "no filter"
+  filterAny: [C.grey, "list"], filterClear: [C.red, "minusCircle"], filterIncompatible: [C.orange, "eye"], filterOutdated: [C.brown, "hourglass"],
+  filterInstalled: [C.green, "checkCircle"], filterNotInstalled: [C.blue, "download"], filterFree: [C.green, "tag"], filterPaid: [C.gold, "tag"],
+  filterWeek: [C.red, "calendar"], filterMonth: [C.orange, "calendar"], filterYear: [C.indigo, "calendar"], filterTv: [C.dark, "tv"],
+  filterNew: [C.blue, "plus"], filterSafe: [C.green, "seal"], filterLanguage: [C.teal, "globe"], filterApps: [C.blue, "apps"],
   moreSources: [C.blue, "plus"], // F327: More Sources (Sources tab, Home, Manage): a white plus, no badge
   share: [C.blue, "share"], copy: [C.grey, "copy"], saveFile: [C.teal, "save"], qr: [C.dark, "qr"],
   fromFile: [C.teal, "file"], fromClipboard: [C.brown, "clipboard"],
@@ -298,6 +307,8 @@ const GLYPHS_7 = {
   laptop: [ln("M5.5 5h13v9.5h-13z"), ln("M2.5 18.5h19l-1.5-2.5H4z")],
   badge: [ln("M6 3.5h12v17.5H6z"), ln("M10 3.5h4"), ln(ring(12, 10, 2.2)), ln("M8.6 17c.4-2 1.7-3 3.4-3s3 1 3.4 3")],
   folder: [ln("M3 5.5h6.5l2 2.2H21v11.8H3z")],
+  tag: [ln("M13 3.5h7.5V11L11 20.5 3.5 13z"), dot(16.8, 7.2, 1.3)],
+  tv: [ln("M3 5h18v11.5H3z"), ln("M8 20h8")],
 };
 
 // Copying Files' tiles in iOS 7's colours, the glyphs drawn as 2.6-unit lines.

@@ -57,15 +57,15 @@ const pick = async (label) => { await panelRow(label).click(); await tick(); awa
 const ROW = 58, HEAD = 23;
 
 test("Sort: the list's own order first under its name, no label twice", () => {
-  assert.deepEqual(listSorts("Newest").map((s) => s.label), ["Newest", "Name", "Rating"]);
+  assert.deepEqual(listSorts("Newest").map((s) => s.label), ["Newest", "Name", "Popular", "Rating", "Most Installed"]);
   assert.equal(listSorts("Newest")[0].value, undefined, "its own order");
-  assert.deepEqual(listSorts("Name").map((s) => s.value), [undefined, "newest", "rating"]);
-  assert.deepEqual(listSorts("Featured").map((s) => s.label), ["Featured", "Name", "Newest", "Rating"]);
-  assert.deepEqual(listSorts("Popular").map((s) => s.label), ["Popular", "Name", "Newest", "Rating"]);
+  assert.deepEqual(listSorts("Name").map((s) => s.value), [undefined, "newest", "popular", "rating", "installs"]);
+  assert.deepEqual(listSorts("Featured").map((s) => s.label), ["Featured", "Name", "Newest", "Popular", "Rating", "Most Installed"]);
+  assert.deepEqual(listSorts("Popular").map((s) => s.label), ["Popular", "Name", "Newest", "Rating", "Most Installed"]);
 });
 
 test("F450: every Sort row has its own icon, a list's own order too", () => {
-  for (const order of ["Newest", "Featured", "Popular", "Recently Updated", "Name", "Default"]) {
+  for (const order of ["Newest", "Featured", "Popular", "Recently Updated", "Name", "Default", "Author", "Section"]) {
     for (const s of listSorts(order)) assert.match(s.icon?.src ?? "", /^data:image\/svg\+xml,/, `${order}: ${s.label}`);
   }
   const srcs = ["Name", "Newest", "Rating", "Featured"].map((l) => listSorts(l)[0].icon.src);
@@ -105,9 +105,12 @@ test("New: day headers in its own order, letters and the index by name; filters 
   await p.open();
   assert.equal(p.button.textContent, "Done");
   const headers = document.body.querySelectorAll(".filter-drop").at(-1).querySelectorAll(".group-header").map((h) => h.textContent);
-  assert.deepEqual(headers, ["Sort", "Installed", "Price", "Source", "Section"]);
+  assert.deepEqual(headers, ["Sort", "Updated", "Installed", "Price", "Source", "Section"]);
   for (const s of ["All Tweaks", "All Themes", "All Utilities", "Networking"]) assert.ok(panelRow(s), s);
   assert.equal(panelRow("All Apps"), undefined, "no apps in the list");
+  const panel = document.body.querySelectorAll(".filter-drop").at(-1);
+  assert.match(panel.textContent, /Ratings and installs come from .+ users\./);
+  for (const cell of panel.querySelectorAll(".cell-inner")) assert.ok(cell.querySelector(".cell-icon"), `no icon: ${cell.textContent}`);
   await pick("Name");
   assert.equal(p.height(), 4 * ROW + 4 * HEAD, "A, M, N, Z");
   assert.equal(p.index(), true);
