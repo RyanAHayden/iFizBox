@@ -6,6 +6,8 @@
 //                                                            or null once the page is left
 // The route is Installed's "addtoapp:<n>" (screens/installed.js), pushed on whatever tab is showing (router.js
 // mountLink). What it lists lives only in this page's session.
+// F665b: in the sideload app a group on top gets other apps (Browse IPAs and its pages below this one, Choose from
+// Files, Download from URL: screens/addtoapp-browse.js), which queue with the tweak in and stay on the page.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { el, plain, note } from "../nav/ui.js";
 import { searchBar, pinned } from "../nav/searchbar.js";
@@ -18,6 +20,8 @@ import { HOW_TO_GET_ONE, HOW_TO_TEXT } from "../core/tweaks.js";
 import { APP_MODES, ADD_APP, addToAppPage, appSections, appSubtitle, modeControl, rowIconImage } from "./installed.js";
 import { appIndex, signedIcons } from "./appindex-feed.js";
 import { badgeCells } from "./appbadge.js";
+import { detectMode } from "../core/settings.js";
+import { browseActions, addGroup, browsePath, browseTitle, renderBrowse } from "./addtoapp-browse.js";
 
 const requests = new Map(); // route segment -> the open page's state
 let seq = 0;
@@ -25,7 +29,7 @@ let seq = 0;
 // The icons of apps that carry none of their own, from their sources (as Installed's signed rows).
 const sourceIcons = (rows) => signedIcons(rows.map((r) => ({ bundleId: r.id })), { records: rows });
 
-export function openAddToApp(data, { go = navGo, back = navBack, win = globalThis, alert = showAlert, icons = sourceIcons } = {}) {
+export function openAddToApp(data, { go = navGo, back = navBack, win = globalThis, alert = showAlert, icons = sourceIcons, mode = detectMode() } = {}) {
   const token = `${ADD_APP}:${++seq}`;
   return new Promise((resolve) => {
     let picked = null, tab = null, off = () => {};
@@ -42,6 +46,7 @@ export function openAddToApp(data, { go = navGo, back = navBack, win = globalThi
     // being shown again says it too.
     off = onPageShow(() => true, left);
     requests.set(token, { data, alert, icons, mode: "user", query: "", found: null, draw: null,
+      actions: mode === "sideload" && data.tweak ? browseActions(data, { alert }) : null,
       tap: (app) => { if (picked) return; picked = app; back(); } });
     win.addEventListener("hashchange", left);
     go({ tab: "installed", path: [token] });
@@ -58,8 +63,9 @@ export function addToAppList({ made = [], locked = [], not = [] }, { mode = "use
   return { made: sections(made), locked: flat(locked), not: flat(not) };
 }
 
-export const noAppText = (name, works) =>
-  `${name} works in ${works ?? "apps you don't have"}. Add that app's IPA to Install IPAs (or sign it here) first.`;
+export const noAppText = (name, works, browse = false) =>
+  `${name} works in ${works ?? "apps you don't have"}. ${browse ? "Get that app with Browse IPAs, a file or a link above."
+    : "Add that app's IPA to Install IPAs (or sign it here) first."}`;
 
 function table(req, sections, { cls = "", detail = (r) => r.version || null, onTap = null } = {}) {
   const rows = sections.flatMap((s) => s.rows);
@@ -82,11 +88,12 @@ function lockedFooter(req) {
   return foot;
 }
 
-function content(req) {
+function content(req, route) {
   const { name, works, made = [], locked = [] } = req.data;
   const list = addToAppList(req.data, req);
   const out = [];
-  if (!made.length && !locked.length) out.push(note(noAppText(name, works), "empty"));
+  if (req.actions && !req.query.trim()) out.push(addGroup(req, route, { added: req.actions.pickIpa }));
+  if (!made.length && !locked.length) out.push(note(noAppText(name, works, Boolean(req.actions)), "empty"));
   if (list.made.length) out.push(table(req, list.made, { onTap: req.tap }));
   if (list.locked.length) {
     out.push(table(req, [{ header: "Can't Take Tweaks", rows: list.locked }], { cls: "tw-locked", detail: () => "App Store copy" }), lockedFooter(req));
@@ -101,6 +108,8 @@ function content(req) {
 
 function nav(route) {
   const req = requests.get(route.path[0]);
+  const sub = browsePath(route.path);
+  if (sub) return { title: browseTitle(sub), style: "plain" };
   const info = { title: "Add to App", style: "plain" };
   if (req) info.titleView = modeControl(APP_MODES, req.mode, (m) => { req.mode = m; req.draw?.(); });
   return info;
@@ -112,10 +121,12 @@ function render(body, route) {
   if (!req) { body.replaceChildren(note("Open the tweak again to add it to an app.", "empty")); return; }
   loadStyle("tweaks.css"); // .tw-locked's grey
   body.replaceChildren();
+  const sub = browsePath(route.path);
+  if (sub && req.actions) { renderBrowse(body, route, req, sub); return; }
   const bar = searchBar({ placeholder: "Search Apps", ariaLabel: "Search apps", value: req.query, className: "installed-search",
     onQuery: (q) => { if (q !== req.query) { req.query = q; req.draw(); } } });
   const results = pinned(body, bar);
-  req.draw = () => results.replaceChildren(...content(req));
+  req.draw = () => results.replaceChildren(...content(req, route));
   req.draw();
   const { made = [], locked = [], not = [] } = req.data;
   Promise.resolve().then(() => req.icons([...made, ...locked, ...not].map(rowOf))).then((found) => {

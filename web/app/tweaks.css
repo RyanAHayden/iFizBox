@@ -67,6 +67,8 @@ html[data-theme="dark"] .tw-add.on { color: var(--text); border-color: var(--dk-
 .cell-icon.tw-icon img { opacity: 0; background: #fff; }
 .cell-icon.tw-icon img.loaded { opacity: 1; }
 .tw-locked .cell-label, .tw-locked .cell-detail, .tw-locked .cell-subtitle { opacity: .45; }
+/* F665b: Add to App's Add an IPA group, clear of the letter bar under it */
+.addtoapp-add { padding-bottom: 12px; }
 /* F665a: How to Get One's paint (its layout is above) */
 .group-footer .link-button { background: none; font: inherit; font-weight: bold; color: var(--detail-blue, #385487); text-shadow: inherit; }
 html[data-style="ios7"] .group-footer .link-button { color: var(--i7-tint); font-weight: normal; }

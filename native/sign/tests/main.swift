@@ -766,6 +766,11 @@ test("F77: My IPAs signs a local IPA file") {
     check(!d.extensions.isEmpty, "extensions read")
     check(try lib.details(b).error != nil, "a zip that isn't an IPA is listed with an error")
     let cert = identity.certificate
+    // F665b: Add to App refuses an App Store copy as soon as it is added
+    let c = try lib.add(fixtures.appendingPathComponent("encrypted.ipa"), name: "Locked.ipa", move: false)
+    check(lib.json(a, certificate: nil)["encrypted"] as? Bool == false, "json: not encrypted")
+    check(lib.json(c, certificate: nil)["encrypted"] as? Bool == true, "json: encrypted")
+    try FileManager.default.removeItem(at: lib.url(c))
     check(lib.signed(a, certificate: cert) == nil, "not signed yet")
     check(lib.json(a, certificate: cert)["signed"] is NSNull, "json: not signed")
     let profile = try Profile(try fixture("profile.mobileprovision"))

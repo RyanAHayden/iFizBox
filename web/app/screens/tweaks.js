@@ -616,7 +616,8 @@ export async function addToApp(st, opts = {}) {
       return null;
     }
   }
-  const app = only ? made.find((a) => a.bundleId === only.bundleId) : await pick({ name, made, locked, not, works });
+  // F665b: `tweak` is what the page's Browse IPAs, Files and URL put in an app they queue
+  const app = only ? made.find((a) => a.bundleId === only.bundleId) : await pick({ name, made, locked, not, works, tweak: { st, info, data } });
   if (!app || !made.includes(app)) return null;
   if (only) {
     await oneAtATime(app.bundleId, () => addDebTo(app.bundleId, st, data, { store }));
