@@ -212,6 +212,23 @@ export function repoFile(pathname) {
   if (REPO_TYPES[name]) return { name, type: REPO_TYPES[name] };
   return DEB_NAME.test(name) ? { name, type: "application/vnd.debian.binary-package" } : null;
 }
+// B833: a /repo/ file's answer: 304 with no body when the client already has it (If-None-Match, compared weakly as
+// Cloudflare may send the ETag on as W/; else If-Modified-Since), headers only for HEAD, else the file. The date must
+// be the very one: a release taken back makes "latest" older, and that is a change too.
+function repoAnswer(req, r, headers, init = {}) {
+  const h = new Headers(headers), tag = (t) => t.trim().replace(/^W\//, "");
+  const match = req.headers.get("if-none-match");
+  const unchanged = match !== null
+    ? match.split(",").some((t) => tag(t) === "*" || (h.has("etag") && tag(t) === tag(h.get("etag"))))
+    : Date.parse(req.headers.get("if-modified-since")) === Date.parse(h.get("last-modified"));
+  if (!unchanged && req.method !== "HEAD") return new Response(r.body, { headers: h, ...init });
+  r.body?.cancel?.();
+  if (!unchanged) return new Response(null, { headers: h });
+  h.delete("content-length");
+  h.delete("content-type");
+  return new Response(null, { status: 304, headers: h });
+}
+
 // F178: /repo/source.json, iFizBox's AltStore source beside its APT repo (the sideload app's and the site's built-in
 // source, core/essential.js SELF_ALT_URL): the latest release's source.json asset (tools/release.sh uploads it), so
 // a new version shows the moment the release is published, like /repo/Packages; the deployed web/app/source.json
@@ -229,8 +246,9 @@ export async function selfSource(req, u, env = {}, { fetcher = fetch, wait } = {
     if (r && !r.ok) { r.body?.cancel?.(); r = null; }
   }
   if (!r) return none();
-  if (req.method === "HEAD") { r.body?.cancel?.(); return new Response(null, { headers: SOURCE_HEADERS }); }
-  return new Response(r.body, { headers: SOURCE_HEADERS });
+  const headers = { ...SOURCE_HEADERS };
+  for (const h of ["etag", "last-modified"]) { const v = r.headers.get(h); if (v) headers[h] = v; }
+  return repoAnswer(req, r, headers);
 }
 
 // B58: /repo/CydiaIcon.png (and @2x/@3x), the repo's icon in package managers' source lists: iFizBox's own app icon,
@@ -246,8 +264,7 @@ export async function repoIcon(req, u, env = {}) {
   if (!r?.ok) { r?.body?.cancel?.(); return none(); }
   const headers = { "Content-Type": "image/png", "Cache-Control": "public, max-age=604800, stale-while-revalidate=86400", "X-Content-Type-Options": "nosniff", ...CORS };
   for (const h of ["content-length", "etag", "last-modified"]) { const v = r.headers.get(h); if (v) headers[h] = v; }
-  if (req.method === "HEAD") { r.body?.cancel?.(); return new Response(null, { headers }); }
-  return new Response(r.body, { headers });
+  return repoAnswer(req, r, headers);
 }
 
 export async function repo(req, u, env = {}, { fetcher = fetch, wait } = {}) {
@@ -277,8 +294,7 @@ export async function repo(req, u, env = {}, { fetcher = fetch, wait } = {}) {
   // A tagged .deb (B73) is a published release's asset, which never changes: a day.
   const headers = { "Content-Type": f.type, "Cache-Control": `public, max-age=${f.tag ? 86400 : f.name.endsWith(".deb") ? 3600 : 300}`, "X-Content-Type-Options": "nosniff", ...CORS };
   for (const h of ["content-length", "last-modified", "etag"]) { const v = r.headers.get(h); if (v) headers[h] = v; }
-  if (req.method === "HEAD") { r.body?.cancel?.(); return new Response(null, { headers }); }
-  return new Response(r.body, { headers, encodeBody: "manual" });
+  return repoAnswer(req, r, headers, { encodeBody: "manual" });
 }
 
 // F178: a proxied URL that is this Worker's own /repo/ file (the site's built-in source, https://<DOMAIN>/repo/source.json)

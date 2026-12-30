@@ -1074,6 +1074,41 @@ import { d1 } from "./src/d1-sqlite.js";
   console.log("worker self source: ok");
 }
 
+// B833: /repo/ answers 304 to a conditional request for the file it already has (If-None-Match, compared weakly, else
+// If-Modified-Since), so a Refresh doesn't download Release and source.json again.
+{
+  const { repo } = await import("./src/index.js");
+  const etag = '"0x8DF64B31EA3049C"', modified = "Mon, 28 Dec 2026 07:20:58 GMT";
+  const gh = async () => new Response("body", { headers: { etag, "last-modified": modified, "content-length": "4" } });
+  const png = async () => new Response("png", { headers: { etag, "content-type": "image/png" } });
+  const at = (path, headers = {}, method = "GET") => { const req = new Request("https://ifizbox.example" + path, { method, headers }); return repo(req, new URL(req.url), { ASSETS: { fetch: png } }, { fetcher: gh, wait: async () => {} }); };
+  for (const path of ["/repo/Release", "/repo/Packages.gz", "/repo/source.json", "/repo/v0.9.3/x_1_iphoneos-arm64.deb", "/repo/CydiaIcon.png"]) {
+    let r = await at(path);
+    assert.equal(r.status, 200, path);
+    assert.equal(r.headers.get("etag"), etag, path);
+    const dated = path !== "/repo/CydiaIcon.png";
+    assert.equal(r.headers.get("last-modified"), dated ? modified : null, path);
+    for (const [headers, method] of [[{ "If-None-Match": etag }], [{ "If-None-Match": `W/${etag}` }], [{ "If-None-Match": `"old", W/${etag}` }],
+      [{ "If-None-Match": "*" }], [{ "If-None-Match": etag }, "HEAD"], ...(dated ? [[{ "If-Modified-Since": modified }]] : [])]) {
+      r = await at(path, headers, method);
+      assert.equal(r.status, 304, `${path} ${method ?? "GET"} ${JSON.stringify(headers)}`);
+      assert.equal(await r.text(), "");
+      assert.equal(r.headers.get("etag"), etag);
+      assert.ok(r.headers.get("cache-control"), path);
+      assert.equal(r.headers.get("content-length"), null);
+    }
+    // another version's tag (even with a matching date: If-None-Match wins), or another date (a release taken back
+    // makes "latest" older): the file
+    for (const headers of [{ "If-None-Match": '"old"' }, { "If-None-Match": '"old"', "If-Modified-Since": modified },
+      { "If-Modified-Since": "Sun, 27 Dec 2026 07:20:58 GMT" }, { "If-Modified-Since": "Tue, 29 Dec 2026 07:20:58 GMT" }, { "If-Modified-Since": "junk" }]) {
+      r = await at(path, headers);
+      assert.equal(r.status, 200, `${path} ${JSON.stringify(headers)}`);
+      assert.ok((await r.text()).length, path);
+    }
+  }
+  console.log("worker repo not modified (B833): ok");
+}
+
 // B87/B95: /api/fetch?kind=ipa hands on upstream's body untouched (no JS per chunk: a 104 MB IPA through a JS
 // TransformStream ran out of Worker CPU), with Content-Length and X-IPA-Length for the website's own checks; one
 // over the cap is refused up front; a Range (bytes=n-) goes on, so the website can resume a body that broke off.
