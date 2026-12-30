@@ -84,6 +84,16 @@ test("F123: the stacks hold only the tab-bar tabs; Settings pages build on Home'
   assert.deepEqual(stacks.stack("home").map((e) => e.path.join("/")), ["", "settings", "settings/signing"]);
 });
 
+test("B820: an old link to the removed App Sources page opens Find Sources", () => {
+  const win = fakeWindow("#/sources/more/apps");
+  const seen = [];
+  createRouter({ win, onRoute: (r) => seen.push(r) }).start();
+  assert.equal(win.location.hash, "#/sources/more");
+  assert.deepEqual(seen, [{ tab: "sources", path: ["more"] }]);
+  // Find Sources' own pages keep their links.
+  assert.deepEqual(parse("#/sources/more/all/apps/updated"), { tab: "sources", path: ["more", "all", "apps", "updated"] });
+});
+
 test("parse and format", () => {
   assert.deepEqual(parse(""), { tab: "home", path: [] });
   assert.deepEqual(parse("#/"), { tab: "home", path: [] });
