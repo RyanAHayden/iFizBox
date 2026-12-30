@@ -8,6 +8,7 @@
 - Everything else the site's server has (/sign, /apple, /reviews, /push) answers 404, and the page can connect to
   nothing but the lab (a CSP). Links still open: on an iPhone, a source's Install or Add to Sileo is a real one.
 - The phone is fake: tools/concept/sample.py's apt state. /lab-mode/jailbreak, /sideload or /site switches the build.
+- Find Sources' list is made here: the local server has no database of collected sources (it answers an empty list).
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ import tempfile
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, wait
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -47,6 +50,7 @@ class App(Adapter):
         self.lock = threading.Lock()
         self.server = None
         self.icons = None
+        self.listed = None  # Find Sources' list, once every source answered
         self.point(root)
 
     # ---- what the lab chat asks
@@ -111,6 +115,8 @@ class App(Adapter):
         path = request.path
         if request.method != "GET":  # read-only: no account, vote or upload, not even in the local server's memory
             return None
+        if path == "/api/directory.json":
+            return Answer.of_json(self.directory())
         if path.startswith("/api/"):
             return self.api(request)
         if path in ("/", "/index.html"):
@@ -136,6 +142,43 @@ class App(Adapter):
                                    capture_output=True)
                     self.icons = {p.name: p.read_bytes() for p in Path(tmp).glob("*.png")}
         return Answer(200, "image/png", self.icons[name]) if name in self.icons else None
+
+    # ---- Find Sources
+    def directory(self, patience=12) -> list:
+        """The app sources lists.json recommends (none modded), read now, in /api/directory.json's shape. One that
+        fails or takes over `patience` seconds is left out and tried again next time (the app gives up at 15)."""
+        if self.listed is not None:
+            return self.listed
+        lists = json.loads((self.page_dir / "lists.json").read_text(encoding="utf-8"))
+        wanted = [s for s in lists["recommended"]
+                  if s.get("kind") == "source" and not s.get("jailbreak") and s.get("tag") != "modded"]
+        pool = ThreadPoolExecutor(8)
+        asked = [pool.submit(self.listing, s) for s in wanted]
+        done = wait(asked, timeout=patience).done
+        pool.shutdown(wait=False, cancel_futures=True)
+        rows = [f.result() for f in asked if f in done]
+        got = [r for r in rows if r]
+        if len(got) == len(wanted):
+            self.listed = got
+        return got
+
+    def listing(self, source: dict) -> dict | None:
+        try:
+            res = self.api(Request("GET", "/api/fetch", {"url": source["url"]}))
+            data = json.loads(res.body) if res.status == 200 else {}
+            apps = [{"n": a["name"], "b": a.get("bundleIdentifier") or "",
+                     "d": str(a.get("subtitle") or a.get("localizedDescription") or "")[:200], "i": a.get("iconURL") or "",
+                     "t": day((a.get("versions") or [a])[0].get("date") or a.get("versionDate"))}
+                    for a in data.get("apps", []) if a.get("name")]
+        except (OSError, ValueError, AttributeError, TypeError, KeyError):
+            return None
+        if not apps:
+            return None
+        upd = max(a["t"] for a in apps)
+        # no collector, so no day it was found: the rows say its last update's
+        return {"url": source["url"], "name": source["name"], "icon": data.get("iconURL") or apps[0]["i"],
+                "first": upd or date.today().isoformat(), "upd": upd, "via": "", "stars": None, "count": len(apps),
+                "apps": apps[:60]}
 
     # ---- the site's server
     def base(self) -> str:
@@ -173,6 +216,12 @@ class App(Adapter):
                 # the fake phone's sample tweaks get their updates (Changes), after a blank line
                 body = body.rstrip(b"\n") + b"\n" + sample._extra_packages().encode()
             return Answer(res.status, res.headers.get("Content-Type") or "application/octet-stream", body)
+
+
+def day(said) -> str:
+    """A source's date as YYYY-MM-DD, or "" for any other spelling (the page would say "NaN years ago")."""
+    found = re.match(r"\d{4}-\d\d-\d\d", str(said or ""))
+    return found[0] if found else ""
 
 
 def drain(pipe) -> None:

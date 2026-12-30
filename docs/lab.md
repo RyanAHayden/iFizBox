@@ -29,6 +29,9 @@ it runs.
 
 - Real: the app's files, and the public sources, icons and app lookups, fetched by the site's own server code
   (`worker/node.mjs`, on a loopback port).
+- Find Sources' list is not the live site's Source Directory: the lab builds it from the app sources that
+  `web/app/lists.json` recommends (no jailbreak repos, none modded), read for real when the page first opens. A source
+  that fails or is too slow is left out and tried again next time. A row's "found" day is the source's last update.
 - Fake: the phone. Installed packages are the concept page's sample. Installing, updating and removing tweaks and apps
   runs through every step on a timer and downloads nothing. The browser remembers what is installed, for each build;
   the app's own data (added sources, its record of what it installed) is shared between the builds. Removing a package

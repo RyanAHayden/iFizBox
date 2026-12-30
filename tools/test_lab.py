@@ -106,6 +106,34 @@ class Lab(unittest.TestCase):
             chariz = self.get("/api/fetch", url="https://repo.chariz.com/", kind="packages").body
             self.assertTrue(chariz.startswith(b"Package: a\n\nPackage: "), chariz[:40])
 
+    def test_find_sources_lists_the_recommended_app_sources(self):
+        import json
+        lists = {"recommended": [
+            {"kind": "source", "name": "Good", "tag": "dev", "url": "https://good.example/apps.json"},
+            {"kind": "source", "name": "Down", "tag": "dev", "url": "https://down.example/apps.json"},
+            {"kind": "source", "name": "Tweaks", "url": "https://tweaks.example/", "jailbreak": True},
+            {"kind": "source", "name": "Mod", "tag": "modded", "url": "https://mod.example/apps.json"}]}
+        source = {"apps": [{"name": "App", "bundleIdentifier": "a.b", "subtitle": "does", "iconURL": "https://good.example/i.png",
+                            "versions": [{"date": "2026-05-04T10:00:00Z"}]}]}
+        asked = []
+
+        def api(request):
+            asked.append(request.query.get("url"))
+            if request.query.get("url") == "https://good.example/apps.json":
+                return Answer.of_json(source)
+            return Answer.of_json({"error": "no"}, 502)
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.app, "api", api):
+            (Path(tmp) / "lists.json").write_text(json.dumps(lists))
+            self.app.page_dir = Path(tmp)
+            got = json.loads(self.get("/api/directory.json").body)
+        self.assertEqual(sorted(asked), ["https://down.example/apps.json", "https://good.example/apps.json"])
+        self.assertEqual([(s["name"], s["url"], s["count"], s["upd"]) for s in got],
+                         [("Good", "https://good.example/apps.json", 1, "2026-05-04")])
+        self.assertEqual(got[0]["first"], "2026-05-04")  # the row's "found …" has a day to say
+        self.assertEqual(got[0]["apps"], [{"n": "App", "b": "a.b", "d": "does", "i": "https://good.example/i.png", "t": "2026-05-04"}])
+        self.assertEqual(load().day("04/05/2026"), "")  # another spelling would read "found NaN years ago"
+
     @unittest.skipUnless(shutil.which("node"), "node isn't installed")
     def test_api_is_the_sites_server_and_refuses_private_hosts(self):
         a = self.get("/api/fetch", url="http://127.0.0.1:1/x")
