@@ -16,12 +16,10 @@ import json
 import os
 import re
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -142,23 +140,19 @@ class App(Adapter):
     def base(self) -> str:
         with self.lock:
             if self.server is None or self.server[0].poll() is not None:
-                with socket.socket() as s:
-                    s.bind(("127.0.0.1", 0))
-                    port = s.getsockname()[1]
-                env = dict(os.environ, HOST="127.0.0.1", PORT=str(port), REVIEWS_DB="off", APPLE_RELAY="0")
-                proc = subprocess.Popen(["node", str(ROOT / "worker/node.mjs")], env=env, stdout=subprocess.DEVNULL)
+                # PORT=0: node takes a free port itself (one picked here could be taken before node had it)
+                env = dict(os.environ, HOST="127.0.0.1", PORT="0", REVIEWS_DB="off", APPLE_RELAY="0")
+                proc = subprocess.Popen(["node", str(ROOT / "worker/node.mjs")], env=env, stdout=subprocess.PIPE, text=True)
                 atexit.register(proc.kill)
-                end = time.time() + 15
-                while True:
-                    try:
-                        socket.create_connection(("127.0.0.1", port), 1).close()
-                        break
-                    except OSError:
-                        if proc.poll() is not None or time.time() > end:
-                            proc.kill()
-                            raise RuntimeError("worker/node.mjs didn't start")
-                        time.sleep(0.05)
-                self.server = proc, f"http://127.0.0.1:{port}"
+                # node prints where it listens, or exits: no time limit, a loaded machine starts it slowly
+                said = re.search(r"http://127\.0\.0\.1:\d+", proc.stdout.readline())
+                if not said:
+                    proc.kill()
+                    proc.wait()
+                    proc.stdout.close()
+                    raise RuntimeError("worker/node.mjs didn't start")
+                threading.Thread(target=drain, args=(proc.stdout,), daemon=True).start()
+                self.server = proc, said[0]
             return self.server[1]
 
     def api(self, request: Request) -> Answer:
@@ -175,6 +169,13 @@ class App(Adapter):
             if res.status == 200 and self.mode == "jailbreak" and request.query == {"url": "https://repo.chariz.com/", "kind": "packages"}:
                 body += sample._extra_packages().encode()  # the fake phone's sample tweaks get their updates (Changes)
             return Answer(res.status, res.headers.get("Content-Type") or "application/octet-stream", body)
+
+
+def drain(pipe) -> None:
+    """Throw away what the site's server says, so a full pipe never stops it."""
+    with pipe:
+        for _ in pipe:
+            pass
 
 
 ADAPTER = App()
