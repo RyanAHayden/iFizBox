@@ -287,13 +287,15 @@ const onRoute = newestRoute({ need: (route) => missing(lazyFor(route)), load: lo
 
 const router = createRouter({ win: window, onRoute });
 // Screens' go()/back() (nav/go.js): the router's go and the nav bar's Back.
-setNavigator({ go: (hash) => router.go(parse(hash)), back: () => goBack() });
+setNavigator({ go: (hash) => router.go(parse(hash)), back: () => goBack(),
+  goOver: (hash) => { const below = stacks.below(); router.goOver(parse(hash), below ? { tab: below.tab, path: below.path } : parent(router.current())); } });
 
 function showRoute(route) {
   initLoadedTabs(); // a tab a press or the background load brought in starts before its pages draw
   { // (the body router.onRoute had before F313, kept as it was)
     if (running) running.finish();
-    const r = stacks.sync(route, { linked: router.linked() });
+    const over = router.wentOver();
+    const r = stacks.sync(route, { linked: router.linked(), over });
     const all = stacks.stack(r.tab);
     // B148: a kept page on top again (Back, a tab switch) refreshes its state-made details in place; one just built is
     // fresh. A swipe already did it when it began.
@@ -310,6 +312,9 @@ function showRoute(route) {
       setTop(r.to, true);
       keepSelected(r.from);
       slide(r.to, r.from, 0, 1, () => setTop(r.from, false));
+    } else if (r.kind === "replace" && over) { // B841: slides in as a push; the page it covers then goes
+      setTop(r.to, true);
+      slide(r.to, r.removed[0], 0, 1, () => drop(r.removed));
     } else if (r.kind === "pop" && !swipedBack && !(webBack && !ownBack)) {
       const [old, ...deeper] = r.removed;
       drop(deeper);

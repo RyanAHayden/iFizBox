@@ -6,7 +6,10 @@ import { fakeDocument } from "../nav/fakedom.test-helper.js";
 import { mapResults } from "../core/canister.js";
 import { compat } from "../core/compat.js";
 import { canisterActions, canisterHref, canisterKey, canisterNotice, canisterPackage, openCanisterPage, ADD_SOURCE, ADD_SOURCE_AND_INSTALL,
-  REFRESH_AND_INSTALL, GO_TO_SOURCES, canisterLabel, reloadCanisterPage } from "./canisterpage.js";
+  REFRESH_AND_INSTALL, GO_TO_SOURCES, canisterLabel, reloadCanisterPage, runCanisterAction } from "./canisterpage.js";
+import { BAR_TABS, createRouter, format, parse } from "../router.js";
+import { createStacks } from "../nav/stack.js";
+import { back, setNavigator } from "../nav/go.js";
 import { ADD_SOURCE_AND_ADD, VIEW_REPO } from "./extras.js";
 import { previewOf } from "../shared-app-preview.js";
 
@@ -70,6 +73,61 @@ test("the button's choices: Add Source & Install (jailbreak), Add Source & Add t
   assert.equal(canisterLabel(added, { mode: "jailbreak", queue: true }), "Install");
   assert.equal(canisterLabel(added, { mode: "site", queue: false }), "Sources");
 });
+
+// The app's navigation without a page: the real router and stacks, wired to nav/go.js as app.js wires them.
+function fakeApp(start) {
+  const entries = [{ hash: start, state: null }];
+  let at = 0, onHash = null;
+  const win = {
+    location: { get hash() { return entries[at].hash; }, set hash(h) { entries.splice(++at, Infinity, { hash: h, state: null }); onHash?.(); } },
+    history: {
+      get state() { return entries[at].state; },
+      replaceState(state, _, hash) { entries[at] = { state, hash }; },
+      back() { if (at) { at--; onHash?.(); } },
+    },
+    addEventListener(_, f) { onHash = f; },
+  };
+  const stacks = createStacks({ tabs: BAR_TABS, create: () => ({}) });
+  const kinds = [];
+  const router = createRouter({ win, onRoute: (route) => kinds.push(stacks.sync(route, { linked: router.linked(), over: router.wentOver() }).kind) });
+  router.start();
+  const below = () => stacks.below();
+  setNavigator({
+    go: (hash) => router.go(parse(hash)),
+    goOver: (hash) => router.goOver(parse(hash), below()),
+    back: () => (stacks.top().pushed ? win.history.back() : router.replace(below())),
+  });
+  return { stacks, kinds, top: () => format(stacks.top()), below: () => format(below()), pushed: () => stacks.top().pushed };
+}
+
+// B841: Add Source & Install on the preview page takes that page's place, so Back goes to where it was opened from, not
+// to a preview still saying the source isn't added.
+for (const [from, start] of [["the OpenSSH guide", "#/home/guides/openssh"], ["Search", "#/search"]]) {
+  test(`after Add Source & Install, Back goes to ${from}, not the preview`, async () => {
+    const app = fakeApp(start);
+    globalThis.ifizboxNative = { mode: "jailbreak" };
+    try {
+      const flat = { ...row, repo: { ...row.repo, flat: true, added: false } };
+      openCanisterPage(flat);
+      const preview = app.top();
+      const pkg = { key: "deb:new", stanza: { package: flat.id }, row: { name: flat.name } };
+      const queued = [];
+      const backend = { addSource: async () => ({ key: "deb:new" }), sources: async () => [], refreshSources: async () => [{ key: "deb:new" }],
+        queue: (job) => queued.push(job) };
+      const got = await runCanisterAction(flat, { showHUD: () => () => {} }, { backend, tweaks: false, kind: "trusted",
+        sheet: async ({ buttons }) => buttons.indexOf(ADD_SOURCE_AND_INSTALL), catalog: { ensure: async () => {}, package: async () => pkg } });
+      assert.equal(got, "queued");
+      assert.equal(queued.length, 1);
+      assert.match(app.top(), /package%3A/);
+      assert.notEqual(app.top(), preview);
+      assert.equal(app.kinds.at(-1), "replace", "the package's page takes the preview's place");
+      assert.equal(app.below(), start);
+      assert.equal(app.pushed(), true, "Back keeps in step with the history, as from the preview");
+      back();
+      assert.equal(app.top(), start);
+    } finally { setNavigator(null); delete globalThis.ifizboxNative; }
+  });
+}
 
 test("the page says where the package is, that it isn't added, and warns about an Unknown repo", () => {
   const saved = globalThis.document;
