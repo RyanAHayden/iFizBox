@@ -566,6 +566,7 @@ html[data-theme="dark"] .action-button.cancel:not(:active):not(.is-pressed) { ba
 .version-top .cell-label {
   flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
+.version-top .cell-label.build { white-space: normal; } /* F649a: "Version 2.1.0 · Without Apple Watch App" wraps */
 .version-tag { flex: none; padding: 0 4px; white-space: nowrap; }
 .version-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .version-notes { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }

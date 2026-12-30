@@ -34,8 +34,8 @@ test("builds: same version and build number, another download URL; never tvOS", 
   assert.deepEqual(sameBuilds(VERSIONS, VERSIONS[2]), sameBuilds(VERSIONS, VERSIONS[0])); // tvOS entry stands for the first iOS build
 });
 
-test("labels: file names, told apart by size, folder, server, else a number", () => {
-  assert.deepEqual(buildLabels([VERSIONS[0], VERSIONS[1]]), ["Infuse.ipa", "Infuse-Pro Mod.ipa"]);
+test("labels: what differs in the names; alike names told apart by size, folder, server, else a number", () => {
+  assert.deepEqual(buildLabels([VERSIONS[0], VERSIONS[1]]), ["Standard", "Pro Mod"]);
   const same = (url, size = null) => ({ downloadURL: url, size });
   assert.deepEqual(buildLabels([same("https://s/1/a.ipa", 2048), same("https://s/2/a.ipa", 4096)]), ["a.ipa · 2 kB", "a.ipa · 4 kB"]);
   assert.deepEqual(buildLabels([same("https://s/one/a.ipa"), same("https://s/two/a.ipa")]), ["a.ipa · one", "a.ipa · two"]);
@@ -46,7 +46,7 @@ test("labels: file names, told apart by size, folder, server, else a number", ()
 test("pickBuild asks only for a choice; Cancel is null", async () => {
   const one = [v("1", "a.ipa")];
   assert.equal(await pickBuild(one, one[0], async () => assert.fail("no sheet")), one[0]);
-  const s = sheets("Infuse-Pro Mod.ipa");
+  const s = sheets("Pro Mod");
   assert.equal(await pickBuild(VERSIONS, VERSIONS[0], s.ask), VERSIONS[1]);
   assert.equal(s.seen[0].title, WHICH_BUILD_TITLE);
   assert.equal(await pickBuild(VERSIONS, VERSIONS[0], async () => -1), null);
@@ -66,7 +66,7 @@ test("Install queues the picked build; Cancel queues nothing", async () => {
   const q = createAppQueue();
   assert.equal(await appPageAction(pkg, null, base(q, sheets())), true);
   assert.equal(q.size, 0);
-  await appPageAction(pkg, null, base(q, sheets("Infuse-Pro Mod.ipa")));
+  await appPageAction(pkg, null, base(q, sheets("Pro Mod")));
   assert.equal(q.get("com.x.a").url, VERSIONS[1].downloadURL);
 });
 
@@ -80,7 +80,7 @@ test("A Version History row's build is queued as it is", async () => {
 
 test("Downgrade lists the version once, then asks which build", async () => {
   const q = createAppQueue();
-  const s = sheets("Downgrade", "8.0", "old-b.ipa");
+  const s = sheets("Downgrade", "8.0", "b");
   await appPageAction(pkg, null, base(q, s, "8.5.11"));
   assert.deepEqual(s.seen[1].buttons, ["8.0"]);
   assert.equal(q.get("com.x.a").url, VERSIONS[4].downloadURL);
@@ -89,7 +89,7 @@ test("Downgrade lists the version once, then asks which build", async () => {
 test("Change Installed Version lists each version once, then asks which build", async () => {
   assert.deepEqual(installWhichButtons(pkg.stanza.ipa, "8.5.11").buttons, ["8.5.11 (Installed)", "8.0"]);
   const q = createAppQueue();
-  const s = sheets("8.0", "old-b.ipa");
+  const s = sheets("8.0", "b");
   await installWhichVersion(pkg.stanza.ipa, pkg, null, { installed: "8.5.11", mode: "sideload", ios: null, ask: s.ask,
     queueVersion: (x) => appPageAction(pkg, null, { ...base(q, s, "8.5.11"), version: x.version }) });
   assert.equal(q.get("com.x.a").url, VERSIONS[4].downloadURL);
@@ -97,7 +97,7 @@ test("Change Installed Version lists each version once, then asks which build", 
 
 test("The install rows ask on Install, Custom Install and Download IPA, and take the pick", async () => {
   const got = [];
-  const s = sheets("Infuse-Pro Mod.ipa", "Infuse-Pro Mod.ipa", "Infuse-Pro Mod.ipa", null);
+  const s = sheets("Pro Mod", "Pro Mod", "Pro Mod", null);
   const { rows } = installRows(VERSIONS[0], "https://s/", (u) => got.push(["download", u]), () => {}, null, "A",
     { custom: true, customize: (o) => got.push(["custom", o.url]), jailbreak: false, site: false, ask: s.ask,
       sign: (o) => got.push(["install", o.url, o.size]), builds: sameBuilds(VERSIONS, VERSIONS[0]) });
@@ -120,6 +120,6 @@ test("Custom Install queues the build its row picked", async () => {
 
 test("The jailbreak app's install asks which build too", async () => {
   const q = createAppQueue();
-  await jbModifyQueue(pkg, null, { queue: q, ask: sheets("old-b.ipa").ask, store: storeWith(null) }).install(VERSIONS[3]);
+  await jbModifyQueue(pkg, null, { queue: q, ask: sheets("b").ask, store: storeWith(null) }).install(VERSIONS[3]);
   assert.equal(q.get("com.x.a").url, VERSIONS[4].downloadURL);
 });
