@@ -255,6 +255,7 @@ test("B846: a source added while Search is open takes its Other Sources rows wit
   (await import("./manage.js")).sourcesChanged();
   await w.settle();
   assert.deepEqual(s.names(), []);
+  assert.equal(s.body.querySelector(".discovery").hidden, true, "and the note about them");
 });
 
 test("B846: a source added with nobody told (the package page's Add Source) is gone on coming back to Search", async () => {

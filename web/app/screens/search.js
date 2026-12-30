@@ -246,6 +246,7 @@ export function render(body, route, ctx) {
     const seq = ++state.seq;
     if (!again) {
       packages = [];
+      others.el.hidden = false;
       // One character searches here; Canister needs two (core/canister.js askable()).
       // jailbreak packages only; F305: and the sideload app's tweaks for its apps (extras.js keeps injectable ones)
       others.search(searchable(q) && !state.filters.mine && (settings.deviceType() !== "none" || tweakSourcesOn(settings.deviceType(), detectMode())) ? q : "");
@@ -303,7 +304,9 @@ export function render(body, route, ctx) {
   // App Store answers came in, so the rows go from where they stand (and a note left by the query stays put).
   let found = null;
   function paint(keep = false) {
-    const more = [...found.extra, ...stillOutside(packages, sources)];
+    const canister = stillOutside(packages, sources);
+    others.el.hidden = packages.length > 0 && !canister.length; // B846: its note speaks of rows that are gone
+    const more = [...found.extra, ...canister];
     const shown = found.rank(finder.merge(outdated.rows(found.rows), more.filter((x) => finder.passes(x, shared.used)), found.q, found.all));
     if (keep) list.keepItems(shown);
     else list.setItems(shown);
