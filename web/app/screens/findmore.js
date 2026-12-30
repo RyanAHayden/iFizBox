@@ -497,7 +497,8 @@ export async function renderPackages(body, route, slug, { sideload = sideloadTwe
       }
       return [...by.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })).flatMap((k) => [{ header: k }, ...by.get(k)]);
     };
-    const none = note(""), unchecked = note(UNCHECKED_NOTE); // B825
+    const none = note(""), unchecked = el("p", "group-footer", UNCHECKED_NOTE); // B825
+    unchecked.style.padding = "6px 30px"; // clear of the letter index on the right
     let drop = null, index = null;
     const scope = el("div", "search-scope list-scope"), filter = el("button", "scope-filter");
     filter.type = "button";
