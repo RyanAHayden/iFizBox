@@ -31,6 +31,8 @@
 .cell-icon.tw-icon img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 /* Installed: "2 Tweaks" after a signed app's subtitle, packages.css .sig-pill's shape in grey; "Tweak Update" in green */
 .tweak-pill { display: inline-block; vertical-align: 1px; margin-left: 5px; height: 15px; padding: 0 6px; }
+/* F665a: How to Get One, a link on its own line in its footer, not a browser button */
+.group-footer .link-button { display: block; margin: 4px auto 0; padding: 0; border: 0; }
 
 /* ==== look-only { ==== the tweak rows, the ADD button, the pills */
 :root {
@@ -65,8 +67,8 @@ html[data-theme="dark"] .tw-add.on { color: var(--text); border-color: var(--dk-
 .cell-icon.tw-icon img { opacity: 0; background: #fff; }
 .cell-icon.tw-icon img.loaded { opacity: 1; }
 .tw-locked .cell-label, .tw-locked .cell-detail, .tw-locked .cell-subtitle { opacity: .45; }
-/* F665a: How to Get One, a link in its footer, not a browser button */
-.group-footer .link-button { display: block; margin: 4px auto 0; padding: 0; border: 0; background: none; font: inherit; font-weight: bold; color: var(--detail-blue, #385487); text-shadow: inherit; }
+/* F665a: How to Get One's paint (its layout is above) */
+.group-footer .link-button { background: none; font: inherit; font-weight: bold; color: var(--detail-blue, #385487); text-shadow: inherit; }
 html[data-style="ios7"] .group-footer .link-button { color: var(--i7-tint); font-weight: normal; }
 .tweak-pill {
   border-radius: 8px;
