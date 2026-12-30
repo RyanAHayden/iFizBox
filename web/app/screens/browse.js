@@ -101,7 +101,7 @@ import { runLogs } from "../queue.js";
 import { appQueue } from "../app-queue.js"; // F213: the sideload build's rows queue apps
 import { APP_MODE_LABEL } from "../core/appqueue.js";
 import { rowAppJob, queueOriginalCheck, appUpgradeOn, appResignJob, navHooks } from "./altstore.js"; // F505: appUpgradeOn, navHooks
-import { sameBuilds, pickBuild, tvBuilds } from "../core/appbuilds.js"; // B514b
+import { sameBuilds, pickBuild, tvBuilds, versionBuildLabels } from "../core/appbuilds.js"; // B514b
 import { githubDownload } from "../core/github.js"; // F650
 import { phoneBuilds } from "../core/ipainfo.js"; // F612d
 import { signedRecordOf, forgetHeld, cancelHeldForget, appVersionInstalled } from "./altstore.js"; // F392
@@ -2566,12 +2566,14 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
     if (!body.isConnected) return;
     const on = mine ? history.versions.find((v) => v.version === mine) : null; // the newest entry of that version
     const forPhone = new Set(phoneBuilds(history.versions, pkg.row.tvos === true).map((x) => x.downloadURL));
+    const buildNames = versionBuildLabels(history.versions); // F649a: rows of one version's builds, told apart
     const cells = history.versions.map((v) => {
       const can = v.runs && v.installable;
+      const buildName = buildNames.get(v.downloadURL);
       // F612d: a tvOS build goes to an Apple TV, never the iPhone (the sideload build)
       const forTv = detectMode() === "sideload" && Boolean(v.downloadURL) && !forPhone.has(v.downloadURL);
-      return versionCell({
-        label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}`,
+      const cell = versionCell({
+        label: `Version ${v.version}${v.buildVersion ? ` (${v.buildVersion})` : ""}${buildName ? ` · ${buildName}` : ""}`,
         tags: v.candidate ? ["Latest"] : v.fromGithub ? ["GitHub"] : [],
         // F650: a build the source left out is tagged, and named by the file that tells it from the source's (first: the line is cut off)
         sub: v.fromGithub ? [githubDownload(v.downloadURL)?.file, versionSub(v)].filter(Boolean).join(" · ") : versionSub(v),
@@ -2594,6 +2596,8 @@ async function paintVersions(body, route, key, id, { history, pkg, sources }) {
             rows.map((r) => ({ label: r.label, run: r.onClick })));
         } : null,
       });
+      if (buildName) cell.querySelector(".version-top .cell-label").classList.add("build");
+      return cell;
     });
     const off = history.versions.filter((v) => !(v.runs && v.installable)).length;
     const extra = history.versions.some((v) => v.fromGithub) ? " Those marked GitHub are from its GitHub releases: the source doesn't list them." : "";

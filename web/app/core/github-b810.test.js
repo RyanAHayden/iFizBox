@@ -29,7 +29,10 @@ const ipas = (rel) => rel.assets.filter((a) => a.name.endsWith(".ipa"));
 const parsed = (rel) => parseSource("github", JSON.stringify([rel])).apps[0];
 const names = (urls) => urls.map((u) => u.split("/").pop());
 
-for (const [label, rel] of [["itzzace/ytkace v1.3.2", YTKACE], ["Manic-EMU/ManicEMU v2.1.0", MANIC], ["Provenance alpha", PROVENANCE]]) {
+// F649a: the labels before the IPAs are read
+for (const [label, rel, labels] of [["itzzace/ytkace v1.3.2", YTKACE, ["21.51.1", "iOS16 21.33.6"]],
+  ["Manic-EMU/ManicEMU v2.1.0", MANIC, ["ManicEMU · Without Apple Watch App", "ManicEMU · With Apple Watch App", "ManicEMUTV · Without Apple Watch App"]],
+  ["Provenance alpha", PROVENANCE, ["iOS · Without Extensions", "iOS · With Extensions", "tvOS · With Extensions"]]]) {
   test(`B810: ${label}: every IPA is a build of the one version, with its own URL and size`, () => {
     const want = ipas(rel).map((a) => [a.browser_download_url, a.size]);
     const { versions } = githubToAlt([rel]).apps[0];
@@ -40,7 +43,7 @@ for (const [label, rel] of [["itzzace/ytkace v1.3.2", YTKACE], ["Manic-EMU/Manic
     assert.deepEqual(app.versions.map((v) => v.downloadURL), want.map(([u]) => u), "the source parser keeps them all");
     const builds = sameBuilds(app.versions, app.versions[0], () => null);
     assert.equal(builds.length, want.length, "Which Build? offers each");
-    assert.deepEqual(buildLabels(builds), ipas(rel).map((a) => a.name));
+    assert.deepEqual(buildLabels(builds, () => null), labels);
   });
 }
 

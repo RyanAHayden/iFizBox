@@ -6,7 +6,8 @@ import { catalog, ALL } from "../catalog.js";
 import { getBackend } from "../backend.js";
 import { mediaUrl } from "./depiction.js";
 import { installOptions, livecontainerInstallUrl } from "../core/altstore.js";
-import { pickBuild } from "../core/appbuilds.js"; // B514b
+import { pickBuild, offeredBuilds } from "../core/appbuilds.js"; // B514b
+import { readBuilds } from "./which-build.js"; // F649a
 import { appLinks, appGithub, altShots, loadPreviews, dedupeShots } from "../core/previews.js";
 import { settings } from "../settings-store.js";
 import { displayName, githubAvatarUrl } from "../core/sources.js";
@@ -100,6 +101,9 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   const rows = [];
   // B514b: `run(url, size)` on the version's IPA, or on the build picked first
   const choosing = builds.length > 1;
+  // F649a: what each IPA says is read ahead of the tap (kept on the device); the rows count the ones this iOS runs
+  const count = choosing ? offeredBuilds(builds).length : builds.length;
+  if (choosing) readBuilds(builds.map((b) => b.downloadURL), { show: 1e9 }).catch(() => {});
   const withBuild = (run) => (choosing
     ? async () => {
       const b = await pickBuild(builds, version, ask);
@@ -110,7 +114,7 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
   // B514b: Download IPA names its file, or how many there are to pick from
   const download = () => {
     const row = downloadRow(o.download, opener);
-    return choosing ? { ...row, subtitle: `${builds.length} builds`, onClick: withBuild((url) => opener(url)) } : row;
+    return choosing ? { ...row, ...(count > 1 ? { subtitle: `${count} builds` } : {}), onClick: withBuild((url) => opener(url)) } : row;
   };
   if (o.livecontainer && !jailbreak && guest) {
     // B797: LiveContainer refuses an install asked by its own guest ("Please restart LiveContainer…") and drops the link,

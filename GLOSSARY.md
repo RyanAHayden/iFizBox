@@ -445,3 +445,10 @@ _Said_: the IPAs a source has and skips
 _On screen_: GitHub
 _In code_: fromGithub, core/ghbuilds.js, withGhBuilds, addGhBuilds
 _Avoid_: extra IPA, added build
+
+**Build**:
+One of several IPAs that a version of an app has, told apart by what it includes or the iOS it needs
+_Said_: build
+_On screen_: Which Build?
+_In code_: sameBuilds, buildLabels, core/appbuilds.js
+_Avoid_: variant
