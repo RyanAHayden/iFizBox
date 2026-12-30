@@ -1,8 +1,8 @@
 // Sources > Manage (F45), a grouped page after Cydia's Manage tab: a row per page.
 //
-//   #/sources/manage                     Sources, Import & Export, Hidden; then More Sources (F327,
-//                                        screens/moresources.js), its badge the recommended sources not added yet
-//   #/sources/manage/recommended         F327: More Sources' page (screens/sources.js hands it to moresources.js)
+//   #/sources/manage                     Sources, Import & Export, Hidden, Filters; then Find Sources
+//                                        (screens/findsources.js)
+//   #/sources/manage/recommended         old link to Find Sources (screens/sources.js hands it to moresources.js)
 //   #/sources/manage/sources            the edit list: Add, tick sources (Installed's circles), Delete (n) in the toolbar
 //   #/sources/manage/io                  Export (share text, save a file, QR code) and Import (file or the clipboard)
 //   #/sources/manage/io/review           what an import found: new ones (ticked), already listed, can't add; Add
@@ -71,7 +71,7 @@ export const sourcesChanged = (ctx) => changed(ctx);
 let pending = null; // the import under review: [entry with status and `pick`]
 
 const here = (...path) => format({ tab: "sources", path: [SEGMENT, ...path] });
-// F327: More Sources' route (screens/moresources.js MORE), spelled here so this file needn't import that one (it
+// Find Sources' route (screens/moresources.js MORE), spelled here so this file needn't import that one (it
 // imports this).
 const MORE_HREF = format({ tab: "sources", path: ["more"] });
 
@@ -142,16 +142,10 @@ function renderRoot(body, ctx) {
     { ...hiddenRow(), icon: rowIcon("hidden") },
     { label: "Filters", href: here("filters"), icon: rowIcon("worksOnMyPhone") }, // F382
   ];
-  // F327: Recommended and Find More Sources are one page now, More Sources (screens/moresources.js).
+  // Find Sources (screens/findsources.js, routed by moresources.js) wears no badge.
   body.replaceChildren(grouped([{ rows, footer: "Add and delete your sources, or move them to another phone "
-    + "or package manager." }, { rows: [{ label: "More Sources", href: MORE_HREF, cls: "rec-entry", icon: rowIcon("moreSources") }],
-    footer: findMore.findMoreOn() ? "Recommended sources, and more to find for tweaks and apps." : "Recommended app sources, and more to find." }]));
-  // The badge: how many aren't added yet.
-  recRows().then((rs) => {
-    const n = rs.filter((r) => !r.added).length;
-    const inner = body.querySelector(".rec-entry .cell-inner");
-    if (n && inner && !inner.querySelector(".cell-count")) inner.append(el("span", "cell-count", String(n)));
-  }).catch(() => {});
+    + "or package manager." }, { rows: [{ label: "Find Sources", href: MORE_HREF, cls: "rec-entry", icon: rowIcon("moreSources") }],
+    footer: findMore.findMoreOn() ? "Search for new sources for tweaks and apps." : "Search for new app sources." }]));
   getBackend().sources().then((list) => {
     const n = sourcesFor(list, settings.deviceType()).shown.length;
     const detail = body.querySelector(".cell .cell-inner");
