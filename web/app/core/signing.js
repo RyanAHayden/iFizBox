@@ -228,6 +228,7 @@ export function parseProfile(buf) {
     allDevices: p.ProvisionsAllDevices === true,
     getTaskAllow: ent["get-task-allow"] === true,
     push: typeof ent["aps-environment"] === "string" && ent["aps-environment"] ? ent["aps-environment"] : null, // F237
+    platforms: Array.isArray(p.Platform) ? p.Platform.map(String) : [], // B829e
     certs,
   };
 }

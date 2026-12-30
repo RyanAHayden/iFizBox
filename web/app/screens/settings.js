@@ -1108,10 +1108,20 @@ async function chooseFiles(el, files, slot) {
   try { found = await sortCertFiles(files); } catch { found = { p12: null, profile: null, passwords: [] }; }
   hide();
   // One file on a button that sorting didn't place: that button's file (its checks below say if it's wrong).
-  if (slot && files.length === 1 && !found.p12 && !found.profile && !found.passwords.length) found[slot] = files[0];
-  if (!found.p12 && !found.profile && !found.passwords.length) {
+  const nothing = !found.p12 && !found.profile && !found.tvProfile && !found.passwords.length;
+  if (slot && files.length === 1 && nothing) found[slot] = files[0];
+  else if (nothing) {
     await alertOK("No Certificate Files", "Choose your .p12, its .mobileprovision and (if you have one) a .txt with the password, or the .zip they came in.");
     return;
+  }
+  // B829e: an Apple TV's profile never takes the iPhone's place. Alone, its .p12 doesn't either, once the iPhone
+  // has a certificate set up: the files are the Apple TV's only.
+  let tv = null;
+  if (found.tvProfile) {
+    const kept = await loadIdentity();
+    tv = { profile: found.tvProfile, p12: found.p12, passwords: found.passwords, saved: kept?.password ?? null };
+    if (!found.profile && kept?.p12 && kept.profile) return addTvProfile(tv);
+    if (!found.profile && !found.p12 && !localSigning()) return addTvProfile(tv);
   }
   if (found.profile) await chooseProfile(el, found.profile, false);
   if (found.p12) await chooseP12(el, found.p12, false);
@@ -1128,6 +1138,18 @@ async function chooseFiles(el, files, slot) {
   if (id?.p12 && !id.profile) await (await import("./devaccount.js")).profileFromKey(localSigning() ? undefined : false); // F276: the profile from an API key
   if (localSigning()) await importIfComplete(el, false);
   if (locked) wantPasswordFocus(el);
+  if (tv) return addTvProfile(tv); // after the iPhone's import: the TV profile goes with that certificate
+  redrawAll();
+}
+
+// B829e: the Apple TV import is the app's; the website only says so.
+async function addTvProfile(tv) {
+  if (!localSigning()) {
+    await alertOK("Apple TV Profile", `That .mobileprovision is for Apple TV. Import it in the ${NAME} app on your iPhone.`);
+  } else {
+    const { tvPickImport } = await import("./tvcert.js");
+    await tvPickImport(tv);
+  }
   redrawAll();
 }
 

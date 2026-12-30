@@ -51,6 +51,33 @@ test("a .zip of the three works the same, skipping macOS's resource forks", asyn
   assert.equal(await findPassword(s.p12.bytes, s.passwords), "hunter2");
 });
 
+// B829e: a tvOS profile is told apart by its Platform, so it never takes the iPhone profile's place.
+const tvProfile = text('<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+  + "<key>Name</key><string>TV</string><key>Platform</key><array><string>tvOS</string></array></dict></plist>");
+
+test("B829e: a tvOS profile alone is the Apple TV's, not the iPhone's", async () => {
+  const s = await sortCertFiles([{ name: "tv.mobileprovision", bytes: tvProfile }]);
+  assert.equal(s.profile, null);
+  assert.equal(s.tvProfile?.name, "tv.mobileprovision");
+});
+
+test("B829e: both profiles with the .p12, in a .zip, each go to their own place", async () => {
+  const s = await sortCertFiles([{ name: "certs.zip", bytes: zip([
+    { name: "tv.mobileprovision", bytes: tvProfile },
+    { name: "phone.mobileprovision", bytes: fx("test.mobileprovision") },
+    { name: "dist.p12", bytes: fx("test.p12") },
+  ]) }]);
+  assert.equal(s.p12.name, "dist.p12");
+  assert.equal(s.profile?.name, "phone.mobileprovision");
+  assert.equal(s.tvProfile?.name, "tv.mobileprovision");
+});
+
+test("B829e: an iOS profile is the iPhone's as before, with no Apple TV one", async () => {
+  const s = await sortCertFiles([{ name: "app.mobileprovision", bytes: fx("test.mobileprovision") }]);
+  assert.equal(s.profile.name, "app.mobileprovision");
+  assert.ok(!s.tvProfile);
+});
+
 test("password guesses: a labelled line first, then bare words; none that opens it -> null", async () => {
   assert.equal(passwordCandidates("pass = abc\nsome note here\nxyz")[0], "abc");
   assert.ok(!passwordCandidates("pass = abc\nsome note here\nxyz").includes("some note here"));

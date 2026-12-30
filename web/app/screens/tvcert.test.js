@@ -2,7 +2,7 @@
 // imports like the iPhone's Certificate group.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tvCertParts, tvCertImport, TV_CERT_HEADER, IPHONE_NONE_FOOTER, IPHONE_KEPT_FOOTER, EXPIRED_FOOTER, UNUSABLE_FOOTER,
+import { tvCertParts, tvCertImport, tvPickImport, TV_CERT_HEADER, IPHONE_NONE_FOOTER, IPHONE_KEPT_FOOTER, EXPIRED_FOOTER, UNUSABLE_FOOTER,
   UNCOVERED_FOOTER } from "./tvcert.js";
 import { certificateActions, certificateFooter, CERT_KEPT_FOOTER, CERT_NONE_FOOTER } from "./settings.js";
 import { appleTv, tvCertFor } from "../core/appletv.js";
@@ -177,6 +177,47 @@ test("with two certificates kept, the waiting picks are on the group whose Repla
   const [one, two] = tvCertParts({ certs: [CERT, second], tvs: [DEN], staged: { why: "Why.", replaces: second } });
   assert.deepEqual([one.staged, foot(one)], [false, CERT_KEPT_FOOTER]);
   assert.deepEqual([two.staged, foot(two)], [true, "Why."]);
+});
+
+// B829e: a tvOS profile picked under the iPhone's Certificate, with the same fake bridge.
+async function pick(what, opts = {}) {
+  const calls = [], alerts = [];
+  const native = { call: async (method, params) => {
+    calls.push([method, params]);
+    if (!params.p12 && opts.refusal) throw Object.assign(new Error("Why."), { code: opts.refusal });
+    if (params.p12 && params.password !== "s3cret") throw Object.assign(new Error("Wrong."), { code: "wrong_password" });
+    return { certs: [CERT] };
+  } };
+  await tvPickImport(what, { tvs: appleTv(native), hud: () => () => {}, alert: async (o) => { alerts.push(o); return { index: 0 }; },
+    resolve: async () => ({ password: opts.right ?? null }) });
+  return { calls, alerts };
+}
+
+test("B829e: from the iPhone's pick the profile goes with the iPhone's certificate, the .p12 not sent", async () => {
+  const r = await pick({ profile: PROFILE, p12: P12 });
+  assert.deepEqual(r.calls, [["appletv.cert.import", { profile: "eA==" }]]);
+  assert.equal(r.alerts[0].title, "Apple TV Profile Imported");
+});
+
+test("B829e: a profile made for another certificate takes the .p12 picked with it", async () => {
+  const r = await pick({ profile: PROFILE, p12: P12 }, { refusal: "cert_not_in_profile", right: "s3cret" });
+  assert.deepEqual(r.calls[1], ["appletv.cert.import", sent]);
+  assert.equal(r.alerts[0].title, "Apple TV Profile Imported");
+});
+
+test("B829e: refused from the iPhone's pick, it says why", async () => {
+  const none = await pick({ profile: PROFILE }, { refusal: "no_identity" });
+  assert.deepEqual([none.calls.length, none.alerts[0].title, none.alerts[0].message], [1, "Couldn't Import for Apple TV", "Why."]);
+  const locked = await pick({ profile: PROFILE, p12: P12 }, { refusal: "cert_not_in_profile" });
+  assert.match(locked.alerts[0].message, /^Wrong\. .*\.txt/);
+});
+
+test("B829e: under Apple TV Certificate the tvOS profile is the one imported", async () => {
+  const calls = [];
+  const flow = tvCertImport({ tvs: appleTv({ call: async (m, p) => { calls.push(p); return { certs: [] }; } }), hud: () => () => {},
+    sort: async () => ({ p12: null, profile: file("phone.mobileprovision", "p"), tvProfile: PROFILE, passwords: [] }) });
+  await flow.add([]);
+  assert.deepEqual(calls, [{ profile: "eA==" }]);
 });
 
 test("files that are none of these say what to choose", async () => {
