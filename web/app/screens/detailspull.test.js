@@ -81,6 +81,51 @@ test("B838: a source's page is drawn from the refetched list while another sourc
   assert.deepEqual(drawn, ["2.0"]);
 });
 
+test("B839: a pulled page is drawn from the new list without waiting for another source's download", async () => {
+  const [C, D] = ["c", "d"].map((n) => `alt:https://${n}.made-up.test/apps.json`); // made up
+  const then = Date.now();
+  let version = "1.0";
+  const sources = [C, D].map((key) => ({ key, uri: key.slice(4), updated: then, contentAt: then }));
+  let release = () => {};
+  let hang = false;
+  const backend = getBackend();
+  backend.sources = async () => [...sources];
+  backend.text = async (url) => {
+    const n = url.includes("//c.") ? "c" : "d";
+    const text = JSON.stringify({ name: n, apps: [{ name: n, bundleIdentifier: `com.x.${n}`, developerName: "D",
+      versions: [{ version: n === "c" ? version : "1.0", date: "2026-01-01", size: 1000, downloadURL: `https://${n}.made-up.test/a.ipa` }] }] });
+    if (n === "d" && hang) await new Promise((resolve) => { release = resolve; });
+    return text;
+  };
+  let pulls = 0;
+  backend.refreshSources = async (onEach, { filter }) => {
+    const i = sources.findIndex(filter);
+    pulls += 1;
+    sources[i] = { ...sources[i], updated: then + pulls * 60_000, contentAt: then + pulls * 60_000 };
+    onEach(sources[i]);
+    return [sources[i]];
+  };
+  await catalog.ensure();
+  const ctx = { loadData: () => catalog.ensure() };
+  hang = true;
+  assert.equal(await retrySource(ctx, D), true); // its download stays out
+  const within = (pull) => Promise.race([pull, new Promise((resolve) => setTimeout(resolve, 1000, "still waiting"))]);
+  const retry = (k) => retrySource(ctx, k);
+  const drawn = [];
+  try {
+    version = "2.0";
+    assert.equal(await within(refreshSourcePage(fakeBody(), C,
+      async () => drawn.push((await catalog.partial.package("com.x.c", C)).stanza.version), { retry })), true);
+    version = "3.0";
+    assert.equal(await within(refreshPage(fakeBody(), C, "com.x.c", async (f) => drawn.push(f.stanza.version), { retry })), true);
+    assert.deepEqual(drawn, ["2.0", "3.0"]);
+  } finally {
+    hang = false;
+    release();
+    await catalog.ensure();
+  }
+});
+
 test("F499: the source is refetched, then the page drawn from the newest row; the pull area stays", async () => {
   const body = fakeBody();
   const calls = [];

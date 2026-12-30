@@ -2,7 +2,7 @@
 // browse.js renderPackage): pulling down refetches that app's source (sources.js retrySource, as Changes' pull
 // refreshes the sources) and draws the page again from the newest list: version, size and notes.
 import { pullToRefresh } from "../nav/pullrefresh.js";
-import { catalog } from "../catalog.js";
+import { catalog, ALL } from "../catalog.js";
 import { settings } from "../settings-store.js";
 import { load as loadLazy } from "../lazy.js";
 
@@ -11,11 +11,14 @@ import { load as loadLazy } from "../lazy.js";
 // -> true when the page was redrawn. A refresh already running leaves the page; a source that did not answer redraws
 // it from the old list.
 export async function refreshPage(body, key, id, draw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)),
-  fresh = (i, k) => catalog.package(i, k), load = () => catalog.ensure() } = {}) {
+  fresh = (i, k) => catalog.partial.package(i, k), load = (k) => catalog.ensureSource(k) } = {}) {
+  // B839: neither waits for other sources' downloads
   const now = await fresh(id, key);
-  if (!now || !(await retry(now.key ?? key))) return false;
-  // B837: package() waits only for a load already under way: ask for the refetched list to be read before reading it
-  await load().catch(() => {});
+  if (!now && key === ALL) return false;
+  const source = now?.key ?? key;
+  if (!(await retry(source))) return false;
+  // B837: ask for the refetched list to be read before reading it
+  await load(source).catch(() => {});
   const found = await fresh(id, key);
   if (!found || !body.isConnected) return false;
   const keep = [...body.children].filter((c) => c.className === "pull-clip"); // the pull area stays on its page
@@ -44,10 +47,10 @@ export function pagePull(body, key, id, draw, ctx = null) {
 // `redraw()` draws the page again from the new list. -> true when the page was redrawn. A refresh already running
 // leaves the page; a source that did not answer redraws it from the old list.
 export async function refreshSourcePage(body, key, redraw, { retry = (k) => loadLazy("sources").then((m) => m.retrySource(null, k)),
-  load = () => catalog.ensure() } = {}) {
+  load = (k) => catalog.ensureSource(k) } = {}) {
   if (key == null || !(await retry(key))) return false;
-  // B838: the refetch's catalog load can be queued behind one still out: the page reads lists only once it is in
-  await load().catch(() => {});
+  // B838: the page reads lists only once the refetched one is in; B839: other sources' downloads aren't waited for
+  await load(key).catch(() => {});
   if (!body.isConnected) return false;
   const keep = [...body.children].filter((c) => c.className === "pull-clip"); // the pull area stays on its page
   body.replaceChildren(...keep);
