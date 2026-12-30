@@ -41,6 +41,7 @@ import { compareVersions } from "../core/apt.js";
 import { altVersionList } from "../core/catalog.js"; // B232: Install Which Version? offers what Version History does
 import { ignoreVersionLabel, withVersionButton, versionToStore, IGNORE_VERSION } from "../core/appupdates.js"; // F281
 import { queueApp } from "./queue.js";
+import { keepSource } from "../shared-app-preview.js"; // B823
 import { descriptionGroup } from "./description.js";
 import { infoGroup, sourceHeader } from "./sourcepage.js"; // F384: one source page
 import { storeHeader, headerLine, storeTabs, whatsNewGroup } from "./storepage.js";
@@ -372,7 +373,8 @@ async function siteModify(pkg, source, { ask, store, forget, siteInstall, iv = s
 export async function siteInstallVersion(pkg, v, source) {
   const app = pkg.stanza.ipa;
   const record = () => apps().then((store) => recordInstall(store, { id: app.bundleIdentifier, name: app.name, version: v.version, key: pkg.key,
-    source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL })).catch(() => {});
+    source: app.sourceUrl, sourceName: app.sourceName || (source ? displayName(source) : ""), icon: app.iconURL })).catch(() => {})
+    .then(() => keepSource(pkg.preview?.answer)); // B823
   const { rows, gated } = installRows(v, app.sourceUrl, undefined, record, null, app.name, { appId: pkg.row?.id ?? pkg.stanza.package,
     bundleId: appBundleId(app, pkg.row?.id), iconUrl: app.iconURL, builds: sameBuilds(app.versions, v) });
   // F96: once website installs are accepted the downgrade signs here; until then it's Install in iFizBox.

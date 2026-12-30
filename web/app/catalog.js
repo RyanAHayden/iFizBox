@@ -693,9 +693,8 @@ async function askUnadded(op, args) {
   const src = key ? await unaddedCatalog(key) : null;
   const got = src?.c[op](...args);
   if (op !== "package" || !got) return got;
-  // Install on this page adds the source first (screens/manage.js addUnadded; shared-app-preview.js settlePreview).
-  const add = async (url) => (await import("./screens/manage.js")).addUnadded(url);
-  return { ...got, preview: { url: src.url, add } };
+  // Install on this page asks first; the source is added once the app is installed (shared-app-preview.js).
+  return { ...got, preview: { url: src.url } };
 }
 
 // The Changes tab's questions (catalog.changes, installed, upgrades, appPackage), asked through `q`.

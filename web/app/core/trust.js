@@ -54,7 +54,8 @@ export function isTrustedInput(input, { trusted = [] } = {}) {
 
 // A queued app's source: the source URL its job carries, else its catalog key (alt:<url>).
 export function untrustedJobs(jobs, { trusted = [] } = {}) {
-  return (jobs ?? []).filter((j) => j && j.op !== "remove" && j.mode !== "resign" && !isTrustedInput(j.source || j.key || "", { trusted }));
+  return (jobs ?? []).filter((j) => j && j.op !== "remove" && j.mode !== "resign" && !j.addSource?.trust // B823: trusted once installed
+    && !isTrustedInput(j.source || j.key || "", { trusted }));
 }
 
 export const ADD_TRUST = "Add & Trust";

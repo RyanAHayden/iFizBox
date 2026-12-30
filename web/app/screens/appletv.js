@@ -370,6 +370,7 @@ export async function run(tv, apps, done = "Installed", send = sendApp, open = l
     }
     if (sent === apps.length) hud?.done(done);
     else hud?.hide();
+    return sent === apps.length;
   } catch (e) {
     hud?.hide();
     await showAlert({ title: `${name} Wasn't Installed`, message: errorWords(e), buttons: ["OK"] });
@@ -439,7 +440,7 @@ export async function installOnTv(app, deps = defaultDeps(), hud = run) {
       await deps.alert({ title: `${app.name} Is Up to Date`, message: `${tv.name} already has ${app.version}.`, buttons: ["OK"] });
       return;
     }
-    await hud(tv, [app], "Installed", (t, a, step) => sendApp(t, a, step, deps));
+    return await hud(tv, [app], "Installed", (t, a, step) => sendApp(t, a, step, deps)); // B823: true once it landed
   } finally {
     asking = false;
   }

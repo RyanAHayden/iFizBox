@@ -62,12 +62,11 @@ test("an installed package with the same ID doesn't stand in for its app", async
   assert.equal((await catalog.package("com.x.tube", KEY)).preview?.url, URL_);
 });
 
-test("Install adds the source first, with the page's own adder", async () => {
+test("Install asks about its source, not through the shared link's adder", async () => {
   const pkg = await catalog.package("com.x.tube", KEY);
-  assert.equal(typeof pkg.preview.add, "function");
   const asked = [];
-  pkg.preview.add = async (url) => { asked.push(url); return false; };
-  assert.equal(await settlePreview(pkg, async () => assert.fail("the shared link's adder")), false);
+  const ask = async (url) => { asked.push(url); return null; };
+  assert.equal(await settlePreview(pkg, async () => assert.fail("the shared link's adder"), { ask }), false);
   assert.deepEqual(asked, [URL_]);
   assert.ok(pkg.preview, "cancelled: still a preview");
 });
