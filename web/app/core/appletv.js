@@ -114,7 +114,8 @@ export function appleTv(native) {
     remind: (notes) => native.call("appletv.remind", { notes }),
     /**
      * F625: the separate Apple TV certificates kept beside the iPhone's; each call answers those kept now:
-     * [{id, name, team, expires, profile, expired, tvs: [{id, name}]}]. `what`: {p12, password, profile}, files base64.
+     * [{id, name, team, expires, profile, expired, iPhone, unusable, tvs: [{id, name}]}]. `what`: {p12?, password?,
+     * profile}, files base64 (B829b: without p12, the profile goes with the iPhone's certificate).
      */
     certs: async () => (await native.call("appletv.cert.list")).certs,
     importCert: async (what) => (await native.call("appletv.cert.import", what)).certs,

@@ -1325,12 +1325,13 @@ export function siteBecameReady(before, now, done = false) {
   if (now?.passwordOk === true) return siteReady(now);
   return done && siteReady(now) && !siteReady(before);
 }
-function showPasswordState(el, id) {
+export function showPasswordState(el, id) {
   const cell = el.querySelector(".sign-pw-cell"), input = el.querySelector(".sign-pw-input"), foot = el.querySelector(".sign-pw-status");
   if (cell && input && foot) paintPasswordState(cell, input, foot, passwordState(id));
 }
 
-function passwordBlock(el, id, kept) {
+// B829c: `typed(value, done)` takes the entry instead of the iPhone's stored identity (tvcert.js).
+export function passwordBlock(el, id, kept, typed = null) {
   const box = document.createElement("div");
   box.className = "sign-password";
   const head = Object.assign(document.createElement("h3"), { className: "group-header", textContent: "Password" });
@@ -1356,6 +1357,7 @@ function passwordBlock(el, id, kept) {
   // entry) sends all three to the Keychain.
   const save = async (done = false) => {
     clearTimeout(timer);
+    if (typed) return typed(input.value, done);
     const before = await loadIdentity();
     await saveIdentity({ password: input.value });
     await recheckPassword(el, false);
@@ -1891,14 +1893,16 @@ export const CERT_SITE_FOOTER = "Kept in this browser only. Apps are signed here
 // or without a certificate, so it is read before one is imported), else the usual words.
 export const siteCertificateText = (problems = [], keep = null) =>
   ({ notes: problems, footer: keep ?? CERT_SITE_FOOTER, ...(keep ? { none: keep } : {}) });
-function certificateGroup(el, { rows, has, staged, notes = [], footer, none, remove, removable }) {
+// B829c: the Apple TV Certificate group is this one too (tvcert.js), with its own `header` and `onFiles`.
+export function certificateGroup(el, { rows, has, staged, notes = [], footer, none, remove, removable, header = "Certificate",
+  onFiles = (files) => chooseFiles(el, files, null) }) {
   const list = has && rows.length ? rows : [{ label: "Certificate", detail: staged ? "Incomplete" : "None" }];
   const accept = ".p12,.pfx,.mobileprovision,.txt,.zip,application/x-pkcs12,application/zip,text/plain";
-  const [input] = browseButton(accept, true, (files) => chooseFiles(el, files, null));
+  const [input] = browseButton(accept, true, onFiles);
   const [pick, removeLabel] = certificateActions({ has, staged, removable });
   const action = { label: pick, cls: "sign-import", onClick: () => input.click() };
   // F316: only the most important problem (the first: the signer, then the identity, then expiry and password)
-  const frag = grouped([{ header: "Certificate", rows: removeLabel ? list : [...list, action],
+  const frag = grouped([{ header, rows: removeLabel ? list : [...list, action],
     footer: certificateFooter({ notes, has, footer, none }) }]);
   if (removeLabel) {
     const button = (label, cls, onClick) => Object.assign(document.createElement("button"),
