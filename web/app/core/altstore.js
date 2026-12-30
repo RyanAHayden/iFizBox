@@ -29,7 +29,7 @@ import { parseIpaSource } from "./sources/ipa.js";
 import { NAME } from "../brand.js";
 // The parse half lives in core/altparse.js (core/sources/ipa.js imports it from there, not from here: no cycle).
 import { str, httpUrl, looksLikeAltSource, entryName } from "./altparse.js";
-import { idbRunner } from "./cache.js";
+import { idbRunner, openRetrying, sharedOpen, noStorage } from "./cache.js";
 export { str, httpUrl, tintOf, dateOf, compareOS, runsOn, parseAltSource, appSection, appStanza } from "./altparse.js";
 
 const ALT_PREFIX = "alt:";
@@ -241,7 +241,7 @@ function openAltStore({ indexedDB: idb = globalThis.indexedDB, name = "ifizbox-a
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve(req.result);
   });
-  return connect().then(async (first) => {
+  return openRetrying(connect, "sources", ALT_STORE_FAILED).then(async (first) => {
     const db = idbRunner(first, connect, ALT_STORE_FAILED);
     const run = (mode, f) => db.run("sources", mode, f);
     const meta = (mode, f) => db.run("meta", mode, f);
@@ -293,8 +293,8 @@ export function jailbreakSourceError() {
 // wrapped calls' list out. dropApt (the sideload build, whose store no jailbreak build reads) also deletes the APT
 // records an older build stored, once, quietly; the website keeps them for when Device says jailbroken again.
 export function withAltSources(calls, backend, opts = {}) {
-  let opened = null;
-  const store = () => (opened ??= openAltStore({ indexedDB: opts.indexedDB, name: opts.altName, defaults: opts.altDefaults }));
+  const store = sharedOpen(() => openAltStore({ indexedDB: opts.indexedDB, name: opts.altName, defaults: opts.altDefaults }),
+    opts.indexedDB ?? globalThis.indexedDB);
   const sort = opts.sort ?? ((l) => l);
   const value = (v) => (typeof v === "function" ? v() : v);
   const aptOk = () => opts.aptAllowed == null || Boolean(value(opts.aptAllowed));
@@ -371,7 +371,12 @@ export function withAltSources(calls, backend, opts = {}) {
     return list.filter((s) => !drop.has(s?.key));
   }
   async function listAll() {
-    const [apt, alt] = await Promise.all([aptList(), store().then((db) => db.list()).catch(() => [])]);
+    // B827: a read that fails rejects; only a browser with no storage at all has an empty list.
+    const altList = store().then((db) => db.list()).catch((e) => {
+      if (noStorage(e, opts.indexedDB ?? globalThis.indexedDB)) return [];
+      throw e;
+    });
+    const [apt, alt] = await Promise.all([aptList(), altList]);
     return mergeDuplicates([...apt, ...alt]);
   }
   // B273: Add Source on a source the list has under any spelling (or, once read, the same app source identifier)

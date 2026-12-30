@@ -6,7 +6,7 @@
 // Above the sources, Cydia's "All Sources" row, then Find Sources (F327, screens/moresources.js routes it to
 // findsources.js); the sources in Tweak Sources and App Sources (sourceGroups). A source (or All Sources) opens its
 // Sections, and everything below that is screens/browse.js.
-import { plain, collapse, note } from "../nav/ui.js";
+import { plain, collapse, note, grouped, placeholder } from "../nav/ui.js";
 import * as browse from "./browse.js";
 import { showAlert } from "../nav/alert.js";
 import { KEYS } from "../core/storagekeys.js";
@@ -238,7 +238,7 @@ export async function noteAdded(backend = getBackend()) {
   if (!added.length) return added;
   state.newKeys = newSources.markNew(added, { existing: keys });
   state.scrollKey = added[0];
-  if (state.sources) { state.sources = list; drawAll(); }
+  if (state.sources) { setList(list); drawAll(); }
   return added;
 }
 
@@ -274,17 +274,35 @@ function scrollToNew() {
   li.scrollIntoView?.({ block: "center", behavior: "smooth" });
 }
 
+// B827: a list that was read takes the message about one that couldn't be with it.
+function setList(list) {
+  state.sources = list;
+  state.loadError = null;
+}
+
 async function load(ctx) {
   if (ctx) state.ctx = ctx;
   try {
-    state.sources = await getBackend().sources();
+    setList(await getBackend().sources());
     state.known ??= state.sources.map((s) => s.key);
   } catch (e) {
-    state.sources = [];
-    state.loadError = e.message;
+    console.warn(`Sources could not load: ${e?.cause?.name ?? e?.name}: ${e?.cause?.message ?? e?.message}`);
+    // B827: a list already shown stays, with no message.
+    if (!state.sources?.length) {
+      state.sources = [];
+      state.loadError = e.message;
+    }
+    drawAll();
+    return;
   }
   drawAll();
-  if (!state.loadError) firstLoad(ctx);
+  firstLoad(ctx);
+}
+
+// B827: Try Again shows the loading rows while the database is tried again, so the button never looks dead.
+function tryAgain(view) {
+  view.body.replaceChildren(placeholder("list", 6));
+  return load(state.ctx);
 }
 
 // F43: sources seeded by default (F28) hold only their URL until something reads them: refresh those once, with
@@ -300,7 +318,7 @@ function firstLoad(ctx, { fresh = false, backend = getBackend(), retry = null } 
     let done = null;
     const failures = []; // F456: a repo that fails to load or parse shows in the bar
     try {
-      if (fresh) state.sources = await backend.sources();
+      if (fresh) setList(await backend.sources());
       // F150: the reload bar instead of a HUD, so the list stays usable while the new sources load.
       done = await loadNeverLoaded(backend, state.sources, settings.deviceType(), {
         tried: state.tried,
@@ -313,7 +331,7 @@ function firstLoad(ctx, { fresh = false, backend = getBackend(), retry = null } 
       });
       if (done && !run?.cancelled) {
         failures.push(...refreshFailures(done));
-        state.sources = await backend.sources();
+        setList(await backend.sources());
         drawAll();
       }
     } catch (e) {
@@ -550,13 +568,13 @@ export async function refreshInBackground(ctx) {
   let run = null;
   const failures = [];
   try {
-    state.sources = await getBackend().sources();
+    setList(await getBackend().sources());
     const filter = refreshFilter(); // F302: Tweak Sources too, in the sideload app
     run = startRun(ctx, state.sources.filter(filter ?? (() => true)).map((x) => x.key));
     const job = getBackend().refreshSources(run.onEach, { filter, signal: run.signal, onRow: run.onRow });
     if (await run.until(job)) return "cancelled";
     failures.push(...refreshFailures(await job)); // F456: shown by the bar once the run ends
-    state.sources = await getBackend().sources();
+    setList(await getBackend().sources());
     drawAll();
     if (await run.until(run.data())) return "cancelled";
   } catch (e) {
@@ -651,7 +669,7 @@ function draw(view) {
   if (!state.sources) { el.classList.remove("search-root"); el.replaceChildren(); return; }
   if (state.loadError) {
     el.classList.remove("search-root");
-    el.replaceChildren(note(state.loadError));
+    el.replaceChildren(note(state.loadError), grouped([{ rows: [{ label: "Try Again", onClick: () => tryAgain(view) }] }]));
     return;
   }
   const bar = sourcesSearchBar(view);
@@ -1030,7 +1048,7 @@ async function refresh(ctx) {
     const job = getBackend().refreshSources(run.onEach, { filter, signal: run.signal, onRow: run.onRow });
     if (await run.until(job)) return; // F41: only what's shown
     failures.push(...refreshFailures(await job));
-    state.sources = await getBackend().sources();
+    setList(await getBackend().sources());
     drawAll();
     await run.until(run.data());
   } catch (e) {

@@ -14,7 +14,7 @@ import { isAltKey, neverLoaded } from "./altstore.js";
 import { releaseTime, fingerprint, healthFields, withTimeout, pool, REFRESH_TIMEOUT, REFRESH_CONCURRENCY } from "./health.js";
 import { githubApiRepo, isGithubSource, refreshGithubSource } from "./github.js"; // F304
 import { githubTweakUri } from "./github.js"; // F344a
-import { idbRunner } from "./cache.js";
+import { idbRunner, openRetrying, sharedOpen } from "./cache.js";
 import { timedSource } from "./applog.js"; // F601
 
 // F72: iFizBox's own repo names the oldest iFizBox that may run without upgrading first (core/essential.js).
@@ -584,7 +584,7 @@ export function openSourceStore({ indexedDB: idb = globalThis.indexedDB, name = 
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve(req.result);
   });
-  return connect().then(async (db) => {
+  return openRetrying(connect, "sources", SOURCE_STORE_FAILED).then(async (db) => {
     const store = wrap(idbRunner(db, connect, SOURCE_STORE_FAILED), defaults);
     await store.seed();
     return store;
@@ -625,8 +625,8 @@ function wrap(db, defaults = []) {
 // list lives on the device either way. `opts`: { indexedDB, arch: () => string, count, tweakDefaults: the store's
 // seed (openSourceStore `defaults`; the bundled tweak-sources.json when not given) }.
 export function sourceCalls(backend, opts = {}) {
-  let opened = null;
-  const store = () => (opened ??= openSourceStore(opts.tweakDefaults ? { ...opts, defaults: opts.tweakDefaults } : opts));
+  const store = sharedOpen(() => openSourceStore(opts.tweakDefaults ? { ...opts, defaults: opts.tweakDefaults } : opts),
+    opts.indexedDB ?? globalThis.indexedDB);
   const arch = () => (typeof opts.arch === "function" ? opts.arch() : opts.arch) || DEFAULT_ARCH;
   const count = opts.count;
   return {

@@ -148,7 +148,9 @@ test("AltStore list: retried once, then a plain sentence", async () => {
   bad.left = 1;
   assert.deepEqual(await calls.sources(), []);
   assert.equal(bad.opens, opens + 1);
-  bad.left = 8; // a list that can't be read counts as empty, so the sentence shows on a write
+  bad.left = 4; // B827: a list that can't be read says so, never comes back empty
+  await assert.rejects(calls.sources(), { message: ALT_STORE_FAILED });
+  bad.left = 4;
   await assert.rejects(calls.removeSource("alt:https://a.example/"), { message: ALT_STORE_FAILED });
 });
 

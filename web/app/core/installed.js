@@ -16,7 +16,7 @@ import { NAME } from "../brand.js";
 import { ownKey, sameEntry, entryId, installOptions } from "./altstore.js";
 import { nativeBridge } from "../native.js";
 import { IdMap, IdSet, lowerId } from "./apt.js"; // B407: package names compare ignoring case
-import { idbRunner, openRetrying } from "./cache.js";
+import { idbRunner, openRetrying, noStorage } from "./cache.js";
 
 // Where dpkg keeps it: rootful, then rootless (Dopamine, palera1n rootless).
 export const STATUS_PATHS = ["/var/lib/dpkg/status", "/var/jb/var/lib/dpkg/status"];
@@ -482,8 +482,6 @@ let shared = null;
 // in for the kept records.
 // The sideload app always lists itself, at the version it is (app.info), whatever was recorded: so iFizBox's own
 // updates show in Installed and Changes like any app's. (The jailbreak app reads dpkg, which already has it.)
-// InvalidStateError is how some browsers' private mode refuses; in the app it is a database closing, never that.
-const noStorage = (e) => !globalThis.indexedDB || e?.name === "SecurityError" || (e?.cause?.name === "InvalidStateError" && !nativeBridge());
 export const apps = () => (shared ??= openAppStore().catch((e) => {
   if (noStorage(e)) return memoryAppStore();
   shared = null;

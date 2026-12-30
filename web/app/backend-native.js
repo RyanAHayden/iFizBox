@@ -55,6 +55,7 @@ import { healthFields } from "./core/health.js";
 import { pool, withTimeout, REFRESH_CONCURRENCY } from "./core/health.js"; // B459
 import { DEFAULT_ARCH, compareVersions } from "./core/apt.js";
 import { withAltSources } from "./core/altstore.js";
+import { sharedOpen } from "./core/cache.js"; // B827
 import { detectMode } from "./core/settings.js";
 import { queueWords, parseSimulation, mergePlans, jobIssues, lowerId, planForJobs } from "./core/queue.js";
 import { installQueue } from "./queue.js";
@@ -704,11 +705,11 @@ export const NATIVE_REFRESH_TIMEOUT = 60_000;
 
 // The source-list calls (sources, addSource, removeSource, refreshSources) over apt's files plus the device store.
 function nativeSourceCalls(backend, call, opts) {
-  let opened = null;
   // The defaults core/sources.js seeds into a new store stay metadata only: just `added` records are listed.
   // F267: they're the site's tweak-sources.json (through the shell's net.fetch), else the bundled copy.
   const defaults = opts.tweakDefaults ?? (() => loadTweakSources({ remote: (url) => backend.text(url) }));
-  const store = () => (opened ??= openSourceStore({ indexedDB: opts.indexedDB, name: opts.name ?? "ifizbox-native-sources", defaults }));
+  const store = sharedOpen(() => openSourceStore({ indexedDB: opts.indexedDB, name: opts.name ?? "ifizbox-native-sources", defaults }),
+    opts.indexedDB ?? globalThis.indexedDB);
   const arch = () => (typeof opts.arch === "function" ? opts.arch() : opts.arch) || DEFAULT_ARCH;
   const count = opts.count;
   const aptSources = async () => parseAptSources((await call("apt.sources")) ?? []);
