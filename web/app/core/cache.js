@@ -3,6 +3,8 @@
 // {key, value, etag, lastModified, savedAt}. The IDBFactory is passed in so node tests can hand it a fake.
 // Also idbRunner, the transactions the other IndexedDB stores share (here, not a module of its own: startup's
 // module count is capped, module-graph.test.js).
+import { nativeBridge } from "../native.js";
+
 const STORE = "indexes";
 export const INDEX_CACHE_FAILED = "Could not use the saved package list. Try refreshing again.";
 
@@ -51,6 +53,21 @@ export async function openRetrying(open, what, failed) {
       await sleep(RETRY_WAITS[n]);
     }
   }
+}
+
+// A failed open that means there is no storage here at all (`idb`: the factory asked), not one that only failed for
+// now. InvalidStateError is how some browsers' private mode refuses; in the app it is a database closing, never that.
+export const noStorage = (e, idb = globalThis.indexedDB) => !idb || e?.name === "SecurityError"
+  || (e?.cause?.name === "InvalidStateError" && !nativeBridge());
+
+// B827: one open shared by every call, and forgotten when it fails so the next call opens again: a kept rejection
+// left a list empty for the whole session. Where there is no storage at all the answer is final and kept.
+export function sharedOpen(open, idb = globalThis.indexedDB) {
+  let opened = null;
+  return () => (opened ??= open().catch((e) => {
+    if (!noStorage(e, idb)) opened = null;
+    throw e;
+  }));
 }
 
 // Transactions on an IndexedDB connection the browser may end under us. An abort with no error means exactly that
