@@ -13,7 +13,8 @@ server for two things, and this Worker is that server:
 Beside those it stores only what you send it for other features: iFizBox Account's encrypted blobs (KV, ciphertext
 only), package reviews (the `REVIEWS` D1 database, tokens and addresses hashed) and push devices with the sources
 they follow (the `PUSH` D1 database). The tweak index (the `TWEAKS` D1 database) keeps only public facts about public
-Tweak Sources' packages, nothing about who asked. It logs no request bodies. iFizBox uses `https://sign.ifizbox.com` unless you set your own.
+Tweak Sources' packages, nothing about who asked. The source directory (the `DIRECTORY` D1 database) keeps only public facts about public app
+sources. It logs no request bodies. iFizBox uses `https://sign.ifizbox.com` unless you set your own.
 
 ## What it serves
 
@@ -118,6 +119,28 @@ Then put that `https://` address in **Settings > Installation & Signing > Signin
   Trigger in `[triggers]`). One run reads a limited number of sources (20, to fit Cloudflare's Free plan), and devices take turns, so with more followed sources each is checked less often. Without the key push stays off on your server, the app's Settings shows no Push switch, and update
   alerts come from the app's own background check. `node.mjs` has no push.
 
+## Source directory
+
+Find Sources lists app sources from `/api/directory.json`, collected by an hourly Cron Trigger (`15 * * * *`, see
+`src/directory.js`): about 10 sources are read each run, and new ones are looked for once a day. They come from
+[iOS-Hub](https://github.com/CaseyCZ/iOS-Hub)'s source registry (MIT licence, credited here) and from GitHub repos
+with the topic `altstore-source` or `sidestore-source`.
+
+A source is listed only if it is not on the piracy list, no one refused it, and one of these holds: it is reviewed in
+iOS-Hub's registry (not its `community` collections), it is Recommended or Known Safe in `lists.json`, the operator
+approved it, or it has at least 10 trust votes with 80% saying Trust. An optional `GITHUB_TOKEN` (above) raises
+GitHub's limits. `node.mjs` has no directory: it answers an empty list.
+
+To approve or refuse a source, run these from `worker/` with the default config (`-c wrangler.ifizbox.toml` only for
+ifizbox.com's own database):
+
+```sh
+npx wrangler d1 execute ifizbox-directory --remote --command "SELECT key, url FROM directory_sources WHERE approved = 0 AND reviewed = 0 AND data IS NOT NULL"
+npx wrangler d1 execute ifizbox-directory --remote --command "UPDATE directory_sources SET approved = 1 WHERE key = '<key>'"   # -1 refuses and hides it
+```
+
+The list is cached for 30 minutes, so a change shows within that time.
+
 ## Routes
 
 | | |
@@ -134,6 +157,8 @@ Then put that `https://` address in **Settings > Installation & Signing > Signin
 | `GET /app-sources.json`, `/tweak-sources.json` | the default source lists a new install starts with (`web/app/`'s copy on GitHub main, kept 5 minutes; the deployed copy when GitHub fails or the file is not a non-empty JSON list). A self-hoster editing their own copy sets `IFIZBOX_REPO` (owner/name) to it; otherwise it gets upstream main's lists |
 | `GET /api/tweaks.json` | the whole Tweak Index as one file (`src/tweakindex.js`, format in `web/app/core/tweakindexfile.js`), the same for everyone, made from D1 and cached 30 minutes at the edge. Without D1, or when D1 fails, the deployed `/tweak-index.json` (the copy the release writes); `node.mjs` serves its own copy. The sideload app reads this |
 | `GET /api/tweaks?source=<uri>&dist=<dist>[&components=a,b][&bundle=<id>]` | for older builds, which ask per source; the app reads `/api/tweaks.json` now. The tweak index (`src/tweakindex.js`): which app each tweak of that Tweak Source is for (`{enabled, source, pending, tweaks: [{package, version, ok, why, bundles, executables, anyApp, systemOnly, dylibs, needs}]}`), from each free tweak's .deb, downloaded once per version; `bundle` keeps that app's tweaks and the every-app ones. A source not seen before is added and read after the answer; the Cron Trigger reads the rest, `TWEAK_INDEX_PER_RUN` .debs a run (20). A cron run unpacks 6 MB at most (the Packages text counts); a .deb over 4 MB, or one that unpacks to over 5 MB, is left to the phone's own check, and a try is written before the work, so a run killed for CPU can't retry one forever. Kept in the `TWEAKS` D1 database (made on the first deploy); without it `{enabled: false}` and the app checks tweaks on the phone. `node.mjs` has none |
+| `GET /api/directory.json` | the app sources Find Sources lists (see [Source directory](#source-directory)); `[]` without the `DIRECTORY` D1 database |
+| `GET /api/directory/icon/<id>` | a listed source's icon, fetched here, so a phone never contacts the source's host |
 
 `node test.mjs` checks them against an in-memory KV. ifizbox.com's own deploy: `npx wrangler deploy -c wrangler.ifizbox.toml`, run on release tags only by `tools/deploy.sh vX.Y.Z` (which `tools/publish.sh` runs after tagging; a push to main deploys nothing).
 

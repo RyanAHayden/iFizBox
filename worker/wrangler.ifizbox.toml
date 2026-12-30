@@ -60,8 +60,14 @@ database_name = "ifizbox-push"
 binding = "TWEAKS"
 database_name = "ifizbox-tweaks"
 
+# F648a: app sources for Find Sources (src/directory.js, GET /api/directory.json) in their own D1 database (made on
+# the first deploy), collected by the second, hourly trigger (DIRECTORY_CRON: keep them the same).
+[[d1_databases]]
+binding = "DIRECTORY"
+database_name = "ifizbox-directory"
+
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["*/30 * * * *", "15 * * * *"]
 
 # F182: review writes (posts, reports) per address across isolates; keep limit at REVIEW_WRITES.
 [[ratelimits]]
