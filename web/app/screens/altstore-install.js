@@ -75,8 +75,8 @@ import { inLiveContainer } from "../guest.js"; // B797
 //   - the website: F93's Install, signed in the browser with the user's certificate (signing-client signAndInstall).
 //     F92 (user 2026-11-18): no hand-offs to iFizBox / AltStore / SideStore / Feather here; Share keeps those.
 //   - always: Download IPA, to keep the file
-// `opener` opens a URL outside the app (window.open on the site). `onInstall` runs first on any of them (F30: the
-// Installed tab's record). F80: `queue`, when given, is what "Signed with your certificate" does instead (the app page
+// `opener` opens a URL outside the app (window.open on the site). `onInstall` runs once an install succeeds (F30: the
+// Installed tab's record; never for the source's signed link, B830). F80: `queue`, when given, is what "Signed with your certificate" does instead (the app page
 // queues the app and opens Confirm: appPageAction); it resolves false to sign and install straight away as before.
 // F81: where the phone signs (the sideload app), any version with an IPA also gets "Custom Install": the look-first
 // sheet (signing-sheet.js customInstall) to change the bundle ID, name or icon, or leave extensions out. `custom`
@@ -130,7 +130,9 @@ export function installRows(version, sourceUrl, opener = (u) => window.open(u, "
     rows.push({ label: o.itms ? "Install IPA" : "Install", subtitle: "With the jailbreak",
       onClick: withBuild((url, size) => ipaInstall({ url, name, ...listed(url, size), onInstalled: () => onInstall() })) });
   } else if (o.itms) {
-    rows.push({ label: "Install", subtitle: "Signed by the source", onClick: () => { counted(); location.href = o.itms; } });
+    // B830: iOS reports no outcome (Cancel on its prompt looks the same as an install), so nothing is recorded and no
+    // source saved; Mark as Installed is there for one that landed.
+    rows.push({ label: "Install", subtitle: "Signed by the source", onClick: () => { location.href = o.itms; } });
   } else if (o.download && site && !isSelfIpa(o.download)) {
     // F96: other apps go to iFizBox first; Install on the Website (F93's browser signing) waits for the warning.
     const install = withBuild((url, size) => sign({ url, name, ...own, size, onInstalled: () => onInstall() }));
