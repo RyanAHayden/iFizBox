@@ -2,8 +2,7 @@
 //   - iFizBox's icon beside "Welcome to iFizBox" and a by-line
 //   - tile rows: GitHub | Sources as one outlined pair (Cydia: Facebook | Twitter), then Featured and Themes as two
 //     white half-width tiles
-//   - a full-width green tile in Cydia's Manage Account place: always More Sources (MORE_SOURCES_TILE; F327:
-//     Recommended and finding more, screens/moresources.js)
+//   - a full-width blue Find Sources tile right under Browse (MORE_SOURCES_TILE; screens/findsources.js)
 //   - a grouped list like Cydia's help links: Upgrading & Jailbreaking Help (our page), Find Extensions for
 //     Applications (Search); User Guides (screens/guides.js); Credits
 // Every tile and row is a .cell-inner link, so it gets the table cells' held look (blue selection) from ios6.css
@@ -20,6 +19,7 @@ import { KEYS } from "../core/storagekeys.js";
 import { showAlert } from "../nav/alert.js";
 import { oneAtATime } from "../nav/tapguard.js";
 import { popupOpen, whenNoPopup } from "../nav/popups.js";
+import { FIND_SOURCES_LINE } from "../core/sources.js";
 import { settings } from "../settings-store.js";
 import { nativeIcons, iconImage } from "../appicon.js"; // F323: Home's header shows the app's icon now
 import { pullToRefresh } from "../nav/pullrefresh.js";
@@ -66,13 +66,12 @@ export const title = "Home";
 export const SEARCH_HREF = format(rootOn("search"));
 const HELP_ROUTE = { tab: "home", path: ["help"] };
 
-// F327: More Sources (screens/moresources.js), with the Sources tab's plus tile, on Home's own stack (router
+// Find Sources (screens/findsources.js), with the Sources tab's plus tile, on Home's own stack (router
 // mountLink): Back comes home.
 export const MORE_SOURCES_HREF = format({ tab: "sources", path: ["more"] });
-// B295 (user 2026-11-21): the green row under the tiles is always More Sources, highlighted with its own blue plus
-// (.glyph-more); it no longer follows the sources or upgrades (the Changes badge and the Sources tab show those), and
-// Home's list has no More Sources row.
-export const MORE_SOURCES_TILE = { label: "More Sources", href: MORE_SOURCES_HREF, glyph: "more" };
+// B295 (user 2026-11-21): the tile is always the same, with no number: it doesn't follow the sources or upgrades (the
+// Changes badge and the Sources tab show those), and Home's list has no row for it.
+export const MORE_SOURCES_TILE = { label: "Find Sources", href: MORE_SOURCES_HREF, glyph: "more" };
 
 // F79: Home's Install IPAs tile, beside Browse: the Installed tab's Install IPAs page (screens/myipas.js). F212: in the
 // jailbreak app too, now that the page lists /var/mobile/Documents' IPAs there and installs them with the helper.
@@ -281,7 +280,7 @@ const ROUTES = [
 // Browse's pages (F46, browsePage's `page`), the same way: `match` is the page, null for browse.js's own pages.
 const BROWSE_ROUTES = [
   { match: "root", nav: () => browse.browseHomeNav(), // F154: "Browse", the Featured / New / Top 25 drop-down as its title
-    render: (body, route) => browse.renderBrowseHome(body, route, { jailbroken: showsThemes(settings.deviceType()), featured: featuredRows, headers: dayHeaders, groups: browseGroups }) },
+    render: (body, route, ctx) => browse.renderBrowseHome(body, route, { ctx, jailbroken: showsThemes(settings.deviceType()), featured: featuredRows, headers: dayHeaders, groups: browseGroups }) },
   { match: "roulette", nav: () => roulette.nav(), render: (body, route) => roulette.render(body, route, { jailbroken: showsThemes(settings.deviceType()) }) },
   { match: "collection", nav: (route, b) => ({ title: collection(b.value).title, style: "plain" }),
     render: (body, route, ctx, b) => {
@@ -811,7 +810,7 @@ function renderRoot(body) {
 
   const tvRow = appleTvRow(settings.mode);
 
-  const stateRow = tileRow("green", tile(MORE_SOURCES_TILE));
+  const stateRow = tileRow("stack findsources fresh", tile({ ...MORE_SOURCES_TILE, subtitle: FIND_SOURCES_LINE }));
   // Locked Home (the website before iFizBox is installed): Signing full width at the top, Browse down among the
   // locked rows (user 2026-11-18); unlocked, Browse is the first row under GitHub | Discord.
 
@@ -824,13 +823,13 @@ function renderRoot(body) {
       tile({ label: "GitHub", href: REPO_URL, glyph: "github", external: true }),
       // Cydia's pair was Facebook | Twitter: here GitHub | Discord (the community)
       tile({ label: "Discord", href: DISCORD_URL, glyph: "discord", external: true })),
-    ...(lockedNow ? [] : [browseRow]),
+    ...(lockedNow ? [] : [browseRow, stateRow]), // Find Sources right under Browse
     appRow,
     ...(debRow ? [debRow] : []),
     ...(lockedNow ? [browseRow] : []),
     ...(ipasRow ? [ipasRow] : []),
     ...(tvRow ? [tvRow] : []),
-    stateRow,
+    ...(lockedNow ? [stateRow] : []),
   );
   body.append(home);
   // Cydia's list below the tiles: Settings (F135), the help links, User Guides, then Credits / Thank You (About is the nav button).

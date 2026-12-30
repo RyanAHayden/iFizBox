@@ -45,6 +45,7 @@ import { labelSource, toggleTrust, trustMenuLabel } from "./safety.js"; // F291
 import { labelCanister } from "./findmore.js"; // F305
 import { labelShare, paintShare } from "./sourcevotes.js"; // F619
 import * as more from "./moresources.js"; // F327: #/sources/more, More Sources
+import { offerSources } from "./findsources.js";
 import { pageViews } from "../nav/pageviews.js"; // C25
 import { setSourceErrorHooks } from "./sourceerror.js"; // B177
 import { nativeBridge } from "../native.js";
@@ -729,6 +730,12 @@ function draw(view) {
   if (!list.length && !tweakList.length) {
     box.append(note(searching ? "No sources match." : "No sources. Tap Manage, then Sources."));
   }
+  // Under the person's own: popular sources not added, or the ones the search matches (findsources.js). Appended when
+  // the directory answers, unless the list was drawn again or the search moved on.
+  const q = view.query.trim();
+  offerSources(q, state.ctx, () => draw(view))
+    .then((offered) => { if (offered && ul.isConnected && view.query.trim() === q) box.append(offered); })
+    .catch(() => {});
 }
 
 // ---- F382: Tweak Sources the Source Filters leave empty ----------------------------------------------------------

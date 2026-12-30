@@ -176,7 +176,7 @@ export async function shareLink(url, { nav = globalThis.navigator, copy = copyTe
   return "copied";
 }
 
-// A source's address at the bottom of its page and its apps' pages: the whole URL, a tap opens its share sheet.
+// A source's address at the bottom of its page and its apps' and tweaks' pages: the whole URL, a tap opens its share sheet.
 // `urlHold(box)` gives every `.url-row` in `box` a hold menu for the URL it shows.
 export const urlRow = (label, url, onClick, icon = "pkgLink") => ({ label, subtitle: url, icon: rowIcon(icon), cls: "url-row", onClick });
 export function sourceUrlRow(source) {

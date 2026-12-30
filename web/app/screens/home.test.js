@@ -4,12 +4,14 @@ import { GUIDES, guideRows } from "./guides.js";
 import { nav, deviceHint, DEVICE_HINT, showsThemes, versionLimits } from "./home.js";
 import { parse } from "../router.js";
 
-test("B295: Home's green row is always More Sources, opening Sources > More on Home's stack", async () => {
+test("Home's blue Find Sources tile sits under Browse with no number, opening Sources > More on Home's stack", async () => {
   const { MORE_SOURCES_TILE } = await import("./home.js");
-  assert.deepEqual(MORE_SOURCES_TILE, { label: "More Sources", href: "#/sources/more", glyph: "more" });
+  assert.deepEqual(MORE_SOURCES_TILE, { label: "Find Sources", href: "#/sources/more", glyph: "more" });
   const { readFileSync } = await import("node:fs");
   const js = readFileSync(new URL("./home.js", import.meta.url), "utf8");
-  assert.match(js, /tileRow\("green", tile\(MORE_SOURCES_TILE\)\)/);
+  assert.match(js, /tileRow\("stack findsources fresh", tile\(\{ \.\.\.MORE_SOURCES_TILE, subtitle: FIND_SOURCES_LINE \}\)\)/);
+  assert.match(js, /\.\.\.\(lockedNow \? \[\] : \[browseRow, stateRow\]\)/); // unlocked: right under Browse
+  assert.match(js, /\.\.\.\(lockedNow \? \[stateRow\] : \[\]\)/); // locked: last, among the locked tiles
   // no state tile left: none of its words, and nothing repaints the row from the sources or upgrades
   for (const gone of ["stateTile", "paintTile", "Loading Sources", "Add a Source", "Upgrades Available", "Failed to Load",
     "Everything Up to Date"]) assert.ok(!js.includes(gone), gone);

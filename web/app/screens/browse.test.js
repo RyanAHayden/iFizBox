@@ -438,3 +438,83 @@ test("B648: a failed icon is asked again after a while, not for good", async () 
   bad.clear();
   assert.equal(bad.has("u"), false);
 });
+
+// ---- Find Sources on Browse: these last tests draw whole pages, so they set up a page's globals (made-up sources) -----
+const dirApp = (n, b, t) => ({ n, b, d: `${n} does things`, i: "", t });
+const DIRECTORY = [
+  { url: "https://alpha.test/apps.json", name: "Alpha Apps", icon: "", first: "2026-01-02", upd: "2026-03-01", stars: 1200, count: 2,
+    apps: [dirApp("Paint Box", "test.paint", "2026-03-01"), dirApp("Note Pad", "test.note", "2026-02-01")] },
+  { url: "https://beta.test/repo.json", name: "Beta Shelf", icon: "", first: "2026-02-02", upd: "2026-02-10", stars: 5, count: 1,
+    apps: [dirApp("Tune Deck", "test.tune", "2026-02-10")] },
+];
+async function onPage() {
+  const fakes = await import("../fakes.test-helper.js");
+  globalThis.localStorage = fakes.memStorage({ "ifizbox.device": "none" });
+  globalThis.document = fakes.fakeDocument();
+  globalThis.indexedDB = fakes.fakeIndexedDB();
+  globalThis.location = { hash: "#/home/browse" };
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.addEventListener ??= () => {};
+  globalThis.removeEventListener ??= () => {};
+  globalThis.CSS ??= { escape: (s) => String(s) };
+  globalThis.Image ??= function Image() { return document.createElement("img"); };
+  globalThis.fetch = async (url) => {
+    if (!String(url).endsWith("/api/directory.json")) throw new Error("offline");
+    return { ok: true, json: async () => DIRECTORY };
+  };
+  const { catalog } = await import("../catalog.js");
+  const { getBackend } = await import("../backend.js");
+  const page = fakes.fakePage();
+  const settle = async () => { for (let i = 0; i < 20; i++) await fakes.tick(); };
+  return { page, catalog, backend: getBackend(), settle };
+}
+
+test("Browse: More Apps to Add under New This Week, apps of sources not added, with ADD and See All", async () => {
+  const { page, catalog, backend, settle } = await onPage();
+  const browse = await import("./browse.js");
+  backend.sources = async () => [];
+  catalog.ensure = async () => {};
+  // the person's own sources already offer Note Pad: it is left out
+  Object.assign(catalog.partial, { search: async (q) => (q === "Note Pad" ? [{ id: "x", name: "Note Pad" }] : []),
+    popular: async () => [], fresh: async () => [] });
+  browse.setBrowseFilter("featured", null);
+  browse.renderBrowseHome(page, { tab: "home", path: ["browse"] }, { ctx: {} });
+  await settle();
+  const more = page.querySelector(".browse-more");
+  assert.equal(more.querySelector(".browse-head").textContent, "More Apps to AddSee All");
+  assert.equal(more.querySelector(".browse-see-all").href, "#/sources/more/all/apps/updated");
+  assert.deepEqual(more.querySelectorAll(".cell-label").map((n) => n.textContent), ["Paint Box", "Tune Deck"]);
+  assert.deepEqual(more.querySelectorAll(".find-add").map((n) => n.textContent), ["ADD", "ADD"]);
+  const order = page.children.map((n) => n.className);
+  assert.equal(order.indexOf("browse-more"), order.indexOf("group browse-fresh") + 1);
+});
+
+test("a tweak's package page ends its Links with the source's whole URL", async () => {
+  const { page, catalog, backend, settle } = await onPage();
+  const browse = await import("./browse.js");
+  const key = "deb:https://repo.example/:./";
+  backend.sources = async () => [{ key, kind: "apt", uri: "https://repo.example/", name: "Example" }];
+  const pkg = { key, stanza: { package: "com.x.tweak", version: "1.0", name: "Tweak", homepage: "https://home.example/" },
+    row: { id: "com.x.tweak", name: "Tweak", version: "1.0", key }, others: [] };
+  catalog.soon = async () => pkg;
+  await browse.render(page, { tab: "sources", path: [key, "package:com.x.tweak"] }, { rightButton: () => null, setTitle() {} });
+  await settle();
+  const links = page.querySelector(".package-links");
+  const rows = links.querySelectorAll(".cell-subtitle").map((n) => n.textContent);
+  assert.equal(rows.at(-1), "https://repo.example/");
+  assert.equal(links.querySelectorAll(".url-row").length, 1);
+});
+
+test("a section's list has the search field and Filter, as every list by name", async () => {
+  const { page, catalog, settle } = await onPage();
+  const browse = await import("./browse.js");
+  catalog.live = async (read, show) => show(await read());
+  catalog.partial.list = async () => [{ id: "com.x.a", name: "Amber", section: "Tweaks" }];
+  catalog.partial.refine = async (rows) => rows;
+  await browse.render(page, { tab: "sources", path: ["*", "section:Tweaks"] }, { rightButton: () => null });
+  await settle();
+  assert.equal(page.querySelector("input").getAttribute("aria-label"), "Search Tweaks");
+  assert.equal(page.querySelector(".scope-filter").textContent, "Filter");
+});
