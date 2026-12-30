@@ -22,16 +22,16 @@ const { sourceWarning } = await import("../core/warnings.js");
 
 const ctx = () => ({ go() {}, setBadge() {}, setTitle() {}, showHUD: () => () => {} });
 
-test("#/sources/more, its find and all routes and the old Recommended and App Sources routes are Find Sources", () => {
+test("#/sources/more, its find and all routes and the old Recommended route are Find Sources", () => {
   const route = { tab: "sources", path: ["more"] };
   assert.equal(format(route), "#/sources/more");
   assert.equal(more.moreHref(), "#/sources/more");
-  for (const path of [["more"], ["more", "find", "x"], ["more", "apps"], ["manage", "recommended"]]) {
+  for (const path of [["more"], ["more", "find", "x"], ["manage", "recommended"]]) {
     assert.equal(more.page({ tab: "sources", path }), "root", path.join("/"));
     assert.equal(sources.nav({ tab: "sources", path }, ctx()).title, "Find Sources");
   }
   assert.equal(more.page({ tab: "sources", path: ["more", "all", "apps", "updated"] }), "root");
-  assert.equal(more.page({ tab: "sources", path: ["more", "nope"] }), "missing");
+  for (const gone of ["apps", "nope"]) assert.equal(more.page({ tab: "sources", path: ["more", gone] }), "missing", gone);
   assert.equal(more.isMore({ tab: "sources", path: ["manage", "recommended", "alt:https://x.test/"] }), false);
 });
 

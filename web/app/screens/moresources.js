@@ -1,7 +1,6 @@
 // The routes of finding sources. #/sources/more (and the old #/sources/manage/recommended), with /all and /find under
 // it, is Find Sources (screens/findsources.js), which took More Sources' place (F327). Opened from the Sources tab's
-// Find Sources row, from Home (on Home's own stack: router.js mountLink) and from Manage. The old #/sources/more/apps
-// (a saved link to the App Sources page, now gone) opens Find Sources too.
+// Find Sources row, from Home (on Home's own stack: router.js mountLink) and from Manage.
 //
 //   moreRow()            the Sources tab's and Home's row (icons/rowicons.js moreSources: a white plus, no badge)
 //   notAddedCount()      -> 0: the Sources row has no badge
@@ -19,7 +18,7 @@ export function page(route) {
   const p = route.path;
   if (p[0] === "manage" && p[1] === "recommended" && p.length === 2) return "root";
   if (p[0] !== MORE) return null;
-  if (p.length === 1 || p[1] === "all" || p[1] === "find" || (p[1] === "apps" && p.length === 2)) return "root";
+  if (p.length === 1 || p[1] === "all" || p[1] === "find") return "root";
   return "missing";
 }
 export const isMore = (route) => page(route) != null;
