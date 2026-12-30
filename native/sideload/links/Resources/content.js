@@ -36,6 +36,18 @@
       ev.preventDefault(); ev.stopImmediatePropagation();
       location.assign(m.target);
     }, true);
+    // B721: Like and other buttons of the web reel page have no link: a script goes to applink.instagram.com, which a
+    // re-signed app doesn't claim, so it redirects to a launch_app_store=true page that opens the app and then the App
+    // Store. That navigation is stopped and the app's link opens instead. (Navigation API: Safari 26.2 and later.)
+    window.navigation?.addEventListener("navigate", (ev) => {
+      let u;
+      try { u = new URL(ev.destination.url); } catch { return; }
+      if (u.hostname !== "applink.instagram.com" && !u.searchParams.has("launch_app_store")) return;
+      const m = ev.cancelable && globalThis.ifizboxLinkMatch(u.href, map);
+      if (!m) return;
+      ev.preventDefault();
+      location.assign(m.target);
+    });
     if (skipped) return;
     const open = () => {
       const m = find();

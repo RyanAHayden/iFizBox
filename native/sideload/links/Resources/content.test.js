@@ -11,7 +11,7 @@ const src = (f) => fs.readFileSync(new URL(f, here), "utf8");
 const map = { apps: { "com.google.ios.youtube": { domains: ["www.youtube.com", "m.youtube.com"], schemes: ["youtube"] } } };
 
 // Runs rules.js and content.js on `href`; returns {calls: the banner.run calls, loc}.
-async function visit(href, { referrer = "", store = {}, local = {}, loaded = true, hold = {} } = {}) {
+async function visit(href, { referrer = "", store = {}, local = {}, loaded = true, hold = {}, nav = {} } = {}) {
   const calls = [];
   const asks = [];
   const assigned = [];
@@ -23,6 +23,7 @@ async function visit(href, { referrer = "", store = {}, local = {}, loaded = tru
     setTimeout: (f, d) => { delays.push(d); f(); },
     addEventListener: (t, f) => { if (t === "load") listeners.push(f); },
     location: loc,
+    navigation: { addEventListener: (t, f) => { (nav[t] ??= []).push(f); } },
     document: { referrer, readyState: loaded ? "complete" : "loading", addEventListener: (t, f) => { (hold[t] ??= []).push(f); } },
     sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
     browser: {
@@ -136,6 +137,46 @@ test("Instagram's real markup: Open app link to applink.instagram.com, in any wo
   assert.equal((await tap(el({ tag: "a", href, text: "Open app" }))).assigned.length, 1);
   assert.equal((await tap(el({ tag: "a", href, text: "Use the app" }))).assigned.length, 1);
   assert.equal((await tap(el({ text: "Open Instagram", tag: "div" }))).assigned.length, 1);
+});
+
+// B721, on the 15 Pro: Like and other buttons of the web reel page have a script navigate to applink.instagram.com,
+// which redirects to a page (launch_app_store=true) that opens the app and then the App Store.
+async function navigateTo(url, { cancelable = true, apps = IG.apps } = {}) {
+  const nav = {};
+  const saved = map.apps;
+  map.apps = apps;
+  try {
+    const r = await visit(REEL, { store: { "ifizbox.links.tried": REEL }, nav });
+    const ev = { cancelable, destination: { url }, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    (nav.navigate ?? []).forEach((f) => f(ev));
+    return { ev, assigned: r.assigned };
+  } finally { map.apps = saved; }
+}
+const IGLINKS = { "com.burbn.instagram": { domains: ["www.instagram.com", "applink.instagram.com"], schemes: ["instagram"] } };
+
+test("the page's script going to applink or the App Store page: stopped, the app link opens", async () => {
+  for (const url of [
+    "https://applink.instagram.com/reel/DSg3yZ1jE1x/?utm_source=igweb&fall_back_to_web=false",
+    "https://www.instagram.com/reel/DSg3yZ1jE1x/?utm_source=igweb&launch_app_store=true",
+  ]) {
+    const r = await navigateTo(url, { apps: IGLINKS });
+    assert.ok(r.ev.defaultPrevented, url);
+    assert.equal(r.assigned.length, 1, url);
+    assert.ok(r.assigned[0].startsWith(IGTARGET), r.assigned[0]);
+  }
+});
+
+test("other navigations, and ones for no installed app, are left alone", async () => {
+  for (const [url, opts] of [
+    ["https://www.instagram.com/reel/DSg3yZ1jE1x/?l=1", { apps: IGLINKS }],
+    ["instagram://media?id=1", { apps: IGLINKS }],
+    ["https://applink.instagram.com/reel/DSg3yZ1jE1x/", { apps: {} }],
+    ["https://applink.instagram.com/reel/DSg3yZ1jE1x/", { apps: IGLINKS, cancelable: false }],
+  ]) {
+    const r = await navigateTo(url, opts);
+    assert.equal(r.ev.defaultPrevented, false, url);
+    assert.equal(r.assigned.length, 0, url);
+  }
 });
 
 test("other taps are left alone", async () => {
