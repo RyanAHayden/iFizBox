@@ -2127,7 +2127,7 @@ installQueue.subscribe(() => {
 // nav bar button and Modify's sheet follow what is installed now. AltStore pages keep their own state (altstore.js).
 // B561: a page opened before a refresh landed drew the old row; once the catalog holds another version of it, the
 // page is drawn again from that row (`redraw`, the draw the page's pull to refresh uses).
-const versionOfRow = (st) => st?.ipa ? st.ipa.version : st?.version;
+const versionOfRow = (st) => st?.version; // B836: an app's too (appStanza's newest; a parsed app has no ipa.version)
 const redraws = new WeakMap(); // page body -> (found) => draws the page again
 const redrawPage = (p, found) => redraws.get(p.body)?.(found);
 // B568: also as sources land, for a page drawn from part of them: an installed-only one now on a source, and one whose
