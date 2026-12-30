@@ -96,6 +96,20 @@ check(certificates([try profile("tv-wild-other")]) == nil, "a wildcard over othe
 check(certificates([try profile("tv-free-shelf")]) == nil, "nor a free Apple ID's for another App ID: the app would take that ID")
 check(TVSign.pickCertificate([(cert, other)], udid: "OTHER", bundleID: "com.me.fixture") == nil, "nor one without this TV")
 
+// B829b: a tvOS profile alone (no .p12) goes with the certificate already on the iPhone
+check(TVSign.aloneProblem(tv, certificate: cert) == nil, "a profile alone with the iPhone's certificate")
+check(TVSign.aloneProblem(other, certificate: cert) == nil, "another app's explicit App ID too")
+let mismatch = TVSign.aloneProblem(tv, certificate: try fixture("other.der"))
+check(mismatch?.code == "cert_not_in_profile" && mismatch?.message.contains("iPhone's certificate") == true,
+      "a profile alone without the iPhone's certificate")
+check(TVSign.aloneProblem(tv, certificate: nil)?.code == "no_identity", "a profile alone, no certificate on the iPhone")
+check(TVSign.aloneProblem(phone, certificate: cert)?.code == "not_tv_profile", "an iOS profile alone")
+check(TVSign.aloneProblem(try profile("tv-expired"), certificate: cert)?.code == "profile_expired", "an expired profile alone")
+check(TVSign.canSign(hasKey: false, certificate: cert, iPhone: cert), "kept alone: signs with the iPhone's certificate")
+check(!TVSign.canSign(hasKey: false, certificate: cert, iPhone: try fixture("other.der")), "kept alone: not once another one is there")
+check(!TVSign.canSign(hasKey: false, certificate: cert, iPhone: nil), "kept alone: not once it is removed")
+check(TVSign.canSign(hasKey: true, certificate: cert, iPhone: nil), "with its own .p12: always")
+
 // B775: asked before the download
 var asked = 0
 let wrong = { () throws -> Void in asked += 1; throw SignError("cert_not_in_account", "another team's key") }

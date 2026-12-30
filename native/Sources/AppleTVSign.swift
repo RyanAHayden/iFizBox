@@ -6,9 +6,12 @@
 //     extensionProfiles  ([base64]) F621: the free Apple ID's profiles for the extensions' own App IDs; an extension
 //              with none (given or kept) is left out, its App ID in missingExtensionAppIds
 // F625: the separate Apple TV certificates (SignStore.TVCertificate), beside the iPhone's:
-//   appletv.cert.import {p12, password, profile}   (both files base64) -> appletv.cert.list
-//   appletv.cert.list    {certs: [{id, name, team, expires, profile, appId, expired, tvs: [{id, name}]}]}: tvs the paired
-//                        ones its profile lists
+//   appletv.cert.import {p12?, password?, profile}   (both files base64) -> appletv.cert.list
+//                        B829b: without p12 the profile goes with the iPhone's certificate; refused with no_identity
+//                        (none set up) or cert_not_in_profile
+//   appletv.cert.list    {certs: [{id, name, team, expires, profile, appId, expired, iPhone, unusable,
+//                        tvs: [{id, name}]}]}: tvs the paired ones its profile lists. iPhone: kept without a .p12;
+//                        unusable: one of those whose certificate is no longer the iPhone's (tvs is then empty)
 //   appletv.cert.remove  {id} -> appletv.cert.list
 // appletv.sign and appletv.profile first take one whose profile lists the TV and fits the app's bundle ID, with that
 // profile. Else the iPhone's certificate:
@@ -35,10 +38,12 @@ enum AppleTVSign {
         b.on("appletv.cert.list") { c in SignBridge.run(c) { list() } }
         b.on("appletv.cert.import") { c in
             SignBridge.run(c) {
-                guard let p12 = (c.params["p12"] as? String).flatMap({ Data(base64Encoded: $0) }),
-                      let profile = (c.params["profile"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
-                    throw SignError("bad_p12", "A .p12 and a .mobileprovision are needed.")
+                guard let profile = (c.params["profile"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+                    throw SignError("bad_profile", "A .mobileprovision is needed.")
                 }
+                let text = c.params["p12"] as? String ?? ""
+                let p12 = text.isEmpty ? nil : Data(base64Encoded: text)
+                if !text.isEmpty && p12 == nil { throw SignError("bad_p12", "That .p12 can't be read.") }
                 try SignStore.importTVCertificate(p12: p12, password: c.params["password"] as? String ?? "", profile: profile)
                 return list()
             }
@@ -52,20 +57,22 @@ enum AppleTVSign {
     }
 
     private static func list() -> [String: Any] {
-        let tvs = AppleTV.paired(), iso = ISO8601DateFormatter()
+        let tvs = AppleTV.paired(), iso = ISO8601DateFormatter(), phone = SignStore.phoneCertificate()
         return ["certs": SignStore.tvCertificates().map { held -> [String: Any] in
             let cert = try? Certificate(der: held.certificate)
             let expires = [cert?.notAfter, held.profile.expires].compactMap { $0 }.min()
-            return ["id": held.id, "name": cert?.commonName ?? "", "team": cert?.team ?? "", "profile": held.profile.name,
+            let usable = TVSign.canSign(hasKey: held.p12 != nil, certificate: held.certificate, iPhone: phone)
+            return ["id": held.id, "iPhone": held.p12 == nil, "unusable": !usable,"name": cert?.commonName ?? "", "team": cert?.team ?? "", "profile": held.profile.name,
                     "appId": held.profile.appID,
                     "expires": expires.map { iso.string(from: $0) as Any } ?? NSNull(),
                     "expired": expires.map { $0 < Date() } ?? false,
-                    "tvs": tvs.filter { TVSign.lists(held.profile, udid: $0.udid) }.map { ["id": $0.id, "name": $0.name] }]
+                    "tvs": tvs.filter { usable && TVSign.lists(held.profile, udid: $0.udid) }.map { ["id": $0.id, "name": $0.name] }]
         }]
     }
 
     private static func ownCertificate(udid: String, bundleID: String) -> SignStore.TVCertificate? {
-        let all = SignStore.tvCertificates()
+        let phone = SignStore.phoneCertificate()
+        let all = SignStore.tvCertificates().filter { TVSign.canSign(hasKey: $0.p12 != nil, certificate: $0.certificate, iPhone: phone) }
         return TVSign.pickCertificate(all.map { ($0.certificate, $0.profile) }, udid: udid, bundleID: bundleID).map { all[$0] }
     }
 
@@ -101,7 +108,12 @@ enum AppleTVSign {
         let asked = options.bundleID ?? bundleID
         let identity: KeychainIdentity, profile: Profile
         if let own = ownCertificate(udid: tv.udid, bundleID: asked) { // F625
-            identity = try KeychainIdentity(SignStore.openP12(own.p12, password: own.password).identity)
+            if let p12 = own.p12 {
+                identity = try KeychainIdentity(SignStore.openP12(p12, password: own.password).identity)
+            } else { // B829b: ownCertificate took it only with the iPhone's certificate
+                guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }
+                identity = try KeychainIdentity(keychain)
+            }
             profile = own.profile
         } else {
             guard let keychain = SignStore.identity() else { throw SignError("no_identity", "No signing certificate is set up.") }

@@ -113,6 +113,21 @@ enum TVSign {
         return p.problem(with: certificate, now: now)
     }
 
+    /// B829b: why this profile, imported without a .p12, can't go with the certificate on the iPhone, or nil.
+    static func aloneProblem(_ p: Profile, certificate: Data?, now: Date = Date()) -> SignError? {
+        guard isTV(p) else { return importProblem(p, certificate: Data(), now: now) }
+        guard let certificate = certificate else {
+            return SignError("no_identity", "No certificate is set up on this iPhone, so choose the .p12 with the profile.")
+        }
+        if !p.certificates.contains(certificate) {
+            return SignError("cert_not_in_profile", "\"\(p.name)\" doesn't include this iPhone's certificate, so choose its .p12 too.")
+        }
+        return p.problem(with: certificate, now: now)
+    }
+
+    /// B829b: an entry kept without a key signs only while its certificate is the iPhone's.
+    static func canSign(hasKey: Bool, certificate: Data, iPhone: Data?) -> Bool { hasKey || certificate == iPhone }
+
     /// One kept entry per certificate, App ID and set of Apple TVs: a renewed profile takes the old one's place.
     static func certificateID(_ certificate: Data, profile: Profile) -> String {
         let devices = (plist(profile.data)["ProvisionedDevices"] as? [String] ?? []).map { $0.uppercased() }.sorted()

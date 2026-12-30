@@ -41,6 +41,19 @@ class Kept(unittest.TestCase):
             self.assertNotIn(word, remove)
         self.assertIn("SignStore.tvQuery(a)", source("OwnKeychain.swift"))
 
+    def test_profile_alone(self):
+        """B829b: appletv.cert.import without a .p12 takes the iPhone's certificate, and keeps no copy of its key."""
+        sign = source("AppleTVSign.swift")
+        handler = sign[sign.index('b.on("appletv.cert.import")'):sign.index('b.on("appletv.cert.remove")')]
+        self.assertNotIn("A .p12 and a .mobileprovision are needed.", handler)
+        store = source("SignStore.swift")
+        body = store[store.index("static func importTVCertificate("):store.index("static func removeTVCertificate(")]
+        self.assertIn("TVSign.aloneProblem(", body)
+        self.assertIn("identity()", store[store.index("static func phoneCertificate()"):store.index("static func importTVCertificate(")])
+        self.assertNotIn("exportP12", store[store.index("extension SignStore {"):store.index("struct KeychainIdentity")])
+        own = sign[sign.index("private static func ownCertificate("):sign.index("private static func readiness(")]
+        self.assertIn("TVSign.canSign(", own)
+
     def test_bridge_calls_and_order(self):
         sign = source("AppleTVSign.swift")
         for call in ("appletv.cert.import", "appletv.cert.list", "appletv.cert.remove"):

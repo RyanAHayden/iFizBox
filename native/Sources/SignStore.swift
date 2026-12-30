@@ -272,12 +272,14 @@ enum SignStore {
 // one generic-password item each, a binary plist {p12, password, profile, cert} under TVSign.certificateID, this
 // device only. Never added as certificate and key items, so removing the iPhone's certificate leaves them, also when
 // both are the same certificate; the identity is opened from the .p12 in memory for each signing.
+// B829b: one imported as a profile alone has no p12: it signs with the iPhone's identity, and only while that is its
+// certificate; no copy of the key is made, so Remove Certificate on the iPhone's still takes the key away.
 extension SignStore {
     static let tvService = "com.ryha.ifizbox.signing.tv"
 
     struct TVCertificate {
         let id: String
-        let p12: Data
+        let p12: Data? // nil: the iPhone's identity
         let password: String
         let certificate: Data
         let profile: Profile
@@ -307,19 +309,36 @@ extension SignStore {
             var out: CFTypeRef?
             guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let blob = out as? Data,
                   let d = try? PropertyListSerialization.propertyList(from: blob, format: nil) as? [String: Any],
-                  let p12 = d["p12"] as? Data, let password = d["password"] as? String, let cert = d["cert"] as? Data,
+                  let cert = d["cert"] as? Data,
                   let profile = (d["profile"] as? Data).flatMap({ try? Profile($0) }) else { return nil }
-            return TVCertificate(id: account, p12: p12, password: password, certificate: cert, profile: profile)
+            return TVCertificate(id: account, p12: d["p12"] as? Data, password: d["password"] as? String ?? "",
+                                 certificate: cert, profile: profile)
         }
     }
 
-    static func importTVCertificate(p12: Data, password: String, profile profileData: Data) throws {
+    static func phoneCertificate() -> Data? { identity().flatMap(certificateDER) }
+
+    static func importTVCertificate(p12: Data?, password: String, profile profileData: Data) throws {
         let profile = try Profile(profileData)
-        let der = try openP12(p12, password: password).der
-        if let problem = TVSign.importProblem(profile, certificate: der) { throw problem }
+        let der: Data
+        if let p12 = p12 {
+            der = try openP12(p12, password: password).der
+            if let problem = TVSign.importProblem(profile, certificate: der) { throw problem }
+        } else {
+            let phone = phoneCertificate()
+            if let problem = TVSign.aloneProblem(profile, certificate: phone) { throw problem }
+            der = phone! // aloneProblem refuses nil
+        }
         let account = TVSign.certificateID(der, profile: profile)
-        let blob = try PropertyListSerialization.data(
-            fromPropertyList: ["p12": p12, "password": password, "profile": profileData, "cert": der], format: .binary, options: 0)
+        var entry: [String: Any] = ["profile": profileData, "cert": der]
+        if let p12 = p12 {
+            entry["p12"] = p12
+            entry["password"] = password
+        } else if let kept = tvCertificates().first(where: { $0.id == account }), let own = kept.p12 {
+            entry["p12"] = own // a renewed profile alone keeps the .p12 imported before
+            entry["password"] = kept.password
+        }
+        let blob = try PropertyListSerialization.data(fromPropertyList: entry, format: .binary, options: 0)
         var st = SecItemUpdate(tvQuery(account) as CFDictionary, [kSecValueData as String: blob] as CFDictionary)
         if st == errSecItemNotFound {
             var add = OwnKeychain.scoped(tvQuery(account))
