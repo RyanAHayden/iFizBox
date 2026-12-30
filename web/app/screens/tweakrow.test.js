@@ -46,6 +46,7 @@ test("tweakListRow: the package's icon in a 29pt box over its section's icon, na
 test("Search All Repos: the bar is pinned and the results scroll on their own scroller; no trust word in the rows", async () => {
   await withDocument(async () => {
     const data = { data: [{ package_id: "com.spark.notchless", name: "Notchless", version: "2.1.9", author: "Spark", section: "Tweaks",
+      description: "Hides the notch in YouTube", // F648e: only what goes into an app is listed
       architecture: "iphoneos-arm64", icon_url: "https://www.sparkdev.me/package-logo/com.spark.notchless",
       repository: { uri: "https://sparkdev.me/", name: "SparkDev", suite: "./" } }] };
     const s = searchAllRepos({ appName: "Spark", api: { search: async () => data }, sources: async () => [], sheet: () => () => {} });
@@ -60,11 +61,9 @@ test("Search All Repos: the bar is pinned and the results scroll on their own sc
   });
 });
 
-test("wiring: Browse Tweak Sources, a repo's tweaks and Add to App are page scrollers under the sheet's bar", () => {
+test("wiring: Browse Tweak Sources and Add to App are page scrollers under the sheet's bar", () => {
   const tweaks = readFileSync(new URL("./tweaks.js", import.meta.url), "utf8");
   assert.match(tweaks, /el\("div", "sheet-scroll page-body grouped tweak-pick tw-browse"\)/);
   assert.match(tweaks, /el\("div", "sheet-scroll page-body grouped tweak-pick"\); \/\/ B267/);
   assert.match(tweaks, /tweakListRow\(r, \{ onClick/);
-  const find = readFileSync(new URL("./findmore.js", import.meta.url), "utf8");
-  assert.match(find, /el\("div", "sheet-scroll page-body grouped tweak-pick find-tweak-list"\)/);
 });

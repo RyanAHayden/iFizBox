@@ -25,7 +25,7 @@ beforeEach(() => {
   went.length = 0;
   setNavigator({ go: (hash) => went.push(hash), back: () => {} });
 });
-afterEach(() => { globalThis.document = saved; setNavigator(null); });
+afterEach(() => { globalThis.document = saved; delete globalThis.Image; setNavigator(null); });
 
 // Fails instead of hanging the run when `p` never settles (the frozen sheet never answered).
 const within = (p, what, ms = 2000) => {

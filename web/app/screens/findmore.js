@@ -6,8 +6,10 @@
 //                                  or the search's results, ADD / ADDED on each (More Sources' price button), Add All
 //                                  in the nav bar (B272: addAllListed); Other Directories: ios-repo-updates.com
 //                                  (opens in the browser, "Not checked by <name>"); footer crediting Canister
-//   #/sources/manage/find/<slug>   one repo: Trust (Label, Why, HTTPS, Signed Releases), Packages (Tweaks for
-//                                  Sideloaded Apps in the sideload app, All Packages), Add in the nav bar
+//   #/sources/manage/find/<slug>   one repo, as an added source's page: header card, its packages (in the sideload
+//                                  app Tweaks for Sideloaded Apps and All Tweaks), All Packages, Description,
+//                                  Information; Add in the nav bar
+//   #/sources/manage/find/<slug>/<all|tweaks>  those lists, with search and Filter
 //
 //   findMoreOn(type, mode)          whether Find More shows (APT repos are kept: jailbroken, or the sideload app)
 //   findMoreRow()                   the Sources list's row
