@@ -52,7 +52,7 @@ import { rowIcon } from "../icons/rowicons.js";
 import { runQueue, TAP_LEVELS, markNeededBy } from "./queuerun.js";
 import { createQueueHint } from "../nav/queuehint.js";
 import { showSheet } from "../nav/sheet.js";
-import { holdPage, releasePage } from "../nav/tapguard.js";
+import { holdPage, releasePage, oneAtATime } from "../nav/tapguard.js";
 import { nativeBridge } from "../native.js";
 import { issueUrl, reportLog } from "../core/report-issue.js"; // F362
 import { allLogsText, fileName as logFileName, text as appLogText, ready as appLogReady } from "../core/applog.js"; // F601
@@ -1351,7 +1351,12 @@ function downloadText(name, text) {
 
 function shareGroup(mode = detectMode(), { logs = runLogs } = {}) {
   reportInfoNow();
-  return { rows: [{ label: SHARE_LABEL(mode), cls: "share-logs", onClick: () => { shareAllLogs({ logs }); } }],
+  // B814: a double tap shares once. A download ends at once, so it stays taken a second longer.
+  const share = () => oneAtATime("share-logs", (linger) => {
+    if (!nativeBridge()?.call) linger(1000);
+    return shareAllLogs({ logs });
+  });
+  return { rows: [{ label: SHARE_LABEL(mode), cls: "share-logs", onClick: () => { share(); } }],
     footer: mode === "site" ? "One text file with this device's details and what the website did, to attach to an issue."
       : `One text file with this iPhone's details and everything ${NAME} did, to attach to an issue.` };
 }

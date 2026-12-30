@@ -18,6 +18,7 @@ import { format, settingsRoute, parse, rootOn } from "../router.js";
 import { getBackend } from "../backend.js";
 import { KEYS } from "../core/storagekeys.js";
 import { showAlert } from "../nav/alert.js";
+import { oneAtATime } from "../nav/tapguard.js";
 import { popupOpen, whenNoPopup } from "../nav/popups.js";
 import { settings } from "../settings-store.js";
 import { nativeIcons, iconImage } from "../appicon.js"; // F323: Home's header shows the app's icon now
@@ -321,7 +322,7 @@ function homeNav(ctx) {
   return {
     title: NAME,
     back: "Home", // the back button above it reads Home, as Cydia's
-    left: { label: "About", onClick: () => showAbout(ctx) },
+    left: { label: "About", onClick: () => oneAtATime("about", () => showAbout(ctx)) }, // B814: one alert
     // F82 Reload, as Cydia's: F478: the button turns into the blue Cancel in its own spot while the sources and
     // Home's content reload, then back to Reload. The page keeps its content and swaps the new in place: no Loading
     // screen, no flash (it used to be location.reload()).
