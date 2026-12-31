@@ -23,6 +23,35 @@ enum VPNStart {
         }
     }
 
+    /// B849: the one start an install may make with the app in the background (both tries of twice()). One per install;
+    /// none on cellular (Cellular Installs needs Shortcuts, which only an app in front can open) or with that Shortcut
+    /// going; and not over the person's own VPN a second time while they are away, so a queue doesn't keep switching it.
+    final class Away {
+        private(set) var spent = false
+        private static let lock = NSLock()
+        private static var lastAbsence: Int? // guarded by lock: the absence a background start was last made in
+
+        /// absence: how often the app was left so far, so the same number is the same time away.
+        struct Now { var cellular = false, shortcut = false, otherVPN = false, absence = 0 }
+
+        func may(_ n: Now) -> Bool {
+            Away.lock.lock(); defer { Away.lock.unlock() }
+            return !spent && !n.cellular && !n.shortcut && !(n.otherVPN && Away.lastAbsence == n.absence)
+        }
+
+        /// may(), and spent by saying yes.
+        func take(_ n: Now) -> Bool {
+            guard may(n) else { return false }
+            Away.lock.lock(); defer { Away.lock.unlock() }
+            spent = true
+            Away.lastAbsence = n.absence
+            return true
+        }
+
+        /// A try in the background failed: no other, the install waits for the app.
+        func end() { spent = true }
+    }
+
     /// quiet: how long the first start may stay off. The second has the whole limit.
     static func quiet(_ attempt: Int, limit: TimeInterval) -> TimeInterval { attempt == 1 ? min(3, limit) : limit }
 

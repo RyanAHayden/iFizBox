@@ -99,7 +99,7 @@ class App(unittest.TestCase):
 
     def test_on_for_the_connect_off_after(self):
         idev = read("idevice", "IDevice.swift", base=os.path.dirname(HERE))
-        self.assertIn("try LocalVPN.begin(finishing: finishing) {", idev)
+        self.assertIn("try LocalVPN.begin(finishing: finishing, away: away) {", idev)
         self.assertIn("if builtIn { LocalVPN.end() }", idev)
         src = read("App", "LocalVPN.swift")
         self.assertIn("m.isOnDemandEnabled = false", src)  # never on by itself
@@ -134,7 +134,7 @@ class App(unittest.TestCase):
         """B418: several installs at once: one start, the others find it connected; no save unless needed."""
         src = read("App", "LocalVPN.swift")
         up = src[src.index("static func up("):src.index("private static func start(")]
-        self.assertLess(up.index("startLock.lock(before:"), up.index("try start(finishing: finishing, step)"))
+        self.assertLess(up.index("startLock.lock(before:"), up.index("try start(finishing: finishing, away: away, step)"))
         self.assertIn("defer { startLock.unlock() }", up)
         start = src[src.index("private static func start("):src.index("/// Before a connect to iOS")]
         self.assertLess(start.index("if on && routeUp(wait: 0) { return }"), start.index("try manager()"))
@@ -182,8 +182,8 @@ class App(unittest.TestCase):
         src = read("App", "LocalVPN.swift")
         idev = read("idevice", "IDevice.swift", base=os.path.dirname(HERE))
         up = src[src.index("static func up("):src.index("private static func start(")]
-        self.assertLess(up.index("while !finishing && mustWait()"), up.index("startLock.lock(before:"))  # not under the lock
-        self.assertIn("if finishing || !mustWait() { break }", up)
+        self.assertLess(up.index("while !finishing && away == nil && mustWait()"), up.index("startLock.lock(before:"))  # not under the lock
+        self.assertIn("if finishing || away != nil || !mustWait() { break }", up)
         wait = src[src.index("static func waitOffCellular("):src.index("// ---- The app out of sight")]
         self.assertIn("static let awayGrace: TimeInterval = 30", src)
         # on cellular alone: never once Airplane Mode is on
@@ -307,6 +307,66 @@ class App(unittest.TestCase):
         other = src[src.index("static func otherVPNUp()"):src.index("/// One address entry")]
         self.assertIn('hasPrefix("10.7.0.")', other)  # our own tunnel's address never counts as another VPN
         self.assertIn("AF_INET", other)
+
+
+class LeftDuringStart(unittest.TestCase):
+    """B849: LocalVPN.start(), as written, run on Linux against stand-ins for iOS. A start that stalls because the app
+    was left is "vpn_left" (the install pauses), not a failed install."""
+
+    @unittest.skipUnless(SWIFTC, "no Swift toolchain (SWIFT_TOOLCHAIN or swiftc on PATH): LocalVPN.start not run")
+    def test_left(self):
+        src = read("App", "LocalVPN.swift")
+        start = src[src.index("private static func start("):src.index("/// B798a: after a stalled attempt")]
+        tmp = disktmp.build_dir("ifizbox-vpnlefttest-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        env = disktmp.swift_env(dict(os.environ), tmp)
+        if os.path.exists("/usr/lib/libncursesw.so.6") and not os.path.exists("/usr/lib/libncurses.so.6"):
+            os.makedirs(os.path.join(tmp, "libshim"))
+            os.symlink("/usr/lib/libncursesw.so.6", os.path.join(tmp, "libshim", "libncurses.so.6"))
+            env["LD_LIBRARY_PATH"] = os.path.join(tmp, "libshim") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+        with open(os.path.join(tmp, "Start.swift"), "w") as f:
+            f.write("import Foundation\nextension LocalVPN {\n%s}\n" % start.replace("private static func", "static func", 1))
+        binary = os.path.join(tmp, "lefttest")
+        r = awakerun.run([SWIFTC, "-module-cache-path", os.path.join(tmp, "modules"), os.path.join(HERE, "App", "VPNStart.swift"),
+                          os.path.join(tmp, "Start.swift"), os.path.join(HERE, "tests", "vpnleft", "main.swift"), "-o", binary],
+                         600, text=True, env=env)
+        self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-4000:])
+        r = awakerun.run([binary], 120, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.splitlines(), [
+            "left in start 1: vpn_left after 1",
+            "left and back in start 1: vpn_left after 2",
+            "left in start 2: vpn_left after 2",
+            "stall in front: vpn_failed after 2",
+            "finishing, left: vpn_failed after 2",
+            "left, but it connects: on after 1",
+            "away: on after 1",  # the install's one start in the background
+            "away, the same install again: vpn_left after 0",  # no second one
+            "away, it stalls: vpn_left after 2",
+            "away on cellular: vpn_left after 0",  # none on cellular: Shortcuts can't be opened from there
+            "not spent on cellular: true",
+            "away, Cellular Installs going: vpn_left after 0",
+            "away, a queue's first: on after 1",
+            "the next, their VPN back on: vpn_left after 0",
+            "left once more: on after 1",
+            "left in start 1, the install's one start: on after 2",
+        ])
+
+    def test_install_goes_on(self):
+        """The install takes vpn_left as a pause: round the loop, where it waits for the app and starts afresh."""
+        idev = read("idevice", "IDevice.swift", base=os.path.dirname(HERE))
+        body = idev[idev.index("static func install(_ ipa: URL"):idev.index("private static func installTry(")]
+        loop = body[body.index("while true {"):]
+        self.assertLess(loop.index("LocalVPN.waitForApp("), loop.index("LocalVPN.waitOffCellular("))
+        cellular = loop[loop.index("LocalVPN.waitOffCellular("):loop.index("LocalVPN.Path.now().wifi")]
+        self.assertLess(cellular.index('if f.code == "vpn_left" { try LocalVPN.pauseAfterTry('), cellular.index("Session.keepVPNFailure(f)"))
+        after = loop[loop.index("try installTry("):]
+        self.assertIn('(f.code == "vpn_left" || !wasFront || AppFront.lefts != lefts)', after)
+        self.assertLess(after.index("LocalVPN.pauseAfterTry("), after.index("throw pairAgain("))
+        # a failed try in the background gets no other: it waits for the app, whatever the VPN says
+        src = read("App", "LocalVPN.swift")
+        failed = src[src.index("static func pauseAfterTry("):src.index("private static func awayNow()")]
+        self.assertLess(failed.index("away.end()"), failed.index("try pause("))
 
 
 class CellularInstalls(unittest.TestCase):

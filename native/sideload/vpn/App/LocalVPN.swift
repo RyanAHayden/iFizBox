@@ -182,7 +182,7 @@ enum LocalVPN {
     /// Throws when cancelled, after airplaneLimit, or when the VPN doesn't start; installEnded then takes it down.
     /// B423: out of the app for awayGrace with the path still cellular, the wait pauses (pause()): its hold is let go,
     /// so the VPN goes off. Airplane Mode on isn't cellular, so the VPN is never dropped then.
-    static func waitOffCellular(finishing: Bool, cancelled: () -> Bool, paused: (Pause) -> Void, waiting: () -> Void) throws -> Bool {
+    static func waitOffCellular(finishing: Bool, away: VPNStart.Away? = nil, cancelled: () -> Bool, paused: (Pause) -> Void, waiting: () -> Void) throws -> Bool {
         guard inUse, !failedNow() else { return false } // F447: LocalDevVPN's tunnel is the person's to hold
         if finishing || !mustWait() { // B428b: here too, so Cancel ends it, and cellular coming back is seen below
             let online = try waitForNetwork({ _ in
@@ -196,7 +196,7 @@ enum LocalVPN {
         guard Path.now().cellular else { return false }
         log("On cellular before \(name) is on")
         func hold(_ finishing: Bool) throws {
-            try begin(finishing: finishing) { _ in
+            try begin(finishing: finishing, away: away) { _ in
                 if cancelled() { throw IDevice.Failure(code: "cancelled", text: "Cancelled") } // while another install's start goes on
             }
         }
@@ -270,7 +270,8 @@ enum LocalVPN {
 
     // ---- The app out of sight (B423)
     // KeepAlive keeps the app running in the background through an install, so the VPN could come on (or stay on) over
-    // the user's own VPN after they left. In the background it starts only to finish an install already connected.
+    // the user's own VPN after they left. In the background it starts only to finish an install already connected, and
+    // once for an install still on its way there (B849, VPNStart.Away).
 
     static let awayGrace: TimeInterval = 30 // a trip to Settings for Airplane Mode: the wait's VPN stays on this long
     static let awayLimit: TimeInterval = 300 // how long a check (no install) waits awake for the app to be opened
@@ -282,11 +283,27 @@ enum LocalVPN {
         return cached?.connection.status != .connected
     }
 
-    /// Before an install's first connect: blocking until the app is in front, when the VPN would have to start.
-    static func waitForApp(cancelled: () -> Bool, paused: (Pause) -> Void) throws {
+    /// Before an install's first connect: blocking until the app is in front, when the VPN would have to start and the
+    /// install has no background start to do it with.
+    static func waitForApp(away: VPNStart.Away, cancelled: () -> Bool, paused: (Pause) -> Void) throws {
         guard inUse, mustWait() else { return } // F447: nothing of ours to start through LocalDevVPN
+        if away.may(awayNow()) { return log("In the background: starting it once, without the app") }
         log("In the background: waiting for the app")
         try pause(cancelled: cancelled, paused: paused)
+    }
+
+    /// B849: a try to connect that the app was left during, or that began away, failed: not a failed install. In the
+    /// background still, it has had its go and waits for the app, whatever the VPN says; back already, it goes on.
+    static func pauseAfterTry(away: VPNStart.Away, cancelled: () -> Bool, paused: (Pause) -> Void) throws {
+        guard !IDevice.AppFront.now else { return log("The app was left during that try: trying again") }
+        away.end()
+        log("That didn't work in the background: waiting for the app")
+        try pause(cancelled: cancelled, paused: paused)
+    }
+
+    private static func awayNow() -> VPNStart.Away.Now {
+        VPNStart.Away.Now(cellular: Path.now().cellular, shortcut: CellularShortcut.running, otherVPN: otherVPNUp(),
+                          absence: IDevice.AppFront.lefts)
     }
 
     /// app: waiting for the app to be opened; network: opened, but with none (Airplane Mode went on meanwhile) iOS
@@ -540,11 +557,12 @@ enum LocalVPN {
     /// itself when the one before failed (unless iOS refused the configuration meanwhile: it isn't asked twice).
     /// B423: not while the app is in the background, unless `finishing` an install already connected: it waits for the
     /// app, without startLock, so a finishing start isn't held up.
-    static func up(finishing: Bool = false, _ step: (String) throws -> Void = { _ in }) throws {
+    /// B849: an install (`away`) never waits here: start() spends its background start, or says it was left.
+    static func up(finishing: Bool = false, away: VPNStart.Away? = nil, _ step: (String) throws -> Void = { _ in }) throws {
         let t0 = Date()
         var waited: TimeInterval = 0 // awake: a suspended app doesn't count
         while true {
-            while !finishing && mustWait() {
+            while !finishing && away == nil && mustWait() {
                 if waited == 0 { log("In the background: waiting for the app") }
                 guard waited < awayLimit else { throw IDevice.Failure(code: "vpn_failed", text: "\(name) starts only while \(Brand.name) is open") }
                 try step("waiting for \(Brand.name)")
@@ -553,14 +571,14 @@ enum LocalVPN {
             }
             _ = try waitForNetwork(step) // start() says it when there is still none
             while !startLock.lock(before: Date().addingTimeInterval(1)) { try step("waiting for \(name)") }
-            if finishing || !mustWait() { break } // it left while waiting for startLock: wait again
+            if finishing || away != nil || !mustWait() { break } // it left while waiting for startLock: wait again
             startLock.unlock()
         }
         defer { startLock.unlock() }
         lock.lock(); let no = refusal, over = closing; lock.unlock()
         if over { throw IDevice.Failure(code: "vpn_failed", text: "\(Brand.name) is closing for its update") }
         if let no = no, no.at > t0 { throw no.failure }
-        try start(finishing: finishing, step)
+        try start(finishing: finishing, away: away, step)
         lock.lock(); refusal = nil; lock.unlock()
     }
 
@@ -589,21 +607,36 @@ enum LocalVPN {
     }
 
     /// up(), under startLock.
-    private static func start(finishing: Bool, _ step: (String) throws -> Void) throws {
+    private static func start(finishing: Bool, away: VPNStart.Away? = nil, _ step: (String) throws -> Void) throws {
+        // B849: whatever goes wrong with a start the app was left during, or one made away, the install pauses
+        let lefts = IDevice.AppFront.lefts
+        var background = false // this start is the install's one with the app away
+        func mayStart() -> Bool {
+            if finishing || !mustWait() || background { return true }
+            background = away?.take(awayNow()) ?? false
+            return background
+        }
+        func wasLeft() -> Bool { !finishing && (background || IDevice.AppFront.lefts != lefts || mustWait()) }
+        func leftFailure() -> IDevice.Failure {
+            lock.lock(); refusal = nil; lock.unlock() // iOS can't ask to Allow an app that is away: not the person's no
+            return IDevice.Failure(code: "vpn_left", text: "\(name) starts only while \(Brand.name) is open")
+        }
         // B375: iOS starts no VPN without a network: it goes connecting then disconnected ("No network available")
         // faster than the loop below can see, which then waited out startLimit. Asked before manager(), whose
         // save takes the user's own VPN's place
         if !Path.online() {
             if connectedNow() { return }
-            throw noNetwork()
+            throw wasLeft() || mustWait() ? leftFailure() : noNetwork()
         }
         lock.lock(); let on = cached?.connection.status == .connected; lock.unlock()
         if on && routeUp(wait: 0) { return }
         var m: NETunnelProviderManager!
         // B443: a start that stalls is done once more, on a fresh read: the next row of a queue got through that way
-        let stall = try VPNStart.twice({ attempt in
+        let stall: VPNStart.Stall?
+        do { stall = try VPNStart.twice({ attempt in
             // Another VPN set since disabled ours, which the kept copy doesn't say: its start gives no error and never
             // connects. manager() reads it again (and enables and saves it when off)
+            if !mayStart() { throw leftFailure() } // before manager(), whose save takes the person's VPN's place
             RestoreBack.note()
             m = try manager()
             if m.connection.status == .connected {
@@ -640,14 +673,14 @@ enum LocalVPN {
             return stall
         }, again: { stall in
             log("\(name) \(stall.rawValue)")
-            guard finishing || !mustWait() else { return false } // B423: no start once the app was left
+            guard mayStart() else { return false } // B423: no start once the app was left, but an install's one (B849)
             try step("turning on \(name) again")
             if m.connection.status == .connected { return true } // since: the next read finds it
             if !Path.online() { throw noNetwork() }
             takeDown(m) // stuck on its way up: a start would be ignored
             return true
-        })
-        if let stall { throw IDevice.Failure(code: "vpn_failed", text: "\(name) \(stall.said(limit: startLimit))") }
+        }) } catch let f as IDevice.Failure where f.code != "cancelled" && wasLeft() { throw leftFailure() }
+        if let stall { throw wasLeft() ? leftFailure() : IDevice.Failure(code: "vpn_failed", text: "\(name) \(stall.said(limit: startLimit))") }
     }
 
     /// B798a: after a stalled attempt, what iOS says of the connection: its status (NEVPNStatus) and, from iOS 16, why
@@ -689,12 +722,12 @@ enum LocalVPN {
     }
 
     /// Before a connect to iOS (blocking, on IDevice.queue): the VPN on, held until end().
-    static func begin(finishing: Bool = false, _ step: (String) throws -> Void = { _ in }) throws {
+    static func begin(finishing: Bool = false, away: VPNStart.Away? = nil, _ step: (String) throws -> Void = { _ in }) throws {
         lock.lock(); holds += 1; stopGen += 1; lock.unlock()
         beat()
         let tunnels = tunnelAddresses() // read before up() takes another VPN's place
         log("VPN on")
-        do { try up(finishing: finishing, step) } catch {
+        do { try up(finishing: finishing, away: away, step) } catch {
             end()
             throw error
         }

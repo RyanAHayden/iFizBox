@@ -495,10 +495,13 @@ enum IDevice {
         private static var front = true
         private static var watching = false
         private static var leftAt: Date? // guarded by lock: nil in front
+        private static var left = 0 // guarded by lock
+        /// B849: how often the app was left, so a start can tell it was, though the app is back.
+        static var lefts: Int { lock.lock(); defer { lock.unlock() }; return left }
         /// B423: how long the app has been in the background; 0 in front.
         static var away: TimeInterval { lock.lock(); defer { lock.unlock() }; return leftAt.map { Date().timeIntervalSince($0) } ?? 0 }
         static var now: Bool { lock.lock(); defer { lock.unlock() }; return front }
-        private static func set(_ f: Bool) { lock.lock(); front = f; leftAt = f ? nil : leftAt ?? Date(); lock.unlock() }
+        private static func set(_ f: Bool) { lock.lock(); if front, !f { left += 1 }; front = f; leftAt = f ? nil : leftAt ?? Date(); lock.unlock() }
 
         /// Starts following the app's state; call it on the main thread (idempotent).
         static func watch() {
@@ -532,6 +535,7 @@ enum IDevice {
         var installSent = false // installation_proxy got the install
         var askUntil: Date?     // after a drop, how long to keep asking iOS for the app (one deadline per install)
         var onConnect: (() -> Void)? // after an airplane wait: what to say once the connection is open
+        let away = VPNStart.Away() // B849: this install's one VPN start with the app in the background
         var lookedInstalled = false // B251: a second look found the new copy while installd's step was quiet
         var cancelled: () -> Bool = { false } // B443: a first connect's VPN start ends on Cancel
         /// B490: the copy, and the reconnects, end on Cancel too, so the VPN's hold goes at once.
@@ -724,6 +728,7 @@ enum IDevice {
         private let finishing: Bool // B423: an install already connected: the VPN may start in the background
         private let cancelled: () -> Bool // B443: asked while the VPN starts
         private let second: Bool // a second look beside the install's own session: rides on its VPN
+        private var away: VPNStart.Away? // B849: an install's one VPN start with the app in the background
         let kind: Kind
         private var awake: LocalVPN.BackgroundHold? // B423: a check has no KeepAlive: leaving the app lets it end
         private var builtIn = false // through the built-in VPN, held (LocalVPN.begin) until deinit
@@ -744,7 +749,7 @@ enum IDevice {
             watch.begin("turning on \(LocalVPN.name)", Limit.tunnel)
             let w = watch
             do {
-                try LocalVPN.begin(finishing: finishing) {
+                try LocalVPN.begin(finishing: finishing, away: away) {
                     w.alive($0)
                     if self.cancelled() { throw Failure(code: "cancelled", text: "Cancelled") }
                 }
@@ -766,8 +771,9 @@ enum IDevice {
             failureLock.lock(); defer { failureLock.unlock() }
             return vpnFailure ?? Failure(code: "vpn_failed", text: "\(LocalVPN.name) didn't start a moment ago")
         }
-        init(watch: Watch, second: Bool = false, finishing: Bool = false, cancelled: @escaping () -> Bool = { false }) throws {
+        init(watch: Watch, second: Bool = false, finishing: Bool = false, cancelled: @escaping () -> Bool = { false }, away: VPNStart.Away? = nil) throws {
             self.watch = watch
+            self.away = away
             self.cancelled = cancelled
             self.finishing = finishing
             self.second = second
@@ -1059,16 +1065,18 @@ enum IDevice {
             if p == .over, !cancelled() { progress(run.installSent ? .install(0) : .connected) } // the row leaves that line
         }
         while true {
-            if !run.connected { try LocalVPN.waitForApp(cancelled: cancelled, paused: paused) }
+            if !run.connected { try LocalVPN.waitForApp(away: run.away, cancelled: cancelled, paused: paused) }
             CellularShortcut.connects(wait)
             // a reconnect waits again when cellular data is back
             let waited: Bool
             do {
-                waited = try LocalVPN.waitOffCellular(finishing: run.connected, cancelled: cancelled, paused: paused) {
+                waited = try LocalVPN.waitOffCellular(finishing: run.connected, away: run.away, cancelled: cancelled, paused: paused) {
                     note("On cellular: join Wi-Fi or use Airplane Mode")
                     progress(.airplane)
                 }
             } catch let f as Failure {
+                // B849: the app was left as the VPN started: paused, not failed
+                if f.code == "vpn_left" { try LocalVPN.pauseAfterTry(away: run.away, cancelled: cancelled, paused: paused); continue }
                 if f.code == "vpn_failed" { Session.keepVPNFailure(f) }
                 if f.code == "airplane_timeout", run.installSent {
                     throw Failure(code: f.code, text: "lost the connection to iOS while it was installing, and Airplane Mode wasn't turned on to ask it. iOS may still have installed it: look on the Home Screen")
@@ -1083,6 +1091,8 @@ enum IDevice {
                 note("The connection is open")
                 if !wifi { progress(.airplaneOff) } else if run.connected { progress(run.installSent ? .install(0) : .connected) }
             } : nil
+            // B849: was the app away at any point of this try
+            let wasFront = AppFront.now, lefts = AppFront.lefts
             do {
                 try watched(attempt == 0 ? "install" : "install, connection \(attempt + 1)") { (w: Watch) -> Void in
                     try installTry(run, wait: wait, watch: w, note: note, progress: progress)
@@ -1096,6 +1106,11 @@ enum IDevice {
                 progress(.install(1))
                 succeeded = true
                 return
+            } catch let f as Failure where !run.connected && LocalVPN.inUse && f.code != "cancelled"
+                && (f.code == "vpn_left" || !wasFront || AppFront.lefts != lefts) {
+                // B849: a try the app was away for isn't a failed install: it goes again, in front
+                ilog("not connected, and the app was left: \(f.errorDescription ?? f.text)")
+                try LocalVPN.pauseAfterTry(away: run.away, cancelled: cancelled, paused: paused)
             } catch let f as Failure where !run.connected && isEarlyEOF(f) && IDevice.pairing()?.kind == .remotePairing {
                 // B274: Pair Again, not the socket error (the row and its log say what to do)
                 let via = LocalVPN.routeName
@@ -1124,7 +1139,7 @@ enum IDevice {
     /// after a drop, ask iOS whether the install it was sent landed.
     private static func installTry(_ run: HereRun, wait: UUID, watch w: Watch, note: @escaping (String) -> Void,
                                    progress: @escaping (Step) -> Void) throws {
-        let s = try Session(watch: w, finishing: run.connected, cancelled: run.connected ? { false } : run.cancelled)
+        let s = try Session(watch: w, finishing: run.connected, cancelled: run.connected ? { false } : run.cancelled, away: run.away)
         CellularShortcut.connected(wait)
         run.onConnect?()
         run.onConnect = nil
