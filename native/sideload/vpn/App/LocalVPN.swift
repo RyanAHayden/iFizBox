@@ -190,7 +190,7 @@ enum LocalVPN {
             })
             if !online {
                 guard !finishing, mustWait() else { throw noNetwork() }
-                try waitForApp(cancelled: cancelled, paused: paused) // left meanwhile, perhaps to turn one on
+                try waitForApp(away: nil, cancelled: cancelled, paused: paused) // left meanwhile, perhaps to turn one on
             }
         }
         guard Path.now().cellular else { return false }
@@ -261,7 +261,7 @@ enum LocalVPN {
         }
     }
 
-    private static var offWaits = 0 // guarded by lock: installs that said they wait, the VPN on
+    private static var offWaits = 0 // guarded by lock:installs that said they wait, the VPN on
     /// An install waits on cellular now, our VPN held on for it: Cellular Installs may run.
     static func waitsOnCellular() -> Bool {
         lock.lock(); defer { lock.unlock() }
@@ -285,9 +285,9 @@ enum LocalVPN {
 
     /// Before an install's first connect: blocking until the app is in front, when the VPN would have to start and the
     /// install has no background start to do it with.
-    static func waitForApp(away: VPNStart.Away, cancelled: () -> Bool, paused: (Pause) -> Void) throws {
+    static func waitForApp(away: VPNStart.Away?, cancelled: () -> Bool, paused: (Pause) -> Void) throws {
         guard inUse, mustWait() else { return } // F447: nothing of ours to start through LocalDevVPN
-        if away.may(awayNow()) { return log("In the background: starting it once, without the app") }
+        if away?.may(awayNow()) == true { return log("In the background: starting it once, without the app") }
         log("In the background: waiting for the app")
         try pause(cancelled: cancelled, paused: paused)
     }

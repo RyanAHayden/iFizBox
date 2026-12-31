@@ -310,7 +310,7 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   as from a peer. Nothing leaves the phone and no internet is needed. It needs the Network Extensions capability on
   the App ID (iFizBox's own App IDs get it, `APP_ID_CAPS`; the app and the extension are signed with the profile's
   `networkextension` entitlement); when the app's embedded profile lacks `packet-tunnel-provider`, This iPhone isn't offered: installs go through the Signing Server after the alert "No Network Extensions". `IDevice.Session` turns the VPN on just before it connects to iOS (`LocalVPN.begin`,
-  saving the configuration the first time: iOS asks to allow it) and off 3 seconds after the last connection ends (under a background task, so an app that iOS suspends meanwhile
+  saving the configuration the first time: iOS asks to allow it) and off 3 seconds after nothing is connected or copying (under a background task, so an app that iOS suspends meanwhile
   still takes it down),
   so a queue of installs or a reconnect finds it on. A queue holds through an install's reconnects, however long the pauses between them (`installBegan` and `installEnded` in `IDevice.install`). The configuration is never On Demand. It is never removed, with Restore My VPN on or off (below), so it stays in
   Settings > VPN, only connected during installs, and iOS's "Add VPN Configurations" Allow comes once.
@@ -354,11 +354,19 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   A start that stalls (off for 3 s, off again as it started, or not connected in 10 s) is logged with its status and done
   once more: the configuration is read again, a tunnel stuck on its way up is stopped first, and the second start has the
   whole 10 s. Not once the app was left, cancelled, or without a network. Code: `VPNStart.swift`, `LocalVPN.start`.
-  In the background the VPN starts only to finish an install already connected (`finishing`). An install not yet
-  connected pauses instead (`LocalVPN.waitForApp`): its row reads "Waiting for iFizBox" (event `appWait`), its KeepAlive
-  is let go so iOS may suspend the app, and it goes on when the app is opened. Opened with no network (Airplane Mode went on
-  meanwhile), the row reads "Turn Airplane Mode off for a moment" (`networkWait`) until there is one. Checks (verify, `vpn.test`) wait for the
-  app the same way, up to 5 minutes awake (`awayLimit`), then fail with `vpn_failed`.
+  In the background the VPN starts to finish an install already connected (`finishing`), and additionally once per
+  install for an install not yet connected, so leaving the app doesn't stop it (that one start includes its retry after
+  a stall). Code: `VPNStart.Away`. No such start: on cellular without Wi-Fi (the install then needs Cellular Installs,
+  and Shortcuts can only be opened by an app in front); while the Cellular Installs Shortcut runs; or again over another
+  VPN that came back up during the same time away, so a queue doesn't keep switching the person's VPN.
+  If a start or connect the app was left during, or one made in the background, fails before the install is connected,
+  that is no failure: the install pauses (`LocalVPN.pauseAfterTry`, failure code `vpn_left`). Its row reads "Waiting for
+  iFizBox" (event `appWait`), its KeepAlive is let go so iOS may suspend the app, and on return the VPN starts afresh and
+  the install goes on. If the app is already back, it just tries again. A real stall with the app in front fails as
+  before. Opened with no network (Airplane Mode went on meanwhile), the row reads "Turn Airplane Mode off for a moment"
+  (`networkWait`) until there is one. Checks (verify, `vpn.test`) never start the VPN in the background, as before: they
+  wait for the app up to 5 minutes awake (`awayLimit`), then fail with `vpn_failed`. The VPN goes off a few seconds after
+  nothing is connected or copying.
   A killed or suspended app can't turn its tunnel off, so two things stop it. At launch and when the app comes back to
   the front, `LocalVPN.takeDownLeftOver` takes our tunnel down when nothing holds it. And the extension
   (`PacketTunnelProvider`) stops itself after 60 s awake (`quietLimit`) with no packet for the peer. While anything
@@ -367,7 +375,7 @@ On a jailbreak, an installer with root can install an IPA directly. There's no i
   Wi-Fi counts as joined when en0 has an IPv4 address, even if the path prefers cellular (Wi-Fi Assist, Wi-Fi without
   internet, another VPN's route). Joined Wi-Fi never waits, and joining Wi-Fi during the wait goes on by itself. The log
   records the path's interfaces where the wait begins.
-  Events: `phase` (`signing.open`) / `here` (`signing.install`) "airplane", "airplaneOff", "appWait", "networkWait". The wait
+  Events: `phase` (`signing.open`) / `here` (`signing.install`) "airplane", "airplaneOff", "appWait" (also the pause after a start the app was left during, `vpn_left`), "networkWait". The wait
   ends on cellular with `offCellular` (`phase`, and `here` in `signing.install`), which closes the popup; the row then says it is
   connecting. In the IPA queue, on cellular
   (`idevice.status` `vpn.cellular`) `openPrepared` holds the install until every row is downloaded and signed
