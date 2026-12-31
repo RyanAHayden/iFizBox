@@ -359,12 +359,16 @@ export async function directory(req, env = {}, ctx = null, { fetcher = env.FETCH
   const id = u.pathname.startsWith(ICON_PATH) ? u.pathname.slice(ICON_PATH.length) : null;
   if (id !== null && !/^[0-9a-f]{32}$/.test(id)) return notFound();
   if (!env.DIRECTORY) return id === null ? json([]) : notFound();
-  const key = new Request(`https://directory.ifizbox.internal/${encodeURIComponent(u.origin)}/${id ?? "list"}`);
+  const key = new Request(`https://directory.ifizbox.internal/${encodeURIComponent(u.origin)}/${id ?? "list2"}`); // list2: past the empty lists 1.8.0 cached (B853)
   const hit = cache ? await cache.match(key).catch(() => null) : null;
   if (hit) return hit;
   let res;
   try {
-    res = id === null ? json(await list(env, u.origin), `public, max-age=${LIST_TTL_S}`) : await icon(env, id, fetcher);
+    if (id === null) {
+      const found = await list(env, u.origin);
+      if (!found.length) return json([]); // nothing collected yet: never cached, or it stays empty once filled
+      res = json(found, `public, max-age=${LIST_TTL_S}`);
+    } else res = await icon(env, id, fetcher);
   } catch (e) {
     console.log(`directory: ${e?.message ?? e}`);
     return id === null ? json([]) : notFound();
