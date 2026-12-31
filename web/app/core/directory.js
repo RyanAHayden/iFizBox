@@ -1,5 +1,5 @@
 // The source directory's data (Find Sources): GET /api/directory.json from the server (worker/src/directory.js),
-// read once per visit; offline or missing gives an empty list, asked again next time. Listing and searching it reads no
+// read once per visit; offline, missing or empty gives an empty list, asked again next time. Listing and searching it reads no
 // source's own URL.
 //
 //   loadDirectory()          -> the list: [{ url, name, icon, first, upd, via, stars, count, apps: [{ n, b, d, i, t }], flag? }]
@@ -33,7 +33,7 @@ async function answer(path, init, wait, take) {
   }
 }
 
-const read = () => answer(DIRECTORY_PATH, {}, WAIT_MS, async (res) => {
+const read = () => answer(DIRECTORY_PATH, { cache: "no-cache" }, WAIT_MS, async (res) => {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const got = await res.json();
   if (!Array.isArray(got)) throw new Error("not a list");
@@ -53,7 +53,7 @@ async function send(path, body) {
 export const submit = (url) => send("/api/directory/submit", { url });
 export const report = (url, reason) => send("/api/directory/report", { url, reason });
 
-export const loadDirectory = () => (loading ??= read().then((l) => (list = l), () => { loading = null; return list; }));
+export const loadDirectory = () => (loading ??= read().then((l) => { if (!l.length) loading = null; return (list = l); }, () => { loading = null; return list; }));
 export const directory = () => list;
 export const slash = (u) => String(u ?? "").trim().toLowerCase().replace(/\/+$/, "");
 export const recs = () => list.map((s) => ({ kind: "source", name: s.name, url: s.url, tag: "dev", why: names(s), dir: s }));

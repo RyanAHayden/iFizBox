@@ -313,6 +313,15 @@ assert.ok(read[0] < 25 && (await list(many)).length === 25, String(read));
 // the Worker: its own trigger and route, on every config that fills it
 assert.deepEqual(await (await w.fetch(new Request("https://ifizbox.example/api/directory.json"), {})).json(), []);
 assert.deepEqual(await (await w.fetch(new Request("https://ifizbox.example/api/directory.json"), { DIRECTORY: d1() })).json(), []);
+// an empty list (a new database) is never cached, by us or by a phone; a filled one is
+{
+  const kept = new Map(), cache = { match: async (k) => kept.get(k.url)?.clone(), put: async (k, v) => void kept.set(k.url, v) };
+  const ask = (e) => directory(new Request("https://ifizbox.example/api/directory.json"), e, null, { fetcher, cache });
+  const none = await ask({ DIRECTORY: d1() });
+  assert.deepEqual([await none.json(), none.headers.get("Cache-Control"), kept.size], [[], "no-store", 0]);
+  const some = await ask(env);
+  assert.ok((await some.json()).length > 0 && /max-age/.test(some.headers.get("Cache-Control")) && kept.size === 1);
+}
 await w.scheduled({ cron: DIRECTORY_CRON }, {}, {});
 for (const file of ["wrangler.toml", "wrangler.ifizbox.toml", "wrangler.preview.toml"]) {
   const toml = readFileSync(new URL(file, import.meta.url), "utf8");

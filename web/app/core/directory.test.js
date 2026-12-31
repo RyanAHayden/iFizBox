@@ -11,7 +11,8 @@ const BETA = entry("Beta", { upd: "2026-05-01", stars: 1200, count: 2, apps: [ap
 
 const asked = [];
 const answers = [];
-globalThis.fetch = async (url) => { asked.push(url); return answers.shift()(); };
+const inits = [];
+globalThis.fetch = async (url, init) => { asked.push(url); inits.push(init); return answers.shift()(); };
 const ok = (body) => () => ({ ok: true, json: async () => body });
 
 test("offline, missing or not a list is an empty list, asked again next time", async () => {
@@ -21,11 +22,18 @@ test("offline, missing or not a list is an empty list, asked again next time", a
   assert.ok(asked.every((u) => u.endsWith(DIRECTORY_PATH)));
 });
 
+test("an empty list is asked again, and never taken from the phone's cache unchecked", async () => {
+  answers.push(ok([]), ok([]));
+  for (let i = 0; i < 2; i++) assert.deepEqual(await loadDirectory(), []);
+  assert.equal(asked.length, 5);
+  assert.ok(inits.every((i) => i.cache === "no-cache"));
+});
+
 test("the server's list is read once; entries with no web URL or no apps are dropped", async () => {
   answers.push(ok([ALPHA, BETA, entry("Empty", { apps: [] }), entry("File", { url: "file:///etc/passwd" }), null]));
   await loadDirectory();
   await loadDirectory();
-  assert.equal(asked.length, 4);
+  assert.equal(asked.length, 6);
   assert.deepEqual(directory().map((s) => s.name), ["Alpha", "Beta"]);
 });
 
