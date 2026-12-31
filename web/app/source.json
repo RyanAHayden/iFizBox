@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.8.1",
+          "date": "2026-12-31T05:17:16Z",
+          "localizedDescription": "Find Sources lists its sources again instead of saying it couldn't load the list.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.8.1/iFizBox.ipa",
+          "size": 38163569,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.8.0",
           "date": "2026-12-31T04:57:19Z",
           "localizedDescription": "Find Sources lists app and tweak sources you can search, open and add with one tap.\nIn Lite, pair your Apple TV to install, update and re-sign its apps over Wi-Fi.\nLeaving iFizBox no longer fails an install, and a revoked certificate is caught before it starts.\nInstall apps straight into LiveContainer, which keeps its Share sheet and Multitask when renewed.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Browse now holds Lists, categories and All Packages, and the All Categories page is gone.\nAltStore apps with no category get their own row in Browse.\nThe App Roulette type wheel has an Other slice.\nSmaller fixes: apps queued during an install show the Q'd badge at once.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.2.0/iFizBox.ipa",
           "size": 32637035,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.1.1",
-          "date": "2026-12-02T03:12:39Z",
-          "localizedDescription": "Refresh and Reload turn into a Cancel button while sources refresh, and a tap stops it.\nSmaller fixes: the bottom bar shows only progress, and Home has no spinner there.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.1.1/iFizBox.ipa",
-          "size": 32636330,
           "minOSVersion": "15.0"
         }
       ]
