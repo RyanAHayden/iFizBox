@@ -261,7 +261,7 @@ enum LocalVPN {
         }
     }
 
-    private static var offWaits = 0 // guarded by lock:installs that said they wait, the VPN on
+    private static var offWaits = 0 // guarded by lock: installs that said they wait, the VPN on
     /// An install waits on cellular now, our VPN held on for it: Cellular Installs may run.
     static func waitsOnCellular() -> Bool {
         lock.lock(); defer { lock.unlock() }
