@@ -32,14 +32,26 @@ class Answer:
         return cls(status, type, text.encode())
 
 
+@dataclass
+class Option:
+    name: str
+    choices: list
+    label: str = ""
+
+
 class Adapter:
+    picked = property(lambda self: {o.name: o.choices[0] for o in self.options} | getattr(self, "_picked", {}))
+
+    def pick(self, values):
+        self._picked = values
+
     def watch(self):
         return sorted(p for p in Path(self.page_dir).rglob("*") if p.is_file())
 
 
 def load():
     mod = types.ModuleType("lab.adapter")
-    mod.Adapter, mod.Answer, mod.Request = Adapter, Answer, Request
+    mod.Adapter, mod.Answer, mod.Option, mod.Request = Adapter, Answer, Option, Request
     sys.modules["lab"], sys.modules["lab.adapter"] = types.ModuleType("lab"), mod
     spec = importlib.util.spec_from_file_location("app_lab_adapter", ROOT / "tools/lab/adapter.py")
     m = importlib.util.module_from_spec(spec)
@@ -61,11 +73,13 @@ class Lab(unittest.TestCase):
         self.assertIn("connect-src 'self'", html)
         self.assertIn('src="app.js"', html)
 
-    def test_modes(self):
+    def test_the_build_switch(self):
+        name = self.app.name
         self.assertIn('"mode":"jailbreak"', self.get("/").body.decode())
-        self.get("/lab-mode/site")
-        self.assertIn('"mode":"site"', self.get("/").body.decode())
-        self.assertEqual(self.get("/lab-mode/nope").status, 404)
+        for said, mode in (("Lite", "sideload"), ("Web", "site"), ("Jailbreak", "jailbreak")):
+            self.app.pick({"build": said})
+            self.assertIn(f'"mode":"{mode}"', self.get("/").body.decode())
+            self.assertEqual(self.app.name, name)  # the browser keeps the pick under the lab's name
 
     def test_nothing_that_acts_is_answered(self):
         for path in ("/api/account", "/sign/upload", "/reviews/x", "/apple/auth", "/push/subscribe"):

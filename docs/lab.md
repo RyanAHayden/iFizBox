@@ -22,8 +22,9 @@ it runs.
   of its own, never the main checkout, and the page reloads on every edit of its
   code (reload it yourself after changing a picture).
 - **Keep it** saves the change as a patch and queues a task that lands it.
-- **Switch the build**: open `/lab-mode/jailbreak` (the start), `/lab-mode/sideload` or `/lab-mode/site`. Reload the page
-  after changing the width of the site: wide, it shows the page a PC gets.
+- **Switch the build**: pick Jailbreak (the start), Lite or Web under **Build** in the bar above the page; the page
+  reloads as that build, and the browser remembers the pick. It is one pick for the whole lab: every open tab gets it.
+  Reload the page after changing the width of Web: wide, it shows the page a PC gets. The switch needs agent-lab 0.3.0.
 
 ## What is real
 

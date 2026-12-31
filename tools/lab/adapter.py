@@ -7,7 +7,7 @@
   lookups are the real public ones, behind its private-address checks.
 - Everything else the site's server has (/sign, /apple, /reviews, /push) answers 404, and the page can connect to
   nothing but the lab (a CSP). Links still open: on an iPhone, a source's Install or Add to Sileo is a real one.
-- The phone is fake: tools/concept/sample.py's apt state. /lab-mode/jailbreak, /sideload or /site switches the build.
+- The phone is fake: tools/concept/sample.py's apt state. The lab's Build switch picks the build.
 - Find Sources' list is made here: the local server has no database of collected sources (it answers an empty list).
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode
 
-from lab.adapter import Adapter, Answer, Request
+from lab.adapter import Adapter, Answer, Option, Request
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -37,21 +37,26 @@ sys.path.insert(0, str(ROOT / "tools/concept"))
 import build  # noqa: E402
 import sample  # noqa: E402
 
-MODES = ("jailbreak", "sideload", "site")
+BUILDS = {"Jailbreak": "jailbreak", "Lite": "sideload", "Web": "site"}  # the Build switch: its words, the bridge's mode
 WATCHED = {".js", ".css", ".html", ".json"}
 CSP = "connect-src 'self' data: blob:"
 
 
 class App(Adapter):
-    def __init__(self, root=ROOT, mode="jailbreak"):
+    options = [Option("build", list(BUILDS), label="Build")]
+
+    def __init__(self, root=ROOT):
         super().__init__()
         self.origin = Path(root)
-        self.mode = mode
         self.lock = threading.Lock()
         self.server = None
         self.icons = None
         self.listed = None  # Find Sources' list, once every source answered
         self.point(root)
+
+    @property
+    def mode(self) -> str:
+        return BUILDS[self.picked["build"]]
 
     # ---- what the lab chat asks
     def point(self, root) -> None:
@@ -93,7 +98,7 @@ class App(Adapter):
     # ---- the page
     @property
     def name(self) -> str:
-        return build.domain(self.page_dir).split(".")[0] + " " + self.mode
+        return build.domain(self.page_dir).split(".")[0]  # not the build: the browser keeps the pick under this name
 
     def watch(self) -> list[Path]:
         # not all of web/app: the lab reads every watched file about three times a second
@@ -121,12 +126,6 @@ class App(Adapter):
             return self.api(request)
         if path in ("/", "/index.html"):
             return Answer.of_text(self.index(), type="text/html; charset=utf-8")
-        if path.startswith("/lab-mode/"):
-            mode = path.rsplit("/", 1)[1]
-            if mode not in MODES:
-                return Answer.of_text("modes: " + ", ".join(MODES), 404)
-            self.mode = mode
-            return Answer.of_text('<meta http-equiv="refresh" content="0;url=/">', type="text/html; charset=utf-8")
         if path == "/apple/status":  # the free Apple ID pages show; signing in answers 404
             return Answer.of_json({"on": True})
         if path.startswith("/appicon/"):
