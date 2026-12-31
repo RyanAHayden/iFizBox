@@ -1076,7 +1076,7 @@ enum IDevice {
                 }
             } catch let f as Failure {
                 // B849: the app was left as the VPN started: paused, not failed
-                if f.code == "vpn_left" { try LocalVPN.pauseAfterTry(away: run.away, cancelled: cancelled, paused: paused); continue }
+                if f.code == "vpn_left" { try LocalVPN.pauseAfterTry(cancelled: cancelled, paused: paused); continue }
                 if f.code == "vpn_failed" { Session.keepVPNFailure(f) }
                 if f.code == "airplane_timeout", run.installSent {
                     throw Failure(code: f.code, text: "lost the connection to iOS while it was installing, and Airplane Mode wasn't turned on to ask it. iOS may still have installed it: look on the Home Screen")
@@ -1110,7 +1110,7 @@ enum IDevice {
                 && (f.code == "vpn_left" || !wasFront || AppFront.lefts != lefts) {
                 // B849: a try the app was away for isn't a failed install: it goes again, in front
                 ilog("not connected, and the app was left: \(f.errorDescription ?? f.text)")
-                try LocalVPN.pauseAfterTry(away: run.away, cancelled: cancelled, paused: paused)
+                try LocalVPN.pauseAfterTry(cancelled: cancelled, paused: paused)
             } catch let f as Failure where !run.connected && isEarlyEOF(f) && IDevice.pairing()?.kind == .remotePairing {
                 // B274: Pair Again, not the socket error (the row and its log say what to do)
                 let via = LocalVPN.routeName

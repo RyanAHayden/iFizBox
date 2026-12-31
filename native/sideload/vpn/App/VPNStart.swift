@@ -47,9 +47,6 @@ enum VPNStart {
             Away.lastAbsence = n.absence
             return true
         }
-
-        /// A try in the background failed: no other, the install waits for the app.
-        func end() { spent = true }
     }
 
     /// quiet: how long the first start may stay off. The second has the whole limit.

@@ -6,7 +6,8 @@
 // iOS's and that app's business, unless Restore My VPN is on: then its Shortcut sets that VPN again after the queue,
 // or asks first once the app was left
 // (RestoreBack.swift).
-// B423: in the background it starts only to finish an install already connected; anything else waits for the app.
+// B423: in the background it starts only to finish an install already connected, and once per install on its way there
+// (VPNStart.Away); anything else waits for the app.
 //   idevice.status      carries the VPN's state as `vpn`: {available, bundled, entitled, tested, on, cellular, wifi,
 //                       otherVPN, restore, remembered, restoreNever, name, via}
 //   vpn.setRestore      {on}: Restore My VPN (kept; off by default) -> the status' vpn
@@ -293,10 +294,10 @@ enum LocalVPN {
     }
 
     /// B849: a try to connect that the app was left during, or that began away, failed: not a failed install. In the
-    /// background still, it has had its go and waits for the app, whatever the VPN says; back already, it goes on.
-    static func pauseAfterTry(away: VPNStart.Away, cancelled: () -> Bool, paused: (Pause) -> Void) throws {
+    /// background still, it waits for the app, whatever the VPN says; back already, it goes on. A background start it
+    /// didn't make (cellular) is still its to make.
+    static func pauseAfterTry(cancelled: () -> Bool, paused: (Pause) -> Void) throws {
         guard !IDevice.AppFront.now else { return log("The app was left during that try: trying again") }
-        away.end()
         log("That didn't work in the background: waiting for the app")
         try pause(cancelled: cancelled, paused: paused)
     }
@@ -616,7 +617,8 @@ enum LocalVPN {
             background = away?.take(awayNow()) ?? false
             return background
         }
-        func wasLeft() -> Bool { !finishing && (background || IDevice.AppFront.lefts != lefts || mustWait()) }
+        // an install alone (`away`): a check keeps its own failure
+        func wasLeft() -> Bool { away != nil && !finishing && (background || IDevice.AppFront.lefts != lefts || mustWait()) }
         func leftFailure() -> IDevice.Failure {
             lock.lock(); refusal = nil; lock.unlock() // iOS can't ask to Allow an app that is away: not the person's no
             return IDevice.Failure(code: "vpn_left", text: "\(name) starts only while \(Brand.name) is open")
@@ -626,7 +628,7 @@ enum LocalVPN {
         // save takes the user's own VPN's place
         if !Path.online() {
             if connectedNow() { return }
-            throw wasLeft() || mustWait() ? leftFailure() : noNetwork()
+            throw wasLeft() ? leftFailure() : noNetwork()
         }
         lock.lock(); let on = cached?.connection.status == .connected; lock.unlock()
         if on && routeUp(wait: 0) { return }

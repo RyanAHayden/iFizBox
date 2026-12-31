@@ -340,6 +340,7 @@ class LeftDuringStart(unittest.TestCase):
             "stall in front: vpn_failed after 2",
             "finishing, left: vpn_failed after 2",
             "left, but it connects: on after 1",
+            "a check, left: vpn_failed after 1",  # no install: its own failure, and no start in the background
             "away: on after 1",  # the install's one start in the background
             "away, the same install again: vpn_left after 0",  # no second one
             "away, it stalls: vpn_left after 2",
@@ -363,10 +364,12 @@ class LeftDuringStart(unittest.TestCase):
         after = loop[loop.index("try installTry("):]
         self.assertIn('(f.code == "vpn_left" || !wasFront || AppFront.lefts != lefts)', after)
         self.assertLess(after.index("LocalVPN.pauseAfterTry("), after.index("throw pairAgain("))
-        # a failed try in the background gets no other: it waits for the app, whatever the VPN says
+        # a failed try in the background waits for the app whatever the VPN says, and spends no start it didn't make
         src = read("App", "LocalVPN.swift")
         failed = src[src.index("static func pauseAfterTry("):src.index("private static func awayNow()")]
-        self.assertLess(failed.index("away.end()"), failed.index("try pause("))
+        self.assertIn("guard !IDevice.AppFront.now else { return", failed)
+        self.assertIn("try pause(", failed)
+        self.assertNotIn("away", failed)
 
 
 class CellularInstalls(unittest.TestCase):

@@ -54,12 +54,15 @@ enum LocalVPN {
 }
 enum RestoreBack { static func note() {} }
 
-func run(_ what: String, finishing: Bool = false, _ during: @escaping (Int, Connection) -> Void) {
+func run(_ what: String, finishing: Bool = false, check: Bool = false, _ during: @escaping (Int, Connection) -> Void) {
     starts = 0
     IDevice.AppFront.back()
     onStart = during
     var end = "on"
-    do { try LocalVPN.start(finishing: finishing, { _ in }) } catch { end = (error as? IDevice.Failure)?.code ?? "\(error)" }
+    // an install whose background start is used up; a check has none at all
+    let used = VPNStart.Away()
+    _ = used.take(VPNStart.Away.Now())
+    do { try LocalVPN.start(finishing: finishing, away: check ? nil : used, { _ in }) }catch { end = (error as? IDevice.Failure)?.code ?? "\(error)" }
     print("\(what): \(end) after \(starts)")
 }
 
@@ -69,6 +72,7 @@ run("left in start 2") { n, _ in if n == 2 { IDevice.AppFront.leave() } }
 run("stall in front") { _, _ in }
 run("finishing, left", finishing: true) { _, _ in IDevice.AppFront.leave() }
 run("left, but it connects") { _, c in IDevice.AppFront.leave(); c.status = .connected }
+run("a check, left", check: true) { _, _ in IDevice.AppFront.leave() }
 
 // An install's one start with the app in the background (`away`: left before the start)
 func install(_ what: String, _ away: VPNStart.Away, leaveAgain: Bool = true, _ during: @escaping (Int, Connection) -> Void) {
