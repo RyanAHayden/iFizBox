@@ -15,6 +15,9 @@
 //   "exploitable": [{ id, name, cve, from, through, fixed, link }]         iOS versions; no patch packages from here
 //   "knownSafe":   [{ url, name, reason, link }]                           never for a source that has a warning
 //
+// "jailbreaks": which jailbreak works on what (core/jailbreaks.js), replaced whole; a file without a good one keeps
+// the app's own.
+//
 // The root helper deletes only the names built into it, so known-malware tweak files (core/known-malware.js) are not here.
 //
 // An entry is core/recommended.js's: { kind: "source", url (https), name, why, tag?, identifier?, own?, jailbreak?,
@@ -41,6 +44,7 @@ import { bundledWarning, sourceWarning, setLiveWarnings } from "./warnings.js";
 import { setLiveMalware } from "./malicious.js";
 import { setLiveExploits } from "./ios-exposure.js";
 import { compareVersions } from "./selfupdate.js";
+import { parseJailbreaks } from "./jailbreaks.js";
 
 export const LISTS_PATH = "/api/lists.json";
 export const FILE_NAME = "lists.json";
@@ -114,7 +118,7 @@ export function parseLists(json, { now = null } = {}) {
   return {
     updated: f.updated, checked: String(f.checked ?? ""), directoryChecked: String(f.directoryChecked ?? ""),
     recommended, directory: entries(f.directory),
-    ...safety(f),
+    ...safety(f), jailbreaks: parseJailbreaks(f.jailbreaks),
   };
 }
 
@@ -125,7 +129,7 @@ export function createLists({ bundled, store, get = (u, o) => globalThis.fetch(u
   let current = null, currentText = "", shipped = null, loading = null, refreshing = null, asked = 0, tried = -Infinity;
   const listeners = new Set();
   const take = (parsed, json) => {
-    const file = !shipped ? parsed : { ...parsed, ...both(shipped, parsed) };
+    const file = !shipped ? parsed : { ...parsed, ...both(shipped, parsed), jailbreaks: parsed.jailbreaks ?? shipped.jailbreaks };
     const changed = JSON.stringify(file) !== JSON.stringify(current);
     current = file;
     currentText = json;
@@ -188,7 +192,7 @@ export function createLists({ bundled, store, get = (u, o) => globalThis.fetch(u
 // ---- this page's lists -----------------------------------------------------------------------------------------------
 
 export const RECOMMENDED = [], DIRECTORY = [], KNOWN_SAFE_LIVE = [];
-export let CHECKED = "", DIRECTORY_CHECKED = "";
+export let CHECKED = "", DIRECTORY_CHECKED = "", JAILBREAKS = null;
 const inUse = new Set();
 export function useLists(file) {
   setLiveWarnings(file.warnings); // first: a warned source is not offered
@@ -199,6 +203,7 @@ export function useLists(file) {
   DIRECTORY.splice(0, DIRECTORY.length, ...unwarned(file.directory));
   KNOWN_SAFE_LIVE.splice(0, KNOWN_SAFE_LIVE.length, ...file.knownSafe);
   CHECKED = file.checked;
+  JAILBREAKS = file.jailbreaks ?? JAILBREAKS;
   DIRECTORY_CHECKED = file.directoryChecked;
   for (const l of [...inUse]) { try { l(file); } catch { /* one listener's error stops no other */ } }
 }

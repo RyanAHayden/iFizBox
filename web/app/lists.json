@@ -1,12 +1,19 @@
 {
   "v": 1,
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "checked": "2026-11-18",
   "directoryChecked": "2026-11-21",
   "warnings": [],
   "malware": [],
   "exploitable": [],
   "knownSafe": [],
+  "jailbreaks": {
+    "names": {"iPhone8,1":"iPhone 6s","iPhone8,2":"iPhone 6s Plus","iPhone8,4":"iPhone SE","iPhone9,1":"iPhone 7","iPhone9,3":"iPhone 7","iPhone9,2":"iPhone 7 Plus","iPhone9,4":"iPhone 7 Plus","iPhone10,1":"iPhone 8","iPhone10,4":"iPhone 8","iPhone10,2":"iPhone 8 Plus","iPhone10,5":"iPhone 8 Plus","iPhone10,3":"iPhone X","iPhone10,6":"iPhone X","iPhone11,2":"iPhone XS","iPhone11,4":"iPhone XS Max","iPhone11,6":"iPhone XS Max","iPhone11,8":"iPhone XR","iPhone12,1":"iPhone 11","iPhone12,3":"iPhone 11 Pro","iPhone12,5":"iPhone 11 Pro Max","iPhone12,8":"iPhone SE 2","iPhone13,1":"iPhone 12 mini","iPhone13,2":"iPhone 12","iPhone13,3":"iPhone 12 Pro","iPhone13,4":"iPhone 12 Pro Max","iPhone14,4":"iPhone 13 mini","iPhone14,5":"iPhone 13","iPhone14,2":"iPhone 13 Pro","iPhone14,3":"iPhone 13 Pro Max","iPhone14,6":"iPhone SE 3","iPhone14,7":"iPhone 14","iPhone14,8":"iPhone 14 Plus","iPhone15,2":"iPhone 14 Pro","iPhone15,3":"iPhone 14 Pro Max","iPhone15,4":"iPhone 15","iPhone15,5":"iPhone 15 Plus","iPhone16,1":"iPhone 15 Pro","iPhone16,2":"iPhone 15 Pro Max","iPhone17,1":"iPhone 16 Pro","iPhone17,2":"iPhone 16 Pro Max","iPhone17,3":"iPhone 16","iPhone17,4":"iPhone 16 Plus","iPhone17,5":"iPhone 16e","iPhone18,1":"iPhone 17 Pro","iPhone18,2":"iPhone 17 Pro Max","iPhone18,3":"iPhone 17","iPhone18,4":"iPhone Air"},
+    "tools": [
+      {"name":"Dopamine","url":"https://ellekit.space/dopamine/","detail":"from the iPhone","footer":"An app that jailbreaks without a computer. iOS 26.0 and 26.0.1 work only on iPhone 11 and SE 2.","devices":[{"label":"iPhone 6s to X","detail":"iOS 15 and 16","models":["iPhone8","iPhone9","iPhone10","iPod9","iPad5","iPad6","iPad7"],"ios":[["15.0","18.7.1"]]},{"label":"iPhone XS to 11, SE 2","detail":"15 to 18.7.1, 26.0.1","models":["iPhone11","iPhone12","iPad8","iPad11","iPad12"],"ios":[["15.0","18.7.1"],["26.0","26.0.1"]]},{"label":"iPhone 12 and later","detail":"iOS 15 to 17.3.1","models":["iPhone13","iPhone14","iPhone15","iPhone16","iPad13","iPad14"],"ios":[["15.0","17.3.1"]]}]},
+      {"name":"palera1n","url":"https://palera.in/","detail":"iPhone 6s to X","footer":"For iOS 15 and later. Needs a computer, again after every restart.","devices":[{"models":["iPhone8","iPhone9","iPhone10","iPod9","iPad5","iPad6","iPad7"],"ios":[["15.0",null]]}]}
+    ]
+  },
   "recommended": [
     {"kind":"source","name":"FIZL0","tag":"dev","url":"https://fizl0.github.io/apps/source.json","own":true,"identifier":"io.github.fizl0","why":"openMX, OpenTennis and Party Board in one source: the games {name}'s default list is built around."},
     {"kind":"source","name":"Cyanide","tag":"dev","url":"https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json","why":"Cyanide: in-app tweak runner for iOS 27.0-27.2.1, applying tweaks live over the Terminus kernel primitive, no jailbreak."},

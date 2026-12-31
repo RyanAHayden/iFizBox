@@ -893,16 +893,9 @@ export function helpSections(mode = "site", { changes = null, refresh = null } =
 // Our own help page: what iFizBox lists, for which jailbreaks, and how upgrades reach the phone.
 function renderHelp(body) {
   const site = (label, detail, url) => ({ label, detail, chevron: true, onClick: () => window.open(url, "_blank", "noopener") });
-  body.append(wrap(grouped([
-    {
-      header: "Jailbreaking",
-      rows: [site("Dopamine", "iOS 15 to 16.6.1", "https://ellekit.space/dopamine/")],
-      footer: "An app that jailbreaks from the iPhone itself. iPhone XS and later stop at iOS 16.5 or 16.5.1.",
-    },
-    {
-      rows: [site("palera1n", "iPhone 6s to X", "https://palera.in/")],
-      footer: "For iOS 15 and later. Needs a computer, again after every restart.",
-    },
+  const live = el("div", "links-slot"); // Your Device and the jailbreaks, from the live list
+  import("./jailbreakhelp.js").then((m) => m.fillJailbreaks(live)).catch(() => {}); // lazy: not in startup
+  const page = wrap(grouped([
     {
       rows: [site("iOS CFW Guide", "ios.cfw.guide", "https://ios.cfw.guide/")],
       footer: "Look up your iPhone and iOS version to see if there is a jailbreak for it.",
@@ -914,7 +907,9 @@ function renderHelp(body) {
       footer: "Upgrading removes the jailbreak, and Apple rarely lets you go back. First check that the new "
         + "version has a jailbreak, and note which packages you use.",
     },
-  ])));
+  ]));
+  page.prepend(live);
+  body.append(page);
 }
 
 // Who Special Thanks thanks: [name, handle, their page, GitHub account for the picture, what for].
@@ -923,7 +918,7 @@ const THANKS = [
   ["Teehan+Lax", "@teehanlax", "https://x.com/teehanlax", "teehanlax", "For the iOS 6 GUI kit."],
   ["Riley Testut", "@rileytestut", "https://x.com/rileytestut", "rileytestut", "For AltStore and its source format."],
   ["Procursus", "GitHub", "https://github.com/ProcursusTeam", "ProcursusTeam", "For the bootstrap today's jailbreaks run on."],
-  ["Dopamine", "@opa334dev", "https://x.com/opa334dev", "opa334", "opa334 and team, for the iOS 15 and 16 jailbreak."],
+  ["Dopamine", "@opa334dev", "https://x.com/opa334dev", "opa334", "opa334 and team, for the jailbreak that runs on the iPhone itself."],
   ["palera1n", "@palera1n", "https://x.com/palera1n", "palera1n", "For the checkm8 jailbreak."],
 ];
 

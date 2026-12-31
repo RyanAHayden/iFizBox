@@ -487,3 +487,10 @@ _Said_: owner page for Find Sources
 _On screen_: iFizBox sources
 _In code_: worker/src/directory-admin.js, /admin/sources, DIRECTORY_ADMIN
 _Avoid_: admin panel, dashboard
+
+**Your Device**:
+The group on Help that says whether this iPhone on its iOS version has a public jailbreak, and which ones. App builds only.
+_Said_: can my iPhone be jailbroken
+_On screen_: Your Device
+_In code_: screens/jailbreakhelp.js, core/jailbreaks.js, supportFor
+_Avoid_: compatibility checker
