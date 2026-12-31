@@ -101,6 +101,14 @@
       ],
       "versions": [
         {
+          "version": "1.8.0",
+          "date": "2026-12-31T04:57:19Z",
+          "localizedDescription": "Find Sources lists app and tweak sources you can search, open and add with one tap.\nIn Lite, pair your Apple TV to install, update and re-sign its apps over Wi-Fi.\nLeaving iFizBox no longer fails an install, and a revoked certificate is caught before it starts.\nInstall apps straight into LiveContainer, which keeps its Share sheet and Multitask when renewed.",
+          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.8.0/iFizBox.ipa",
+          "size": 38163445,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.7.0",
           "date": "2026-12-28T07:20:54Z",
           "localizedDescription": "Free Apple ID sign-in works again, and you stay signed in after you close iFizBox.\nIn Lite, an app signed with your tweaks now says on first open which of them loaded.\nVote on whether you trust a source and see who else does; trusting one counts as your vote.\nInstalled gets an A\u2013Z index, keeps your list after a failed read and shows apps' own icons.",
@@ -250,14 +258,6 @@
           "localizedDescription": "Refresh and Reload turn into a Cancel button while sources refresh, and a tap stops it.\nSmaller fixes: the bottom bar shows only progress, and Home has no spinner there.",
           "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.1.1/iFizBox.ipa",
           "size": 32636330,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.1.0",
-          "date": "2026-12-01T14:39:58Z",
-          "localizedDescription": "Swiping a row in Changes now works like Installed, and queues the uninstall in the jailbreak app.\nThe tvOS badge no longer shows in Search or Changes.",
-          "downloadURL": "https://github.com/RyanAHayden/iFizBox/releases/download/v1.1.0/iFizBox.ipa",
-          "size": 32629454,
           "minOSVersion": "15.0"
         }
       ]
